@@ -633,7 +633,10 @@ func keptClipboard(_ pb: NSPasteboard) -> [NSPasteboardItem]? {
     }
     return out
 }
+/// For tests on a computer that somebody uses: the clipboard is left alone, and a long text is typed.
+let leavesClipboard = ProcessInfo.processInfo.environment["SWOOPDIVE_LEAVES_CLIPBOARD"] != nil
 func pasteText(_ s: String, wait: Double, rest: Double) throws -> [String: Any] {
+    if leavesClipboard { return ["ok": true, "pasted": false, "why": "clipboard"] }
     let pb = NSPasteboard.general, began = Date(), stay = Stay(["careful": true]); if !stay.begin([:]) { return ["ok": true, "pasted": false, "why": "window"] }
     guard let kept = keptClipboard(pb) else { return ["ok": true, "pasted": false, "why": "clipboard"] }
     let hand = Handover(s), item = NSPasteboardItem()
@@ -2652,7 +2655,8 @@ func shapesNow(_ all: Bool = false, marks: Bool = false) throws -> [String: Any]
     }
     let s = Swift.max(1, w / 1100), gw = w / s, gh = h / s, kx = pw / Double(w), ky = ph / Double(h)
     var c = [Int32](repeating: 0, count: gw * gh), out: [(n: Int, line: [String: Any])] = []
-    var sizes: [Int32] = [], alone: [[String: Any]] = [] // how large each area is; what was seen carries the number of its area, below zero
+    let unit = 1 / (Double(s) * kx) // how many points of this grid make one point of the screen
+    var sizes: [Int32] = [], alone: [[String: Any]] = [], bent: [(area: Int32, n: Int, x0: Int, y0: Int, x1: Int, y1: Int, color: [Int])] = [], bands: [[String: Any]] = [] // how large each area is; what was seen carries the number of its area, below zero
     bytes.withUnsafeBufferPointer { b in for y in 0..<gh { for x in 0..<gw { let i = (y * s * w + x * s) * 4; c[y * gw + x] = Int32(b[i + 2]) << 16 | Int32(b[i + 1]) << 8 | Int32(b[i]) } } }
     c.withUnsafeMutableBufferPointer { m in
         var todo: [Int] = []; todo.reserveCapacity(4096)
@@ -2665,12 +2669,20 @@ func shapesNow(_ all: Bool = false, marks: Bool = false) throws -> [String: Any]
             }
             sizes.append(Int32(n))
             let bw = Double((x1 - x0 + 1) * s) * kx, bh = Double((y1 - y0 + 1) * s) * ky, fill = Double(n) / Double((x1 - x0 + 1) * (y1 - y0 + 1))
+            if marks, fill < 0.72, Double(n) >= 1200 * unit * unit, n <= gw * gh / 5, Double(Swift.max(x1 - x0, y1 - y0)) >= 90 * unit { bent.append((area, n, x0, y0, x1, y1, [Int(r), Int(g), Int(bl)])) }
             if n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > gw * gh / 5) { continue } // all: also the ground that things stand on
             out.append((n, ["x": Int(ox + Double(x0 * s) * kx), "y": Int(oy + Double(y0 * s) * ky), "w": Int(bw), "h": Int(bh), "fill": (fill * 100).rounded() / 100, "color": [Int(r), Int(g), Int(bl)]]))
         }
-        if marks { alone = marksOn(m, sizes, gw, gh, 1 / (Double(s) * kx)).map { ["x": Int(ox + Double($0.x0 * s) * kx), "y": Int(oy + Double($0.y0 * s) * ky), "w": Int((Double($0.w * s) * kx).rounded(.up)), "h": Int((Double($0.h * s) * ky).rounded(.up))] } }
+        // A long area that bends says nothing with its box, so it comes as rows, one for every few points: from, to, from, to. What it is, a way
+        // between walls or only the frame of a window, is worked out in ways.js, the same for every computer.
+        for a in bent.sorted(by: { $0.n > $1.n }).prefix(6) {
+            let step = Swift.max(1, Int((3 * unit).rounded())); var rows: [[Int]] = [], cuts = 0
+            for y in stride(from: a.y0, through: a.y1, by: step) { var row: [Int] = [], on = false; for x in a.x0...(a.x1 + 1) { let here = x <= a.x1 && m[y * gw + x] == a.area; if here != on { row.append(Int(ox + Double(x * s) * kx)); on = here } }; cuts += row.count; rows.append(row) }
+            if cuts <= rows.count * 12 { bands.append(["x": Int(ox + Double(a.x0 * s) * kx), "y": Int(oy + Double(a.y0 * s) * ky), "w": Int(Double((a.x1 - a.x0 + 1) * s) * kx), "h": Int(Double((a.y1 - a.y0 + 1) * s) * ky), "color": a.color, "step": Double(step * s) * ky, "rows": rows]) }
+        }
+        if marks { alone = marksOn(m, sizes, gw, gh, unit).map { ["x": Int(ox + Double($0.x0 * s) * kx), "y": Int(oy + Double($0.y0 * s) * ky), "w": Int((Double($0.w * s) * kx).rounded(.up)), "h": Int((Double($0.h * s) * ky).rounded(.up))] } }
     }
-    var res: [String: Any] = ["ok": true, "frameId": id, "shapes": out.filter { !secret($0.line) }.sorted { $0.n > $1.n }.prefix(700).map { $0.line }]; if marks { res["marks"] = alone.filter { !secret($0) } }; return res
+    var res: [String: Any] = ["ok": true, "frameId": id, "shapes": out.filter { !secret($0.line) }.sorted { $0.n > $1.n }.prefix(700).map { $0.line }]; if marks { res["marks"] = alone.filter { !secret($0) }; let open = bands.filter { !secret($0) }; if !open.isEmpty { res["bands"] = open } }; return res
 }
 /// `marks` of `shapes`: small drawings that stand alone, an icon of thin lines for example. Whatever is no large even ground is drawn
 /// on it, and what lies close together is one drawing. A word is none: its letters follow each other closely.

@@ -264,7 +264,7 @@ func x11Cmd(s *Screen, cmd string, r D) D {
 		if b, ok := r["cuts"]; ok {
 			return s.cuts(list(b))
 		}
-		return s.shapes(yes(r, "all"), yes(r, "marks"))
+		return s.shapes(yes(r, "all"), yes(r, "marks"), obj(r["area"]))
 	case "react_start":
 		return s.reactStart(r)
 	case "react_status":
