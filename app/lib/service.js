@@ -253,7 +253,8 @@ function createService(o) {
   /** A simple command came to a button that pays, and the user wants to be asked: that is asked by itself. Without an AI nobody understands the answer, so then the button is theirs. */
   const heldWords = (what) => { if (what === 'delete') { const t = (busy && busy.card && busy.card.title) || 'Delete this'; return who() ? `You want to be asked before that. ${t}: shall I do it?` : `${t}: you want to be asked before that, so I left the button to you.`; } const b = what === 'pay' ? billed : null; const cost = b && b.amount && b.amount.text ? `This costs ${b.amount.text}${b.site ? ` at ${b.site}` : ''}` : 'This orders or pays'; return who() ? `${cost}. Shall I buy it?` : `${cost}. You want to be asked before that, so I left the button to you.`; };
   /** Simple commands: the same tools Claude uses, one step after the other. null: it turned out to need the AI. */
-  async function runQuick(task, steps, spoken = false) {
+  const NO_NAME = /: no control named "/;
+  async function runQuick(task, steps, spoken = false, readings = null) {
     const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
@@ -278,8 +279,14 @@ function createService(o) {
       const size = /, (\d+)×(\d+) pixels/.exec(words(r)) || [0, 1000, 700];
       r = s.action === 'click' ? await t.call('swoopdive_steps', { steps: [s] }) : await t.call('swoopdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
       await through();
-      // Heard almost right ("count op", and there is a "Count up"): that one is meant. What sends, pays, deletes or quits has to be heard exactly.
-      if (spoken && s.action === 'click' && s.name && r.isError && !ended() && !mine.stopped && core.alike) { const there = /; there is: (.+)$/m.exec(words(r)); const m = there ? core.alike.meantOf(s.name, [...there[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]), (x) => !!core.gate.floorCategory(x)) : ''; if (m) { at = { ...s, name: m }; r = await t.call('swoopdive_steps', { steps: [at] }); await through(); } }
+      // No button is called that. Was it misheard? How else the same sound reads decides first ("count op", then "count up"), and after that a single letter. What sends, pays, deletes or quits has to be heard exactly, and no word is ever turned into its opposite.
+      if (spoken && s.action === 'click' && s.name && core.alike && NO_NAME.test(words(r)) && r.isError) {
+        const go = async (name) => { const step = { ...s, name }; const x = await t.call('swoopdive_steps', { steps: [step] }); if (x.isError && NO_NAME.test(words(x))) return false; r = x; at = step; await through(); return true; };
+        const risky = (x) => core.alike.exact(x) || !!core.gate.floorCategory(x); const names = []; const here = () => !ended() && !mine.stopped;
+        if (readings && steps.length === 1) for (const l of await readings().catch(() => [])) { const p = quick.parse(l, platform); const q = p && p.length === 1 ? p[0] : null; if (q && q.action === 'click' && q.name && q.button === s.button && ![s.name, ...names].some((x) => x.toLowerCase() === q.name.toLowerCase()) && !risky(q.name) && !core.alike.turned(s.name, q.name)) names.push(q.name); }
+        let found = false; for (const x of names) { if (found || !here()) break; found = await go(x); }
+        const there = /; there is: (.+)$/m.exec(words(r)); const m = !found && here() && there ? core.alike.meantOf(s.name, [...there[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]), risky) : ''; if (m) await go(m);
+      }
       if (r.isError || ended() || mine.stopped) break;
       n++; send({ kind: 'action', command: did(at), ms: null, ok: true });
     }
@@ -361,7 +368,7 @@ function createService(o) {
   }
 
   /** `away`: a job of standby or of the emergency mode: { check, title, tells }. */
-  async function run({ task, app = '', spoken = false, open = false, from = 0, away: absent1 = null, planned = null } = {}) {
+  async function run({ task, app = '', spoken = false, readings = null, open = false, from = 0, away: absent1 = null, planned = null } = {}) {
     let text = String(task || '').trim();
     if (!text) return { ok: false, error: files && files.has() ? 'Tell me what to do with it.' : 'Say what SwoopDive should do.' };
     if (from && (store.jobs().past.find((j) => j.at === from) || {}).away) return { ok: false, error: 'That was an answer to somebody else while you were away. It is not started again.' };
@@ -386,7 +393,7 @@ function createService(o) {
       let out;
       try {
         await away();
-        out = steps ? await runQuick(text, steps, spoken) : null; last = out ? text : null;
+        out = steps ? await runQuick(text, steps, spoken, readings) : null; last = out ? text : null;
         if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = heardToo(asksBack(await runAI(text, String(app).trim(), spoken, open))); if (passed(out, open)) out = { ...out, status: 'passed' }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
       const past = { at: busy.at, task: absent1 ? hide(absent1.title) : planned ? hide(planned.title) : hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}), ...(busy.files.length ? { files: busy.files.map(files.light) } : {}), ...(absent1 ? { away: true } : {}), ...(planned ? { planned: true } : {}) };
@@ -455,7 +462,7 @@ function createService(o) {
     const past = { at: Date.now(), task: text || (sending ? sending.yes('ask', langOf(x.said)) : 'Yes'), app: '', status: 'done', message: said.slice(0, 600), actions: 0, ms: 0, by: '' }; talked().push(talkOf(past)); try { store.past(past); } catch (_) {} return { ok: true, did: 'plan', why: said };
   }
   /** What was said: a stop word, a word to the running job, or the next job. */
-  async function say(text, { spoken = false, open = false } = {}) {
+  async function say(text, { spoken = false, open = false, readings = null } = {}) {
     const t = String(text || '').trim(); if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
     const a1 = absent && absent.said(t); if (a1) { if (busy && busy.away) await stop(); return a1; }
     if (busy && isStop(t)) { await stop(); return { ok: true, did: 'stop' }; }
@@ -468,7 +475,7 @@ function createService(o) {
     if (busy && isPause(t)) return rest(true); if (busy && busy.rests && isGoOn(t)) return rest(false); if (busy && !busy.quick && !busy.away) { const m = await ai.said(t, { spoken }); if (m) return m; }
     if (busy && !busy.quick) { const r = await steerWith(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
     if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
-    const r = await run({ task: t, spoken, open }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick };
+    const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick };
   }
   /** Short questions beside the jobs, for the AI that does the jobs: Claude Code searches the web itself, for another one an encyclopedia is read. */
   let asker = null; let askerFor = '';

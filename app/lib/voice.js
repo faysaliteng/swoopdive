@@ -127,6 +127,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
     if (m.kind === 'stop') { quiet(); if (isBusy() && nearlyStop(m.text)) stop(m.text); return; }
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
+    if (m.kind === 'readings') { if (reads && reads.id === m.id) reads.done(Array.isArray(m.texts) ? m.texts : []); return; }
     if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice
     if (m.kind === 'wake') { quiet(); turn = { id: m.id, mode: 'tap', from: 'name', at: now() }; warm(); show(); sound(); tell({ text: '' }); return; }
     if (m.kind === 'error' && !turn && engine.wrong !== m.text) { engine.wrong = m.text; note('The part that listens has a fault', m.text); } // nobody is being listened to, so no window says it
@@ -136,9 +137,11 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text, ...(cards && (turn.near || (card && m.text && card.is(m.text))) ? { speaks: true } : {}) }); if (cards && card && m.text && card.is(m.text)) op('enough', turn.id, m.text); return; }
     if (m.kind === 'error') { tell({ error: m.text }); return; }
     if (m.kind === 'final' && turn.from === 'teach') { over(); taught(m); return; }
-    if (m.kind === 'final') { const { from, next: again, spokeAt } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) act(m.text, from, again, spokeAt); else forCard(); }
+    if (m.kind === 'final') { const { from, next: again, spokeAt } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) act(m.text, from, again, spokeAt, () => readings(m.id)); else forCard(); }
   }
   const isBusy = () => service.busy();
+  /** How else the sentence of a moment ago can be read, when it could not be done as it was: [] when nothing is known any more. */
+  let reads = null; function readings(id) { if (!engine || !ready || reads) return Promise.resolve([]); return new Promise((y) => { const late = setTimeout(() => { reads = null; y([]); }, 3000); if (late.unref) late.unref(); reads = { id, done: (l) => { clearTimeout(late); reads = null; y(l); } }; op('readings', id); }); }
   let lesson = null; // while it learns the user's voice: { voices, spelled, silent }
   const line = () => LINES[lesson.voices.length];
   /** The next sentence to read out. */
@@ -155,7 +158,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   function unteach(error = '') { if (!lesson) return; lesson = null; if (turn && turn.from === 'teach') { op('cancel', turn.id); over(); tell({ text: '' }); } known(); emit({ kind: 'voice_teach', ended: true, error }); }
   const stop = async (text = '', from = '') => { await service.stop(); emit({ kind: 'voice_did', did: 'stop', text, from }); return { did: 'stop' }; };
   /** What was said becomes what is done. It is never silent: the windows show what was heard, and when it cannot be done, why; that is said aloud too. */
-  async function act(text, from = '', again = false, since = now()) {
+  async function act(text, from = '', again = false, since = now(), other = null) {
     if (cards && card) { // a card asks: is that its answer?
       if (ours && ours.till >= since - 300 && ours.words.includes(flat(text))) { forCard(); return { did: 'own' }; } // it was our own voice, reading the question out
       const a = await card.answer(text, since, ours && ours.till >= since - 300); if (a && a.is && a.is !== 'stop' && !a.more) { emit({ kind: 'voice_did', did: 'card', ok: true, answer: a.is, text, from }); return { did: 'card', answer: a.is }; }
@@ -166,7 +169,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (isBusy() && nearlyStop(text)) return stop(text, from);
     if (!s().voiceAuto) { emit({ kind: 'voice_text', text, from }); return { did: 'text' }; }
     spokenJob = true; asking++; said = ''; let r;
-    try { r = await service.say(text, { spoken: true, open: again || from === 'card' }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
+    try { r = await service.say(text, { spoken: true, open: again || from === 'card', ...(other ? { readings: other } : {}) }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
     emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
   }
