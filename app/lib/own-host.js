@@ -34,7 +34,7 @@ function createOwnHost(o, s) { // o: core, store, tools, away(), clipboard, noti
     };
     const done = (async () => {
       let out; try { if (x.screen) await o.away(); s.send({ kind: 'started', task, quick: !x.screen || x.trying === 'step', own: true, by: 'none' }); out = await work(ctx); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), actions: 0 }; }
-      out = { actions: 0, ms: Date.now() - t0, ...out }; if (out.held && ['pay', 'delete'].includes(b.held)) waits = { id: x.id, at: Date.now(), what: b.held, thing: b.thing || null }; const e = s.send({ kind: 'ended', status: out.status, message: out.message, actions: out.actions, ms: out.ms, own: x.id || '', ...(out.line ? { line: out.line } : {}), ...(out.ai ? { ai: true } : {}) });
+      out = { actions: 0, ms: Date.now() - t0, ...out }; if (out.held && ['pay', 'delete'].includes(b.held)) waits = { id: x.id, at: Date.now(), what: b.held, thing: b.thing || null }; const e = s.send({ kind: 'ended', status: out.status, message: out.message, actions: out.actions, ms: out.ms, own: x.id || '', ...(out.line ? { line: out.line } : {}), ...(out.ai ? { ai: true } : {}), ...(out.tells ? { tells: x.planned ? 'stays' : 'read' } : {}) });
       s.over({ job: b, real, screen: x.screen, past: { at: b.at, task: s.hide(x.planned ? x.planned.title : task), app: '', status: (e && e.status) || out.status, message: s.hide(out.message).slice(0, 600), actions: out.actions, ms: out.ms, by: byAI || 'none', own: x.id || '', ...(x.planned ? { planned: true } : {}) } }); return out;
     })(); s.running(done); return { ok: true, done };
   }

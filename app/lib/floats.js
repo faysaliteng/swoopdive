@@ -16,6 +16,7 @@ const ASKS = new Set(['confirm', 'confirm_pill', 'your_turn', 'system_asks']);
 function whole(e) {
   if (e.card) return ''; // the card at the top of the screen shows it
   if (ASKS.has(e.kind)) return 'job';
+  if (e.kind === 'ended' && e.tells) return e.tells === 'stays' ? 'end' : 'read'; // a job tells the user something: one that began by itself leaves it there until they have seen it
   if (e.kind === 'ended') return e.waits || e.question ? 'end' : ['done', 'stopped'].includes(e.status) ? '' : 'read';
   if (e.kind === 'schedule') return e.show ? 'end' : ''; if (e.kind === 'watch') return e.on && ['calls', 'over'].includes(e.phase) ? 'end' : ''; if (e.kind === 'standby') return e.on || e.report ? 'end' : '';
   return (e.kind === 'voice' || e.kind === 'voice_did') && e.error ? 'read' : '';

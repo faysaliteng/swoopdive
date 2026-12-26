@@ -25,7 +25,8 @@ function createOwnWindow(o) {
   return {
     options: {
       clipboard: { read: async () => clipboard.readText(), write: async (t) => { clipboard.writeText(String(t)); } }, trash: shell.trashItem ? (p) => shell.trashItem(p) : null, openFolder: (p) => shell.openPath(p), choose, saveJobs, openJobs, folders: (k) => { try { return FOLDERS[k] ? app.getPath(FOLDERS[k]) : ''; } catch (_) { return ''; } }, locale: () => app.getLocale() || 'en',
-      notify: ({ title, text }) => { if (!Notification || !Notification.isSupported()) return; const n = new Notification({ title, body: text, silent: false }); n.on('click', () => o.show('jobs')); n.show(); },
+      notify: ({ title, text }) => { if (!Notification || !Notification.isSupported()) { if (shell.beep) shell.beep(); return; } // without the system's notifications it stands in the bar, and a sound says so
+         const n = new Notification({ title, body: text, silent: false }); n.on('click', () => o.show('jobs')); n.show(); },
       /** A shortcut for a job: free, and not one of SwoopDive's own. '' is a yes. */
       ownKey: (combo) => (!combo ? '' : o.ours(combo) ? 'SwoopDive uses this shortcut itself.' : jobs.some((j) => j.key === combo) ? '' : o.taken(combo)),
     },

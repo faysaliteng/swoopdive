@@ -104,6 +104,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     } Ok(Value::Null)
 }
 
+pub fn trash(p: &str) -> Result<(), Fault> { let s = quiet(Command::new("gio").arg("trash").arg("--").arg(p)).status().map_err(|_| bad("gio is missing (package libglib2.0-bin)"))?; if s.success() { Ok(()) } else { Err(bad("it could not be put into the bin")) } }
 pub fn open(what: &str) -> Result<(), Fault> { let s = quiet(Command::new("xdg-open").arg(what)).status().map_err(|_| bad("xdg-open is missing (package xdg-utils)"))?; if s.success() { Ok(()) } else { Err(bad("it could not be opened")) } }
 pub fn reveal(p: &str) -> Result<(), Fault> {
     let file = gio::File::for_path(p); let uri = file.uri().to_string(); let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok();

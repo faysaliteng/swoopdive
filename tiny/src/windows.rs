@@ -21,7 +21,7 @@ use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, IsWindowEnabled, SetFocus, LASTINPUTINFO};
-use windows_sys::Win32::UI::Shell::{DragQueryFileW, ShellExecuteW};
+use windows_sys::Win32::UI::Shell::{DragQueryFileW, SHFileOperationW, ShellExecuteW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 fn to_wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
@@ -118,6 +118,11 @@ fn feel(w: &WebviewWindow, on: bool) {
     } FEELS.lock().unwrap().retain(|x| x != w.label()); });
 }
 
+/// Windows asks by itself when something is too large for the bin and would be gone for good.
+pub fn trash(p: &str) -> Result<(), Fault> {
+    let from: Vec<u16> = p.replace('/', "\\").encode_utf16().chain([0, 0]).collect(); let mut o: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() }; o.wFunc = FO_DELETE; o.pFrom = from.as_ptr(); o.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING) as u16;
+    let r = unsafe { SHFileOperationW(&mut o) }; if r == 0 && o.fAnyOperationsAborted == 0 && std::fs::symlink_metadata(p).is_err() { Ok(()) } else { Err(bad(format!("it could not be put into the bin ({r})"))) }
+}
 pub fn open(what: &str) -> Result<(), Fault> { let r = unsafe { ShellExecuteW(null_mut(), wide!("open"), to_wide(what).as_ptr(), null(), null(), SW_SHOWNORMAL) } as isize; if r > 32 { Ok(()) } else { Err(bad("it could not be opened")) } }
 pub fn reveal(p: &str) -> Result<(), Fault> { if p.contains('"') { return Err(bad("this is no path")); } let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()); quiet(Command::new(format!("{root}\\explorer.exe")).raw_arg(format!("/select,\"{}\"", p.replace('/', "\\")))).spawn()?; Ok(()) }
 
