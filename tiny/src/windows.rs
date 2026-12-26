@@ -29,8 +29,6 @@ pub fn early() {}
 pub fn never_rests(_: &WebviewWindow) {}
 pub fn float(_: &WebviewWindow) {}
 pub fn made(_: &WebviewWindow) {}
-pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { w.set_focus().map_err(bad) }
-pub fn picture(_: &WebviewWindow) -> Result<(u32, u32, Vec<u8>), Fault> { Err(super::not_yet("a picture of a window")) }
 pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); if let Ok(h) = hwnd(w) { FADED.lock().unwrap().retain(|x| x.0 != h as usize); } }
 
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { if front { w.show().map_err(bad)?; w.set_focus().map_err(bad) } else { unsafe { ShowWindow(hwnd(w)?, SW_SHOWNA); } Ok(()) } }
