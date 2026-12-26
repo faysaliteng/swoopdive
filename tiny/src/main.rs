@@ -199,7 +199,8 @@ fn main() {
         }).build(context).expect("SwoopDive could not start: the system's web view is missing");
     app.run(|app, e| match e {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => { api.prevent_exit(); hub::engine(json!({ "k": "app", "e": "quit" })); }
-        RunEvent::Exit => { speech::close(); procs::close(); if let Some(args) = AGAIN.lock().unwrap().take() { if let Ok(exe) = std::env::current_exe() { let _ = std::process::Command::new(exe).args(args).spawn(); } } }
+        RunEvent::Exit => { speech::close(); procs::close(); if let Some(args) = AGAIN.lock().unwrap().take() { // an AppImage unpacks itself to another place at every start, and this one goes away: so its file is started, without what the old start has set
+            let image = if cfg!(target_os = "linux") { std::env::var_os("APPIMAGE").filter(|v| !v.is_empty()).map(PathBuf::from) } else { None }; if let Some(exe) = image.or_else(|| std::env::current_exe().ok()) { let mut c = std::process::Command::new(exe); if cfg!(target_os = "linux") { for k in ["APPDIR", "APPIMAGE", "ARGV0", "OWD"] { c.env_remove(k); } } let _ = c.args(args).spawn(); } } }
         #[cfg(target_os = "macos")] RunEvent::Reopen { .. } => hub::engine(json!({ "k": "app", "e": "activate" })),
         _ => { let _ = app; }
     });
