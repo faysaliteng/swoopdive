@@ -5,6 +5,8 @@
 mod speech;
 #[path = "../../../src/wire.rs"]
 mod wire;
+/// tiny/src/main.rs has this one.
+pub fn packaged() -> bool { false }
 use serde_json::json;
 use std::sync::{mpsc, Arc, Mutex};
 /// tiny/src/main.rs has it: is this a built app? No.

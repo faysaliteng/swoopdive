@@ -24,6 +24,8 @@ pub fn never_rests(_: &WebviewWindow) {}
 /// A floating window is a tool of its app: no entry in the window list, and the desktop does not give it the keyboard because it appears.
 pub fn float(w: &WebviewWindow) { if let Ok(g) = gw(w) { g.set_type_hint(gtk::gdk::WindowTypeHint::Toolbar); g.set_focus_on_map(false); g.set_skip_pager_hint(true); } }
 
+/// The microphone is a switch of the web view, and it is off until somebody turns it on. Whether a page may use it is answered in host.rs.
+pub fn made(w: &WebviewWindow) { let _ = w.with_webview(|v| { use webkit2gtk::{SettingsExt, WebViewExt}; if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); } }); }
 pub fn gone(_: &WebviewWindow) {}
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; if front { g.set_focus_on_map(true); } else { g.set_focus_on_map(false); } w.show().map_err(bad)?; if front { w.set_focus().map_err(bad)?; } Ok(()) }
 pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { w.hide().map_err(bad) }

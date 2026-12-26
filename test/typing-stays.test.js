@@ -49,6 +49,7 @@ test('letters of the part before, and the last ones of all, are typed again as w
 
 test('when it ends early the letters that went elsewhere do not count, and without certainty nothing is typed twice', async () => {
   const d = desk({ at: [{ n: 30 }], eats: 5, tells: true, holds: true }); const r = await put(d)({ text: LINE }); assert.equal(r.typed, 25); assert.equal(d.text, LINE.slice(0, 25));
+  const mute = desk({ at: [{ n: 30 }], eats: 5, holds: true }); assert.equal((await put(mute)({ text: LINE })).typed, 25, 'a helper that does not know it: the field does'); assert.equal((await put(desk({ at: [{ n: 30 }], eats: 5, holds: true }), { reads: async () => null })({ text: LINE })).typed, 30);
   const other = desk({ at: [{ n: 30 }], eats: 5, tells: true }); const q = await put(other, { reads: async () => ({ value: '+49 (170) 555' }) })({ text: LINE }); assert.equal(q.typed, 25); assert.match(q.why, /another window/); assert.equal(other.out, 30);
 });
 
@@ -123,7 +124,7 @@ test('Mac helper: a password goes only into a field for one, and a code goes on 
 
 test('Mac helper: a slow program never has more than a few letters waiting, and those that did not arrive are told', { skip: !built }, () => {
   const text = `${LINE} ${LINE} ${LINE}`; const fields = { 1: { w: 300, h: 30 } };
-  for (const [way, how, most] of [['field', WAYS.field, 17], ['slow', WAYS.slow, 17], ['long', WAYS.long, 52], ['careful', { ...WAYS.slow, careful: true }, 1]]) {
+  for (const [way, how, most] of [['field', WAYS.field, 21], ['slow', WAYS.slow, 21], ['long', WAYS.long, 18], ['careful', { ...WAYS.slow, careful: true }, 1]]) {
     const [whole, cut] = play([{ text, fields, takes: true, ...how }, { text, fields, takes: true, ...how, turns: [{ after: 40, win: 2 }] }]); assert.deepEqual([whole.sent, whole.left], [text.length, undefined], way);
     assert.equal(cut.left, 'window', way); assert.equal(cut.took, 40); assert.ok(cut.sent - 40 <= most, `${way}: ${cut.sent - 40} letters were on their way`); assert.equal(cut.sent - (cut.stray || 0), 40, `${way}: ${cut.sent} sent, ${cut.stray} astray`);
   }

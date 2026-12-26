@@ -12,7 +12,7 @@ publish = false
 [features]
 default = ["worker", "app"]
 worker = ["dep:libloading", "dep:rquickjs"]
-app = ["dep:bzip2", "dep:sha2", "dep:reqwest"]
+app = ["dep:bzip2", "dep:flate2", "dep:sha2", "dep:reqwest"]
 
 [lib]
 name = "swoopdive_speech"
@@ -26,6 +26,7 @@ required-features = ["worker"]
 serde_json = "=1.0.157"
 libloading = { version = "=0.9.1", optional = true }
 bzip2 = { version = "=0.6.1", optional = true }
+flate2 = { version = "=1.1.11", optional = true }
 sha2 = { version = "=0.11.3", optional = true }
 reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "native-tls", "system-proxy"], optional = true }
 rquickjs = { version = "=0.15.0", default-features = false, features = ["std"], optional = true }

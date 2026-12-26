@@ -16,10 +16,13 @@ pub fn early() { os::early() }
 pub fn begin(app: &AppHandle) { os::begin(app) }
 pub fn never_rests(w: &WebviewWindow) { os::never_rests(w) }
 pub fn float(w: &WebviewWindow) { os::float(w) }
+/// Windows tells its web view itself that see-through is not wanted; Linux has no such setting that all desktops know.
+pub fn solid() -> bool { false }
+pub fn built_in(_: f64, _: f64) -> bool { false }
 /// A window goes: what was noted about it by its number goes with it.
 pub fn gone(w: &WebviewWindow) { os::gone(w) }
 /// The buttons at the upper right corner are drawn by the page (js/page.js): the window has no frame, and Electron's strip with the system's buttons is Electron's own.
-pub fn made(w: &WebviewWindow, a: &Value) { if a["titleBarOverlay"].is_object() { crate::hub::emit(w.label(), &json!({ "$corner": a["titleBarOverlay"] }), &[]); } }
+pub fn made(w: &WebviewWindow, a: &Value) { os::made(w); if a["titleBarOverlay"].is_object() { crate::hub::emit(w.label(), &json!({ "$corner": a["titleBarOverlay"] }), &[]); } }
 
 /// Where a screen lies in points, as `host::displays` tells it, and how many pixels a point has there: (x, y, width, height, pixels). `x`, `y` in points.
 pub fn scale_at(x: f64, y: f64) -> f64 {
