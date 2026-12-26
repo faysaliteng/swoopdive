@@ -32,6 +32,10 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: sh scripts/linux-desk.sh bash tiny/pack/test/crates.sh
+      - name: The voice, from nothing to a sentence that was said and written down
+        run: SPEECH_ROUND="$RUNNER_TEMP/voice" SPEECH_APP="$PWD/tiny/target/debug/examples/app" node --test tiny/crates/speech/test/round.test.js
+        env:
+          NODE_NO_WARNINGS: 1
   packages:
     # trial: the made-up app of the tests; app: the real one, which the branch tiny-pack leaves out
     strategy:

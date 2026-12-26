@@ -9,6 +9,8 @@ use std::time::Duration;
 use tauri::{AppHandle, LogicalSize, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
+/// Screens and a mouse that a test makes up: `{ all, mouse }`.
+#[cfg(feature = "trial")] pub static MADE_UP: std::sync::Mutex<Value> = std::sync::Mutex::new(Value::Null);
 pub fn set(app: &AppHandle) { let _ = APP.set(app.clone()); }
 pub fn app() -> &'static AppHandle { APP.get().expect("the app runs") }
 fn ok(v: Value) -> Answer { Ok((v, vec![])) }
@@ -144,6 +146,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     match (part, name) {
         ("win", "new") => make(a.clone()), ("win", "do") => act(a), ("win", "run") => run(a), ("win", "picture") => sys::picture(&window(a)?),
         ("win", "send") => { let v = json!({ "ch": text(a, "channel"), "args": a["args"] }); hub::emit(text(a, "w"), &v, body); none() }
+        #[cfg(feature = "trial")] ("screen", "all" | "mouse") if !MADE_UP.lock().unwrap()[name].is_null() => ok(MADE_UP.lock().unwrap()[name].clone()),
         ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
         // The menu under the mouse. The call that shows it comes back when it is closed, so nobody waits for it here; what was chosen comes the way of every menu.
         ("menu", "pop") => { let (w, items, id) = (window(a)?, a["items"].clone(), a["id"].clone()); let over = move || hub::engine(json!({ "k": "popped", "id": id })); if crate::unseen() { eprintln!("a menu in a run nobody sees: {items}"); over(); return none(); } app().run_on_main_thread(move || { if let Ok(m) = menu(&items) { let _ = w.as_ref().window().popup_menu(&m); POPPED.with(|p| *p.borrow_mut() = Some(m)); } over(); }).map_err(bad)?; none() }
