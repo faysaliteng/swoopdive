@@ -28,7 +28,7 @@ function createOwnWindow(o) {
       ownKey: (combo) => (!combo ? '' : o.ours(combo) ? 'SwoopDive uses this shortcut itself.' : jobs.some((j) => j.key === combo) ? '' : o.taken(combo)),
     },
     look, keys: () => Object.fromEntries(jobs.filter((j) => j.key).map((j) => [j.key, () => run(j.id, 'key')])),
-    menu: () => [{ label: 'Your jobs', submenu: [...jobs.slice(0, MOST).map((j) => ({ label: j.name.replace(/&/g, '&&'), enabled: !o.service().busy(), click: () => run(j.id, 'menu') })), ...(jobs.length ? [{ type: 'separator' }] : []), { label: jobs.length > MOST ? 'All of them…' : 'Your jobs…', click: () => o.show('jobs') }] }, { label: 'Record a job…', enabled: !o.service().busy(), click: () => o.record() }],
+    menu: () => [{ label: 'Your jobs', submenu: [...jobs.slice(0, MOST).map((j) => ({ label: j.name.replace(/&/g, '&&'), enabled: !o.service().busy(), click: () => run(j.id, 'menu') })), ...(jobs.length ? [{ type: 'separator' }] : []), { label: jobs.length > MOST ? 'All of them…' : 'Your jobs…', click: () => o.show('jobs') }] }, host() && host().recording() ? { label: 'Stop recording', click: () => host().recordStop() } : { label: 'Record a job…', enabled: !o.service().busy(), click: () => o.record() }],
     /** Something about the jobs has changed, or one of them asks for a value. */
     event(e) { if (e.kind === 'own_ask') o.show('jobs'); if (e.kind === 'own_list' && !later) later = setTimeout(() => { later = null; look(); o.changed(); }, 50); },
     boot: () => (host() ? host().boot(os.uptime() * 1000) : Promise.resolve(0)),

@@ -83,3 +83,20 @@ test('app own: a password that was asked for is in no event, no history and no l
 test('app own: “Erase everything” takes them along, and a start of the computer begins those that want it', async () => {
   const x = app(); await x.add('Boot', ['Write "up" to ~/up.txt'], { start: true }); assert.strictEqual(await x.service.own.boot(60000), 1); assert.ok(fs.existsSync(path.join(x.home, 'up.txt'))); assert.strictEqual(await x.service.own.boot(61000), 0, 'once for each start'); assert.ok((await x.service.call('reset', { all: true })).ok); assert.strictEqual((await x.own('list')).jobs.length, 0); assert.ok(!fs.existsSync(path.join(x.dir, 'own.bin'))); await x.service.close();
 });
+
+/** A made-up helper that listens: what the user does by hand is given in. */
+function listener(over = {}) { const h = { stops: 0 }; h.recorder = core0.createRecorder({ platform: 'darwin', own: () => [1], listen: (own, onLine, onEnd) => { h.own = own; h.say = onLine; h.gone = onEnd; setTimeout(() => onLine(over.error ? { evt: 'error', ...over.error } : { evt: 'ready', browser: 'Safari' }), 1); return { stop: () => { h.stops++; onEnd(); } }; } }); return h; }
+test('app own: shown once by hand, read, kept and run', async () => {
+  const h = listener(); const x = app({ recorder: h.recorder, items: [{ app: 'Notes', name: 'New Note' }] }); assert.ok((await x.own('record')).ok); assert.strictEqual(x.away, 1, 'the window makes room'); assert.ok(x.events.some((e) => e.kind === 'own_record' && e.on)); assert.strictEqual((await x.own('list')).recording, true);
+  const other = await x.service.call('run', { task: 'open Notes' }); assert.ok(!other.ok); assert.match(other.error, /recording/); assert.ok(!(await x.own('record')).ok, 'not twice');
+  h.say({ evt: 'start', app: 'Notes' }); h.say({ evt: 'click', button: 'left', count: 1, role: 'AXButton', name: 'New Note' }); h.say({ evt: 'secret', name: 'Password', by: 'click' }); const e = x.events.filter((v) => v.kind === 'own_record').at(-1); assert.deepStrictEqual(e.last, ['Open Notes', 'Click "New Note"', 'Wait for me "Type your password"']);
+  assert.ok((await x.own('recordStop')).ok); const end = x.events.filter((v) => v.kind === 'own_record').at(-1); assert.strictEqual(end.on, false); assert.deepStrictEqual(end.job.lines, e.last); assert.strictEqual((await x.own('list')).jobs.length, 0, 'nothing is kept by itself'); assert.strictEqual((await x.own('list')).recording, false);
+  const s = await x.own('save', { ...end.job, name: 'New note', lines: end.job.lines.slice(0, 2) }); assert.ok(s.ok, s.error); assert.ok(!fs.readdirSync(x.dir).some((f) => fs.statSync(path.join(x.dir, f)).isFile() && fs.readFileSync(path.join(x.dir, f), 'utf8').includes('New Note')), 'nothing of it lies open on the disk'); await x.service.close();
+});
+test('app own: “stop” ends a recording, spoken or by the button, and leaving the app does, too', async () => {
+  for (const how of ['say', 'stop', 'close']) { const h = listener(); const x = app({ recorder: h.recorder }); assert.ok((await x.own('record')).ok); if (how === 'say') await x.service.call('tell', { text: 'stop' }); else if (how === 'stop') await x.service.stop(); else await x.service.close(); assert.strictEqual(h.stops, 1, how); assert.strictEqual(h.recorder.on(), false, how); if (how !== 'close') await x.service.close(); }
+});
+test('app own: without the permission, or with nothing that can listen, recording says why', async () => {
+  const h = listener({ error: { code: 'no_access', error: 'no' } }); const x = app({ recorder: h.recorder }); const r = await x.own('record'); assert.ok(!r.ok && r.needsAccess, JSON.stringify(r)); assert.ok(!x.events.some((e) => e.kind === 'own_record'), 'no red sign for nothing'); await x.service.close();
+  const y = app({ recorder: null }); assert.match((await y.own('record')).error, /Write the steps/); assert.strictEqual((await y.own('list')).recorder, false); await y.service.close();
+});

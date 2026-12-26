@@ -98,11 +98,11 @@ const own = (() => {
   }
 
   // ---- Record ----------------------------------------------------------------------------------------------------------------------------------------
-  const redStep = (text) => { const l = $('own-red-list'); l.append(auto(el('li', { textContent: text }))); while (l.childElementCount > 6) l.firstChild.remove(); };
+  const redSteps = (e) => { const l = $('own-red-list'); l.start = Math.max(1, e.steps - e.last.length + 1); l.replaceChildren(...e.last.map((t) => auto(el('li', { textContent: t })))); };
   async function record() { $('own-red-list').replaceChildren(); $('own-record').disabled = true; const r = await call.record(); if (!r.ok) { $('own-record').disabled = false; told1(r); return; } if (!r.waits) red(true); }
   /** While it records, the list makes room for what was seen. */
   const red = (on) => { show('own-red', on); $('own-record').disabled = on; $('own-short-record').disabled = on; if (on) { page('jobs'); only('own-home'); } };
-  async function stop() { const r = await call.recordStop(); red(false); if (!r.ok) { told1(r); return; } recorded(r.job); }
+  async function stop() { const r = await call.recordStop(); red(false); if (!r.ok) told1(r); } // what was recorded comes with the event, whoever has stopped it
   function recorded(j) { if (!j || !j.lines.length) { note('Nothing was recorded.'); return; } open(j, { title: 'What you showed', note: `${j.lines.length} ${j.lines.length === 1 ? 'step' : 'steps'}. Read them, change what you like, and give it a name. Nothing is saved yet.${j.notes ? ` ${j.notes}` : ''}` }); }
 
   // ---- a job of an AI, kept without one ----------------------------------------------------------------------------------------------------------------
@@ -148,7 +148,7 @@ const own = (() => {
 
   /** News while a job runs: which line it is at, which ones held, and where it stopped. */
   function event(e) {
-    if (e.kind === 'own_record') { if (e.on === false) { red(false); if (e.job) recorded(e.job); else if (e.why) note(e.why, true); } else if (e.on) { $('own-red-list').replaceChildren(); red(true); } else if (e.step) redStep(e.step); return; }
+    if (e.kind === 'own_record') { if (e.on === false) { red(false); if (e.job) recorded(e.job); else if (e.why) note(e.why, true); } else if (e.on) { $('own-red-list').replaceChildren(); red(true); } else if (e.last) redSteps(e); return; }
     if (e.kind === 'own_came') { page('jobs'); if (!edit) only('own-home'); came(e.came); return; } if (e.kind === 'own_list') { draw(); return; }
     if (e.kind === 'own_ask') { page('jobs'); if (!edit) only('own-home'); draw().then(() => { const li = $('own').querySelector(`[data-id="${CSS.escape(e.id)}"]`); const j = jobs.find((x) => x.id === e.id); if (li && j) run(j, li); }); return; }
     if (e.kind !== 'own_step') return; if (e.id && !e.trying) { now = e.done ? null : { id: e.id, text: e.at === undefined ? '' : `Step ${e.at + 1}${e.n ? `, ${e.n}${e.of ? ` of ${e.of}` : ''}` : ''}` }; if (e.done) { draw(); return; } for (const li of document.querySelectorAll(`.own-job[data-id="${CSS.escape(e.id)}"]`)) { const s = li.querySelector('.own-now'); if (s) s.textContent = now.text; else draw(); } }

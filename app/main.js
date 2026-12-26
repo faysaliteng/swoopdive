@@ -78,7 +78,7 @@ const mouse = linux && { from: linux.createPointer({ core: CORE }), at() { const
 const free = () => !process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE !== 'wayland' && (!linux || (seeThrough && mouse.from.works()));
 const fade = require('./lib/fade').makeFade({
   on: () => store.settings().barFades && free(), seen: () => !!box && !box.isDestroyed() && box.isVisible(),
-  used: () => !['bar', 'voice'].includes(shape) || !!listed || opened || writes || asked || !!held || picking || service.busy() || service.holds() || !!service.facts() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
+  used: () => !['bar', 'voice'].includes(shape) || !!listed || opened || writes || asked || !!held || picking || service.busy() || recs() || service.holds() || !!service.facts() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
   at: () => { const p = mouse ? mouse.at() : screen.getCursorScreenPoint(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10 ? p : null; },
   show: (away) => { if (box.isDestroyed()) return; solid(); toBoxWindow({ kind: 'away', on: away }); pass(); },
   first: () => { if (store.settings().fadeTold) return 0; store.set({ fadeTold: true }); toBoxWindow({ kind: 'voiceless', text: 'I turn invisible when you do not need me. Rest the mouse here, or use the shortcut, and I am back.' }); return 9000; },
@@ -100,7 +100,7 @@ function voiceAt() {
 }
 const sayShape = () => toBoxWindow({ kind: 'shape', shape, ...(shape === 'voice' && spot ? { left: spot.left, up: spot.up } : {}) });
 /** What there is while nothing goes on, and what is due now, by the user's choice (floats.js). */
-const rest = () => floats.rests(worn, free()); const due = () => floats.due({ look: worn, free: free(), facts: !!service.facts(), busy: !!service.busy(), quick });
+const rest = () => floats.rests(worn, free()); const due = () => floats.due({ look: worn, free: free(), facts: !!service.facts(), busy: !!service.busy(), quick, records: recs() }); const recs = () => !!(service && service.own && service.own.recording());
 /**
  * Where the mouse goes: through the window while it is away or makes way for a click of SwoopDive, and through everything of the voice button but the button itself, so the text beside it is never in
  * anybody's way. Whether the mouse is on the button is decided here, from where both are. The page hears of the mouse while it passes (forward) and says so at once; the clock finds it all the same.
@@ -202,7 +202,7 @@ function hideBar() { if (asked) return; clearTimeout(hiding); full = ''; if (wri
 /** `quietly`: without taking the keyboard from the app in front, which a running job may be typing into. */
 function showBar(quietly = false) {
   if (asked) return;
-  clearTimeout(hiding); fade.use(); asker = 'bar'; const was = shape; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else if (!quietly && shape === 'voice') shape = 'bar';
+  clearTimeout(hiding); fade.use(); asker = 'bar'; const was = shape; if (recs()) shape = 'box'; else if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else if (!quietly && shape === 'voice') shape = 'bar';
   if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].includes('voice')) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
 /** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long (`soon`: and goes again at once). */
@@ -260,10 +260,10 @@ function hearsCard(e) {
 const lasts = () => store.settings().floats !== 'none' || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service && service.schedule && service.schedule.show()) || !!(voice && voice.on() && store.settings().voiceStay);
 /** Something was to be read, or the user was writing: soon it is as they have chosen, the voice button, the box, or nothing. A question stays until it is answered. */
 function hideSoon(ms) {
-  clearTimeout(hiding); if (lasts() && !full && !service.busy() && shape === rest()) return;
+  clearTimeout(hiding); if (recs()) return; if (lasts() && !full && !service.busy() && shape === rest()) return;
   hiding = setTimeout(() => {
     if (!box.isVisible() || writes || picking || listed || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && fade.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
-    if (service.busy() || service.facts()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
+    if (service.busy() || service.facts() || recs()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
   }, ms);
 } // a file that lies there waits for its words
 
@@ -287,6 +287,9 @@ const told = (e) => {
   else if (e.kind === 'action') log(`  step: ${e.command}${e.ok === false ? ` (failed)${e.why ? `: ${e.why}` : ''}` : ''}`); else if (e.kind === 'switched') log(`  ${e.text}`); else if (e.kind === 'ended') log(`  ${e.status}: ${e.message}`);
 };
 const tell = (e) => {
+  if (e.kind === 'own_record') { // the red sign, for as long as what the user does is written down; then the window with the steps
+    if (e.on) { full = ''; become('box', true); menus(); } toBoxWindow(e); if (e.on === false) { menus(); clearTimeout(turning); turning = setTimeout(() => { if (recs() || service.busy()) return; become(rest(), true); hideSoon(1500); }, 1200); if (e.job && e.job.lines.length) { showWindow(); win.webContents.send('event', { kind: 'goto', page: 'jobs' }); } }
+  }
   if (/^own_/.test(e.kind)) { if (owns) owns.event(e); if (win && !win.isDestroyed()) win.webContents.send('event', e); return; } // the user's own jobs: only the page and the menus want to know
   if (e.kind === 'ended' && upkeep) upkeep.ended(e);
   if (absent && ['sound', 'speak', 'hush'].includes(e.kind)) hears.own(absent.speaks(e)); // what SwoopDive says itself is no part of a call or a talk
@@ -464,7 +467,7 @@ else {
         if (op === 'window') { if (writes) write(false, true); showWindow(); if (payload && ['standby', 'emergency', 'schedule', 'look-voice', 'ai'].includes(payload.page)) win.webContents.send('event', { kind: 'goto', page: payload.page, at: String(payload.at || '').slice(0, 80) }); return { ok: true }; }
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }
         if (op === 'sends') return service.call('set', { sends: payload && payload.how === 'auto' ? 'auto' : 'ask' }); // the one setting it may change
-        if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history
+        if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); if (recs()) service.own.recordStop(); return { ok: true }; } // it never listens on unseen, and writes nothing down unseen; the list is in the history
         if (op === 'near' && payload && 'list' in payload) return listAis(!!payload.list, !!payload.soon);
         if (op === 'near') { if (payload && 'text' in payload) aired = !!payload.text; else if (payload && payload.open && shape === 'voice') opens(true); else if (payload && payload.read && shape === 'voice') { full = 'read'; become('bar', true); hideSoon(20000); } else reach(); return { ok: true }; } // the mouse moves over the voice button's window; a text is there beside it; the button was clicked while it works; the whole answer is wanted
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }

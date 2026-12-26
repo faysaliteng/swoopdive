@@ -7,8 +7,8 @@
  */
 const rests = (look, free = true) => (look.floats === 'voice' && free ? 'voice' : 'bar');
 const works = (look, free = true) => (look.beside === 'box' || (look.beside === 'text' && !free) ? 'box' : look.beside === 'text' || rests(look, free) === 'voice' ? 'voice' : 'none');
-/** The shape that is due now. A list of checked claims has to be read: beside the work it is always in the box. `quick`: a simple command needs no place beside it. */
-const due = ({ look, free = true, facts = false, busy = false, quick = false }) => (facts ? (look.beside === 'none' ? 'none' : 'box') : busy && !quick ? works(look, free) : rests(look, free));
+/** The shape that is due now. A list of checked claims has to be read: beside the work it is always in the box. `quick`: a simple command needs no place beside it. `records`: what the user does is written down; that is never without its red sign, whatever they have chosen. */
+const due = ({ look, free = true, facts = false, busy = false, quick = false, records = false }) => (records ? 'box' : facts ? (look.beside === 'none' ? 'none' : 'box') : busy && !quick ? works(look, free) : rests(look, free));
 
 const ASKS = new Set(['confirm', 'confirm_pill', 'your_turn', 'system_asks']);
 /** Has this to be seen whole? 'job': a question in the middle of the work, until the work goes on. 'end': a question at its end, until it is answered. 'read': an error, for as long as it takes to read it. */
