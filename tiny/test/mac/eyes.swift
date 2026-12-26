@@ -21,7 +21,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
   func applicationDidFinishLaunching(_: Notification) {
     let v = window.contentView!; func put(_ x: NSView, _ r: NSRect) { x.frame = r; v.addSubview(x) }
     put(NSButton(title: "Count up", target: self, action: #selector(up)), NSRect(x: 20, y: 190, width: 130, height: 32)); put(count, NSRect(x: 170, y: 194, width: 200, height: 20))
-    put(NSTextField(labelWithString: "Surname"), NSRect(x: 24, y: 160, width: 100, height: 18)); field.delegate = self; field.setAccessibilityLabel("Surname"); put(field, NSRect(x: 24, y: 132, width: 300, height: 24))
+    put(NSTextField(labelWithString: "A word"), NSRect(x: 24, y: 160, width: 100, height: 18)); field.delegate = self; field.setAccessibilityLabel("A word"); put(field, NSRect(x: 24, y: 132, width: 300, height: 24))
     put(NSButton(title: "Keep it", target: self, action: #selector(keep)), NSRect(x: 20, y: 90, width: 130, height: 32)); put(said, NSRect(x: 170, y: 94, width: 240, height: 20))
     tick = NSButton(checkboxWithTitle: "Tick me", target: self, action: #selector(ticks)); put(tick, NSRect(x: 24, y: 50, width: 130, height: 24))
     window.title = "SwoopDive test window"; let h = NSScreen.screens[0].frame.height; window.setFrameTopLeftPoint(NSPoint(x: num(3), y: h - num(4))); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); note("start")
