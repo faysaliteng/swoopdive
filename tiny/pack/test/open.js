@@ -48,4 +48,5 @@ async function main(argv) {
   if (o['most-mb'] && mb(sum) > o['most-mb']) bad.push(`${mb(sum)} MB is more than ${o['most-mb']}`); if (o['most-s'] && Math.min(...ms) > o['most-s'] * 1000) bad.push(`no start was faster than ${o['most-s']} s`);
   fs.writeFileSync(path.join(out, 'open.json'), `${JSON.stringify({ system: `macOS ${os.release()} ${os.arch()}`, seen: !!o.seen, startMs: ms, afterS: o.after, bytes: sum, processes: all.map(({ name, bytes }) => ({ name, bytes })), bad }, null, 1)}\n`); if (bad.length) throw said(bad.join('\n')); console.log('in order');
 }
-main(process.argv.slice(2)).catch((e) => { console.error(e.said ? e.message : e.stack); process.exitCode = 1; });
+module.exports = { kept, users, lives, until, read };
+if (require.main === module) main(process.argv.slice(2)).catch((e) => { console.error(e.said ? e.message : e.stack); process.exitCode = 1; });

@@ -63,6 +63,10 @@ jobs:
       - name: Opened three times, and what all of its processes hold after a minute
         shell: bash # with it a failure in front of the tee counts
         run: node tiny/pack/test/open.js apart/SwoopDive-trial-*.dmg --seen --out opened --most-s 15 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: With somebody who had the version with Electron (a made-up home and Keychain); one app, start at login, updates and the way back
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: node tiny/pack/test/packed.js --program tiny/built/arm64/SwoopDive-apart --beside tiny/built/arm64/swoopdive-speech --seen --login --out opened | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

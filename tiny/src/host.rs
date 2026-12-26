@@ -83,6 +83,7 @@ fn build(items: &Value) -> tauri::Result<Vec<Item>> {
 fn menu(items: &Value) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> { let m = tauri::menu::Menu::new(app())?; for i in build(items)? { m.append(&*i)?; } Ok(m) }
 
 fn tray(op: &str, a: &Value, body: &[u8]) -> Answer {
+    if crate::unseen() { return none(); } // the menu bar is a part of the screen too
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}; let picture = || tauri::image::Image::new_owned(body.to_vec(), int(a, "width") as u32, int(a, "height") as u32); let it = || app().tray_by_id("swoopdive").ok_or_else(|| Fault::new("ENOENT", "no tray")); let shape = yes(a, "template");
     match op {
         "new" => { let mut b = TrayIconBuilder::with_id("swoopdive").show_menu_on_left_click(cfg!(target_os = "macos")); if !body.is_empty() { b = if shape { b.icon_templated(picture()) } else { b.icon(picture()) }; } b.on_tray_icon_event(|_, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { hub::engine(json!({ "k": "tray", "e": "click" })); }).build(app()).map_err(bad)?; }
@@ -91,6 +92,7 @@ fn tray(op: &str, a: &Value, body: &[u8]) -> Answer {
     } none()
 }
 fn keys(op: &str, a: &Value) -> Answer {
+    if crate::unseen() { return ok(json!(true)); } // whoever sits there keeps his keys
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState}; let k = text(a, "k").to_string(); let g = app().global_shortcut();
     match op { "on" => { let named = k.clone(); ok(json!(g.on_shortcut(k.as_str(), move |_, _, e| if e.state == ShortcutState::Pressed { hub::engine(json!({ "k": "key", "key": named })); }).is_ok())) } "off" => { let _ = g.unregister(k.as_str()); none() } _ => Err(Fault::new("ENOSYS", format!("keys.{op}"))) }
 }
