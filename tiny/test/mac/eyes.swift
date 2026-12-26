@@ -21,7 +21,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
   func applicationDidFinishLaunching(_: Notification) {
     let v = window.contentView!; func put(_ x: NSView, _ r: NSRect) { x.frame = r; v.addSubview(x) }
     put(NSButton(title: "Count up", target: self, action: #selector(up)), NSRect(x: 20, y: 190, width: 130, height: 32)); put(count, NSRect(x: 170, y: 194, width: 200, height: 20))
-    put(NSTextField(labelWithString: "A word"), NSRect(x: 24, y: 160, width: 100, height: 18)); field.delegate = self; field.setAccessibilityLabel("A word"); put(field, NSRect(x: 24, y: 132, width: 300, height: 24))
+    put(NSTextField(labelWithString: "Surname"), NSRect(x: 24, y: 160, width: 100, height: 18)); field.delegate = self; field.setAccessibilityLabel("Surname"); put(field, NSRect(x: 24, y: 132, width: 300, height: 24))
     put(NSButton(title: "Keep it", target: self, action: #selector(keep)), NSRect(x: 20, y: 90, width: 130, height: 32)); put(said, NSRect(x: 170, y: 94, width: 240, height: 20))
     tick = NSButton(checkboxWithTitle: "Tick me", target: self, action: #selector(ticks)); put(tick, NSRect(x: 24, y: 50, width: 130, height: 24))
     window.title = "SwoopDive test window"; let h = NSScreen.screens[0].frame.height; window.setFrameTopLeftPoint(NSPoint(x: num(3), y: h - num(4))); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); note("start")
@@ -52,19 +52,23 @@ func of(_ e: AXUIElement, _ k: String) -> AnyObject? { var v: AnyObject?; return
 func kids(_ e: AXUIElement) -> [AXUIElement] { of(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
 func name(_ e: AXUIElement) -> String { of(e, kAXTitleAttribute) as? String ?? "" }
 
-/// The sign in the menu bar: it is pressed, its lines are read, and one of them is chosen or the menu is closed again.
+func at(_ e: AXUIElement) -> CGRect { var r = CGRect.zero; if let p = of(e, kAXPositionAttribute) { AXValueGetValue(p as! AXValue, .cgPoint, &r.origin) }; if let s = of(e, kAXSizeAttribute) { AXValueGetValue(s as! AXValue, .cgSize, &r.size) }; return r }
+func click(_ p: CGPoint) { mouse(.mouseMoved, p); rest(80); mouse(.leftMouseDown, p); rest(60); mouse(.leftMouseUp, p) }
+
+/// The sign in the menu bar: it is clicked with the mouse, the lines of the menu below it are read off the screen from top to bottom, and one of them is clicked or the menu is closed again.
 func sign(_ pid: pid_t, _ choose: String?) {
   let app = AXUIElementCreateApplication(pid); guard let bar = of(app, "AXExtrasMenuBar"), let item = kids(bar as! AXUIElement).first else { say(["failed": "no sign in the menu bar", "trusted": AXIsProcessTrusted()]); exit(1) }
-  AXUIElementSetMessagingTimeout(item, 1); AXUIElementPerformAction(item, kAXPressAction as CFString); rest(700); let lines = kids(item).flatMap(kids); let names = lines.map(name)
-  if let choose { guard let l = lines.first(where: { name($0).hasPrefix(choose) }) else { key("escape"); say(["failed": "no line \(choose)", "lines": names]); exit(1) }; AXUIElementPerformAction(l, kAXPressAction as CFString) } else { key("escape") }
-  say(["lines": names])
+  let r = at(item); click(CGPoint(x: r.midX, y: r.midY)); rest(900); let menu = windows(Int(pid)).first { ($0["layer"] as? Int ?? 0) >= 101 && ($0["seen"] as? Bool ?? false) }; guard let menu, let m = menu["at"] as? [Double] else { key("escape"); say(["failed": "no menu came", "sign": [r.minX, r.minY, r.width, r.height], "windows": windows(Int(pid))]); exit(1) }
+  var lines: [(String, CGRect)] = []; var y = m[1] + 6; while y < m[1] + m[3] { var e: AXUIElement?; if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(m[0] + m[2] / 2), Float(y), &e) == .success, let e, of(e, kAXRoleAttribute) as? String == kAXMenuItemRole, lines.last?.1 != at(e) { lines.append((name(e), at(e))) }; y += 6 }
+  let names = lines.map(\.0); if let choose { guard let l = lines.first(where: { $0.0.hasPrefix(choose) }) else { key("escape"); say(["failed": "no line \(choose)", "lines": names]); exit(1) }; click(CGPoint(x: l.1.midX, y: l.1.midY)) } else { key("escape") }
+  say(["lines": names, "sign": [r.minX, r.minY, r.width, r.height]])
 }
 
 switch what {
 case "desk": let app = NSApplication.shared; app.setActivationPolicy(.regular); let d = Desk(a[2]); app.delegate = d; app.run()
 case "windows": say(windows(a.count > 2 ? Int(a[2]) : nil))
 case "front": let f = NSWorkspace.shared.frontmostApplication; say(["pid": Int(f?.processIdentifier ?? 0), "app": f?.localizedName ?? ""])
-case "click": let p = CGPoint(x: num(2), y: num(3)); mouse(.mouseMoved, p); rest(60); mouse(.leftMouseDown, p); rest(60); mouse(.leftMouseUp, p); rest(60); say(["ok": true])
+case "click": click(CGPoint(x: num(2), y: num(3))); rest(60); say(["ok": true])
 case "drag":
   let from = CGPoint(x: num(2), y: num(3)); let to = CGPoint(x: num(4), y: num(5)); mouse(.mouseMoved, from); rest(80); mouse(.leftMouseDown, from); rest(200)
   for i in 1...30 { let k = CGFloat(i) / 30; mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)); rest(25) }; rest(400); mouse(.leftMouseUp, to); rest(80); say(["ok": true])
