@@ -3706,6 +3706,7 @@ name = "swoopdive-speech"
 version = "0.12.4"
 dependencies = [
  "bzip2",
+ "flate2",
  "libc",
  "libloading",
  "reqwest",
