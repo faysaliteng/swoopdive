@@ -45,6 +45,6 @@ The versions with Electron that people have (0.12.4 and 0.12.5) bring themselves
 
 ## Making them
 
-`tiny/pack/build.sh app` builds the programs, `tiny/pack/pack.js` the packages. The three workflows `tiny-mac`, `tiny-windows` and `tiny-linux` do both, and try every package on a real system with 0.12.4 on it. `scripts/mac-sign-notarize.sh <dmg>` signs the Mac's for Apple. After that `SHA256SUMS.txt` is made.
+`tiny/pack/build.sh app` builds the programs, `tiny/pack/pack.js` the packages. The three workflows `tiny-mac`, `tiny-windows` and `tiny-linux` do both, and try every package on a real system on which 0.12.4 lies as its installer laid it (with the made-up app: made up as well, with the real updater of that version; with the real app: the published 0.12.4, only on GitHub's machines). `scripts/mac-sign-notarize.sh <dmg>` signs the Mac's for Apple. After that `SHA256SUMS.txt` is made.
 
 What each package may weigh is in `tiny/pack/limits.json`. `node tiny/pack/sizes.js --write <sizes-….json …>` makes new limits, and the commit says why.

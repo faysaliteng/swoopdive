@@ -1,14 +1,14 @@
 'use strict';
 /**
  * The most important update of all: SwoopDive with Electron (0.12.4) puts in the one without. For real on a Mac, with the updater of 0.12.4 as it is, the packages that tiny/pack makes, and a
- * made-up small app in them (tiny/crates/update/examples/stand-in.rs), in a folder of its own.
- *   STAND_IN=<the built example> [OLD_LIB=<app/lib of a version that is out>] node --test tiny/pack/test/mac-from-electron.test.js
+ * made-up small app in them (tiny/crates/update/examples/stand-in.rs), in a folder of its own. No program of Electron is started: the updater is a few files of JavaScript, which Node runs.
+ *   STAND_IN=<the built example> [OLD_LIB=<app/lib of 0.12.4, else it comes out of the tag>] node --test tiny/pack/test/mac-from-electron.test.js
  */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawn, spawnSync, execFileSync } = require('child_process');
-const PROGRAM = process.env.STAND_IN || ''; const skip = process.platform !== 'darwin' ? 'a Mac only' : !fs.existsSync(PROGRAM) ? 'STAND_IN: the built example is needed' : false; const LIB = path.resolve(process.env.OLD_LIB || path.join(__dirname, '../../../app/lib'));
+const PROGRAM = process.env.STAND_IN || ''; const skip = process.platform !== 'darwin' ? 'a Mac only' : !fs.existsSync(PROGRAM) ? 'STAND_IN: the built example is needed' : false; 
 const mac = require('../mac'); const { pack } = require('../pack'); const { sha256, run } = require('../lib'); const signer = require('../../../scripts/mac-sign'); const rules = require('../mac/sign.config').entitlements;
 const OLD = '0.12.4'; const NEW = '0.13.0'; const TEST_ID = 'com.akronlogic.swoopdive.updatetest'; const arch = process.arch; const later = (ms) => new Promise((r) => setTimeout(r, ms)); const until = async (f, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (f()) return true; await later(100); } return false; };
-const root = skip ? '' : fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive from electron '))); test.after(() => { if (root) fs.rmSync(root, { recursive: true, force: true }); });
+const root = skip ? '' : fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive from electron '))); test.after(() => { if (root) fs.rmSync(root, { recursive: true, force: true }); }); const LIB = skip ? '' : require('./as-was').lib(root);
 let nth = 0; let image = null;
 /** One Mac: a folder with the old app in it, a data folder, and what the old version would find on GitHub. */
 function world({ id = '', put = null, seconds = 12 } = {}) {
