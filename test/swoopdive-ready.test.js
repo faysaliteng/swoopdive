@@ -212,3 +212,26 @@ test('ready: by a colour alone the hands watch the page, not the bar of the brow
   assert.deepStrictEqual(await go(web, { color: 'green' }), { x: 0, y: 80, w: 1200, h: 720 }); assert.deepStrictEqual(await go(windows, { color: 'green' }), { x: 0, y: 90, w: 1200, h: 710 });
   assert.strictEqual((await go(web, { x: 300, y: 300 })).h, 800); assert.strictEqual((await go([], { color: 'green' })).h, 800);
 });
+
+test('over and over: the line as it is written, with the words that end it, and what is no such line', () => {
+  const a = readLine('again Next page until heard halt | enough: key space'); assert.deepStrictEqual(a.steps.map((s) => [s.action, s.when, s.name, s.combo, s.again]), [['react', 'armed', undefined, 'space', undefined], ['react', 'armed', 'Next page', undefined, true]]); assert.deepStrictEqual([a.when.any, a.when.left, a.when.rests, a.when.quick], [[['halt'], ['enough']], 1000, true, true]);
+  const b = readLine('again 320 410'); assert.deepStrictEqual([b.steps.length, b.steps[0].x, b.steps[0].y, b.steps[0].again, b.when], [1, 320, 410, true, undefined]); const c = readLine('keep clicking "Next" until heard halt'); assert.deepStrictEqual([c.steps.length, c.steps[0].name, c.when.rests, c.when.steps], [1, 'Next', true, []]);
+  for (const s of ['again', 'again and again', 'keep milk = buy']) assert.ok(!(readLine(s) && (readLine(s).steps || []).some((x) => x.again)), s);
+});
+
+test('over and over: one thing is pressed by the hands beside everything else; a click of it makes no picture old, the same line again does not press it twice, and it rests when it is told to', async () => {
+  const x = lookouts(); const held = []; x.spots.hold = async (o) => { held.push(o); return { ok: true, held: 1 }; }; const pc = computer({ controls: [button('Next', 100, 100), button('Other', 300, 100), button('Delete account', 300, 200)], native: { spots: x.spots } }); await pc.begin('Press Next over and over');
+  assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', name: 'Next', again: true, times: 1000 })).ok); const a = x.rules.get('a1'); assert.deepStrictEqual([a.again, a.name, a.x, a.y, a.x2, a.y2], [true, 'Next', 100, 100, 100, 100]); assert.ok(a.never, 'and never what deletes');
+  x.tell('a1'); x.tell('a1'); await until(() => (pc.loop.presses()[0] || {}).count === 2); assert.deepStrictEqual(pc.loop.wentOff(), [], 'no news'); assert.deepStrictEqual(pc.loop.presses().map((p) => p.what), ['click "Next"']);
+  assert.ok((await pc.do('react', { when: 'armed', arm: 'a2', name: 'Next', again: true, times: 1000 })).ok); assert.deepStrictEqual([x.rules.size, held], [1, [{ ms: 0 }]]); assert.ok((await pc.do('react', { when: 'armed', arm: 'a3', name: 'Next', again: true, late: true, times: 1000 })).ok); assert.strictEqual(held.length, 1, 'an answer from before the word does not start it again');
+  await pc.loop.rest(); assert.deepStrictEqual(held[1], { until: 'back' }); assert.ok(!(await pc.do('react', { when: 'armed', arm: 'a4', name: 'Delete account', again: true, times: 1000 })).ok); assert.strictEqual(x.rules.size, 1); await pc.end(); await until(() => x.cleared); assert.deepStrictEqual(pc.loop.presses(), []);
+});
+
+test('over and over: in the helper, a thing is pressed again as soon as it is ready again, never while it is grey, and after a rest only when it comes up anew', { skip: !built }, () => {
+  const [G, P, C] = [[40, 200, 90], [150, 220, 170], [30, 30, 40]]; const dt = 16; const show = (col, more = {}) => moves({ w: 300, h: 200, dt, frames: col.map((c) => [{ x: 80, y: 80, w: 60, h: 40, c }]), spots: [{ x: 110, y: 100, again: true }], ...more }).hits.map((n) => n * dt);
+  // The thing on the screen answers to the presses: it is played until both agree.
+  const live = (n, { begin = 0, stop = 0, dark = 0 } = {}) => { let hits = []; for (let k = 0; k < 40; k++) { const col = []; let till = begin; const used = new Set(); for (let i = 0; i < n; i++) { const t = i * dt; if (stop && t >= stop && t < stop + dark) { col.push(t < stop + 1000 ? P : C); continue; } const h = hits.find((x) => x <= t - 40 && !used.has(x)); if (h != null) { used.add(h); if (h + 40 >= till) till = h + 1190; } col.push(t < till ? P : G); } const now = show(col, stop ? { rests: [Math.round(stop / dt)] } : {}); if (JSON.stringify(now) === JSON.stringify(hits)) return hits; hits = now; } return hits; };
+  const a = live(480); assert.ok(a.length >= 7, a.join()); assert.ok(a.slice(1).every((x, i) => x - a[i] >= 1180 && x - a[i] <= 1240), a.join());
+  const b = live(480, { begin: 900 }); assert.ok(b.filter((x) => x > 880).length >= 6, b.join()); const c = live(560, { stop: 3000, dark: 3000 }); assert.ok(!c.some((x) => x >= 3000 && x < 6000), c.join()); assert.ok(c.some((x) => x >= 6000 && x < 6060), c.join());
+  const d = live(340, { stop: 3000, dark: 700 }); assert.ok(!d.some((x) => x >= 3000), `grey only as long as after any press is no new round: ${d.join()}`); const e = show(Array(250).fill(G)); assert.ok(e.length >= 5 && e.slice(1).every((x, i) => x - e[i] >= 690), `shows nothing: ${e.join()}`);
+});

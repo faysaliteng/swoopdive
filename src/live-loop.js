@@ -1118,9 +1118,24 @@ function createLiveLoop(deps = {}) {
       const known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
       if (!(await notOnScreen('', want, known)).length) { r.already = want; r.stood = await inTheField(want); }
     };
+    /** The one control of that name that can be pressed, also while it is grey; null when there is none, or more than one. */
+    async function pressable(name) {
+      const snap = await appSnapshot(); const front = frontWindows(snap); const own = closest(((snap && snap.elements) || []).filter((e) => (!e.windowIndex || front.has(e)) && e.label && e.center && (bears(e, name) || isNamed(e, name))), name); if (own.length !== 1) return null;
+      const c = own[0].center; const el = elFromHit(await elementAt(c)); return el && (bears(el, name) || isNamed(el, name) || sameRect(el.frame, own[0].frame) || caption(el, own[0])) ? { pt: { x: Math.round(c.x), y: Math.round(c.y) }, el, of: own[0], state: null } : null;
+    }
+    /** Something that is to be pressed over and over and is not there yet: it is looked for beside everything else, and goes through all checks like any other step once it is there. */
+    function soon(a) {
+      const name = String(a.name || a.target || '').trim(); r.soon = r.soon || new Map(); const mine = { a }; r.soon.set(name.toLowerCase(), mine); const still = () => stillGood() && !r.endWith && r.soon && r.soon.get(name.toLowerCase()) === mine;
+      (async () => {
+        for (const t0 = now(); still(); await sleep(now() - t0 < 30000 ? 120 : 500)) {
+          if (r.paused || r.dark || r.side || (r.busy && !['wait', 'look'].includes(r.doing))) continue; if (!(await pressable(name).catch(() => null)) || !still() || r.side || r.paused || (r.busy && !['wait', 'look'].includes(r.doing))) continue;
+          r.soon.delete(name.toLowerCase()); r.side = execute({ id: '', name: 'react', at: now(), chained: true, args: { ...a, frame_id: undefined } }).catch(() => null); const res = await r.side; r.side = null; if (!res || res.ok === false) (r.lost1 = r.lost1 || []).push({ what: `click "${name.slice(0, 40)}" over and over`, ok: false, why: String((res && res.reason) || 'it did not work').slice(0, 160), when: now() }); return;
+        }
+      })();
+    }
     /** One tool call → result object for the model. */
     async function execute(call) {
-      const t0 = now(); const losses = r.losses;
+      if (call.id !== '') { if (r.side) await r.side; r.doing = call.name; } const t0 = now(); const losses = r.losses;
       asked = false; raised = false;
       const a = call.args || {};
       // Some models send the Return at the end as the two characters \\ and n; only there, so a path like C:\\new stays what it is.
@@ -1340,7 +1355,10 @@ function createLiveLoop(deps = {}) {
         if (put !== 'popup' && call.name === 'key' && /^(return|enter|space)$/i.test(String(a.combo || '').trim())) return finish({ ok: false, stale: true, reason: 'the browser had asked whether to save the password; that was answered with "not now", so this key was not pressed. Look at the fresh picture' });
       }
       if (r.list) { const l = r.list; r.list = null; if (call.name !== 'type' && !(call.name === 'key' && /\+/.test(String(a.combo || '')))) await listGone(l.f, l.appInfo, l.at); }
-      let named = byName ? await byItsName(byName, a.listed === true) : null;
+      if (a.again && byName) { // words that only stand in a text are no thing to press; what is not there yet is waited for beside everything else
+        const it = await pressable(byName); if (!it) { soon(a); return finish({ ok: true, via: 'arm', note: `"${byName.slice(0, 60)}" is not there yet; it is pressed by itself as soon as it comes up.` }); }
+      }
+      let named = byName ? (a.again && await pressable(byName)) || await byItsName(byName, a.listed === true) : null;
       // An app sets the check marks of a closed menu about a second after a change: until then they tell how it was before.
       if (named && named.menu && typeof a.on === 'boolean' && typeof named.state === 'boolean' && r.changedAt && now() - r.changedAt < 1300) { await sleep(1300 - (now() - r.changedAt)); named = await byItsName(byName); }
       if (named && !named.pt) return finish({ ok: false, reason: r.paused ? 'the user took over' : named.why || 'stopped' });
@@ -1880,12 +1898,18 @@ function createLiveLoop(deps = {}) {
      * picture or two. Here is only looked after it: what was done is told, and all of it ends with the job, or when the person takes the mouse.
      */
     async function lookout(a, { pt, to, el, appInfo, under, fr }) {
-      if (!native.spots) return { ok: false, reason: 'this computer cannot watch places beside other work; use react change for one place', under }; const id = String(a.arm); const key = a.combo ? keyName(String(a.combo).toLowerCase()) : ''; const seen = (r.lookouts = r.lookouts || { after: 0, all: new Map(), runs: null, news: [] });
-      const s = await native.spots.set({ id, x: to.x, y: to.y, ...(key ? { combo: key } : { x2: pt.x, y2: pt.y }), color: a.color ? colorOf(a.color) : undefined, times: Math.max(1, Math.min(1000, Math.round(Number(a.times) || 1))), frame: fr && fr.pic, pid: appInfo && appInfo.pid > 0 ? appInfo.pid : undefined, never: neverWords() }); if (!s || s.ok === false) return { ok: false, reason: String((s && s.error) || 'that place cannot be watched').slice(0, 160), under };
-      seen.all.set(id, { key, pt, what: key ? `key ${key}` : `click ${el && el.label ? JSON.stringify(el.label.slice(0, 40)) : `${pt.x} ${pt.y}`}`, at: `${to.x} ${to.y}`, under, named: !!(el && el.label), to: { x: to.x, y: to.y }, left: Math.max(1, Math.min(1000, Math.round(Number(a.times) || 1))) }); if (!seen.runs) seen.runs = (async () => {
+      if (!native.spots) return { ok: false, reason: 'this computer cannot watch places beside other work; use react change for one place', under }; const id = String(a.arm); const key = a.combo ? keyName(String(a.combo).toLowerCase()) : '';
+      if (a.again && r.lookouts && r.lookouts.runs) for (const x of r.lookouts.all.values()) if (x.again && (Math.hypot(x.to.x - to.x, x.to.y - to.y) < 12 || (el && el.label && x.label === el.label))) { if (!a.late && native.spots.hold) await native.spots.hold({ ms: 0 }).catch(() => null); return { ok: true, via: 'arm', under, note: 'It is pressed over and over already.' }; } // written once more: it goes on, and is not pressed twice as often
+      const seen = (r.lookouts = r.lookouts || { after: 0, all: new Map(), runs: null, news: [] });
+      const set = { id, x: to.x, y: to.y, ...(key ? { combo: key } : { x2: pt.x, y2: pt.y }), color: a.color ? colorOf(a.color) : undefined, times: Math.max(1, Math.min(1000, Math.round(Number(a.times) || 1))), ...(a.again ? { again: true, name: el && el.label ? el.label.slice(0, 60) : undefined } : {}), pid: appInfo && appInfo.pid > 0 ? appInfo.pid : undefined, never: neverWords() }; const s = await native.spots.set({ ...set, frame: fr && fr.pic }); if (!s || s.ok === false) return { ok: false, reason: String((s && s.error) || 'that place cannot be watched').slice(0, 160), under };
+      seen.all.set(id, { key, pt, what: key ? `key ${key}` : `click ${el && el.label ? JSON.stringify(el.label.slice(0, 40)) : `${pt.x} ${pt.y}`}`, at: `${to.x} ${to.y}`, under, named: !!(el && el.label), again: a.again === true, set, label: el ? el.label : '', to: { x: to.x, y: to.y }, left: Math.max(1, Math.min(1000, Math.round(Number(a.times) || 1))) }); if (!seen.runs) seen.runs = (async () => {
         for (;;) {
-          await sleep(40); if (!stillGood() || r.paused || r.lookouts !== seen) { await native.spots.clear().catch(() => null); break; } const st = await native.spots.status(seen.after).catch(() => null); if (!st || st.ok === false) break;
-          for (const d of st.done || []) { seen.after = Math.max(seen.after, d.n || 0); const x = seen.all.get(d.id); if (!x) continue; if (d.ok) { if (x.pt && !x.key) cursor(x.pt.x, x.pt.y, '', true); pulse(); wentOff(!!x.key); try { audit({ actor: 'swoopdive', runId: r.runId, action: x.what, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { await native.spots.clear().catch(() => null); } } seen.news.push({ what: x.what, at: x.at, spot: x.to, press: x.key || x.named ? null : x.pt, ok: d.ok, why: d.why || '', when: d.at, over: d.ok && --x.left <= 0 }); log({ kind: 'lookout', what: x.what, ok: d.ok, lagMs: d.lagMs }); }
+          await sleep(40); if (r.paused && r.lookouts === seen && stillGood() && !r.endWith) { // their hand: nothing goes off now; what is pressed over and over goes on when they have let go
+            await native.spots.clear().catch(() => null); for (const [k, y] of seen.all) if (!y.again || y.rested) seen.all.delete(k); while (r.paused && stillGood() && !r.endWith && r.lookouts === seen) await sleep(60);
+            if (stillGood() && !r.endWith && r.lookouts === seen) for (const [k, y] of seen.all) { const s1 = await native.spots.set(y.set).catch(() => null); if (!s1 || s1.ok === false) seen.all.delete(k); } if (!seen.all.size) break; continue;
+          }
+          if (!stillGood() || r.paused || r.lookouts !== seen) { await native.spots.clear().catch(() => null); break; } const st = await native.spots.status(seen.after).catch(() => null); if (!st || st.ok === false) break;
+          for (const d of st.done || []) { seen.after = Math.max(seen.after, d.n || 0); const x = seen.all.get(d.id); if (!x) continue; if (d.ok) { if (x.pt && !x.key) cursor(x.pt.x, x.pt.y, '', true); pulse(); if (x.again) { r.actions++; x.rested = false; x.count = (x.count || 0) + 1; } else wentOff(!!x.key); try { audit({ actor: 'swoopdive', runId: r.runId, action: x.what, decision: 'allowed', detail: { rule: 'armed', under: x.under, mode: 'live' } }); } catch (_) { await native.spots.clear().catch(() => null); } } if (!x.again || !d.ok) seen.news.push({ what: x.what, at: x.at, spot: x.to, press: x.key || x.named ? null : x.pt, ok: d.ok, why: d.why || '', when: d.at, over: d.ok && --x.left <= 0 }); log({ kind: 'lookout', what: x.what, ok: d.ok, lagMs: d.lagMs }); }
           if (!st.on) break;
         }
         if (r.lookouts === seen) seen.runs = null;
@@ -1896,12 +1920,16 @@ function createLiveLoop(deps = {}) {
     /** What was made ready and went off by itself since this was asked last. */
     /** Where the thing is that is followed now, or once why it is not followed any more. */
     r.following = () => { const f = r.follows; if (f) return f.at ? { ...f.at, hold: f.hold } : null; const why = r.lostIt; r.lostIt = ''; return why ? { ended: why } : null; };
-    r.wentOff = () => (r.lookouts ? r.lookouts.news.splice(0) : []); r.unready = () => { if (r.armed) r.armed.clear(); const x = r.lookouts; r.lookouts = null; if (x && native.spots) return native.spots.clear().catch(() => null); return null; };
+    /** What is pressed over and over rests: until its place has been another one for a while and is back, or for so many ms. */
+    r.rest = (o) => { const x = r.lookouts; if (o && o.ms) return x && native.spots && native.spots.hold && [...x.all.values()].some((y) => y.again) ? Promise.resolve(native.spots.hold({ ms: o.ms })).catch(() => null) : null; return x && native.spots && native.spots.hold && [...x.all.values()].some((y) => y.again) ? Promise.resolve([...x.all.values()].forEach((y) => { y.rested = y.again; })).then(() => native.spots.hold({ until: 'back' })).catch(() => null) : null; };
+    /** What is pressed over and over by the hands now, and how often it was. */
+    r.presses = () => { const x = r.lookouts; if (!x || !x.runs) return []; return [...x.all.values()].filter((y) => y.again).map((y) => ({ what: y.what, press: y.named ? null : y.pt, count: y.count || 0 })); };
+    r.wentOff = () => [...(r.lookouts ? r.lookouts.news.splice(0) : []), ...(r.lost1 ? r.lost1.splice(0) : [])]; r.unready = () => { r.soon = null; if (r.armed) r.armed.clear(); const x = r.lookouts; r.lookouts = null; if (x && native.spots) return native.spots.clear().catch(() => null); return null; };
     /** What was on the screen so many ms ago, and what stood there before it: for words that are spoken while it changes. Password fields are black in it, where they are and where they were. */
     r.moment = async (o) => { if (!native.moment || !stillGood() || r.held || r.dark || (purse && purse.typed())) return null; const m = await native.moment({ ago: o.ago, n: o.n, after: o.after, strip: o.strip, label: o.label, mask: [...(r.masks || new Map()).values()].flat().slice(0, 40) }).catch(() => null); return m && m.ok && m.jpeg ? m : null; }; r.keepPast = (on) => (native.past ? native.past(on).catch(() => null) : null);
     async function arm(a, { pt, to, el, appInfo, under, fr }) {
       if (purse && purse.typed()) return { ok: false, reason: CARD_STANDS, under };
-      if (to) return lookout(a, { pt, to, el, appInfo, under, fr });
+      if (to || a.again) return lookout(a, { pt, to: to || pt, el, appInfo, under, fr });
       r.armed = r.armed || new Map(); if (r.armed.size > 40) r.armed.delete(r.armed.keys().next().value); let chased = null; if (a.does === 'follow') { chased = chase(a, { pt, fr, appInfo }); const s = await native.react.start({ ...chased, keep: String(a.arm), ms: 120000 }); if (!s || s.ok === false) return { ok: false, reason: String((s && s.error) || 'it could not be followed').slice(0, 160), under }; } r.armed.set(String(a.arm), { chased, pt, combo: a.combo ? keyName(String(a.combo).toLowerCase()) : '', pid: (appInfo && appInfo.pid) || 0, label: el ? el.label : '', kind: el ? el.kind : '', el, under });
       log({ kind: 'armed', what: describeCall({ name: a.combo ? 'key' : 'click', args: { ...a, combo: a.combo } }), under }); return { ok: true, via: 'arm', under, note: 'Ready.' };
     }
@@ -2220,7 +2248,7 @@ function createLiveLoop(deps = {}) {
   /** What was made ready with `react … armed` is done now: { ok, ms }, or null when it has to be done like any other step. */
   function fire(id) { const r = current; return r && r.status === 'running' && r.fire ? r.fire(id) : Promise.resolve(null); }
   /** Something was heard that calls off what is under way: a wait, a reflex, a long press or a pull ends where it is; the job goes on. */
-  const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on));
+  const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const rest = (o) => of('rest')(o); const presses = () => of('presses', [])(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on));
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
   /** The user's answer to the seconds before a step, and whether somebody speaks just now: then they stand still. False: there are none. */
   const pill = () => (current && current.status === 'running' ? current.pill : null); const answer = (yes) => { const p = pill(); if (!p || p.answer) return false; p.answer = yes ? 'yes' : 'no'; return true; }; const aloud = (on) => { const p = pill(); if (p) p.speaks = on ? now() : 0; return !!p; };
@@ -2231,7 +2259,7 @@ function createLiveLoop(deps = {}) {
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, end, steer, spoke, fire, cut, halt, wentOff, following, unready, moment, keepPast, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, end, steer, spoke, fire, cut, halt, wentOff, following, rest, presses, unready, moment, keepPast, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
