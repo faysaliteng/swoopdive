@@ -5,7 +5,7 @@ const updates = (() => {
   const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); const day = (t) => new Date(t).toLocaleDateString(undefined, { dateStyle: 'long' });
   const LOADS = { looks: () => 'Looking…', loads: () => `Downloading: ${Math.round(U.part * 100)} %`, checks: () => 'Downloaded. Checking it…', goes: () => 'SwoopDive closes now. In a moment the new version opens.' };
   function draw() {
-    const { store, newest: n, phase, hand, came, system } = U; const works = Object.hasOwn(LOADS, phase); show('up-all', !store); show('up-look', !store); show('up-store', store); dot('updates', !store && !!n);
+    const { store, newest: n, phase, hand, came, system } = U; const works = Object.keys(LOADS).includes(phase); show('up-all', !store); show('up-look', !store); show('up-store', store); dot('updates', !store && !!n);
     put('up-now', store || !n ? (!store && U.at && !U.error ? `You have the newest version, ${U.version}` : `You have version ${U.version}`) : phase === 'ready' ? `Version ${n.version} is here and checked` : `There is a new version: ${n.version}`); if (store) { show('up-install', false); show('up-more', false); return; } show('up-more', true);
     put('up-at', [n ? `You have version ${U.version}.` : '', U.at ? `Last checked: ${when(U.at)}.` : 'Not checked yet.'].filter(Boolean).join(' '));
     $('up-look').disabled = works; show('up-install', !!n && !hand && !U.source); $('up-install').disabled = works; show('up-source', U.source && !!n);
