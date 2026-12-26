@@ -459,10 +459,18 @@
         <div class="set" id="login-row" data-words="start, login, autostart, startup, boot"><label class="tick"><input type="checkbox" id="openAtLogin"> Open SwoopDive when I sign in</label><p class="more" hidden>It waits quietly in the menu bar or beside the clock. Your plans need it: they are only carried out while SwoopDive is open.</p></div>
       </div>
       <p class="soft"><a href="https://swoopdive.com/support.html" target="_blank" rel="noreferrer">Help</a> · <a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a></p>
+      <div id="lock-part" hidden>
+      <h2 data-words="akron, export, import, share, jobs, file, encrypted">Job files (.akron)</h2>
+      <div class="card sets">
+        <div class="set" data-words="akron, export, import, encrypted, secret"><div class="row"><span class="grow" id="lock-title">Password for job files: <span id="lock-is"></span></span><button type="button" id="lock-set" aria-expanded="false" aria-controls="lock-form">Set a password</button><button type="button" id="lock-remove" hidden>Remove</button></div>
+          <form id="lock-form" class="form" hidden><label>Password<input id="lock-word" type="password" autocomplete="new-password" maxlength="200"></label><label>Once more<input id="lock-again" type="password" autocomplete="new-password" maxlength="200"></label><label class="tick"><input type="checkbox" id="lock-show"> Show it</label><p class="soft">It cannot be recovered when it is lost. Files you have made already keep the password they were made with.</p><div class="row"><button class="main">Save</button><button type="button" id="lock-close">Cancel</button></div></form></div>
+        <div class="set" data-words="akron, ask, password, remember"><label class="tick"><input type="checkbox" id="lock-never"> Never ask for the password on this computer</label><p class="more" hidden>Export and opening then take the saved password by themselves. A file that was made with another password still asks for it once. Without this tick you are asked each time.</p></div>
+      </div>
+      </div>
       <h2 data-words="reset, erase, delete everything, default, start over, wipe">Factory settings</h2>
       <p class="soft">Puts every setting back to how it was on the first day. Your AI and its key, wallet, saved jobs, history, memory and skills stay.</p>
       <div class="row" id="reset-row"></div>
-      <details class="about"><summary>What “Erase everything” deletes</summary><p>“Erase everything” also deletes your keys, wallet, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list under Wallet and passwords, because nobody else has them.</p></details>
+      <details class="about"><summary>What “Erase everything” deletes</summary><p>“Erase everything” also deletes your keys, wallet, saved jobs, the password for job files, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list under Wallet and passwords, because nobody else has them.</p></details>
     </div>
     <div id="history" role="tabpanel" aria-labelledby="tab-history" hidden>
       <div class="card sets">

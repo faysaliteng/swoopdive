@@ -49,7 +49,7 @@ const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'N
 
 /** What the button starts takes a while: it says so, and cannot be pressed again before the answer is there. */
 async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
-async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); look.draw(S); own.draw(); }
+async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); look.draw(S); own.draw(); own.lockDraw(); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(since(r, good)); await refresh(); return r; }
 /** While a job runs, another AI counts from the next one on: the job goes on with the one it began with. */
 const since = (r, t) => (r && r.next ? t.replace(/ is in use\./, ' is in use from the next job on.') : t);

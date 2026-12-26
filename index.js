@@ -301,6 +301,7 @@ module.exports = {
   ...(({ createRecorder, ear, asLines, recordHelper }) => ({ createRecorder, recordEar: ear, recordedLines: asLines, recordHelper }))(require('./src/own/record')), // "Show me once": what the user does by hand, as steps
   ownHelp: require('./src/own/help'), // an AI proposes other steps, when the user asks one
   keptWay: require('./src/own/keep'), // "Keep it, without an AI": what an AI did becomes steps
+  akronFile: require('./src/akron-file'), ...require('./src/akron-lock'), ownInside: require('./src/own/inside'), createShare: require('./src/own/share').createShare, // jobs without an AI as files (.akron), and the saved password for them
   ...(({ createOwnJobs, plain }) => ({ createOwnJobs, ownPlain: plain }))(require('./src/own/jobs')), // the jobs a user makes themselves and that run without an AI
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
   secrets: require('./src/secrets'), createVault, createSwoopDive, createJournal, createPerceiver, createGrants, createLoop, createLiveLoop, createModel, createMonitor, createWatcher, createWebSurface, createJudge, createNativeFor,

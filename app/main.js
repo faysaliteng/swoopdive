@@ -413,7 +413,9 @@ function cipher() {
 
 if (mcpOnly) { /* another program does the work, or this one only asks the keyring */ } else if (again) { app.relaunch(again); app.exit(0); } else if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (service) open(); }); app.on('activate', () => { if (win && service && !service.busy()) open(); });
+  /** A job file that was opened from outside, by a double click: the page shows what is in it, and nothing of it runs. */
+  let early = []; const jobFile = (l) => { const f = l.filter((a) => /\.akron$/i.test(String(a)) && path.isAbsolute(String(a))); if (!f.length) return false; if (service && service.jobFiles) service.jobFiles.open(f).catch(() => {}); else early.push(...f); return true; }; app.on('open-file', (e, p) => { e.preventDefault(); jobFile([p]); });
+  app.on('second-instance', (_e, args) => { if (!jobFile((Array.isArray(args) ? args : []).slice(1)) && service) open(); }); app.on('activate', () => { if (win && service && !service.busy()) open(); });
   app.on('window-all-closed', () => {});
   app.on('before-quit', () => { quitting = true; });
   let closed = false;
@@ -491,6 +493,7 @@ else {
     owns.look(); const error = setKeys(); menus();
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
+    { const f = [...early, ...(testFile ? [] : process.argv.slice(1))]; early = []; jobFile(f); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
     absent.begin(); upkeep.begin(); if (!testFile) setTimeout(() => owns.boot().catch(() => {}), 12000).unref(); /* a computer that has just started opens its own things first */ if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
