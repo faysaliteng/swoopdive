@@ -53,12 +53,13 @@ fn give_back(h: HWND) { unsafe { if GetForegroundWindow() != h { return; } let m
 /// Windows keeps windows that nobody sees among the others: those of sleeping apps, and those of another desktop.
 fn cloaked(h: HWND) -> bool { let mut on = 0u32; unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED as u32, (&mut on as *mut u32).cast(), 4) == 0 && on != 0 } }
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
-    let h = hwnd(w)?; let on = yes(a, "on"); const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    let h = hwnd(w)?; let on = yes(a, "on");
     match what {
         "front" => unsafe { SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, STAY); }, "blur" => give_back(h), "everywhere" => {}
         "minimize" => unsafe { ShowWindow(h, SW_MINIMIZE); }, "maximize" => unsafe { ShowWindow(h, SW_MAXIMIZE); }, "restore" => unsafe { ShowWindow(h, SW_RESTORE); to_front(h); }, "zoom" => unsafe { ShowWindow(h, if IsZoomed(h) != 0 { SW_RESTORE } else { SW_MAXIMIZE }); },
         // Said again and again by the app: now and then Windows lays another window over one that is on top of everything.
         "top" => unsafe { SetWindowPos(h, if on { HWND_TOPMOST } else { HWND_NOTOPMOST }, 0, 0, 0, 0, STAY); },
+        "keep-top" => keep_top(h, on),
         "bounds" => bounds(w, h, a), "opacity" => fade(h, (num(a, "n").unwrap_or(1.0).clamp(0.0, 1.0) * 255.0).round() as u8),
         "focusable" => { if on { ways(h, 0, WS_EX_NOACTIVATE); } else { ways(h, WS_EX_NOACTIVATE, 0); give_back(h); } }
         "through" => { if on { ways(h, WS_EX_TRANSPARENT | WS_EX_LAYERED, 0); } else { ways(h, 0, WS_EX_TRANSPARENT); } feel(w, on && yes(a, "forward")); }
@@ -87,6 +88,16 @@ pub fn thumb(p: &str, most: f64) -> Answer {
         let mut i = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32, biWidth: wide as i32, biHeight: -(tall as i32), biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; let dc = GetDC(None); let rows = GetDIBits(dc, map, 0, tall as u32, Some(px.as_mut_ptr().cast()), &mut i, DIB_RGB_COLORS); ReleaseDC(None, dc); let _ = DeleteObject(map.into()); end();
         if rows == 0 || px.is_empty() { return Err(Fault::new("EIO", "the preview could not be read")); } let clear = px.chunks_exact(4).any(|p| p[3] != 0); for p in px.chunks_exact_mut(4) { p.swap(0, 2); if !clear { p[3] = 255; } } Ok((json!({ "width": wide, "height": tall }), px))
     }
+}
+const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+/// Now and then Windows lays another window over one that is on top of everything. The app said it anew three times a second, each time a request through three processes; now it is seen to here.
+static TOPS: Mutex<Vec<usize>> = Mutex::new(vec![]);
+fn keep_top(h: HWND, on: bool) {
+    let me = h as usize; let mut t = TOPS.lock().unwrap(); let runs = !t.is_empty(); t.retain(|x| *x != me); if !on { return; } t.push(me); drop(t); if runs { return; }
+    let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
+        std::thread::sleep(std::time::Duration::from_millis(300)); let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); if t.is_empty() { return; }
+        for x in t.iter() { let h = *x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); } } }
+    });
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);

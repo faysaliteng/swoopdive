@@ -143,13 +143,28 @@ fn dialog(op: &str, a: &Value) -> Answer {
 }
 pub fn image(op: &str, a: &Value, body: &[u8]) -> Answer { let _ = body; sys::image(op, a, body) }
 
+/// The mouse near a place on the screen. The app asked for it twenty times a second, each time a request through three processes: 22 % of a core on Windows while nothing happened.
+/// So it is looked at here, and the app hears of it only when it has moved near that place, and once when it has left. A new place ends the look at the one before.
+static NEAR: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+const BESIDE: f64 = 16.0;
+fn mouse_in(r: [f64; 4]) -> Option<(f64, f64)> { let (v, _) = call("screen.mouse", &Value::Null, &[]).ok()?; let (x, y) = (num(&v, "x")?, num(&v, "y")?); (x >= r[0] - BESIDE && y >= r[1] - BESIDE && x <= r[0] + r[2] + BESIDE && y <= r[1] + r[3] + BESIDE).then_some((x, y)) }
+fn near(a: &Value) -> Answer {
+    let mine = { let mut n = NEAR.lock().unwrap(); *n += 1; *n }; let at = &a["at"]; if at.is_null() { return none(); }
+    let r = ["x", "y", "width", "height"].map(|k| num(at, k).unwrap_or(0.0)); let said = |p: Option<(f64, f64)>| match p { Some((x, y)) => json!({ "x": x, "y": y }), None => Value::Null };
+    let first = mouse_in(r); let _ = std::thread::Builder::new().name("swoopdive-near".into()).spawn(move || { let mut last = first; loop {
+        std::thread::sleep(std::time::Duration::from_millis(40)); if *NEAR.lock().unwrap() != mine { return; }
+        let now = mouse_in(r); if now != last { last = now; hub::engine(json!({ "k": "near", "n": mine, "p": said(now) })); }
+    } });
+    ok(json!({ "n": mine, "p": said(first) }))
+}
+
 pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let (part, name) = op.split_once('.').unwrap_or((op, ""));
     match (part, name) {
         ("win", "new") => make(a.clone()), ("win", "do") => act(a), ("win", "run") => run(a), ("win", "picture") => sys::picture(&window(a)?),
         ("win", "send") => { let v = json!({ "ch": text(a, "channel"), "args": a["args"] }); hub::emit(text(a, "w"), &v, body); none() }
         #[cfg(feature = "trial")] ("screen", "all" | "mouse") if !MADE_UP.lock().unwrap()[name].is_null() => ok(MADE_UP.lock().unwrap()[name].clone()),
-        ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
+        ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("screen", "near") => near(a), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
         // The menu under the mouse. The call that shows it comes back when it is closed, so nobody waits for it here; what was chosen comes the way of every menu.
         ("menu", "pop") => { let (w, items, id) = (window(a)?, a["items"].clone(), a["id"].clone()); let over = move || hub::engine(json!({ "k": "popped", "id": id })); if crate::unseen() { eprintln!("a menu in a run nobody sees: {items}"); over(); return none(); } app().run_on_main_thread(move || { if let Ok(m) = menu(&items) { let _ = w.as_ref().window().popup_menu(&m); POPPED.with(|p| *p.borrow_mut() = Some(m)); } over(); }).map_err(bad)?; none() }
         ("menu", "app") => { let items = a["items"].clone(); on_main(move |a| -> tauri::Result<()> { if items.is_null() { a.remove_menu()?; } else { a.set_menu(menu(&items)?)?; } Ok(()) })?.map_err(bad)?; none() }
