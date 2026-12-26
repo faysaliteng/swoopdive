@@ -28,6 +28,7 @@ pub fn early() {}
 /// The clock of the engine is Rust's, and every window is made with the switches that keep hidden pages awake (host::BROWSER), so there is nothing to do here.
 pub fn never_rests(_: &WebviewWindow) {}
 pub fn float(_: &WebviewWindow) {}
+pub fn made(_: &WebviewWindow) {}
 pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); if let Ok(h) = hwnd(w) { FADED.lock().unwrap().retain(|x| x.0 != h as usize); } }
 
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { if front { w.show().map_err(bad)?; w.set_focus().map_err(bad) } else { unsafe { ShowWindow(hwnd(w)?, SW_SHOWNA); } Ok(()) } }
