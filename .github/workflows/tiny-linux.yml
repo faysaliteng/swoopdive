@@ -1,6 +1,6 @@
 name: SwoopDive without Electron, Linux
-# The Rust parts are tested, the .deb and the AppImage are built, for Intel and for ARM, on the oldest Ubuntu they are for (22.04). Then an Ubuntu 24.04 with 0.12.4 from the releases brings itself to
-# the new one: the AppImage with its own updater, the .deb with apt. Nothing is published.
+# The Rust parts are tested, the .deb and the AppImage are built, for Intel and for ARM, on the oldest Ubuntu they are for (22.04). Then an Ubuntu 24.04 with 0.12.4 is brought to the new one: the
+# AppImage by the updater of that version, the .deb by apt. The packages alone with a made-up 0.12.4, the real app with the published one. Nothing is published.
 on:
   push:
     branches: [tiny, 'tiny-**']
@@ -27,17 +27,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: sudo apt-get update -q && sudo apt-get install -yq $NEEDS xvfb openbox dbus at-spi2-core x11-utils gnome-keyring
+      - run: sudo apt-get update -q && sudo apt-get install -yq $NEEDS xvfb openbox dbus at-spi2-core x11-utils gnome-keyring libsecret-tools
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: sh scripts/linux-desk.sh bash tiny/pack/test/crates.sh
   packages:
-    # trial: the made-up app of the tests; app: the real one
+    # trial: the made-up app of the tests; app: the real one, which the branch tiny-pack leaves out
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, ubuntu-22.04-arm]
-        what: [trial, app]
+        what: ${{ fromJSON(github.ref_name == 'tiny-pack' && '["trial"]' || '["trial", "app"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -60,7 +60,7 @@ jobs:
         run: curl -fsSL --retry 5 -o runtime "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$([ $A = arm64 ] && echo aarch64 || echo x86_64)"
       - name: The packages
         run: |
-          if [ ${{ matrix.what }} = trial ]; then node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/stand-in --runtime runtime; exit 0; fi
+          if [ ${{ matrix.what }} = trial ]; then node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/stand-in --runtime runtime; cp tiny/built/$A/stand-in dist-tiny/; exit 0; fi
           s=tiny/built/$A/swoopdive-speech; [ -f "$s" ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
           node tiny/pack/pack.js linux --arch $A --program tiny/built/$A/SwoopDive --beside "$s" --runtime runtime; (cd dist-tiny && sha256sum *.deb *.AppImage | tee SHA256SUMS-linux-$A.txt)
           # the same app under a number that 0.12.4 takes for a newer one, for the job "live"
@@ -80,6 +80,7 @@ jobs:
           path: |
             dist-tiny/*.deb
             dist-tiny/*.AppImage
+            dist-tiny/stand-in
             dist-tiny/*.json
             dist-tiny/SHA256SUMS-*.txt
           retention-days: 14
@@ -93,7 +94,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
-        what: [trial, app]
+        what: ${{ fromJSON(github.ref_name == 'tiny-pack' && '["trial"]' || '["trial", "app"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -116,4 +117,4 @@ jobs:
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: |
-          sh scripts/linux-desk.sh node tiny/pack/test/live.js --to 9.0.0 --packages dist-tiny ${{ matrix.what == 'app' && '--real' || '' }}
+          sh scripts/linux-desk.sh node tiny/pack/test/live.js --to 9.0.0 --packages dist-tiny ${{ matrix.what == 'app' && '--published --real' || '--old dist-tiny/stand-in' }}

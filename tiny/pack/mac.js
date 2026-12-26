@@ -6,6 +6,9 @@ const OLDEST = 12; // macOS 12, as with Electron: the old updater would not even
 const plist = (app, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', path.join(app, 'Contents', 'Info.plist')]).trim();
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** The oldest macOS that a program begins on. For macOS 10.13 and before (x64) the linker writes it in another form than for the later ones. */
+const oldest = (said) => Number((/\bminos (\d+)/.exec(said) || /LC_VERSION_MIN_MACOSX[^]*?\bversion (\d+)/.exec(said) || [])[1]); const needs = (p) => oldest(run('/usr/bin/vtool', ['-show-build', p]));
+
 /** icon.icns out of the one large picture. */
 function icon(png, to) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-icon-')); const set = path.join(tmp, 'icon.iconset'); fs.mkdirSync(set);
@@ -13,19 +16,20 @@ function icon(png, to) {
 }
 
 /** SwoopDive.app in the folder `out`, signed ad hoc with hardened runtime. `beside`: more programs that lie next to the main one. */
-function make({ program, arch, version, out, beside = [], trial = false }) {
-  for (const p of [program, ...beside]) { const is = kindOf(p); if (is !== `mac-${arch}`) throw said(`${p} is ${is || 'no program'}, and mac-${arch} is needed.`); if (!trial && traces(p).length) throw said(`${p}: a path of this computer stands in it (${traces(p)[0]}). Build it with --remap-path-prefix.`); const min = Number((/minos (\d+)/.exec(run('/usr/bin/vtool', ['-show-build', p])) || [])[1]); if (!(min <= OLDEST)) throw said(`${p} needs macOS ${min}, not ${OLDEST}: build it with MACOSX_DEPLOYMENT_TARGET=${OLDEST}.0`); }
+function make({ program, arch, version, out, beside = [], trial = false, apart = false }) {
+  for (const p of [program, ...beside]) { const is = kindOf(p); if (is !== `mac-${arch}`) throw said(`${p} is ${is || 'no program'}, and mac-${arch} is needed.`); if (!trial && traces(p).length) throw said(`${p}: a path of this computer stands in it (${traces(p)[0]}). Build it with --remap-path-prefix.`); const min = needs(p); if (!(min <= OLDEST)) throw said(`${p} needs macOS ${min || 'of no known version'}, not ${OLDEST}: build it with MACOSX_DEPLOYMENT_TARGET=${OLDEST}.0`); }
   const app = path.join(out, `${NAME}.app`); fresh(app); const c = path.join(app, 'Contents'); const res = path.join(c, 'Resources'); fs.mkdirSync(path.join(c, 'MacOS'), { recursive: true });
-  const said1 = require('../../app/package.json').build.mac.extendInfo; const text = fs.readFileSync(path.join(__dirname, 'mac', 'Info.plist'), 'utf8').replace(/@(\w+)@/g, (_, k) => xml(k === 'VERSION' ? version : said1[k])); fs.writeFileSync(path.join(c, 'Info.plist'), text); fs.writeFileSync(path.join(c, 'PkgInfo'), 'APPL????');
+  const said1 = require('../../app/package.json').build.mac.extendInfo; const text = fs.readFileSync(path.join(__dirname, 'mac', 'Info.plist'), 'utf8').replace(/@(\w+)@/g, (_, k) => xml(k === 'VERSION' ? version : said1[k])); fs.writeFileSync(path.join(c, 'Info.plist'), apart ? text.replace(`<string>${ID}</string>`, `<string>${ID}.trial</string>\n  <key>LSUIElement</key><true/>`) : text); // with an id of its own macOS keeps web data, permissions and settings apart from those of the real one fs.writeFileSync(path.join(c, 'PkgInfo'), 'APPL????');
   copy(program, path.join(c, 'MacOS', NAME), { program: true }); const files = [{ part: 'program', file: `Contents/MacOS/${NAME}` }]; for (const b of beside) { copy(b, path.join(c, 'MacOS', path.basename(b)), { program: true }); files.push({ part: 'speech', file: `Contents/MacOS/${path.basename(b)}` }); }
   for (const f of lay({ to: res, platform: 'darwin', arch, version, trial })) files.push({ ...f, file: `Contents/Resources/${f.file}` }); icon(path.join(ROOT, 'app', 'icons', 'icon.png'), path.join(res, 'icon.icns')); files.push({ part: 'pictures', file: 'Contents/Resources/icon.icns' });
   require('../../scripts/mac-sign').sign(app, '-', { log: () => {}, rules: require('./mac/sign.config').entitlements, root: ROOT, usage: null, alone: true }); return { app, files };
 }
 
+const called = (version, arch, apart) => (apart ? `${NAME}-trial-${version}-mac-${arch}.dmg` : `${NAME}-${version}-mac-${arch}.dmg`);
 /** The disk image of a release: the app, a link to Applications, and nothing else, packed with LZMA, which macOS opens since 10.15. */
 function disk(app, out) {
   const version = plist(app, 'CFBundleShortVersionString'); const arch = kindOf(path.join(app, 'Contents', 'MacOS', NAME)).replace('mac-', ''); if (!['arm64', 'x64'].includes(arch)) throw said('an app for one processor is expected');
-  const to = path.join(out, `${NAME}-${version}-mac-${arch}.dmg`); const tmp = fs.mkdtempSync(path.join(out, '.disk-')); const box = path.join(tmp, 'box'); fs.mkdirSync(box);
+  const to = path.join(out, called(version, arch, plist(app, 'CFBundleIdentifier') === `${ID}.trial`)); const tmp = fs.mkdtempSync(path.join(out, '.disk-')); const box = path.join(tmp, 'box'); fs.mkdirSync(box);
   try {
     run('/usr/bin/ditto', [app, path.join(box, `${NAME}.app`)]); fs.symlinkSync('/Applications', path.join(box, 'Applications')); fs.copyFileSync(path.join(__dirname, 'mac', 'DS_Store'), path.join(box, '.DS_Store'));
     // in two steps: made and packed in one, the same app came to 4.6 MB or to 5.7 MB, as it happened
@@ -34,13 +38,13 @@ function disk(app, out) {
 }
 
 /** What the updater of 0.12.4 and 0.12.5 asks of the image (app/lib/swap.js), looked at in the finished file. A list of what is wrong. */
-function faults(dmg, { version, arch }) {
-  const bad = []; if (path.basename(dmg) !== `${NAME}-${version}-mac-${arch}.dmg`) bad.push(`its name is ${path.basename(dmg)}`); const at = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-look-')); run('/usr/bin/hdiutil', ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', at]);
+function faults(dmg, { version, arch, apart = false }) {
+  const bad = []; if (path.basename(dmg) !== called(version, arch, apart)) bad.push(`its name is ${path.basename(dmg)}`); const at = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-look-')); run('/usr/bin/hdiutil', ['attach', dmg, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', at]);
   try {
     const apps = fs.readdirSync(at).filter((f) => f.endsWith('.app')); if (apps.length !== 1 || !fs.lstatSync(path.join(at, apps[0])).isDirectory()) return [...bad, `there has to be exactly one app at its top: ${apps.join(', ') || 'none'}`]; const app = path.join(at, apps[0]);
-    for (const [k, v] of [['CFBundleIdentifier', ID], ['CFBundleShortVersionString', version], ['CFBundleExecutable', NAME]]) if (plist(app, k) !== v) bad.push(`${k} is ${plist(app, k)}, not ${v}`);
+    for (const [k, v] of [['CFBundleIdentifier', apart ? `${ID}.trial` : ID], ['CFBundleShortVersionString', version], ['CFBundleExecutable', NAME]]) if (plist(app, k) !== v) bad.push(`${k} is ${plist(app, k)}, not ${v}`);
     if (Number.parseInt(plist(app, 'LSMinimumSystemVersion'), 10) > OLDEST) bad.push(`it needs macOS ${plist(app, 'LSMinimumSystemVersion')}`); if (kindOf(path.join(app, 'Contents', 'MacOS', NAME)) !== `mac-${arch}`) bad.push(`its program is not for ${arch}`);
     try { run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]); } catch (e) { bad.push(`its signature: ${e.message}`); }
   } finally { run('/usr/bin/hdiutil', ['detach', at]); fs.rmdirSync(at); } return bad;
 }
-module.exports = { make, disk, faults, icon, plist, OLDEST };
+module.exports = { make, disk, faults, icon, plist, oldest, OLDEST };

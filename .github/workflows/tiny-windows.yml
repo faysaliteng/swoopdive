@@ -1,6 +1,6 @@
 name: SwoopDive without Electron, Windows
-# The Rust parts are tested, the app, its installer and the package for the Store are built, for Intel and for ARM. Then a Windows with 0.12.4 from the releases brings itself to the new one with its
-# own updater, back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
+# The Rust parts are tested, the app, its installer and the package for the Store are built, for Intel and for ARM. Then a Windows with 0.12.4 is brought to the new one by the updater of that
+# version (the installer alone with a made-up 0.12.4, the real app with the published one), back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
 on:
   push:
     branches: [tiny, 'tiny-**']
@@ -57,8 +57,10 @@ jobs:
       - name: 0.12.4 brings itself to the made-up new one, and back
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
-        run: node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
+        run: node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --old tiny/built/${{ matrix.arch }}/stand-in.exe --broken trial-9.9.9 --broken-to 9.9.9
   app:
+    # the branch tiny-pack is for the parts and the packages without the app itself
+    if: ${{ github.ref_name != 'tiny-pack' }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,11 +76,11 @@ jobs:
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
       - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
-      - name: The installer and the package for the Store
+      - name: The installer and the package for the Store (with the names of Partner Center only when somebody starts it by hand, else a test package)
         env:
-          SWOOPDIVE_STORE_IDENTITY: ${{ secrets.SWOOPDIVE_STORE_IDENTITY }}
-          SWOOPDIVE_STORE_PUBLISHER: ${{ secrets.SWOOPDIVE_STORE_PUBLISHER }}
-          SWOOPDIVE_STORE_PUBLISHER_NAME: ${{ secrets.SWOOPDIVE_STORE_PUBLISHER_NAME }}
+          SWOOPDIVE_STORE_IDENTITY: ${{ github.event_name == 'workflow_dispatch' && secrets.SWOOPDIVE_STORE_IDENTITY || '' }}
+          SWOOPDIVE_STORE_PUBLISHER: ${{ github.event_name == 'workflow_dispatch' && secrets.SWOOPDIVE_STORE_PUBLISHER || '' }}
+          SWOOPDIVE_STORE_PUBLISHER_NAME: ${{ github.event_name == 'workflow_dispatch' && secrets.SWOOPDIVE_STORE_PUBLISHER_NAME || '' }}
         run: |
           b=tiny/built/${{ matrix.arch }}; [ -f $b/swoopdive-speech.exe ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
           node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
@@ -112,7 +114,7 @@ jobs:
   live:
     # 0.12.4 takes the installer for x64 on ARM too, so both installers are on both machines
     needs: app
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.ref_name != 'tiny-pack' }}
     strategy:
       fail-fast: false
       matrix:
@@ -132,4 +134,4 @@ jobs:
       - name: 0.12.4 brings itself to this one, and back from one that does not start
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
-        run: node tiny/pack/test/live.js --to 9.0.0 --packages live/new --real --broken live/broken --broken-to 9.9.9
+        run: node tiny/pack/test/live.js --to 9.0.0 --packages live/new --published --real --broken live/broken --broken-to 9.9.9

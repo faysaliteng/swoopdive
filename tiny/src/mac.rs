@@ -104,7 +104,7 @@ pub fn ask(k: &str) -> Answer {
 }
 static LOCKED: AtomicBool = AtomicBool::new(false);
 pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
-    let ok = |v: Value| Ok((v, vec![])); let ns_app = NSApplication::sharedApplication(mark()); let space = NSWorkspace::sharedWorkspace(); let board = if crate::packaged() { NSPasteboard::generalPasteboard() } else { NSPasteboard::pasteboardWithName(ns_string!("SwoopDive trial")) }; // from source: what the user has copied stays his
+    let ok = |v: Value| Ok((v, vec![])); let ns_app = NSApplication::sharedApplication(mark()); let space = NSWorkspace::sharedWorkspace(); let board = if crate::real() { NSPasteboard::generalPasteboard() } else { NSPasteboard::pasteboardWithName(ns_string!("SwoopDive trial")) }; // from source: what the user has copied stays his
     match op {
         "app.state" => { let dark = ns_app.effectiveAppearance().name().to_string().contains("Dark"); ok(json!({ "hidden": ns_app.isHidden(), "active": ns_app.isActive(), "calm": space.accessibilityDisplayShouldReduceMotion(), "dark": dark })) }
         "app.hide" => { ns_app.hide(None); ok(Value::Null) } "app.show" => { ns_app.unhide(None); ok(Value::Null) } "app.focus" => { if !crate::unseen() { #[allow(deprecated)] ns_app.activateIgnoringOtherApps(yes(a, "steal")); } ok(Value::Null) }

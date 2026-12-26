@@ -92,6 +92,7 @@ fn tray(op: &str, a: &Value, body: &[u8]) -> Answer {
     } none()
 }
 fn keys(op: &str, a: &Value) -> Answer {
+    if crate::unseen() { return ok(json!(true)); } // whoever sits there keeps his keys
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState}; let k = text(a, "k").to_string(); let g = app().global_shortcut();
     match op { "on" => { let named = k.clone(); ok(json!(g.on_shortcut(k.as_str(), move |_, _, e| if e.state == ShortcutState::Pressed { hub::engine(json!({ "k": "key", "key": named })); }).is_ok())) } "off" => { let _ = g.unregister(k.as_str()); none() } _ => Err(Fault::new("ENOSYS", format!("keys.{op}"))) }
 }

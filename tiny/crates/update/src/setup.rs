@@ -67,6 +67,11 @@ pub fn webview() -> Option<String> {
         let mut b = [0u16; 64]; let mut n = std::mem::size_of_val(&b) as u32; let got = unsafe { RegGetValueW(root, system::wide(format!("{key}{ID}")).as_ptr(), system::wide("pv").as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), b.as_mut_ptr().cast(), &mut n) } == 0;
         if got { let v = String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]); if !v.is_empty() && v != "0.0.0.0" { return Some(v); } }
     }
+    // the place where Microsoft's own loader looks, which is what counts in the end
+    for (root, key) in [(HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\ClientState\\"), (HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\EdgeUpdate\\ClientState\\"), (HKEY_CURRENT_USER, "Software\\Microsoft\\EdgeUpdate\\ClientState\\")] {
+        let mut b = [0u16; 1024]; let mut n = std::mem::size_of_val(&b) as u32; let got = unsafe { RegGetValueW(root, system::wide(format!("{key}{ID}")).as_ptr(), system::wide("EBWebView").as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), b.as_mut_ptr().cast(), &mut n) } == 0;
+        if got { let d = PathBuf::from(String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)])); if d.join("msedgewebview2.exe").is_file() { return Some(d.file_name().unwrap_or_default().to_string_lossy().into_owned()); } }
+    }
     None
 }
 #[cfg(not(windows))]
@@ -77,7 +82,9 @@ pub fn get_webview(dir: &Path, silent: bool) -> Result<(), String> {
     const FROM: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; let file = dir.join("MicrosoftEdgeWebview2Setup.exe");
     let r = unsafe { windows_sys::Win32::System::Com::Urlmon::URLDownloadToFileW(std::ptr::null_mut(), system::wide(FROM).as_ptr(), system::wide(&file).as_ptr(), 0, std::ptr::null_mut()) }; if r != 0 { return Err(format!("the download failed ({r:#x})")); }
     let who = signer(&file); if !who.contains("O=Microsoft Corporation,") { let _ = fs::remove_file(&file); return Err(format!("it is not signed by Microsoft ({who})")); }
-    let mut c = std::process::Command::new(&file); if silent { c.arg("/silent"); } let s = c.arg("/install").status().map_err(|e| e.to_string())?; let _ = fs::remove_file(&file); if webview().is_some() { Ok(()) } else { Err(format!("its installer ended with {s}")) }
+    use std::process::Stdio; let mut c = std::process::Command::new(&file); if silent { c.arg("/silent"); } let mut p = c.arg("/install").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+    let end = Instant::now() + Duration::from_secs(300); let how = loop { match p.try_wait() { Ok(Some(s)) => break s.to_string(), Ok(None) if Instant::now() < end => std::thread::sleep(Duration::from_millis(200)), _ => { let _ = p.kill(); break "nothing after 5 minutes".into(); } } }; // it must not hold up an update for ever
+    let _ = fs::remove_file(&file); if webview().is_some() { Ok(()) } else { Err(format!("its installer ended with {how}")) }
 }
 /// Who signed a program, as Windows says it, when it accepts the signature; empty when not.
 #[cfg(windows)]
