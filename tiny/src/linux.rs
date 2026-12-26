@@ -33,7 +33,7 @@ fn card() -> bool { !std::path::Path::new("/proc/driver/nvidia/version").exists(
 pub fn never_rests(_: &WebviewWindow) {}
 /// What was asked of a window last. GTK asks the window manager, and until that has answered it still tells the old place; the engine reckons with the new one at once, as with Electron.
 #[derive(Default, Clone)]
-struct Asked { at: Option<(i32, i32)>, size: Option<(i32, i32)>, when: Option<Instant>, floats: bool, keys: bool }
+struct Asked { at: Option<(i32, i32)>, size: Option<(i32, i32)>, when: Option<Instant>, floats: bool, keys: bool, turn: u32 }
 thread_local! { static ASKED: RefCell<HashMap<String, Asked>> = RefCell::default(); }
 fn asked<T>(label: &str, f: impl FnOnce(&mut Asked) -> T) -> T { ASKED.with(|a| f(a.borrow_mut().entry(label.to_string()).or_default())) }
 /// A floating window is a tool of its app: no entry in the window list, and the desktop does not give it the keyboard, neither because it appears nor because it is clicked.
@@ -56,6 +56,7 @@ pub fn made(w: &WebviewWindow) {
 /// And since 2.54 only what has changed is drawn anew: a window that lets the desktop shine through then lacks everything that has no layer of its own, seen on Kali. Older versions do not have the calls for it, and draw everything.
 const WITHOUT: [&[u8]; 4] = [b"GetUserMediaRequiresFocus", b"PropagateDamagingInformation", b"UseDamagingInformationForCompositing", b"UnifyDamagedRegions"];
 fn without(s: &webkit2gtk::Settings) {
+    if tried("SWOOPDIVE_KEEP") { return; }
     use glib::translate::ToGlibPtr; use std::ffi::{c_char, c_int, c_void, CStr}; type P = *mut c_void; let own: *mut webkit2gtk::ffi::WebKitSettings = s.to_glib_none().0;
     unsafe {
         let call = |n: &CStr| Some(libc::dlsym(libc::RTLD_DEFAULT, n.as_ptr())).filter(|p| !p.is_null());
@@ -63,6 +64,13 @@ fn without(s: &webkit2gtk::Settings) {
         let all: extern "C" fn() -> P = std::mem::transmute(all); let count: extern "C" fn(P) -> usize = std::mem::transmute(count); let get: extern "C" fn(P, usize) -> P = std::mem::transmute(get); let name: extern "C" fn(P) -> *const c_char = std::mem::transmute(name); let set: extern "C" fn(P, P, c_int) = std::mem::transmute(set); let done: extern "C" fn(P) = std::mem::transmute(done);
         let list = all(); if list.is_null() { return; } for i in 0..count(list) { let f = get(list, i); let n = name(f); if !n.is_null() && WITHOUT.contains(&CStr::from_ptr(n).to_bytes()) { set(own.cast(), f, 0); if crate::traces() { eprintln!("web view without {}", CStr::from_ptr(n).to_string_lossy()); } } } done(list);
     }
+}
+/// A switch for the tests, in a build for them only.
+fn tried(name: &str) -> bool { cfg!(feature = "trial") && std::env::var_os(name).is_some() }
+/// The page is painted once more when its window has come to rest: WebKit makes no further picture until the last one was painted.
+fn settle(w: &WebviewWindow) {
+    if !tried("SWOOPDIVE_KICK") { return; } let me = asked(w.label(), |a| { a.turn += 1; a.turn }); let own = w.clone();
+    glib::timeout_add_local_once(Duration::from_millis(60), move || if asked(own.label(), |a| a.turn) == me { let _ = own.with_webview(|v| v.inner().queue_draw()); });
 }
 pub fn gone(w: &WebviewWindow) { ASKED.with(|a| a.borrow_mut().remove(w.label())); }
 /// Done here and not by the window library: that one shows a window later, and until then it takes no wish for the keyboard.
@@ -98,7 +106,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
         // GTK gives a window that the user may not resize the size its content asks for, so the size is asked for.
         "bounds" => {
             let now = state(w)?; let old = |k: &str| now[k].as_f64().unwrap_or(0.0); let get = |k: &str| num(a, k).unwrap_or_else(|| old(k)).round() as i32; let moves = num(a, "x").is_some() || num(a, "y").is_some(); let sizes = num(a, "width").is_some() || num(a, "height").is_some(); let floats = asked(w.label(), |x| { if moves { x.at = Some((get("x"), get("y"))); } if sizes { x.size = Some((get("width").max(1), get("height").max(1))); } x.when = Some(Instant::now()); x.floats });
-            if sizes { let (wide, tall) = (get("width").max(1), get("height").max(1)); if floats || !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide, tall); } if moves { g.move_(get("x"), get("y")); }
+            if sizes { let (wide, tall) = (get("width").max(1), get("height").max(1)); if floats || !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide, tall); } if moves { g.move_(get("x"), get("y")); } settle(w);
         }
         "focusable" => { asked(w.label(), |x| x.keys = on); g.set_accept_focus(on); }
         // One point in the corner is left to it, since a window without any is one that takes everything on some X servers.
