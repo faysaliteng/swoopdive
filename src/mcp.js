@@ -14,7 +14,7 @@ const { askWithDialog } = require('./dialog');
 const { createBadge, createSign } = require('./badge');
 const gate = require('./gate'); const userFiles = require('./files');
 const { LEFT, checksFor } = require('./human-check');
-const { readScreen } = require('./screen-words'); const inList = require('./rows'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
+const { readScreen } = require('./screen-words'); const inList = require('./rows'); const boards = require('./board'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
 const { deep } = require('./words'); const { createMarks, MANY, BY_HAND } = require('./marks');
 const { lastOfWay } = require('./live-loop'); const { begins, BY_TOOL } = require('./guides');
 
@@ -264,6 +264,29 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     }
     r.content[0].text = `Done: ${n} times. ${r.content[0].text}`; return r;
   }
+  /**
+   * Things in rows with one place empty come into another order: the hands look how they stand, find the way and click it, one real click after the other. After each it is looked whether the
+   * thing has moved. When they stand another way than the click can have made it, somebody else or another page has done that, and nothing more is clicked.
+   */
+  async function arrange(s, lead = () => ({})) {
+    const h0 = halted; let clicks = 0; let vain = 0; let r = null; let way = null; let name = ''; const names = s.wanted.flat().filter(Boolean); const cell = ([y, x], b) => b.at[y][x];
+    const stand = async (names1 = names) => { const f = caller.view(); try { const v = f && await agent.see({ budgetMs: 500, maxElements: 500 }); return v && v.snapshot ? boards.boardIn((v.snapshot.elements || []).filter(inList.frontOf(v.snapshot)), f, names1) : null; } catch (_) { return null; } };
+    const ends = async (text, bad = true) => { if (!job) return r || say('The job has ended.', true); r = await send('look', {}); if (bad) r.isError = true; r.content[0].text = `${text}${/[.!?]$/.test(text) ? '' : '.'} ${r.content[0].text}`; return r; };
+    const often = () => `${clicks} click${clicks === 1 ? '' : 's'}`; const moved = (rows, [y, x]) => { const z = rows.findIndex((q) => q.includes('')); const to = rows.map((q) => q.slice()); to[z][rows[z].indexOf('')] = rows[y][x]; to[y][x] = ''; return to; };
+    let b = await stand(); const any = await stand(null); const no = any && (!b || any.rows.flat().length > b.rows.flat().length) ? boards.amiss(any.rows, s.wanted) : ''; if (no) return ends(`Not done, nothing was clicked: the order wanted does not fit, ${no}. They stand ${boards.sayRows(any.rows)} now`); // a thing that was forgotten is not found out by clicking
+    if (!b) return ends(`Not done: no board stands on the screen that is made of just these things and one empty place: ${boards.sayRows(s.wanted)}`);
+    const want = boards.shaped(s.wanted, b.rows); if (!want) return ends(`Not done, nothing was clicked: the board has ${b.rows.length} rows of ${b.rows[0].length}. They stand ${boards.sayRows(b.rows)} now`);
+    if (boards.alike(b.rows, want)) return ends(`Not done: they stand in that order already: ${boards.sayRows(b.rows)}. Before the > stands how they are, after it how they shall be`);
+    for (;;) {
+      if (boards.alike(b.rows, want)) return ends(`Done: after ${often()} they stand ${boards.sayRows(b.rows)}. Nothing else has come up: if that was not the order asked for, look at the place of each and of the empty one again`, false); if (halted !== h0) return ends(`After ${often()}: ${SPOKE}`); if (clicks > 600) return ends(`After ${often()} they still stand another way: ${boards.sayRows(b.rows)}`);
+      if (!way || !way.length) { way = boards.wayTo(b.rows, want); if (!way) return ends(`Not done: ${clicks ? `after ${often()} ` : ''}that order cannot be reached by moving one after the other into the empty place. They stand ${boards.sayRows(b.rows)} now. See whether the order was meant another way`); }
+      const go = way.shift(); name = b.rows[go[0]][go[1]]; const [x, y] = cell(go, b); const next = moved(b.rows, go); r = await step({ action: 'click', x, y, target: name }, { ...lead(), quick: 'fast' }); if (r.isError || r.waiting || !job) { r.content[0].text = `After ${often()}: ${r.content[0].text}`; return r; } clicks++;
+      let is = null; let none = 0; for (const t0 = Date.now(); Date.now() - t0 < 1500; await new Promise((q) => setTimeout(q, 25))) { is = await stand(); if (!job) return r; if (!is) { if (++none > 2 && !way.length) break; continue; } none = 0; if (boards.alike(is.rows, next)) break; }
+      if (!is) return ends(way.length ? `After ${often()} the board no longer stands on the screen` : `Done: all ${often()} of the way were made, and the board has gone from the screen`, !!way.length);
+      if (boards.alike(is.rows, next)) vain = 0; else { if (!boards.alike(is.rows, b.rows)) return ends(way.length ? `After ${often()} they stand another way than these clicks can have made it, so nothing more was clicked: ${boards.sayRows(is.rows)}` : `Done: all ${often()} of the way were made, and now they stand ${boards.sayRows(is.rows)}: that is another board`, !!way.length); if (++vain > 1) return ends(`Not done: a click on “${cutTo(name, 40)}”, which stands beside the empty place, moves nothing. They stand ${boards.sayRows(is.rows)} now`); way = null; }
+      b = is;
+    }
+  }
   /** Steps planned on one picture: each is checked like a single one; a point only counts while the view is where it was. */
   async function steps(list, expect = '', app = '') {
     // What came to the front within this answer: an app that brought back an old document, or the old page because the new one is not there yet. Nobody has seen it, so what is typed next is not meant for it.
@@ -290,6 +313,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       if ((s.if || s.unless) && !along(last, s)) { const c = await holds(s, look); look = c.read; out = c.ok ? null : s; if (c.ok && !job) break; } last = s; if (along(out, s) || out === s) { skipped++; continue; }
       look = null;
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && s.x != null && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
+      if (s.action === 'arrange' && Array.isArray(s.wanted)) {
+        r = await arrange(s, lead); if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
+        continue;
+      }
       if (Array.isArray(s.each)) {
         r = await every(s, lead); if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
         continue;
@@ -357,7 +384,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
         const s = await at(); if (!s || off) { if (!s) return null; break; } if (idOf(s) === base) continue; if (!from) from = Date.now(); if (Number(s.stillMs) < 50 && Date.now() - from < 350) continue;
         if (caller.pending()) return null; base = idOf(s); from = 0; const f = caller.view(); let w = null; const was = new Set(elsewhere); try { w = f && await readScreen({ agent, frame: f, before: was, isBrowser: gate.isBrowser }); } catch (_) {}
         const d0 = w && w.text && job && stream.next(w, { only: true, try: true }); if (d0 && d0.text) stale = true; if (!d0 || !(d0.whole || tidings(d0.text))) { if (d0) toldAt = base; continue; } // the keyboard went elsewhere, a colour trembles, a clock goes on: no news
-        const out = await send('wait', { ms: 50 }); if (!job || out.waiting) return out; const g = caller.view(); const p = picture(); try { w = await readScreen({ agent, frame: g, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); } catch (_) { return null; } const d = w.text && stream.next(w); if (!d) return null; toldAt = idOf(await p); read = w.text; readOld = false; keep(w); const b = brings(d.text, d.whole); telling(d.text, d.whole); return Object.assign(out, { screen: [d.text, w.meanwhile].filter(Boolean).join('\n\n'), brings: b, whole: d.whole, calm: d.calm, rich: w.rich, unseen: w.unseen });
+        const out = await send('wait', { ms: 50 }); if (!job || out.waiting) return out; const g = caller.view(); const p = picture(); try { w = await readScreen({ agent, frame: g, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); } catch (_) { return null; } const d = w.text && stream.next(w); if (!d) return null; toldAt = idOf(await p); read = w.text; readOld = false; keep(w); const b = brings(d.text, d.whole); telling(d.text, d.whole); return Object.assign(out, { screen: [d.text, w.meanwhile].filter(Boolean).join('\n\n'), brings: b, whole: d.whole, calm: d.calm, rich: w.rich, unseen: w.unseen, board: w.board });
       }
       return null;
     };
@@ -377,7 +404,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (!inWords && job && f && f.where && f.where.silent && out && out.content && out.content.length > 1) out.content[0].text += ` ${f.where.app} does not answer just now: it hangs or is busy. What was done may still come, so do not do it again; wait and look.`;
     const more = guides && out && !out.waiting && out.content ? lesson(name, a, ask.text) : ''; if (more) out.content[0].text += `\n\n${more}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
-    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; readOld = false; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); const met = out.brings || s.whole ? (pulled = null, '') : cameTo(w); Object.assign(out, { screen: [s.text, met, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, leapt: s.leapt, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
+    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; readOld = false; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); const met = out.brings || s.whole ? (pulled = null, '') : cameTo(w); Object.assign(out, { screen: [s.text, met, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, leapt: s.leapt, rich: w.rich, unseen: w.unseen, board: w.board }); } } catch (_) {} }
     return out;
   }
   const LEFT_OPEN = /no step came/; // nobody ended it: the chat was silent for a while, perhaps because the user had the mouse

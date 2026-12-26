@@ -68,7 +68,7 @@ function createChatDriver({ baseUrl, apiKey, model, format = 'openai', sees = tr
   const bend = {}; // what this service has refused once, it is not asked for again
   const clean = (t) => { let s = String(t || ''); if (apiKey) s = s.split(apiKey).join('(key)'); return s.replace(/\s+/g, ' ').trim().slice(0, 300); };
   const headers = () => ({ 'content-type': 'application/json', ...f.headers(apiKey, base) });
-  const wish = (talk) => (bend.plain ? {} : f.wish(model, !!(talk && talk.hard)));
+  const wish = (talk) => (bend.plain ? {} : f.wish(model, !!(talk && talk.hard), !!(talk && talk.muse)));
 
   let kept = []; // jobs that went well, when nobody else keeps them
   const firsts = []; // how long the first word took, the last times

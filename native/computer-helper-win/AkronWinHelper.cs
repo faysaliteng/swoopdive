@@ -649,7 +649,8 @@ public static class Helper {
     IntPtr o = h; for (int i = 0; i < 6 && (o = Native.GetWindow(o, 4)) != IntPtr.Zero; i++) if (o == front) return true; // 4: the window it belongs to
     return false;
   }
-  static Dictionary<string, object> Tree(Dictionary<string, object> r) {
+  static Dictionary<string, object> Tree(Dictionary<string, object> r) { Names.Reads(true); try { return TreeNow(r); } finally { Names.Reads(false); } }
+  static Dictionary<string, object> TreeNow(Dictionary<string, object> r) {
     long t0 = clock.ElapsedMilliseconds;
     string name = Str(r, "app"); double pidAsked = Num(r, "pid", 0);
     IntPtr top = WindowOf(name.Length > 0 ? name : pidAsked > 0 ? ((int)pidAsked).ToString() : "");
@@ -702,6 +703,7 @@ public static class Helper {
       if (head == 0) deadline = clock.ElapsedMilliseconds + budget;
     }
     if (!timedOut && !truncated) for (int k = 0; k < count.Length && k < wins.Count; k++) if (count[k] > 0) sizes[wins[k]] = count[k];
+    Names.Read(els, t0);
     Dictionary<string, object> res = D("ok", true, "snap", Keep(els), "nodes", nodes, "inspected", head, "timedOut", timedOut, "truncated", truncated, "elapsedMs", (int)(clock.ElapsedMilliseconds - t0),
       "app", app, "secureFrames", secure, "focusKnown", fe != null, "focusedWindow", focusedWindow);
     if (silent.Contains(wins[0])) res["silent"] = true;
@@ -1415,8 +1417,10 @@ public static class Helper {
     }
     public static bool Touches(Rectangle r) { foreach (Rectangle p in places) if (p.IntersectsWith(r)) return true; return false; }
     /// Does most of it lie in a window that stays hidden?
-    public static bool Holds(Rectangle r) { long a = 0; foreach (Rectangle p in places) { Rectangle i = Rectangle.Intersect(p, r); if (i.Width > 0 && i.Height > 0) a += (long)i.Width * i.Height; } return a * 2 > (long)r.Width * r.Height; }
-    public static bool Holds(object shape) { Dictionary<string, object> d = shape as Dictionary<string, object>; return places.Count > 0 && d != null && Holds(new Rectangle((int)Num(d, "x", 0), (int)Num(d, "y", 0), (int)Num(d, "w", 0), (int)Num(d, "h", 0))); }
+    public static bool Holds(Rectangle r) { return Holds(r, places); }
+    static bool Holds(Rectangle r, List<Rectangle> places) { long a = 0; foreach (Rectangle p in places) { Rectangle i = Rectangle.Intersect(p, r); if (i.Width > 0 && i.Height > 0) a += (long)i.Width * i.Height; } return a * 2 > (long)r.Width * r.Height; }
+    public static bool Holds(object shape) { return Holds(shape, places); }
+    public static bool Holds(object shape, List<Rectangle> places) { Dictionary<string, object> d = shape as Dictionary<string, object>; return places.Count > 0 && d != null && Holds(new Rectangle((int)Num(d, "x", 0), (int)Num(d, "y", 0), (int)Num(d, "w", 0), (int)Num(d, "h", 0)), places); }
   }
   // ---------------------------------------------------------------- which screen
   // With two or more displays the person can give SwoopDive one of them. `screens` tells which there are; `display` of `watch_start` names one by its
@@ -1555,15 +1559,15 @@ public static class Helper {
   // ---------------------------------------------------------------- the diary
   // Between two looks of the AI the screen goes on: a light goes on and off, a color stands there for a second. Each small cell of the
   // screen remembers when it changed last, so when something changes it is known how long that which stood there had stood. `diary` tells
-  // what came and went since the last screen that was told, oldest first. The same as on the Mac, but without the words: Windows PowerShell
-  // has no reader of pictures. In memory only, for a moment only; everything here is under the lock of `watch`.
+  // what came and went since the last screen that was told, oldest first. The same as on the Mac, only that the words come
+  // from the programs themselves (`Names`): Windows PowerShell has no reader of pictures. In memory only, for a moment only; everything here is under the lock of `watch`.
   class Came { public int x0, y0, x1, y1; public long began, ended; public int[] color; public bool told; }
   static class Diary {
     public static bool on = false; static byte[] cells, old; static long[] last; static int gw = 0, gh = 0, pw = 0, ph = 0; static long since = 0; static List<Came> events = new List<Came>(); static Rectangle home = Rectangle.Empty; // home: the window it is about; old: the picture before this one
     const int SHORT = 120; // what stands for less than that is a movement, nothing that came and went
     public static void Forget(long t) { if (on) { cells = null; old = null; Clear(t); } }
-    static void Clear(long t) { events.Clear(); since = t; if (last != null) for (int i = 0; i < last.Length; i++) last[i] = t; }
-    public static void Off() { on = false; events.Clear(); cells = null; old = null; last = null; home = Rectangle.Empty; }
+    static void Clear(long t) { events.Clear(); Names.Forget(); since = t; if (last != null) for (int i = 0; i < last.Length; i++) last[i] = t; }
+    public static void Off() { on = false; events.Clear(); Names.Forget(); cells = null; old = null; last = null; home = Rectangle.Empty; }
     /// What most of a box looks like.
     static unsafe int[] Ground(byte* p, int stride, int x0, int y0, int x1, int y1) {
       Dictionary<int, int[]> many = new Dictionary<int, int[]>(); int sx = Math.Max(1, (x1 - x0) / 24), sy = Math.Max(1, (y1 - y0) / 16); int[] top = null;
@@ -1594,7 +1598,8 @@ public static class Helper {
           for (int dy = -1; dy <= 1; dy++) for (int dx = -2; dx <= 2; dx++) { int a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < gw && b < gh && mark[b * gw + a]) { mark[b * gw + a] = false; todo.Push(b * gw + a); } }
         }
         List<long> times = new List<long>(); foreach (int i in mine) { times.Add(last[i]); last[i] = t; } times.Sort(); long stood = times[times.Count / 2];
-        if (++found <= 60 && t - stood >= SHORT) fixed (byte* o = old) Note(p, o, w, Math.Max(0, x0 * c - 2), Math.Max(0, y0 * c - 2), Math.Min(w - 1, (x1 + 1) * c + 1), Math.Min(h - 1, (y1 + 1) * c + 1), stood, t);
+        if (++found <= 60 && (x1 - x0 + 1) * (y1 - y0 + 1) * 8 < mark.Length) { Rectangle part = new Rectangle(area.X + x0 * c, area.Y + y0 * c, (x1 - x0 + 1) * c, (y1 - y0 + 1) * c); if ((home.Width <= 0 || home.IntersectsWith(new Rectangle(x0 * c, y0 * c, part.Width, part.Height))) && !Veil.Touches(part)) Names.Want(part, t); }
+        if (found <= 60 && t - stood >= SHORT) fixed (byte* o = old) Note(p, o, w, Math.Max(0, x0 * c - 2), Math.Max(0, y0 * c - 2), Math.Min(w - 1, (x1 + 1) * c + 1), Math.Min(h - 1, (y1 + 1) * c + 1), stood, t);
       }
     }
     static unsafe void Note(byte* p, byte* o, int w, int a0, int b0, int a1, int b1, long began, long t) {
@@ -1615,8 +1620,130 @@ public static class Helper {
           Rectangle b = new Rectangle(area.X + e.x0, area.Y + e.y0, e.x1 - e.x0, e.y1 - e.y0); if (masks.Exists(delegate (Rectangle m) { return m.IntersectsWith(b); }) || (about.Width > 0 && !about.Contains(b.X + b.Width / 2, b.Y + b.Height / 2))) continue;
           Dictionary<string, object> d = D("x", b.X, "y", b.Y, "w", b.Width, "h", b.Height, "ms", e.ended - e.began, "ago", t - e.ended, "color", e.color, "now", Ground(p, pw * 4, e.x0, e.y0, Math.Min(pw - 1, e.x1), Math.Min(ph - 1, e.y1))); if (e.told) d["told"] = true; res.Add(d);
         }
-        if (res.Count > 80) res.RemoveRange(0, res.Count - 80); if (Yes(r, "mark")) { events.Clear(); since = t - (long)Clamp(Num(r, "ago", 0), 0, 3000); }
+        long now = Yes(r, "mark") ? t - (long)Clamp(Num(r, "ago", 0), 0, 3000) : 0;
+        if (old != null) fixed (byte* p = old) foreach (Word e in Names.Gone(since, now)) {
+          Rectangle b = e.at, q = Rectangle.Intersect(b, area); if (q.Width <= 0 || q.Height <= 0 || masks.Exists(delegate (Rectangle m) { return m.IntersectsWith(b); }) || (about.Width > 0 && !about.Contains(b.X + b.Width / 2, b.Y + b.Height / 2))) continue;
+          int[] ground = Ground(p, pw * 4, q.X - area.X, q.Y - area.Y, Math.Min(pw, q.Right - area.X) - 1, Math.Min(ph, q.Bottom - area.Y) - 1); Dictionary<string, object> d = D("x", b.X, "y", b.Y, "w", b.Width, "h", b.Height, "ms", e.over - e.first, "ago", Math.Max(0, t - e.over), "color", ground, "now", ground, "text", e.said); if (e.told) d["told"] = true; res.Add(d);
+        }
+        if (res.Count > 80) res.RemoveRange(0, res.Count - 80); if (now > 0) { events.Clear(); since = now; }
         return D("ok", true, "events", res.ToArray());
+      }
+    }
+  }
+  // ---------------------------------------------------------------- what stood there for a moment, in words
+  // To the diary a card that turns back, or a message that flashes up, is a change of color. So where something small has changed, the things
+  // that stand there are asked for their names, a few times from then on: those the last reading knew, and whatever lies in the middle, which may
+  // be new. When a name has gone before anybody read the screen, it is still known. A thread of its own does that, nobody waits for it, and it
+  // makes way for a reading. Only names, never what stands in a field; in memory only, for a moment only.
+  class Word { public Rectangle at; public string said; public long first, last, over; public bool told; } // over: when something else stood there; told: it was there when the screen was told
+  static class Names {
+    sealed class Known { public Rectangle at; public AutomationElement e; public string said; }
+    class Place { public Rectangle at; public AutomationElement e; public int asks, turns; public long since, due, begun; }
+    static readonly int[] PACE = { 25, 90, 200, 400, 800 }; // ms after a change: a program has its names ready a little later than its picture
+    const int MOST = 12, SHORT = 120, LATE = 1600;
+    static readonly System.Text.RegularExpressions.Regex HOLDS = new System.Text.RegularExpressions.Regex("^(Document|Window|Pane|Edit|ComboBox|ScrollBar|Thumb|Slider|Spinner|TitleBar|Menu|MenuBar|ToolBar|Tab|List|Tree|Table|DataGrid|Separator)$");
+    static readonly List<Place> places = new List<Place>(); static readonly List<Word> words = new List<Word>(); static readonly List<KeyValuePair<Rectangle, long>> fresh = new List<KeyValuePair<Rectangle, long>>();
+    static readonly AutoResetEvent some = new AutoResetEvent(false); static bool runs = false; static int reading = 0;
+    static List<AutomationElement> read = null, told = null; static long readAt = 0; // the last reading, and the one of the screen that was told last
+    static readonly List<KeyValuePair<List<AutomationElement>, long>> reads = new List<KeyValuePair<List<AutomationElement>, long>>(); static readonly List<Rectangle> moved = new List<Rectangle>(); // the readings since the screen was told, that one first; and what has changed since then
+    public static void Forget() { lock (places) { places.Clear(); words.Clear(); fresh.Clear(); reads.Clear(); moved.Clear(); read = told = null; } }
+    /// A reading begins, and is over: what it found is what stands there.
+    public static void Reads(bool on) { if (on) Interlocked.Increment(ref reading); else Interlocked.Decrement(ref reading); }
+    public static void Read(List<AutomationElement> els, long t) { if (Diary.on) lock (places) { read = els; readAt = t; reads.Add(new KeyValuePair<List<AutomationElement>, long>(els, t)); if (reads.Count > 6) reads.RemoveAt(1); } }
+    /// Something has changed in this part of the screen.
+    public static void Want(Rectangle box, long t) {
+      lock (places) { if (moved.Count < 60) moved.Add(box); if (fresh.Count >= 24) return; fresh.Add(new KeyValuePair<Rectangle, long>(box, t)); if (!runs) { runs = true; Thread h = new Thread(Ask); h.SetApartmentState(ApartmentState.MTA); h.IsBackground = true; h.Start(); } }
+      some.Set();
+    }
+    static Point Mid(Rectangle r) { return new Point(r.X + r.Width / 2, r.Y + r.Height / 2); }
+    static long Area(Rectangle r) { return r.Width <= 0 || r.Height <= 0 ? 0 : (long)r.Width * r.Height; }
+    static Rectangle BoxOf(AutomationElement e) { Dictionary<string, object> f = new Dictionary<string, object>(); return Frame(e, f) ? new Rectangle((int)f["x"], (int)f["y"], (int)f["w"], (int)f["h"]) : Rectangle.Empty; }
+    static string NameOf(AutomationElement e) { return Is(Cached(e, AutomationElement.IsPasswordProperty)) ? "" : Clip((Cached(e, AutomationElement.NameProperty) as string ?? "").Trim(), 120); }
+    static List<Known> Sorted(List<AutomationElement> els) {
+      List<Known> l = new List<Known>(); if (els == null) return l; long most = Area(area) / 6;
+      foreach (AutomationElement e in els) { if (e == null) continue; Rectangle r = BoxOf(e); if (Area(r) == 0 || Area(r) > most || HOLDS.IsMatch(RoleOf(e))) continue; Known k = new Known(); k.at = r; k.e = e; k.said = NameOf(e); if (k.said.Length > 0) l.Add(k); if (l.Count >= 1500) break; }
+      return l;
+    }
+    /// Which things a changed part is about. What changes all the time is a film or a clock: it is left alone until it rests.
+    static void Sort(Rectangle box, long t, List<Known> known, List<Known> before, long at) {
+      List<Known> there = known.FindAll(delegate (Known k) { return Area(Rectangle.Intersect(k.at, box)) * 10 >= Math.Min(Area(k.at), Area(box)) * 4; }); bool middle = false; int n = 0;
+      there.Sort(delegate (Known a, Known b) { return Area(Rectangle.Intersect(b.at, box)).CompareTo(Area(Rectangle.Intersect(a.at, box))); });
+      foreach (Known k in there) {
+        if (n++ >= 6) break; if (k.at.Contains(Mid(box))) middle = true; Point c = Mid(k.at); Word w = words.FindLast(delegate (Word q) { return q.over == 0 && q.at.Contains(c); });
+        if (w == null || (w.said != k.said && w.last < at)) { w = new Word(); w.at = k.at; w.said = k.said; w.first = w.last = at; w.told = before.Exists(delegate (Known q) { return q.said == k.said && q.at.Contains(c); }); Add(w); } // what it was called until now
+        Take(k.at, k.e, t);
+      }
+      if (!middle) Take(new Rectangle(Mid(box).X - 2, Mid(box).Y - 2, 4, 4), null, t);
+    }
+    static void Take(Rectangle at, AutomationElement e, long t) {
+      Place p = places.Find(delegate (Place q) { return Math.Abs(q.at.X - at.X) <= 4 && Math.Abs(q.at.Y - at.Y) <= 4 && Math.Abs(q.at.Width - at.Width) <= 6 && Math.Abs(q.at.Height - at.Height) <= 6; });
+      if (p == null) { if (places.Count >= MOST) { p = places.Find(delegate (Place q) { return q.asks >= PACE.Length; }); if (p == null) return; places.Remove(p); } p = new Place(); p.at = at; p.begun = t; places.Add(p); }
+      if (e != null) p.e = e; if (t - p.begun > 2000) { p.begun = t; p.turns = 0; } p.turns++; p.since = t; p.asks = p.turns > 10 ? PACE.Length : 0; p.due = t + PACE[0];
+    }
+    static void Add(Word w) { foreach (Word q in words) if (q.over == 0 && q.at.Contains(Mid(w.at))) q.over = w.first; words.Add(w); if (words.Count > 300) words.RemoveRange(0, 100); }
+    static void Ask() {
+      Dpi(); long idle = clock.ElapsedMilliseconds; List<AutomationElement> a = null, b = null; List<Known> known = new List<Known>(), before = known;
+      while (true) {
+        long at0 = 0; bool more; List<AutomationElement> a1, b1; lock (places) { a1 = read; b1 = told; at0 = readAt; more = fresh.Count > 0; } if (more && b1 != b) { before = b1 == a ? known : Sorted(b1); b = b1; } if (more && a1 != a) { known = a1 == b ? before : Sorted(a1); a = a1; }
+        Place p = null; AutomationElement e = null; long t = clock.ElapsedMilliseconds, since = 0; int wait = 1000;
+        lock (places) {
+          if (more) { foreach (KeyValuePair<Rectangle, long> f in fresh) Sort(f.Key, f.Value, known, before, at0); fresh.Clear(); }
+          foreach (Place q in places) { // first what nobody has asked about yet; and on a slow computer a second question that comes late is of no use any more
+            if (q.asks > 0 && t - q.since > LATE) q.asks = PACE.Length; if (q.asks < PACE.Length && (p == null || (q.asks == 0) != (p.asks == 0) ? p == null || q.asks == 0 : q.due < p.due)) p = q;
+          }
+          if (p != null) { idle = t; if (p.due > t) { wait = (int)Math.Min(1000, p.due - t); p = null; } else { e = p.e; since = p.since; } }
+          else if (fresh.Count == 0 && (t - idle > 20000 || !watching)) { runs = false; return; }
+        }
+        if (p == null) { some.WaitOne(wait); continue; }
+        for (int i = 0; i < 10 && Thread.VolatileRead(ref reading) > 0; i++) Thread.Sleep(6);
+        t = clock.ElapsedMilliseconds; Rectangle at = p.at; string said = null;
+        if (e != null) try { e = e.GetUpdatedCache(Wants(TreeScope.Element)); at = BoxOf(e); said = at.IsEmpty ? null : NameOf(e); } catch (Exception) { said = null; }
+        if (said == null) { e = null; at = p.at; try { said = Said(Mid(p.at).X, Mid(p.at).Y, ref at); } catch (Exception) { } } // it is no longer there, or nobody knew it: what is there now?
+        long end = clock.ElapsedMilliseconds; if (said != null) lock (watch) if (Veil.Holds(at) || Veil.Touches(new Rectangle(Mid(at).X - 1, Mid(at).Y - 1, 2, 2))) said = null;
+        lock (places) {
+          if (e == null) p.e = null; if (p.since == since) { p.asks++; if (p.asks < PACE.Length) p.due = Math.Max(end + 10, p.since + PACE[p.asks]); }
+          if (said != null) { Word w = words.FindLast(delegate (Word q) { return q.over == 0 && q.at.Contains(Mid(at)); }); if (w != null && w.said == said) w.last = end; else { w = new Word(); w.at = at; w.said = said; w.first = t; w.last = end; Add(w); } }
+        }
+        Thread.Sleep((int)Math.Max(4, Math.Min(100, (end - t) * 2))); // on a busy computer it asks less often
+      }
+    }
+    static CacheRequest Wants(TreeScope scope) {
+      CacheRequest q = new CacheRequest(); q.TreeScope = scope; q.TreeFilter = Automation.ControlViewCondition; q.AutomationElementMode = AutomationElementMode.Full;
+      foreach (AutomationProperty p in new AutomationProperty[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsPasswordProperty }) q.Add(p); return q;
+    }
+    /// What stands at a point, by its name; "" for a place where nothing stands but the window or the page itself, null when nobody can tell.
+    static string Said(int x, int y, ref Rectangle at) {
+      IntPtr h = RootAt(x, y), root = h == IntPtr.Zero ? h : Native.GetAncestor(h, 2); if (root == IntPtr.Zero || Mute(root) || AskAt(x, y)) return null;
+      AutomationElement e = AutomationElement.FromPoint(new System.Windows.Point(x, y)); if (e == null) return null; e = e.GetUpdatedCache(Wants(TreeScope.Element | TreeScope.Children)); if (Is(Cached(e, AutomationElement.IsPasswordProperty))) return null;
+      string role = RoleOf(e), name = NameOf(e); Rectangle r = BoxOf(e); if (r.IsEmpty) return null; if (HOLDS.IsMatch(role) && role != "Pane") return ""; if (name.Length > 0 && role != "Pane") { at = r; return name; }
+      // A box without a name of its own says what the texts in it say.
+      StringBuilder b = new StringBuilder(); int n = 0, others = 0; if (e.CachedChildren != null) foreach (AutomationElement c in e.CachedChildren) { if (n++ >= 12 || others > 2 || b.Length > 120) break; string s = NameOf(c); if (RoleOf(c) != "Text") others++; else if (s.Length > 0) b.Append(b.Length > 0 ? " " : "").Append(s); }
+      if (n > 12 || others > 2 || b.Length == 0) return ""; at = r; return Clip(b.ToString(), 120);
+    }
+    /// The things of a reading that lie where something has changed.
+    static List<Known> Moved(List<AutomationElement> els) {
+      List<Known> l = new List<Known>(); long most = Area(area) / 6;
+      foreach (AutomationElement e in els) { if (e == null) continue; Rectangle r = BoxOf(e); if (Area(r) == 0 || Area(r) > most || !moved.Exists(delegate (Rectangle m) { return m.IntersectsWith(r); }) || HOLDS.IsMatch(RoleOf(e))) continue; Known k = new Known(); k.at = r; k.said = NameOf(e); if (k.said.Length > 0) l.Add(k); if (l.Count >= 200) break; }
+      return l;
+    }
+    /// A step reads the screen several times and tells the last reading. What an earlier one has seen and the last one has not is known
+    /// without asking anybody, also when the picture was busy and nobody could notice that it had changed again.
+    static void Between() {
+      if (reads.Count < 2 || moved.Count == 0) return; List<List<Known>> all = new List<List<Known>>(); foreach (KeyValuePair<List<AutomationElement>, long> q in reads) all.Add(Moved(q.Key));
+      int n = reads.Count - 1; long end = reads[n].Value;
+      foreach (Word w in words) if (w.over == 0 && w.last < end) { Known k = all[n].Find(delegate (Known q) { return q.at.Contains(Mid(w.at)) && w.at.Contains(Mid(q.at)); }); if (k != null && k.said != w.said) w.over = end; }
+      for (int i = reads[0].Key == told ? 1 : 0; i < n; i++) foreach (Known k in all[i]) {
+        Known c = all[i + 1].Find(delegate (Known q) { return q.at == k.at; }); long t = reads[i].Value; if (c == null || c.said == k.said || words.Exists(delegate (Word q) { return q.said == k.said && q.at.Contains(Mid(k.at)) && (q.over == 0 || q.over >= t); })) continue;
+        Word w = new Word(); w.at = k.at; w.said = k.said; w.first = w.last = t; w.over = reads[i + 1].Value; w.told = reads[0].Key == told && all[0].Exists(delegate (Known q) { return q.said == k.said && q.at == k.at; }); words.Add(w);
+      }
+    }
+    /// What has gone since then, oldest first. `now`: this screen is told, and its reading began then: what stands there has been told with it, unless something has just changed there.
+    public static List<Word> Gone(long since, long now) {
+      lock (places) {
+        Between(); List<Word> l = words.FindAll(delegate (Word w) { return w.over >= since && w.over > 0 && w.said.Length > 0 && w.over - w.first >= SHORT; }); List<Word> res = new List<Word>();
+        foreach (Word w in l) { Word c = new Word(); c.at = w.at; c.said = w.said; c.first = w.first; c.over = w.over; c.told = w.told; res.Add(c); }
+        if (now > 0) { told = read; moved.Clear(); if (reads.Count > 1) reads.RemoveRange(0, reads.Count - 1); } if (now > 0) foreach (Word w in words) if (w.over > 0 || (w.first < now && !places.Exists(delegate (Place p) { return p.since > w.last && w.at.IntersectsWith(p.at); }) && !fresh.Exists(delegate (KeyValuePair<Rectangle, long> f) { return f.Key.IntersectsWith(w.at); }))) w.told = true;
+        return res;
       }
     }
   }
@@ -1697,47 +1824,58 @@ public static class Helper {
   /// all: also the ground that things stand on; marks: also small drawings that stand alone. part: only this part of the screen, for something that is followed picture by picture;
   /// it is copied by itself, which takes a small part of the time, and the picture for the AI stays as it is.
   static Dictionary<string, object> Shapes(bool all, bool marks, Dictionary<string, object> part) {
-    lock (watch) {
-      if (!watching) throw new HelperError("no_frame", "no frame yet"); Rectangle a = part == null ? Rectangle.Empty : Rectangle.Intersect(new Rectangle((int)Num(part, "x", 0), (int)Num(part, "y", 0), (int)Num(part, "w", 0), (int)Num(part, "h", 0)), WhereNow());
-      if (a.Width < 40 || a.Height < 40) { Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet"); return ShapesOn(bits, area, all, marks); }
-      if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now"); List<Rectangle> kept = Veil.places; List<string> named = Veil.names;
-      try {
-        long now = clock.ElapsedMilliseconds; Veil.Look(now); List<Rectangle> before = Veil.places; if (piece == null || piece.X != a.X || piece.Y != a.Y || piece.W != a.Width || piece.H != a.Height) { NoPiece(); piece = new Look(a); }
-        if (!piece.Take()) throw new HelperError("no_frame", "Windows gives no picture of the screen right now"); pieceAt = now; Veil.Look(clock.ElapsedMilliseconds); foreach (Rectangle q in before) if (!Veil.places.Contains(q)) Veil.places.Add(q);
-        return ShapesOn(piece.Mem, a, all, marks);
-      } finally { Veil.places = kept; Veil.names = named; } // those belong to the picture that is kept
+    int[] m; Rectangle place; long frame; List<Rectangle> hid; // hid: the windows that stay hidden, as they stood in this very picture
+    lock (watch) { // only the copy is made here: while it is gone through new pictures come, and what changes meanwhile is noticed
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); Rectangle a = part == null ? Rectangle.Empty : Rectangle.Intersect(new Rectangle((int)Num(part, "x", 0), (int)Num(part, "y", 0), (int)Num(part, "w", 0), (int)Num(part, "h", 0)), WhereNow()); frame = frames;
+      if (a.Width < 40 || a.Height < 40) { Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet"); m = Points(bits, area); place = area; frame = frames; hid = new List<Rectangle>(Veil.places); }
+      else {
+        if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now"); List<Rectangle> kept = Veil.places; List<string> named = Veil.names;
+        try {
+          long now = clock.ElapsedMilliseconds; Veil.Look(now); List<Rectangle> before = Veil.places; if (piece == null || piece.X != a.X || piece.Y != a.Y || piece.W != a.Width || piece.H != a.Height) { NoPiece(); piece = new Look(a); }
+          if (!piece.Take()) throw new HelperError("no_frame", "Windows gives no picture of the screen right now"); pieceAt = now; Veil.Look(clock.ElapsedMilliseconds); foreach (Rectangle q in before) if (!Veil.places.Contains(q)) Veil.places.Add(q);
+          m = Points(piece.Mem, a); place = a; hid = new List<Rectangle>(Veil.places);
+        } finally { Veil.places = kept; Veil.names = named; } // those belong to the picture that is kept
+      }
     }
+    return ShapesOn(m, place, frame, hid, all, marks);
   }
-  static unsafe Dictionary<string, object> ShapesOn(IntPtr from, Rectangle area, bool all, bool marks) {
-    int w = area.Width, h = area.Height, s = Math.Max(1, w / 1100), gw = w / s, gh = h / s; byte* p = (byte*)from; int[] m = new int[gw * gh];
-    for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++) { byte* c = p + ((long)y * s * w + x * s) * 4; m[y * gw + x] = c[2] << 16 | c[1] << 8 | c[0]; }
-    List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); Stack<int> todo = new Stack<int>(4096); int[] to = new int[4]; List<int> sizes = new List<int>(); // how large each area is; what was seen carries the number of its area, below zero
+  static unsafe int[] Points(IntPtr from, Rectangle area) { // the picture as `shapes` goes through it: every point, or every second one of a large screen
+    int w = area.Width, s = Math.Max(1, w / 1100), gw = w / s, gh = area.Height / s; byte* p = (byte*)from; int[] m = new int[gw * gh];
+    for (int y = 0; y < gh; y++) { int* c = (int*)(p + (long)y * s * w * 4); for (int x = 0, o = y * gw; x < gw; x++, o++) m[o] = c[x * s] & 0xffffff; } return m;
+  }
+  static bool Near(int v, int seed, int r, int g, int b) { return v == seed || (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48); }
+  static unsafe Dictionary<string, object> ShapesOn(int[] m, Rectangle area, long frame, List<Rectangle> hid, bool all, bool marks) {
+    int s = Math.Max(1, area.Width / 1100), gw = area.Width / s, gh = area.Height / s;
+    List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); int[] todo = new int[4096]; List<int> sizes = new List<int>(); // how large each area is; what was seen carries the number of its area, below zero
     double unit = marks ? Dots() / s : 1; List<int[]> bent = new List<int[]>();
-    for (int k = 0; k < m.Length; k++) {
-      if (m[k] < 0) continue; int r = m[k] >> 16, g = (m[k] >> 8) & 255, b = m[k] & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0, part = -1 - sizes.Count; m[k] = part; todo.Push(k);
-      while (todo.Count > 0) {
-        int q = todo.Pop(), x = q % gw, y = q / gw; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        to[0] = x > 0 ? q - 1 : -1; to[1] = x + 1 < gw ? q + 1 : -1; to[2] = y > 0 ? q - gw : -1; to[3] = y + 1 < gh ? q + gw : -1;
-        for (int i = 0; i < 4; i++) { int o = to[i]; if (o < 0) continue; int v = m[o]; if (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48) { m[o] = part; todo.Push(o); } }
+    fixed (int* at = m) for (int k = 0; k < m.Length; k++) {
+      if (at[k] < 0) continue; int seed = at[k], r = seed >> 16, g = (seed >> 8) & 255, b = seed & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0, part = -1 - sizes.Count, count = 0; todo[count++] = k;
+      while (count > 0) { // a whole stretch of a row at a time: the same points as one by one, several times as fast
+        int q = todo[--count]; if (!Near(at[q], seed, r, g, b)) continue; int y = q / gw, row = y * gw, end = row + gw - 1, a = q, z = q; while (a > row && Near(at[a - 1], seed, r, g, b)) a--; while (z < end && Near(at[z + 1], seed, r, g, b)) z++;
+        for (int i = a; i <= z; i++) at[i] = part; n += z - a + 1; if (a - row < x0) x0 = a - row; if (z - row > x1) x1 = z - row; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (int side = -1; side <= 1; side += 2) {
+          if (side < 0 ? y == 0 : y + 1 == gh) continue; int d = side * gw; bool on = false;
+          for (int i = a + d; i <= z + d; i++) { bool near = Near(at[i], seed, r, g, b); if (near && !on) { if (count == todo.Length) Array.Resize(ref todo, count * 2); todo[count++] = i; } on = near; }
+        }
       }
       sizes.Add(n);
       int bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s; double fill = (double)n / ((x1 - x0 + 1) * (y1 - y0 + 1)); if (marks && fill < 0.72 && n >= 1200 * unit * unit && n <= m.Length / 5 && Math.Max(x1 - x0, y1 - y0) >= 90 * unit) bent.Add(new int[] { part, n, x0, y0, x1, y1, r, g, b }); if (n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > m.Length / 5)) continue;
       found.Add(new KeyValuePair<int, object>(n, D("x", area.X + x0 * s, "y", area.Y + y0 * s, "w", bw, "h", bh, "fill", Math.Round(fill, 2), "color", new int[] { r, g, b })));
     }
     found.Sort(delegate (KeyValuePair<int, object> one, KeyValuePair<int, object> other) { return other.Key.CompareTo(one.Key); }); List<object> res = new List<object>(); for (int i = 0; i < found.Count && i < 700; i++) res.Add(found[i].Value);
-    res.RemoveAll(Veil.Holds); Dictionary<string, object> said = D("ok", true, "frameId", frames, "shapes", res.ToArray()); if (!marks) return said;
-    object[] bands = Bands(m, gw, bent, area, s, unit); if (bands.Length > 0) said["bands"] = bands;
-    List<object> alone = new List<object>(); foreach (Thing b in MarksOn(m, sizes, gw, gh, unit)) alone.Add(D("x", area.X + b.x0 * s, "y", area.Y + b.y0 * s, "w", (b.x1 - b.x0 + 1) * s, "h", (b.y1 - b.y0 + 1) * s)); alone.RemoveAll(Veil.Holds); said["marks"] = alone.ToArray(); return said;
+    res.RemoveAll(delegate (object q) { return Veil.Holds(q, hid); }); Dictionary<string, object> said = D("ok", true, "frameId", frame, "shapes", res.ToArray()); if (!marks) return said;
+    object[] bands = Bands(m, gw, bent, area, s, unit, hid); if (bands.Length > 0) said["bands"] = bands;
+    List<object> alone = new List<object>(); foreach (Thing b in MarksOn(m, sizes, gw, gh, unit)) alone.Add(D("x", area.X + b.x0 * s, "y", area.Y + b.y0 * s, "w", (b.x1 - b.x0 + 1) * s, "h", (b.y1 - b.y0 + 1) * s)); alone.RemoveAll(delegate (object q) { return Veil.Holds(q, hid); }); said["marks"] = alone.ToArray(); return said;
   }
   /// `bands` of `shapes`: a long area that bends says nothing with its box, so it comes as rows, one for every few points: from, to, from, to.
   /// What it is, a way between walls or only the frame of a window, is worked out in ways.js, the same for every computer.
-  static object[] Bands(int[] m, int gw, List<int[]> bent, Rectangle area, int s, double unit) {
+  static object[] Bands(int[] m, int gw, List<int[]> bent, Rectangle area, int s, double unit, List<Rectangle> hid) {
     bent.Sort(delegate (int[] one, int[] other) { return other[1].CompareTo(one[1]); }); List<object> res = new List<object>(); int step = Math.Max(1, (int)Math.Round(3 * unit));
     for (int i = 0; i < bent.Count && i < 6; i++) {
       int[] a = bent[i]; List<object> rows = new List<object>(); int cuts = 0;
       for (int y = a[3]; y <= a[5]; y += step) { List<int> row = new List<int>(); bool on = false; for (int x = a[2]; x <= a[4] + 1; x++) { bool here = x <= a[4] && m[y * gw + x] == a[0]; if (here != on) { row.Add(area.X + x * s); on = here; } } cuts += row.Count; rows.Add(row.ToArray()); }
       Dictionary<string, object> one = D("x", area.X + a[2] * s, "y", area.Y + a[3] * s, "w", (a[4] - a[2] + 1) * s, "h", (a[5] - a[3] + 1) * s, "color", new int[] { a[6], a[7], a[8] }, "step", step * s, "rows", rows.ToArray());
-      if (cuts <= rows.Count * 12 && !Veil.Holds(one)) res.Add(one);
+      if (cuts <= rows.Count * 12 && !Veil.Holds(one, hid)) res.Add(one);
     }
     return res.ToArray();
   }
