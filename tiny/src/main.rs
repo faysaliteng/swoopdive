@@ -120,6 +120,8 @@ fn answer(a: &Value, body: &[u8]) -> Answer {
     else if let Some(e) = a["error"].as_str() { r.respond(hub::bytes(wire::answer(Err(Fault::new("ERR", e))))); } else { r.respond(hub::bytes(wire::pack(&a["v"], body))); } Ok((Value::Null, vec![]))
 }
 
+/// How often the app has asked for what: a test looks whether it leaves the system in peace while nothing happens.
+#[cfg(feature = "trial")] static ASKED: std::sync::Mutex<std::collections::BTreeMap<String, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let (part, name) = op.split_once('.').unwrap_or((op, ""));
     match (part, name) {
@@ -128,6 +130,7 @@ fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("app", "out") => { use std::io::Write; if int(a, "to") == 2 { std::io::stderr().write_all(body)?; } else { let mut o = std::io::stdout(); o.write_all(body)?; o.flush()?; } Ok((Value::Null, vec![])) } ("app", "log") => { eprintln!("{}", text(a, "text")); Ok((Value::Null, vec![])) }
         ("app", "stdin") => { std::thread::spawn(|| { use std::io::Read; let mut i = std::io::stdin(); let mut b = vec![0; 65536]; loop { match i.read(&mut b) { Ok(0) | Err(_) => break, Ok(n) => hub::emit("engine", &json!({ "k": "stdin" }), &b[..n]) } } hub::engine(json!({ "k": "stdin", "over": true })); }); Ok((Value::Null, vec![])) }
         // a test ends the process of one page, as macOS does when memory is short
+        #[cfg(feature = "trial")] ("app", "asked") => Ok((json!(*ASKED.lock().unwrap()), vec![])),
         #[cfg(feature = "trial")] ("app", "screens") => { *host::MADE_UP.lock().unwrap() = a.clone(); Ok((Value::Null, vec![])) }
         #[cfg(all(feature = "trial", target_os = "macos"))] ("app", "notice") => { sys::notice(text(a, "name"))?; Ok((Value::Null, vec![])) }
         #[cfg(all(feature = "trial", target_os = "macos"))] ("app", "breaks") => { sys::breaks(&host::window(a)?)?; Ok((Value::Null, vec![])) }
@@ -160,7 +163,7 @@ fn trial_seal(op: &str, body: &[u8]) -> Answer {
 fn plain(s: u16, kind: &str, b: Vec<u8>) -> Response<Vec<u8>> { Response::builder().status(s).header("content-type", kind).header("cache-control", "no-store").body(b).unwrap() }
 fn engine_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
     if label != "engine" { return r.respond(plain(403, "text/plain", vec![])); } let path = q.uri().path().to_string(); if traces() { static N: AtomicU64 = AtomicU64::new(0); let n = N.fetch_add(1, Ordering::Relaxed); if n % 500 == 0 { trace(format!("         {n} requests of the engine, now {path}")); } }
-    if path == "/events" { return hub::ask("engine", r); } if let Some(op) = path.strip_prefix("/call/") { let op = op.to_string(); tauri::async_runtime::spawn_blocking(move || { let a = match wire::unpack(q.body()) { Some((a, b)) => { let t0 = Instant::now(); let x = call(&op, &a, b); if traces() { let s = a.to_string(); trace(format!("{:>8.1} ms {op} {} -> {}", t0.elapsed().as_secs_f64() * 1000.0, s.chars().take(160).collect::<String>(), match &x { Ok((v, b)) => format!("{} +{}", v.to_string().chars().take(100).collect::<String>(), b.len()), Err(f) => format!("{} {}", f.code, f.message) })); } x } None => { eprintln!("engine: {op} came with a message of {} bytes that cannot be read", q.body().len()); Err(Fault::new("EINVAL", "not a message")) } }; r.respond(hub::bytes(wire::answer(a))); }); return; }
+    if path == "/events" { return hub::ask("engine", r); } if let Some(op) = path.strip_prefix("/call/") { let op = op.to_string(); #[cfg(feature = "trial")] { *ASKED.lock().unwrap().entry(op.clone()).or_insert(0) += 1; } tauri::async_runtime::spawn_blocking(move || { let a = match wire::unpack(q.body()) { Some((a, b)) => { let t0 = Instant::now(); let x = call(&op, &a, b); if traces() { let s = a.to_string(); trace(format!("{:>8.1} ms {op} {} -> {}", t0.elapsed().as_secs_f64() * 1000.0, s.chars().take(160).collect::<String>(), match &x { Ok((v, b)) => format!("{} +{}", v.to_string().chars().take(100).collect::<String>(), b.len()), Err(f) => format!("{} {}", f.code, f.message) })); } x } None => { eprintln!("engine: {op} came with a message of {} bytes that cannot be read", q.body().len()); Err(Fault::new("EINVAL", "not a message")) } }; r.respond(hub::bytes(wire::answer(a))); }); return; }
     match path.as_str() { "/log" => { eprintln!("{}", String::from_utf8_lossy(q.body())); r.respond(plain(200, "text/plain", vec![])) } "/" => r.respond(plain(200, "text/html; charset=utf-8", b"<!doctype html><meta charset=\"utf-8\"><title>SwoopDive engine</title><script>new Worker('/engine.js').onerror=(e)=>fetch('/log',{method:'POST',body:'the engine broke off: '+e.message+' '+e.filename+':'+e.lineno+':'+e.colno})</script>".to_vec())), "/engine.js" => r.respond(match std::fs::read(&place().engine) { Ok(b) => plain(200, "text/javascript; charset=utf-8", b), Err(e) => plain(500, "text/plain", e.to_string().into_bytes()) }), _ => r.respond(plain(404, "text/plain", vec![])) }
 }
 /// Files that were dropped or copied lately, so a page can be told where one of them lies.

@@ -63,9 +63,9 @@ bridge.on('ipc', (e, body) => {
 
 // Screens, mouse, theme.
 let seen = null; let seenAt = 0; const displays = () => { if (!seen || performance.now() - seenAt > 500) { seen = call('screen.all'); seenAt = performance.now(); } return seen; }; const far = (a, p) => { const x = Math.max(a.x - p.x, 0, p.x - (a.x + a.width)); const y = Math.max(a.y - p.y, 0, p.y - (a.y + a.height)); return x * x + y * y; };
-/** The mouse near a place: Rust looks, and speaks when it has moved there and once when it has gone (src/host.rs). Null: it is somewhere else. */
-let place = ''; let round = 0; let mouseBy = null; bridge.on('near', (e) => { if (e.n === round) mouseBy = e.p ? point(e.p.x, e.p.y) : null; });
-function near(r) { const key = r ? [r.x, r.y, r.width, r.height].join() : ''; if (key !== place) { place = key; const v = call('screen.near', { at: r || null }); round = (v && v.n) || 0; mouseBy = v && v.p ? point(v.p.x, v.p.y) : null; } return mouseBy; }
+/** The mouse near a place: Rust looks, and speaks when it has moved there and once when it has gone (src/host.rs); `f` is called then. Null: it is somewhere else. */
+let place = ''; let round = 0; let mouseBy = null; let tells = null; bridge.on('near', (e) => { if (e.n !== round) return; mouseBy = e.p ? point(e.p.x, e.p.y) : null; if (tells) tells(); });
+function near(r, f = null) { tells = f; const key = r ? [r.x, r.y, r.width, r.height].join() : ''; if (key !== place) { place = key; const v = call('screen.near', { at: r || null }); round = (v && v.n) || 0; mouseBy = v && v.p ? point(v.p.x, v.p.y) : null; } return mouseBy; }
 const screen = Object.assign(new EventEmitter(), { near,
   getAllDisplays: displays, getPrimaryDisplay: () => displays().find((d) => d.primary) || displays()[0], getCursorScreenPoint: () => { const p = call('screen.mouse'); return point(p.x, p.y); }, getDisplayNearestPoint: (p) => displays().reduce((a, b) => (far(b.bounds, p) < far(a.bounds, p) ? b : a)),
   getDisplayMatching: (r) => { const over = (b) => Math.max(0, Math.min(b.x + b.width, r.x + r.width) - Math.max(b.x, r.x)) * Math.max(0, Math.min(b.y + b.height, r.y + r.height) - Math.max(b.y, r.y)); const best = displays().reduce((a, b) => (over(b.bounds) > over(a.bounds) ? b : a)); return over(best.bounds) ? best : screen.getDisplayNearestPoint({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); },
