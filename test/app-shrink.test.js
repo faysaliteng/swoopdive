@@ -96,7 +96,7 @@ test('bar: how long there is something to read in it', () => {
 test('box: beside a job it is thin glass; it is solid under the mouse, while it asks, and at the end, and for those who want less to shine through', () => {
   const css = app('ui/style.css'); const at = css.indexOf('#box.work:is('); const rule = css.slice(at, css.indexOf('}', at)); for (const c of ['.ask', '.good', '.bad', '.held', ':hover', ':focus-within']) assert.ok(rule.includes(c), c);
   assert.match(rule, /--bar: var\(--thin\); --bar-low: var\(--thin-low\)/); const see = [...css.matchAll(/--thin(?:-low)?: rgba\([^)]*, (\.\d+)\)/g)].map((m) => Number(m[1])); assert.strictEqual(see.length, 10, 'five themes of glass; high contrast has none'); for (const n of see) assert.ok(n >= 0.35 && n <= 0.6, String(n)); assert.ok((rule.match(/0 0 \d+px var\(--halo\)/g) || []).length >= 3, 'the letters bring their own dark ground');
-  assert.match(css.slice(css.lastIndexOf('@media', at), at), /prefers-reduced-transparency: no-preference\) and \(prefers-contrast: no-preference\) and \(forced-colors: none/);
+  assert.match(css.slice(css.lastIndexOf('@media', at), at), /prefers-reduced-transparency: no-preference\) and \(prefers-contrast: no-preference\) \{/, 'forced colours come with a wish for contrast in every web view that has them');
 });
 
 test('API keys: all services stand there by name, those most people have first; one press opens the form with it chosen, and the search leaves only what fits', () => {

@@ -86,60 +86,62 @@
   }
  },
  "SwoopDive-store-arm64.msix": {
-  "bytes": 6601000,
-  "installed": 15220000,
+  "bytes": 6090000,
+  "installed": 14587000,
   "parts": {
-   "engine": 2152000,
+   "engine": 2157000,
    "guides": 381000,
-   "helper": 259000,
-   "licences": 140000,
-   "package": 66000,
-   "pictures": 991000,
-   "program": 8800000,
-   "speech": 1981000,
+   "helper": 257000,
+   "licences": 142000,
+   "other": 8000,
+   "package": 23000,
+   "pictures": 536000,
+   "program": 9071000,
+   "speech": 1563000,
    "windows": 455000
   }
  },
  "SwoopDive-store-x64.msix": {
-  "bytes": 6601000,
-  "installed": 15220000,
+  "bytes": 6313000,
+  "installed": 15926000,
   "parts": {
-   "engine": 2152000,
+   "engine": 2157000,
    "guides": 381000,
-   "helper": 259000,
-   "licences": 140000,
-   "package": 66000,
-   "pictures": 991000,
-   "program": 8800000,
-   "speech": 1981000,
+   "helper": 257000,
+   "licences": 142000,
+   "other": 8000,
+   "package": 23000,
+   "pictures": 536000,
+   "program": 10306000,
+   "speech": 1667000,
    "windows": 455000
   }
  },
  "SwoopDive-win-arm64.exe": {
-  "bytes": 4950000,
-  "installed": 14505000,
+  "bytes": 4395000,
+  "installed": 14359000,
   "parts": {
-   "engine": 2152000,
+   "engine": 2157000,
    "guides": 381000,
-   "helper": 259000,
-   "licences": 140000,
-   "pictures": 341000,
-   "program": 8800000,
-   "speech": 1981000,
+   "helper": 257000,
+   "licences": 142000,
+   "pictures": 338000,
+   "program": 9071000,
+   "speech": 1563000,
    "windows": 455000
   }
  },
  "SwoopDive-win-x64.exe": {
-  "bytes": 4950000,
-  "installed": 14505000,
+  "bytes": 4796000,
+  "installed": 15698000,
   "parts": {
-   "engine": 2152000,
+   "engine": 2157000,
    "guides": 381000,
-   "helper": 259000,
-   "licences": 140000,
-   "pictures": 341000,
-   "program": 8800000,
-   "speech": 1981000,
+   "helper": 257000,
+   "licences": 142000,
+   "pictures": 338000,
+   "program": 10306000,
+   "speech": 1667000,
    "windows": 455000
   }
  }

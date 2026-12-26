@@ -16,9 +16,13 @@ $app = Join-Path $p.InstallLocation 'app'; $exe = Join-Path $app 'SwoopDive.exe'
 if (Select-String -Path (Join-Path $app 'resources\app\engine.js') -Pattern 'argv\.includes\(.--allow-captcha' -Quiet) { $failed += 'the Store copy has the switch for robot checks' }
 
 '--- opened'; Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; $end = (Get-Date).AddSeconds(60); $w = $null
-do { Start-Sleep 2; $w = Get-Process SwoopDive -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$($p.InstallLocation)*" -and $_.MainWindowHandle -ne 0 } } until ($w -or (Get-Date) -gt $end)
-if ($w) { $w | Format-List Id, MainWindowTitle, Path } else { $failed += 'no window came within a minute' }
-Start-Sleep 5; if ($w -and -not (Get-Process -Id $w[0].Id -ErrorAction SilentlyContinue)) { $failed += 'it did not stay open' }
+# its windows and what stands in them: a box that says why it could not start is a window too
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $any = [System.Windows.Automation.Condition]::TrueCondition
+function Windows-Of { foreach ($x in @(Get-Process SwoopDive -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$($p.InstallLocation)*" })) { $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$x.Id); [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c) } }
+function Say-Windows { foreach ($x in @(Windows-Of)) { "window: $($x.Current.Name)"; $x.FindAll('Descendants', $any) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 12 | ForEach-Object { "   $_" } } }
+do { Start-Sleep 2; $w = @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' -or $_.Current.Name -like '*could not start*' }) } until ($w -or (Get-Date) -gt $end)
+Start-Sleep 5; Say-Windows; if (-not $w) { $failed += 'no window came within a minute' } elseif ($w | Where-Object { $_.Current.Name -like '*could not start*' }) { $failed += 'it could not start' }
+if (-not @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { $failed += 'its window did not stay open' }
 
 '--- asked as Claude asks it: with the program and the words that a version with Electron has written into its settings'
 Set-Content in.txt '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}' -Encoding ascii

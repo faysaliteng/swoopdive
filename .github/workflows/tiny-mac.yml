@@ -1,5 +1,6 @@
 name: SwoopDive without Electron, Mac
-# The Rust parts are tested, the app is built for both processors, and the .dmg files are made. Then a Mac with 0.12.4 from the releases brings itself to the new one with its own updater.
+# The Rust parts are tested, the app is built for both processors, and the .dmg files are made. Then a Mac with 0.12.4 is brought to the new one by the updater of that version:
+# the parts and packages with a made-up 0.12.4, the real app with the published one.
 # Nothing is published, and nothing is signed with a certificate: that is done by scripts/mac-sign-notarize.sh on the owner's Mac.
 on:
   push:
@@ -44,8 +45,37 @@ jobs:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: |
           for v in 9.0.0 9.9.9; do node tiny/pack/pack.js mac --arch arm64 --trial --version $v --program tiny/built/arm64/stand-in --out trial-$v; done
-          node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
+          node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --old tiny/built/arm64/stand-in --broken trial-9.9.9 --broken-to 9.9.9
+  open:
+    # the real app, packed, opened as a user does it, and measured. It is the build for tests, which keeps to a folder of its own; nothing of this job goes out
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - run: bash tiny/pack/build.sh apart arm64
+      - run: node tiny/pack/pack.js mac --arch arm64 --apart --program tiny/built/arm64/SwoopDive-apart --beside tiny/built/arm64/swoopdive-speech --out apart
+      - name: Opened three times, and what all of its processes hold after a minute
+        shell: bash # with it a failure in front of the tee counts
+        run: node tiny/pack/test/open.js apart/SwoopDive-trial-*.dmg --seen --out opened --most-s 15 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: With somebody who had the version with Electron (a made-up home and Keychain); one app, start at login, updates and the way back
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: node tiny/pack/test/packed.js --program tiny/built/arm64/SwoopDive-apart --beside tiny/built/arm64/swoopdive-speech --seen --login --out opened | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-mac-opened
+          path: opened/
+          retention-days: 14
   app:
+    # the branch tiny-pack is for the parts and the packages without the app itself
+    if: ${{ github.ref_name != 'tiny-pack' }}
     runs-on: macos-15
     timeout-minutes: 75
     steps:
@@ -84,7 +114,7 @@ jobs:
           b=tiny/built/arm64; bash tiny/pack/build.sh trial; rm -rf live
           node tiny/pack/pack.js mac --arch arm64 --trial --version 9.0.0 --program $b/SwoopDive --beside $b/swoopdive-speech --out live/new
           node tiny/pack/pack.js mac --arch arm64 --trial --version 9.9.9 --program $b/stand-in --out live/broken
-          node tiny/pack/test/live.js --to 9.0.0 --packages live/new --real --broken live/broken --broken-to 9.9.9
+          node tiny/pack/test/live.js --to 9.0.0 --packages live/new --published --real --broken live/broken --broken-to 9.9.9
       - name: The way to Apple, rehearsed without a certificate
         if: ${{ !cancelled() }}
         run: bash scripts/mac-sign-notarize.sh dist-tiny/SwoopDive-*-mac-arm64.dmg --rehearse --out rehearsal

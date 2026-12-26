@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use swoopdive_seal::{format::Key, take::*, Seal};
 
-fn temp(name: &str) -> PathBuf { let d = fs::canonicalize(env!("CARGO_TARGET_TMPDIR")).unwrap().join(format!("take {name} ü-{}", std::process::id())); let _ = fs::remove_dir_all(&d); fs::create_dir_all(&d).unwrap(); d }
+/// Written as Electron and Node write it: Rust puts `\\?\` before the whole places of Windows, and no version of the app has ever noted one like that.
+fn temp(name: &str) -> PathBuf { let t = fs::canonicalize(env!("CARGO_TARGET_TMPDIR")).unwrap(); let t = PathBuf::from(t.to_str().unwrap().trim_start_matches(r"\\?\")); let d = t.join(format!("take {name} ü-{}", std::process::id())); let _ = fs::remove_dir_all(&d); fs::create_dir_all(&d).unwrap(); d }
 fn key() -> Key { if cfg!(windows) { Key::windows(&[7; 32]).unwrap() } else if cfg!(target_os = "macos") { Key::mac(b"made up") } else { Key::linux(Some(b"made up")) } }
 fn put(d: &Path, n: &str, b: impl AsRef<[u8]>) { let p = d.join(n); fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(p, b).unwrap(); }
 fn sealed(d: &Path, v: &Value) -> String { STANDARD.encode(Seal::with(key(), d).seal(v.to_string().as_bytes()).unwrap()) }
@@ -70,7 +71,7 @@ fn cut_off_anywhere_it_goes_on() {
 /// A program that is killed in the middle, again and again: after each time there is nothing in the new folder, or everything after the next start.
 #[test]
 fn killed_at_any_moment() {
-    let probe = std::env::current_exe().unwrap().ancestors().nth(2).unwrap().join("examples").join(if cfg!(windows) { "probe.exe" } else { "probe" }); if !probe.exists() { eprintln!("left out: cargo build --examples"); return; }
+    let probe = Path::new(env!("CARGO_TARGET_TMPDIR")).with_file_name(if cfg!(debug_assertions) { "debug" } else { "release" }).join("examples").join(if cfg!(windows) { "probe.exe" } else { "probe" }); if !probe.exists() { eprintln!("left out: cargo build --examples"); return; }
     let d = temp("killed"); let o = old(&d); for i in 0..60 { put(&o, &format!("log/x{i}.log"), vec![i; 30_000]); } let was = all(&o); let want = without(was.clone(), &NOT); let mut cut = 0;
     let run = |to: &Path| std::process::Command::new(&probe).arg("take").arg(&o).arg(to).stdout(std::process::Stdio::null()).spawn().unwrap(); let t = std::time::Instant::now(); run(&d.join("first")).wait().unwrap(); let whole = t.elapsed();
     for i in 0..40u32 { let n = d.join(format!("n{i}")); let mut p = run(&n); std::thread::sleep(whole * i / 40); if p.try_wait().unwrap().is_none() { cut += 1; } let _ = p.kill(); p.wait().unwrap(); let r = take_over(&o, &n).unwrap(); assert!(matches!(r.how, "taken" | "already"), "{i}: {r:?}"); assert_eq!(without(all(&n), &[NOTE]), want, "{i}"); fs::remove_dir_all(&n).unwrap(); }
@@ -96,6 +97,14 @@ fn not_while_the_old_one_runs() {
 fn not_while_the_old_one_runs() {
     use std::os::windows::fs::OpenOptionsExt; let d = temp("runs"); let o = old(&d); let l = fs::OpenOptions::new().write(true).create(true).share_mode(0).open(o.join("lockfile")).unwrap(); // as Chromium opens it
     assert_eq!(take_over(&o, &d.join("n")).unwrap().how, "running"); assert!(!d.join("n").exists()); drop(l); assert_eq!(take_over(&o, &d.join("n")).unwrap().how, "taken"); fs::remove_dir_all(&d).unwrap();
+}
+
+/// Somebody whose settings lie elsewhere, behind a link: the old version noted the place with the link in it.
+#[cfg(unix)]
+#[test]
+fn pasted_pictures_behind_a_link() {
+    let d = temp("link"); std::os::unix::fs::symlink(d.join("far"), d.join("near")).unwrap(); fs::create_dir(d.join("far")).unwrap(); let o = old(&d.join("near")); let n = d.join("n"); let seal = Seal::with(key(), &n);
+    take_over(&o, &n).unwrap(); assert_eq!(settle(&n, &seal).unwrap(), 1); assert_eq!(opened(&n, "jobs.bin")["past"][0]["files"][0]["path"], json!(n.join("pasted").join("1b").join("Grün.png").to_string_lossy())); fs::remove_dir_all(&d).unwrap();
 }
 
 #[test]

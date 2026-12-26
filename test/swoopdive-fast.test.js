@@ -362,3 +362,10 @@ test('live: a switch that is where it shall be is left alone; a menu, its open i
   menu = bar; const seen = await pc.do('click', { name: 'Read more' }); assert.strictEqual(seen.ok, true); assert.deepStrictEqual([pc.calls[4][1].x, pc.calls[4][1].y], [330, 306], 'the words that stand alone, not those in a sentence');
   const two = await pc.do('click', { name: 'Reply' }); assert.strictEqual(two.ok, false); assert.match(two.reason, /2 times/); assert.ok(asked.length && pc.clicks() === 5); assert.ok(pc.frames.every((f) => f.scale === 1), 'who gets a picture can tell its pixels from points'); await pc.end();
 });
+
+test('on a computer that somebody uses a test leaves the clipboard alone: the helper program declines to paste before it touches it', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'native', 'computer-helper-mac', 'AkronComputerHelper.swift'), 'utf8');
+  const at = src.indexOf('func pasteText('); const body = src.slice(at, at + 600); assert.ok(at > 0);
+  assert.ok(body.indexOf('if leavesClipboard { return') > 0 && body.indexOf('if leavesClipboard { return') < body.indexOf('NSPasteboard.general'), 'asked before the clipboard is touched');
+  assert.match(src, /environment\["SWOOPDIVE_LEAVES_CLIPBOARD"\] != nil/);
+});

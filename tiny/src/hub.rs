@@ -13,13 +13,13 @@ pub fn bytes(b: Vec<u8>) -> Response<Vec<u8>> { Response::builder().header("cont
 
 /// Tells `to` ("engine" or a window) something. Nothing is lost while nobody asks.
 pub fn emit(to: &str, v: &Value, body: &[u8]) {
-    if crate::traces() { eprintln!("         to {to}: {} +{}", v.to_string().chars().take(160).collect::<String>(), body.len()); }
+    if crate::traces() { crate::trace(format!("         to {to}: {} +{}", v.to_string().chars().take(160).collect::<String>(), body.len())); }
     let m = pack(v, body); let mut l = lines().lock().unwrap(); let line = l.entry(to.into()).or_default(); line.waits.extend_from_slice(&(m.len() as u32).to_le_bytes()); line.waits.extend_from_slice(&m);
     if let Some(r) = line.asks.take() { let b = std::mem::take(&mut line.waits); drop(l); r.respond(bytes(b)); }
 }
 pub fn engine(v: Value) { emit("engine", &v, &[]); }
 pub fn ask(who: &str, r: UriSchemeResponder) {
-    if crate::traces() { eprintln!("         {who} listens"); }
+    if crate::traces() { crate::trace(format!("         {who} listens")); }
     let mut l = lines().lock().unwrap(); let line = l.entry(who.into()).or_default(); let old = line.asks.take(); let now = if line.waits.is_empty() { line.asks = Some(r); None } else { Some((r, std::mem::take(&mut line.waits))) }; drop(l);
     if let Some(o) = old { o.respond(bytes(vec![])); } if let Some((r, b)) = now { r.respond(bytes(b)); }
 }

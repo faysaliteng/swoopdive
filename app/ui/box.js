@@ -42,9 +42,11 @@ const count = () => { $('count').textContent = !n ? '' : n === 1 ? '1 step done'
 /** Pause and Stop stand there only while there is something to pause or to stop. */
 const reins = (on) => { $('rest').hidden = !on; $('stop').hidden = !on; };
 /** The orders given before, newest first: the arrow up brings them back into the field, like in a terminal. */
+/** The field grows with its text by itself (field-sizing). Safari before 26.2 does not know that: there it is done here, whenever words are put in, typed or not. */
+const grow = window.CSS && CSS.supports('field-sizing', 'content') ? () => {} : () => { const t = $('t'); t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }; const setText = (text) => { $('t').value = text; grow(); };
 const lines = []; let line = -1; let mine = '';
 const keep = (t) => { const i = lines.indexOf(t); if (i >= 0) lines.splice(i, 1); lines.unshift(t); lines.splice(30); line = -1; };
-function recall(by) { if (line < 0) mine = $('t').value; const to = Math.max(-1, Math.min(lines.length - 1, line + by)); if (to === line) return; line = to; $('t').value = line < 0 ? mine : lines[line]; $('t').setSelectionRange($('t').value.length, $('t').value.length); }
+function recall(by) { if (line < 0) mine = $('t').value; const to = Math.max(-1, Math.min(lines.length - 1, line + by)); if (to === line) return; line = to; setText(line < 0 ? mine : lines[line]); $('t').setSelectionRange($('t').value.length, $('t').value.length); }
 const resting = (on) => { rests = on; $('rest').textContent = on ? 'Go on' : 'Pause'; $('rest').setAttribute('aria-pressed', String(on)); if (!working) return; state(on ? 'Paused' : 'Working', on ? 'ask' : ''); if (on) say('now', `I wait as long as you like. Say “go on”, tell me something${pauseKey ? `, or press ${pauseKey}` : ''}.`); hint(); };
 /** What stands in the empty field: the longest of these that fits, never half a sentence. */
 const invites = () => (talking ? ['I am listening…', 'Listening…'] : working ? (!steers ? ['One moment…'] : rests ? ['Tell it something, and it goes on', 'Tell it something'] : ['Tell it something while it works', 'Tell it something']) : calm ? (ears ? [`I keep quiet. Say “Hey ${name}” when you need me`, `Say “Hey ${name}” when you need me`, `Say “Hey ${name}”`] : ['I keep quiet. Write here when you need me', 'Write here when you need me']) : ears ? [`Say “Hey ${name}”, or write here`, `Say “Hey ${name}”`] : done ? ['What next?'] : ['What should SwoopDive do?', 'What shall I do?']).concat('Write here');
@@ -93,9 +95,9 @@ async function write(on) {
   if (on) { await api.call('write', { on: true }); if (writing) $('t').focus(); } else { $('t').blur(); await api.call('write', { on: false }); slim(); }
 }
 async function send() {
-  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } $('t').value = ''; typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
-  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { $('t').value = text; told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
-  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { $('t').value = text; told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
+  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } setText(''); typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
+  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { setText(text); told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
+  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { setText(text); told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
 /**
  * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
@@ -111,7 +113,7 @@ $('box').addEventListener('pointerdown', (e) => {
 $('box').addEventListener('pointermove', (e) => { if (!hold || hold.moves || Math.hypot(e.screenX - hold.x, e.screenY - hold.y) < 4) return; hold.moves = true; $('box').classList.add('held'); api.call('grab', { moves: true }); });
 const letGo = () => { if (!hold) return; const { field, moves, orb, tiny } = hold; hold = null; $('box').classList.remove('held'); api.call('grab', { on: false }); if (tiny) { if (!moves) api.call('near', { open: true }); return; } if (orb) { if (!moves) air.press(); return; } if (moves || (!field && (working || talking))) return; if (talking) api.call('unlisten'); write(true); };
 for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').addEventListener(k, letGo);
-$('t').addEventListener('keyup', () => api.call('near', { typed: !!$('t').value.trim() })); $('t').addEventListener('input', () => { typed = true; slim(); if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
+$('t').addEventListener('keyup', () => api.call('near', { typed: !!$('t').value.trim() })); $('t').addEventListener('input', () => { typed = true; grow(); slim(); if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
 $('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
@@ -121,7 +123,7 @@ const agreed = () => { $('answer').hidden = true; state('Planned', 'good'); };
 $('stop').addEventListener('click', () => (working ? api.call('stop') : api.call('facts', { on: false }))); $('keepList').addEventListener('click', async () => { const r = await api.call('saveFacts'); if (r && !r.no) told(r.ok ? `Saved as ${r.name}.` : r.error || 'That did not work.', !r.ok, 12000); }); $('rest').addEventListener('click', () => api.call('rest', { on: !rests })); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
 const single = () => { const c = getComputedStyle($('t')); return $('t').scrollHeight < 2 * parseFloat(c.lineHeight) + parseFloat(c.paddingTop); };
-$('t').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) $('f').requestSubmit(); return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && lines.length && (line >= 0 || single())) { e.preventDefault(); recall(e.key === 'ArrowUp' ? 1 : -1); } });
+$('t').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) { if ($('f').requestSubmit) $('f').requestSubmit(); else $('f').dispatchEvent(new Event('submit', { cancelable: true })); } return; } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && lines.length && (line >= 0 || single())) { e.preventDefault(); recall(e.key === 'ArrowUp' ? 1 : -1); } });
 // While it asks whether the user is OK, every key is the answer.
 document.addEventListener('keydown', (e) => { if (!big) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) api.call('watch', { action: 'ok' }); }, true);
 $('watch-fine').addEventListener('click', (e) => api.call('watch', { action: 'ok', ...(e.detail ? { at: [e.screenX, e.screenY] } : {}) })); $('watch-help').addEventListener('click', () => api.call('watch', { action: 'help' }));
@@ -159,7 +161,7 @@ function planned(s) {
 
 function voice(e) {
   const on = e.listening && e.from !== 'win'; const was = talking; talking = on; mic = e; ears = !!e.handsFree; if (on && !was) typed = false;
-  $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk');   if ((on || was) && e.text !== undefined && !typed) { $('t').value = e.final ? '' : e.text; $('t').scrollTop = $('t').scrollHeight; }
+  $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk');   if ((on || was) && e.text !== undefined && !typed) { setText(e.final ? '' : e.text); $('t').scrollTop = $('t').scrollHeight; }
   if (e.error) told(e.error, true, 12000); else if (e.stranger) told('Somebody called me, but not in your voice. Is it you? Click the microphone.', false, 6000); else if (e.next) told('I am listening: what next?', false, 0); else if (e.rest) told(e.handsFree ? `Say “Hey ${name}” to go on.` : 'Click the microphone to go on.'); else if (on) told(e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'I am listening.', false, 0); else if (was && e.nothing) told(e.handsFree ? `I am still here: say “Hey ${name}” when you want something.` : 'I did not hear any words. Try again.'); else if (was && e.final) told(iHeard(e.text)); else if (was) told(''); if (e.text && !e.error && !typed) { if (on && !e.next) air.say(e.text, { ms: 0, tail: true }); else if (was && e.final) air.say(`“${e.text}”`, { ms: 6000, tail: true }); } // what they say stands there by itself, live
   hint();
 }
@@ -178,7 +180,7 @@ api.on((e) => {
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; slim(); if (!talking) $('t').focus(); } slim(); look(); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
-  if (e.kind === 'voice_text' && e.from !== 'win') { $('t').value = e.text; told('Enter starts it.'); slim(); write(true); return; }
+  if (e.kind === 'voice_text' && e.from !== 'win') { setText(e.text); told('Enter starts it.'); slim(); write(true); return; }
   if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { lies(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
