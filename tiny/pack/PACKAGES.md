@@ -18,7 +18,7 @@ The versions with Electron that people have (0.12.4 and 0.12.5) bring themselves
 ## Mac
 
 - The disk image has one real `.app` at its top, and no second one. A link to `/Applications` may be there.
-- `CFBundleIdentifier` is `com.akronlogic.swoopdive`, `CFBundleShortVersionString` is the version, and `LSMinimumSystemVersion` is not above the user's macOS (12.0).
+- `CFBundleIdentifier` is `com.akronlogic.swoopdive`, `CFBundleShortVersionString` is the version, and `LSMinimumSystemVersion` (13.3) is not above the user's macOS. On an older one 0.12.4 says "needs macOS 13.3 or later" and stays as it is.
 - `codesign --verify --deep --strict` accepts it. Is the version that runs signed with a certificate, the new one has to have the same team.
 - The old version swaps the two apps and opens the new one without any words behind it (`open -n`). **Within 40 seconds the new one writes the file `~/Library/Application Support/SwoopDive/update/started`.** If it does not, and does not run any more either, the old one is put back. **A new version that hangs is left alone by the versions that are out**, for as long as its process runs. So the new one sees to that itself: it writes the file only when its web view, its engine and the app in it have come up (`update::call("settle")`), and when the engine has not come up 28 seconds after the start, it ends itself (`swap::end_unless`), and the old one is back.
 
