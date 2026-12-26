@@ -33,6 +33,7 @@ mod tests {
     use super::*;
     #[test]
     fn where_the_app_lies_and_which_macos_it_needs() {
+        #[cfg(unix)] // on Windows no such place is a whole one
         assert_eq!(app_of(Path::new("/Applications/SwoopDive.app/Contents/MacOS/SwoopDive")).unwrap(), Path::new("/Applications/SwoopDive.app"));
         for p in ["/usr/local/bin/node", "/a/B.app/Contents/Resources/x", "B.app/Contents/MacOS/x", "/a/B/Contents/MacOS/x"] { assert!(app_of(Path::new(p)).is_none(), "{p}"); }
         for (a, b, ok) in [("14.2", "12.0", true), ("12", "12.0", true), ("12.0", "12", true), ("11.7.10", "12.0", false), ("27.2.1", "27.3", false), ("27.2.1", "", true)] { assert_eq!(enough(a, b), ok, "{a} {b}"); }
