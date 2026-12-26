@@ -1,0 +1,17 @@
+[package]
+name = "swoopdive-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+description = "The logic of SwoopDive, without Node"
+
+[lib]
+name = "swoopdive_core"
+
+[dependencies]
+regress = { path = "vendor/regress", features = ["utf16"] }
+unicode-normalization = "0.1.26"
+indexmap = "2"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }

@@ -1,0 +1,43 @@
+[package]
+name = "swoopdive-sound"
+version = "0.12.4"
+description = "The sound of the computer for SwoopDive, 16 000 samples a second, and a computer that stays awake"
+authors = ["AkronLogic"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "=0.2.191"
+objc2 = "=0.6.5"
+block2 = "=0.6.2"
+dispatch2 = "=0.3.1"
+objc2-foundation = "=0.3.2"
+objc2-core-foundation = "=0.3.2"
+objc2-core-media = { version = "=0.3.2", default-features = false, features = ["std", "objc2", "CMSampleBuffer", "CMFormatDescription", "CMBlockBuffer", "CMTime", "CMBase", "bitflags", "objc2-core-audio-types"] }
+objc2-core-audio-types = "=0.3.2"
+objc2-screen-capture-kit = { version = "=0.3.2", default-features = false, features = ["std", "libc", "objc2-core-graphics", "SCStream", "SCShareableContent", "SCError", "block2", "dispatch2", "objc2-core-media", "objc2-core-foundation"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Multimedia", "Win32_Media_KernelStreaming", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Power", "Win32_System_Threading", "Win32_System_Variant"] }
+windows-core = "=0.62.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+pulseaudio = "=0.3.2"
+zbus = "=5.19.0"
+
+[dev-dependencies]
+serde_json = "=1.0.157"
+
+# what is for Linux is built and tried on a Mac too, with a made-up sound server
+[target.'cfg(unix)'.dev-dependencies]
+pulseaudio = "=0.3.2"
+zbus = "=5.19.0"
+
+# Built and tried by itself; the app takes it as a path.
+[workspace]
+
+[profile.dev]
+opt-level = 1
+debug = 0

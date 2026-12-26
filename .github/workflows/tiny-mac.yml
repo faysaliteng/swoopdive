@@ -1,0 +1,90 @@
+name: SwoopDive without Electron, Mac
+# The Rust parts are tested, the app is built for both processors, and the .dmg files are made. Then a Mac with 0.12.4 from the releases brings itself to the new one with its own updater.
+# Nothing is published, and nothing is signed with a certificate: that is done by scripts/mac-sign-notarize.sh on the owner's Mac.
+on:
+  push:
+    branches: [tiny, 'tiny-**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tiny-mac-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+jobs:
+  crates:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - name: Every Rust part and its tests
+        run: bash tiny/pack/test/crates.sh
+  update:
+    # with a made-up small app: the packages, the updater of 0.12.4 and the way back do not have to wait for the app itself
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: bash tiny/pack/build.sh trial
+      - run: node --test --test-timeout 240000 tiny/pack/test/pack.test.js tiny/pack/test/mac-from-electron.test.js
+        env:
+          STAND_IN: ${{ github.workspace }}/tiny/built/arm64/stand-in
+      - name: 0.12.4 in Applications brings itself to the made-up new one, and back
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: |
+          for v in 9.0.0 9.9.9; do node tiny/pack/pack.js mac --arch arm64 --trial --version $v --program tiny/built/arm64/stand-in --out trial-$v; done
+          node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
+  app:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - name: The app for both processors
+        run: |
+          for a in arm64 x64; do bash tiny/pack/build.sh app $a; done
+      - name: The .dmg files
+        run: |
+          for a in arm64 x64; do
+            s=tiny/built/$a/swoopdive-speech; [ -f "$s" ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
+            node tiny/pack/pack.js mac --arch $a --program tiny/built/$a/SwoopDive --beside "$s"
+          done
+          cd dist-tiny && shasum -a 256 *.dmg | tee SHA256SUMS-mac.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-mac
+          path: |
+            dist-tiny/*.dmg
+            dist-tiny/*.json
+            dist-tiny/SHA256SUMS-mac.txt
+          retention-days: 14
+      - name: What they weigh
+        run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
+      - name: 0.12.4 in Applications brings itself to this app (under a number that is newer for it), and back from one that does not start
+        if: ${{ !cancelled() }}
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: |
+          b=tiny/built/arm64; bash tiny/pack/build.sh trial; rm -rf live
+          node tiny/pack/pack.js mac --arch arm64 --trial --version 9.0.0 --program $b/SwoopDive --beside $b/swoopdive-speech --out live/new
+          node tiny/pack/pack.js mac --arch arm64 --trial --version 9.9.9 --program $b/stand-in --out live/broken
+          node tiny/pack/test/live.js --to 9.0.0 --packages live/new --real --broken live/broken --broken-to 9.9.9
+      - name: The way to Apple, rehearsed without a certificate
+        if: ${{ !cancelled() }}
+        run: bash scripts/mac-sign-notarize.sh dist-tiny/SwoopDive-*-mac-arm64.dmg --rehearse --out rehearsal

@@ -5,6 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="brands.css">
+<link rel="stylesheet" href="ai-menu.css">
 <script src="wear.js"></script>
 </head>
 <body class="box">
@@ -15,7 +17,7 @@
     <button type="button" id="rest" aria-pressed="false">Pause</button><button type="button" id="stop" class="stop">Stop</button>
     <div id="field"><textarea id="t" dir="auto" rows="1" aria-label="Write to SwoopDive" placeholder="What should SwoopDive do?" autocomplete="off"></textarea><button type="button" id="plus" class="small" aria-label="Add a file, a photo or a video" title="Add a file, a photo or a video, up to 300 MB. You can also drop it here">+</button><button type="button" class="mic" id="talk" aria-pressed="false" aria-label="Talk"></button></div>
     <div id="with"><ul id="files" class="files" aria-label="Files for the job" hidden></ul><p id="files-note" hidden></p></div>
-    <div id="sends" role="group" aria-label="Before something goes out or costs money"><button type="button" id="ask" aria-pressed="true" title="It asks before it sends, posts, orders or pays for anything">Ask first</button><button type="button" id="auto" aria-pressed="false" title="One command does everything, sending and buying included">Auto</button></div>
+    <div id="sends" role="group" aria-label="Before something goes out or costs money"><button type="button" id="ask" aria-pressed="false" title="It asks before it sends, posts, orders or pays for anything">Ask first</button><button type="button" id="auto" aria-pressed="false" title="One command does everything, sending and buying included">Auto</button></div>
     <button type="button" id="set" class="small" aria-label="Settings and history" title="Settings and history"></button><button type="button" id="hide" class="small" aria-label="Close" title="Close">×</button>
   </form>
   <p id="told" dir="auto" role="status" hidden></p>
@@ -49,11 +51,14 @@
   <div id="air">
     <p id="air-text" dir="auto" role="status"></p>
     <button type="button" id="orb" aria-pressed="false" aria-label="Talk to SwoopDive"><span class="orb" aria-hidden="true"><img src="logo.svg" alt="" draggable="false"></span><svg id="wave" viewBox="-26 -26 52 52" aria-hidden="true"><path/><path/></svg></button>
-    <div id="minis"><button type="button" id="mini-stop" class="stop" hidden>Stop</button><button type="button" id="mini-write">Write</button><button type="button" id="mini-set">Settings</button></div>
+    <div id="minis"><button type="button" id="mini-stop" class="stop" hidden>Stop</button><button type="button" id="mini-go" hidden>Go on</button><button type="button" id="mini-write">Write</button><button type="button" id="mini-set">Settings</button></div>
   </div>
 </div>
 <script src="files.js"></script>
+<script src="wave.js"></script>
 <script src="air.js"></script>
 <script src="box.js"></script>
+<script src="brands.js"></script>
+<script src="ai-menu.js"></script>
 </body>
 </html>

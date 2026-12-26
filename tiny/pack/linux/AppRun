@@ -1,0 +1,27 @@
+#!/bin/sh
+# The first thing in the AppImage of SwoopDive. The windows are drawn by the system's own WebKitGTK, which nearly every desktop has or can get with one line. Where a library is missing
+# this says so in a window, with that line: an update from inside SwoopDive replaces the one file, so without it there would be only silence.
+here=$(dirname "$(readlink -f "$0")"); exe="$here/usr/lib/swoopdive/swoopdive"
+missing=$(LD_TRACE_LOADED_OBJECTS=1 "$exe" 2>/dev/null </dev/null | sed -n 's/^[[:space:]]*\([^[:space:]]*\) => not found.*/\1/p' | sort -u | tr '\n' ' ')
+[ -n "$missing" ] || exec "$exe" "$@"
+
+ID=; ID_LIKE=; [ -r /etc/os-release ] && . /etc/os-release
+case " $ID $ID_LIKE " in
+  *" debian "* | *" ubuntu "*) line='sudo apt install libwebkit2gtk-4.1-0 libayatana-appindicator3-1' ;;
+  *" fedora "* | *" rhel "*) line='sudo dnf install webkit2gtk4.1 libayatana-appindicator-gtk3' ;;
+  *" arch "*) line='sudo pacman -S webkit2gtk-4.1 libayatana-appindicator' ;;
+  *" suse "* | *" opensuse "*) line='sudo zypper install libwebkit2gtk-4_1-0 libayatana-appindicator3-1' ;;
+  *) line= ;;
+esac
+if [ -n "$line" ]; then text="SwoopDive needs a part of the system that is not installed here (WebKitGTK 4.1). Open a terminal, enter this line, and start SwoopDive again:
+
+$line"
+else text="SwoopDive needs WebKitGTK 4.1, which is not installed here. Install it with the package manager of your system and start SwoopDive again."; fi
+printf '%s\n\nMissing: %s\n' "$text" "$missing" >&2
+# not for the programs that only talk with SwoopDive, and not when it starts by itself at the login
+for a in "$@"; do case "$a" in --mcp | mcp) exit 127 ;; esac; done
+if command -v zenity >/dev/null 2>&1; then zenity --error --no-markup --width=520 --title=SwoopDive --text="$text" >/dev/null 2>&1
+elif command -v kdialog >/dev/null 2>&1; then kdialog --title SwoopDive --error "$text" >/dev/null 2>&1
+elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$text" >/dev/null 2>&1
+elif command -v notify-send >/dev/null 2>&1; then notify-send -u critical SwoopDive "$text" >/dev/null 2>&1; fi
+exit 127

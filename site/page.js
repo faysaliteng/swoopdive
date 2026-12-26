@@ -6,7 +6,7 @@
   // Downloads
   const repo = 'faysaliteng/swoopdive'; const ua = navigator.userAgent; const small = /iPhone|iPad|Android/i.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
   const files = all('[data-file]'); const get = document.getElementById('get');
-  const choose = (kind, name) => { const a = files.find((f) => f.dataset.file === kind); if (!a) return; files.forEach((f) => f.classList.toggle('yours', f === a)); a.parentNode.parentNode.prepend(a.parentNode); get.href = a.href; get.textContent = name; };
+  const choose = (kind, name) => { const a = files.find((f) => f.dataset.file === kind); if (!a) return; files.forEach((f) => f.classList.toggle('yours', f === a)); a.parentNode.parentNode.prepend(a.parentNode); get.href = a.href; get.textContent = name; if (a.dataset.size) get.append(make('small', { textContent: a.dataset.size })); };
   const own = async () => {
     if (small) return;
     if (/Windows/.test(ua)) return choose('win-x64.exe', 'Download for Windows');
@@ -18,9 +18,11 @@
   };
   const newest = async () => {
     const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`); if (!r.ok) return; const v = await r.json(); const n = String(v.tag_name || '').replace(/^v/, ''); if (!/^\d+\.\d+\.\d+$/.test(n)) return;
-    for (const a of files) { const f = (v.assets || []).find((x) => x.name === `SwoopDive-${n}-${a.dataset.file}`); if (!f) return; a.dataset.next = f.browser_download_url; }
+    for (const a of files) { const f = (v.assets || []).find((x) => x.name === `SwoopDive-${n}-${a.dataset.file}`); if (!f) return; a.dataset.next = f.browser_download_url; a.dataset.bytes = f.size; }
     for (const a of files) if (a.dataset.next.startsWith(`https://github.com/${repo}/`)) a.href = a.dataset.next;
     for (const s of all('[data-version]')) s.textContent = n;
+    // How large each file is stands in the release, so nobody has to write it down.
+    for (const a of files) { const mb = Math.round(a.dataset.bytes / 1e6); if (!(mb > 0)) continue; a.dataset.size = `${mb} MB`; const s = a.querySelector('.size') || make('span', { className: 'size' }); s.textContent = a.dataset.size; a.querySelector('b').after(s); }
   };
   if (get) own().then(newest).then(own).catch(() => {});
 

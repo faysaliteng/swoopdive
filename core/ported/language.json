@@ -1,0 +1,19 @@
+{
+ "module": "src/language.js",
+ "from": "d3c8773 2026-12-25T05:16:01+01:00",
+ "stamp": "b7a839488a31",
+ "exports": [
+  "langOf",
+  "wantsShorter"
+ ],
+ "left": {},
+ "tests": [
+  "app-facts",
+  "swoopdive-shorter"
+ ],
+ "own": [
+  "SCRIPT",
+  "COMMON",
+  "LETTERS"
+ ]
+}

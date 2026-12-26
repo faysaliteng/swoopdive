@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SwoopDive
+Comment=An AI uses your computer: it sees the screen, clicks and types
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Utility;
+Keywords=AI;assistant;automation;voice;
+StartupWMClass=swoopdive

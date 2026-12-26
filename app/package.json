@@ -96,7 +96,11 @@
       ],
       "icon": "icons/icon.png"
     },
+    "dmg": {
+      "writeUpdateInfo": false
+    },
     "nsis": {
+      "differentialPackage": false,
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
@@ -164,7 +168,8 @@
         "libayatana-appindicator3-1"
       ]
     },
-    "afterPack": "./voice-pack.js"
+    "afterPack": "./voice-pack.js",
+    "artifactBuildCompleted": "./slim.js"
   },
   "dependencies": {
     "sherpa-onnx-node": "2.0.4"

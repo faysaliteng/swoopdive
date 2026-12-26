@@ -23,7 +23,7 @@ test('blue glass: every text keeps 4.5 to 1 whatever is behind the window or the
 
 test('blue glass: what the user has set in the system counts, and nothing moves at rest', () => {
   for (const m of ['prefers-reduced-motion: reduce', 'prefers-reduced-transparency: reduce', 'prefers-contrast: more', 'forced-colors: active']) assert.ok(css.includes(`@media (${m})`), m);
-  const moves = [...css.matchAll(/([^{}]+)\{[^{}]*animation: (?!none)[^{}]*\}/g)].map((m) => m[1].trim()); assert.ok(moves.length >= 4); for (const s of moves) assert.match(s, /\.busy|\.listens|\.hears|\.talks|#box\.ask/, s);
+  const moves = [...css.matchAll(/([^{}]+)\{[^{}]*animation: (?!none)[^{}]*\}/g)].map((m) => m[1].trim()); assert.ok(moves.length >= 4); for (const s of moves) assert.match(s, /\.busy|\.listens|\.hears|\.talks|#box\.ask|#top\.runs|#top$/, s);
   for (const k of css.matchAll(/@keyframes \w+ \{(.*?)\} \}/g)) assert.ok(!/(?:width|height|top|left|shadow|background|filter)/.test(k[1]), 'only what the graphics card does by itself');
   assert.match(css, /:focus-visible \{ outline: 2px solid/);
 });
@@ -50,7 +50,7 @@ test('which speech model fits: the first language of this computer that "Quick" 
 
 test('a job that ends with a question shows that it asks: with a yes button only when a yes would send or pay', () => {
   const js = ui('box.js'); const line = js.split('\n').find((l) => l.includes('if (e.waits || e.question)')); assert.ok(line);
-  assert.match(line, /if \(e\.waits \|\| e\.question\) state\('It asks you', 'ask'\); if \(e\.waits\) \{ \$\('yes'\)\.textContent = [^}]*\$\('answer'\)\.hidden = false; \}/);
+  assert.match(line, /if \(e\.waits \|\| e\.question\) state\('It asks you', 'ask'\); if \(e\.waits && !e\.card\) \{ \$\('yes'\)\.textContent = [^}]*\$\('answer'\)\.hidden = false; \}/);
 });
 
 test('the download of the voices shows in their own card, that of a speech model below the models', () => {

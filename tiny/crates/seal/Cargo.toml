@@ -1,0 +1,46 @@
+[package]
+name = "swoopdive-seal"
+version = "0.12.4"
+description = "SwoopDive's sealed data without Electron: the format of Electron's safeStorage, both ways, and the taking over of what a user already has"
+authors = ["AkronLogic"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.87"
+publish = false
+
+# A workspace of its own: so it builds and is tested without the app around it.
+[workspace]
+
+[dependencies]
+serde_json = "=1.0.157"
+base64 = "=0.23.1"
+aes = "=0.9.4"
+cbc = { version = "=0.2.1", features = ["alloc"] }
+aes-gcm = "=0.11.1"
+pbkdf2 = "=0.13.0"
+sha1 = "=0.11.0"
+getrandom = "=0.4.4"
+zeroize = "=1.9.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "=3.7.0"
+core-foundation = "=0.10.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+secret-service = { version = "=5.2.0", features = ["rt-async-io-crypto-rust"] }
+
+[profile.dev]
+debug = 0
+strip = "none" # macOS 27 does not load a library that was stripped this way ("mis-aligned LINKEDIT string pool")
+
+# Only for the tests: `probe` is a program of its own, `inside` is loaded into Electron.
+[[example]]
+name = "probe"
+
+[[example]]
+name = "inside"
+crate-type = ["cdylib"]

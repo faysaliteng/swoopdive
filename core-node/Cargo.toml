@@ -1,0 +1,16 @@
+[package]
+name = "swoopdive-core-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "swoopdive-core for Node: for the tests, and for the time in which the app still runs on JavaScript"
+
+[lib]
+name = "swoopdive_core_node"
+crate-type = ["cdylib"]
+
+[dependencies]
+swoopdive-core = { path = "../core" }
+napi-sys = { version = "3", features = ["napi6"] }
+serde_json = "1.0.157"

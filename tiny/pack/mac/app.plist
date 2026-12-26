@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What SwoopDive without Electron may do under Apple's hardened runtime (scripts/mac-sign.js takes the comments out before it signs).
+     Not here, because the app works without it:
+     - writing machine code (allow-jit, unsigned executable memory): all JavaScript runs in the system's web view, in a process of Apple's own that has these rights itself;
+     - library validation off: the app loads no library that another team has signed (swoopdive-speech does, see speech.plist);
+     - Apple Events: it sends none to other apps, its box for a question is osascript's own; camera.
+     The helper for the screen, the mouse and the keyboard has no entitlement at all, as before. -->
+<plist version="1.0">
+<dict>
+  <!-- voice control: macOS still asks the user before the microphone can be used -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

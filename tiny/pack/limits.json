@@ -1,0 +1,146 @@
+{
+ "SwoopDive-linux-amd64.deb": {
+  "bytes": 7701000,
+  "installed": 22167000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 6172000,
+   "licences": 140000,
+   "pictures": 991000,
+   "program": 9900000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-linux-arm64.AppImage": {
+  "bytes": 7701000,
+  "installed": 22167000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 6172000,
+   "licences": 140000,
+   "pictures": 991000,
+   "program": 9900000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-linux-arm64.deb": {
+  "bytes": 7701000,
+  "installed": 22167000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 6172000,
+   "licences": 140000,
+   "pictures": 991000,
+   "program": 9900000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-linux-x86_64.AppImage": {
+  "bytes": 7701000,
+  "installed": 22167000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 6172000,
+   "licences": 140000,
+   "pictures": 991000,
+   "program": 9900000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-mac-arm64.dmg": {
+  "bytes": 5004000,
+  "installed": 15167000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 2936000,
+   "licences": 140000,
+   "other": 56000,
+   "pictures": 560000,
+   "program": 7047000,
+   "speech": 1444000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-mac-x64.dmg": {
+  "bytes": 5390000,
+  "installed": 16247000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 2936000,
+   "licences": 140000,
+   "other": 56000,
+   "pictures": 560000,
+   "program": 7921000,
+   "speech": 1651000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-store-arm64.msix": {
+  "bytes": 6601000,
+  "installed": 15220000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 259000,
+   "licences": 140000,
+   "package": 66000,
+   "pictures": 991000,
+   "program": 8800000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-store-x64.msix": {
+  "bytes": 6601000,
+  "installed": 15220000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 259000,
+   "licences": 140000,
+   "package": 66000,
+   "pictures": 991000,
+   "program": 8800000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-win-arm64.exe": {
+  "bytes": 4950000,
+  "installed": 14505000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 259000,
+   "licences": 140000,
+   "pictures": 341000,
+   "program": 8800000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ },
+ "SwoopDive-win-x64.exe": {
+  "bytes": 4950000,
+  "installed": 14505000,
+  "parts": {
+   "engine": 2152000,
+   "guides": 381000,
+   "helper": 259000,
+   "licences": 140000,
+   "pictures": 341000,
+   "program": 8800000,
+   "speech": 1981000,
+   "windows": 455000
+  }
+ }
+}

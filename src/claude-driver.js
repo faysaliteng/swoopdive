@@ -183,7 +183,7 @@ function createClaudeDriver({ entry, tools = null, extra = '', hands = 'calls', 
       });
     },
     /** One more word from the user while it works. */
-    steer(text, pictures = []) { if (lines && lines.busy()) return lines.steer(text, pictures); const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [...pictured(pictures), { type: 'text', text: t }] } })}\n`); return { ok: true }; },
+    steer(text, pictures = [], o1 = {}) { if (lines && lines.busy()) return lines.steer(text, pictures, o1); const t = String(text || '').trim(); if (!live || !t) return { ok: false }; live.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [...pictured(pictures), { type: 'text', text: t }] } })}\n`); return { ok: true }; },
     stop() { if (lines && lines.busy()) return lines.stop(); if (!live) return false; live.finish('stopped', 'You stopped it.'); return true; },
     close() { if (lines) lines.close(); if (live) this.stop(); const r = ready; ready = null; end(r); },
   };

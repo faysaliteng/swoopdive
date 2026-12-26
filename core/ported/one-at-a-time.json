@@ -1,0 +1,21 @@
+{
+ "module": "src/one-at-a-time.js",
+ "exports": [
+  "takeTurn"
+ ],
+ "left": {},
+ "tests": [
+  "app-updates",
+  "swoopdive-loop",
+  "swoopdive-turn",
+  "swoopdive-words"
+ ],
+ "own": [
+  "FILE"
+ ],
+ "byHand": [
+  "takeTurn"
+ ],
+ "from": "944f058 2026-12-26T03:41:34+01:00",
+ "stamp": "1d0bbca6c1af"
+}

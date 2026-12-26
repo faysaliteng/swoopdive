@@ -1,0 +1,119 @@
+name: SwoopDive without Electron, Linux
+# The Rust parts are tested, the .deb and the AppImage are built, for Intel and for ARM, on the oldest Ubuntu they are for (22.04). Then an Ubuntu 24.04 with 0.12.4 from the releases brings itself to
+# the new one: the AppImage with its own updater, the .deb with apt. Nothing is published.
+on:
+  push:
+    branches: [tiny, 'tiny-**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tiny-linux-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  NEEDS: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev libxtst-dev libasound2-dev libdbus-1-dev pkg-config build-essential squashfs-tools zstd file
+jobs:
+  crates:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update -q && sudo apt-get install -yq $NEEDS xvfb openbox dbus at-spi2-core x11-utils gnome-keyring
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - name: Every Rust part and its tests
+        run: sh scripts/linux-desk.sh bash tiny/pack/test/crates.sh
+  packages:
+    # trial: the made-up app of the tests; app: the real one
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+        what: [trial, app]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      A: ${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/computer-helper-linux/helper/go.mod
+          cache-dependency-path: native/computer-helper-linux/helper/go.sum
+      - run: sudo apt-get update -q && sudo apt-get install -yq $NEEDS
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper:linux -- $A
+      - run: bash tiny/pack/build.sh ${{ matrix.what }} $A
+      - name: What an AppImage begins with (tiny/pack/linux.js holds its checksum)
+        run: curl -fsSL --retry 5 -o runtime "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$([ $A = arm64 ] && echo aarch64 || echo x86_64)"
+      - name: The packages
+        run: |
+          if [ ${{ matrix.what }} = trial ]; then node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/stand-in --runtime runtime; exit 0; fi
+          s=tiny/built/$A/swoopdive-speech; [ -f "$s" ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
+          node tiny/pack/pack.js linux --arch $A --program tiny/built/$A/SwoopDive --beside "$s" --runtime runtime; (cd dist-tiny && sha256sum *.deb *.AppImage | tee SHA256SUMS-linux-$A.txt)
+          # the same app under a number that 0.12.4 takes for a newer one, for the job "live"
+          node tiny/pack/pack.js linux --arch $A --trial --version 9.0.0 --program tiny/built/$A/SwoopDive --beside "$s" --runtime runtime --out live
+      - uses: actions/upload-artifact@v4
+        if: matrix.what == 'app'
+        with:
+          name: tiny-linux-live-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          path: |
+            live/*.deb
+            live/*.AppImage
+          retention-days: 2
+      - run: node --test --test-timeout 240000 tiny/pack/test/pack.test.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-linux-${{ matrix.what }}-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          path: |
+            dist-tiny/*.deb
+            dist-tiny/*.AppImage
+            dist-tiny/*.json
+            dist-tiny/SHA256SUMS-*.txt
+          retention-days: 14
+      - name: What they weigh
+        if: matrix.what == 'app'
+        run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
+  live:
+    needs: packages
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        what: [trial, app]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-linux-${{ matrix.what == 'app' && 'live' || 'trial' }}-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          path: dist-tiny
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils fuse3 zenity desktop-file-utils gnome-keyring
+      - name: Without WebKitGTK the AppImage says which line installs it
+        if: matrix.what == 'app'
+        run: |
+          chmod +x dist-tiny/*.AppImage; if dpkg -s libwebkit2gtk-4.1-0 >/dev/null 2>&1; then echo 'it is on this machine already'; exit 0; fi
+          code=0; ./dist-tiny/*.AppImage --mcp </dev/null >said.txt 2>&1 || code=$?; cat said.txt; test $code = 127; grep -q 'sudo apt install libwebkit2gtk-4.1-0' said.txt
+      - run: sudo apt-get install -yq libwebkit2gtk-4.1-0 libayatana-appindicator3-1
+      - name: 0.12.4 brings itself to the new one
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: |
+          sh scripts/linux-desk.sh node tiny/pack/test/live.js --to 9.0.0 --packages dist-tiny ${{ matrix.what == 'app' && '--real' || '' }}

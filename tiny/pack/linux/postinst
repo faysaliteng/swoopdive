@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# The link is made here and not lies in the package: at the update from a version with Electron, the last script of that version runs after the files are laid, and takes it away.
+if [ "$1" = configure ]; then
+  if command -v update-alternatives >/dev/null 2>&1; then update-alternatives --remove-all swoopdive >/dev/null 2>&1 || true; fi
+  ln -sfn /opt/SwoopDive/swoopdive /usr/bin/swoopdive
+  if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi
+fi

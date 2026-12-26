@@ -9,12 +9,13 @@
  *   node scripts/mac-sign.js finish <folder>                what has to be written when these are final
  *   node scripts/mac-sign.js problems < log.json            the notary service's log in plain lines; exit 1 when there is an error in it
  * "-" instead of the SHA-1, and `check --adhoc`: a rehearsal without a certificate (scripts/mac-sign-notarize.sh --rehearse).
- * What belongs to this app alone is in mac-sign.config.js. The rules are Apple's: "Resolving common notarization issues".
+ * What belongs to this app alone is in mac-sign.config.js, or in the file that MAC_SIGN_CONFIG names (tiny/pack/mac/sign.config.js for SwoopDive without Electron).
+ * The rules are Apple's: "Resolving common notarization issues".
  */
 const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawnSync } = require('child_process');
 
 const KIND = 'Developer ID Application'; const LIBRARY = 'com.apple.security.cs.disable-library-validation'; const DEBUG = 'com.apple.security.get-task-allow';
-const config = () => require('./mac-sign.config'); const ROOT = path.join(__dirname, '..');
+const config = () => require(process.env.MAC_SIGN_CONFIG ? path.resolve(process.env.MAC_SIGN_CONFIG) : './mac-sign.config'); const ROOT = path.join(__dirname, '..');
 const said = (text) => Object.assign(new Error(text), { said: true });
 const run = (cmd, args, o = {}) => { const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64e6, ...o }); if (r.error) throw r.error; return { ok: r.status === 0, out: r.stdout || '', err: r.stderr || '' }; };
 const must = (cmd, args, o) => { const r = run(cmd, args, o); if (!r.ok) throw said(`${cmd} ${args[0]}: ${(r.err || r.out).trim().slice(-1200)}`); return r.out; };
@@ -85,9 +86,9 @@ function packed(app, files) {
 // ---- what each program may do ----
 
 /** The entitlements of one part, out of the first rule in mac-sign.config.js that fits. Only a program has any; a library takes over those of its program. */
-function rights(p, { adhoc = false, rules = config().entitlements, root = ROOT } = {}) {
+function rights(p, { adhoc = false, rules = config().entitlements, root = ROOT, alone = config().alone } = {}) {
   if (p.type !== 2) return {}; const rule = rules.find(([re]) => re.test(p.rel)); const out = rule ? JSON.parse(must('plutil', ['-convert', 'json', '-o', '-', path.join(root, rule[1])])) : {};
-  return adhoc ? { ...out, [LIBRARY]: true } : out; // without a certificate there is no team, and a program would refuse the libraries of its own app
+  return adhoc && !alone ? { ...out, [LIBRARY]: true } : out; // without a certificate there is no team, and a program would refuse the libraries of its own app. `alone`: it has none
 }
 
 // ---- the certificate ----
@@ -115,7 +116,7 @@ function codesign(sha, files, { rights: file = '', runtime = true, prefix = '', 
   }
 }
 
-function sign(app, sha, { log = console.log, rules, root, usage = config().usage } = {}) {
+function sign(app, sha, { log = console.log, rules, root, alone, usage = config().usage } = {}) {
   if (!app.endsWith('.app')) { codesign(sha, [app], { runtime: false }); return; }
   const adhoc = sha === '-'; const info = path.join(app, 'Contents', 'Info.plist'); const id = must('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', info]).trim(); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mac-sign-'));
   try {
@@ -123,8 +124,8 @@ function sign(app, sha, { log = console.log, rules, root, usage = config().usage
     const known = new Map(); const clean = (r) => { const key = JSON.stringify(r); if (key === '{}') return ''; if (!known.has(key)) { const f = path.join(tmp, `${known.size}.plist`); must('plutil', ['-convert', 'xml1', '-o', f, '-'], { input: key }); known.set(key, f); } return known.get(key); };
     const all = parts(app); let first = true;
     for (let i = 0; i < all.length;) {
-      const r = clean(rights(all[i], { adhoc, rules, root })); const group = [all[i++]]; // the first one alone: when the key cannot be used, it ends at once
-      while (!first && !group[0].bundle && i < all.length && !all[i].bundle && group.length < 20 && clean(rights(all[i], { adhoc, rules, root })) === r) group.push(all[i++]);
+      const r = clean(rights(all[i], { adhoc, rules, root, alone })); const group = [all[i++]]; // the first one alone: when the key cannot be used, it ends at once
+      while (!first && !group[0].bundle && i < all.length && !all[i].bundle && group.length < 20 && clean(rights(all[i], { adhoc, rules, root, alone })) === r) group.push(all[i++]);
       codesign(sha, group.map((p) => path.join(app, p.rel)), { rights: r, prefix: `${id}.` }); first = false; if (process.stdout.isTTY) process.stdout.write(`\r  signed ${i} of ${all.length}`);
     }
     if (process.stdout.isTTY) process.stdout.write('\r'); log(`  signed ${all.length} program files, the app last`);
@@ -134,7 +135,7 @@ function sign(app, sha, { log = console.log, rules, root, usage = config().usage
 // ---- the check ----
 
 /** What is wrong with the app in the eyes of the notary service: [{ file, why }], and how many program files were looked at. */
-function check(app, { adhoc = false, rules, root } = {}) {
+function check(app, { adhoc = false, rules, root, alone } = {}) {
   const bad = []; const no = (file, why) => bad.push({ file: file || path.basename(app), why }); const all = parts(app); const { files, links } = walk(app); let team = '';
   for (const p of [...all].reverse()) { // the app first: its team is the one that all others must have
     const at = path.join(app, p.rel); const v = run('codesign', ['--verify', '--strict', '--all-architectures', at]); if (!v.ok) no(p.rel, v.err.split('\n').map((l) => l.replace(`${at}: `, '').trim()).filter(Boolean).join('; ') || 'the signature is not valid');
@@ -145,7 +146,7 @@ function check(app, { adhoc = false, rules, root } = {}) {
     }
     if (!(parseInt(has(/flags=0x([0-9a-f]+)/), 16) & 0x10000)) no(p.rel, 'no hardened runtime');
     let ent = {}; if (d.out.trim()) { const j = run('plutil', ['-convert', 'json', '-o', '-', '-'], { input: d.out }); if (j.ok) ent = JSON.parse(j.out); else no(p.rel, 'its entitlements cannot be read'); }
-    if (ent[DEBUG]) no(p.rel, `asks for ${DEBUG}`); const want = rights(p, { adhoc, rules, root }); const more = Object.keys(ent).filter((k) => ent[k] && !want[k] && k !== DEBUG); const less = Object.keys(want).filter((k) => !ent[k]);
+    if (ent[DEBUG]) no(p.rel, `asks for ${DEBUG}`); const want = rights(p, { adhoc, rules, root, alone }); const more = Object.keys(ent).filter((k) => ent[k] && !want[k] && k !== DEBUG); const less = Object.keys(want).filter((k) => !ent[k]);
     if (more.length) no(p.rel, `has entitlements that are not in its rule: ${more.join(', ')}`); if (less.length) no(p.rel, `lacks entitlements of its rule: ${less.join(', ')}`); if (p.sdk < 0x000a0900) no(p.rel, `built with an SDK older than macOS 10.9 (${p.sdk ? `${p.sdk >> 16}.${(p.sdk >> 8) & 255}` : 'it does not say which'})`);
   }
   for (const [re, file] of rules || config().entitlements) if (!all.some((p) => p.type === 2 && re.test(p.rel))) no(file, `no program in the app fits its rule ${re}: something was renamed, and has lost its entitlements`);

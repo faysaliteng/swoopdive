@@ -10,31 +10,34 @@ bridge.on('speech-get', (e) => { const w = waits.get(e.id); if (!w) return; if (
 module.exports = (M) => ({
   ...M,
   createModels(o) {
-    const { dir, models = M.MODELS, vad = M.VAD, who = M.WHO, spot = M.SPOT, talk = M.TALK, host = M.HOST, library = '' } = o; const own = M.createModels(o); const all = { ...models, spot, talk }; let job = null;
+    const { dir, models = M.MODELS, vad = M.VAD, who = M.WHO, spot = M.SPOT, talk = M.TALK, host = M.HOST, library = '' } = o; const own = M.createModels(o); const all = { ...models, spot, talk }; let job = null; let queue = [];
     const ask = () => bridge.now('speech.library', { dir }).v; const size = ask().bytes || 0; let there = false; const has = () => there || (there = !!ask().has);
     const noVad = () => { const m = own.list()[0]; return !!m && m.bytes !== models[m.id].bytes; };
     const quit = (j) => { bridge.go('speech.get-stop', { id: j.at }).catch(() => {}); }; const stopped = () => Object.assign(new Error('The download was stopped.'), { stopped: true });
-    /** Fetches one thing after the other; `step` gets a number from 0 to 1 over all of them. */
-    async function get(id, list, step) {
-      const mine = job = { id, part: 0, at: 0, stopped: false }; const total = list.reduce((n, x) => n + x.bytes, 0) || 1; let done = 0;
+    /** One download at a time; who comes later waits in line, and may leave it, as in models.js. */
+    const turn = async (id) => { if ((job && job.id === id) || queue.some((w) => w.id === id)) throw new Error('This download is running already.'); const mine = { id, part: 0, at: 0, stopped: false }; if (job) await new Promise((ok, no) => { queue.push({ id, mine, ok, no }); }); else job = mine; return mine; }; const next = () => { const w = queue.shift(); job = w ? w.mine : null; if (w) w.ok(); };
+    /** Fetches one thing after the other; `step` gets a number from 0 to 1 over all of them. `what` says what is missing when it is this one's turn: the one before may have brought a part of it. */
+    async function get(id, what, step) {
+      const mine = await turn(id);
       try {
+        const list = what(); const total = list.reduce((n, x) => n + x.bytes, 0) || 1; let done = 0;
         for (const x of list) {
           if (mine.stopped) throw stopped(); mine.at = ++nth; const at = (p) => { mine.part = (done + p * x.bytes) / total; step(mine.part); };
           await new Promise((ok, no) => { waits.set(mine.at, { ok, no, step: at }); bridge.go('speech.get', { ...x, id: mine.at }).then(() => { if (mine.stopped) quit(mine); }, (e) => { waits.delete(mine.at); no(e); }); }); done += x.bytes;
         }
-      } finally { job = null; }
+      } finally { next(); }
     }
-    const file = (x, to) => ({ url: (x.host || host) + x.file, bytes: x.bytes, sha256: x.sha256, to }); const engine = () => (has() ? [] : [{ what: 'library', bytes: size, ...(library ? { address: library } : {}) }]); const busy = () => { if (job) throw new Error('A download is running already.'); };
+    const file = (x, to) => ({ url: (x.host || host) + x.file, bytes: x.bytes, sha256: x.sha256, to }); const engine = () => (has() ? [] : [{ what: 'library', bytes: size, ...(library ? { address: library } : {}) }]);
     const more = (m) => (has() ? m : { ...m, has: false, bytes: (m.has ? 0 : m.bytes) + size });
     return {
       ...own, has: (id) => own.has(id) && has(), hasWho: () => own.hasWho() && has(), list: () => own.list().map(more), talk: () => more(own.talk()),
-      busy: () => job && { id: job.id, part: job.part }, stop: () => { if (job) { job.stopped = true; quit(job); } },
+      busy: () => job && { id: job.id, part: job.part }, waits: () => queue.map((w) => w.id),
+      stop: (id) => { for (const w of queue.filter((x) => !id || x.id === id)) { queue = queue.filter((x) => x !== w); w.no(stopped()); } if (job && (!id || job.id === id)) { job.stopped = true; quit(job); } },
       async get(id, step = () => {}) {
-        const m = all[id]; if (!m) throw new Error('There is no such model.'); busy(); const list = engine();
-        if (!own.has(id)) { if (!m.alone && noVad()) list.push(file(vad, own.vadFile)); list.push({ ...file(m, own.home(id)), files: m.files }); }
-        await get(id, list, step); if (!own.has(id) || !has()) throw new Error('The download is not the expected file: its maker may have changed it. Try the other speech model, or a newer SwoopDive.');
+        const m = all[id]; if (!m) throw new Error('There is no such model.'); if (own.has(id) && has()) return;
+        await get(id, () => { const list = engine(); if (!own.has(id)) { if (!m.alone && noVad()) list.push(file(vad, own.vadFile)); list.push({ ...file(m, own.home(id)), files: m.files }); } return list; }, step); if (!own.has(id) || !has()) throw new Error('The download is not the expected file: its maker may have changed it. Try the other speech model, or a newer SwoopDive.');
       },
-      async getWho(step = () => {}) { busy(); const list = engine(); if (!own.hasWho()) list.push(file(who, own.whoFile)); await get('who', list, step); },
+      async getWho(step = () => {}) { if (own.hasWho() && has()) return; await get('who', () => [...engine(), ...(own.hasWho() ? [] : [file(who, own.whoFile)])], step); },
     };
   },
 });

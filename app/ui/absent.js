@@ -51,6 +51,7 @@ const absent = (() => {
   /** It has to speak at once when it is needed, so the way to the voice is shown here, before anything happens. */
   function drawTalkers(s, v) {
     const n = v && v.natural; const box = $('em-voice'); if (!n || (v.getting && v.getting.id === 'talk')) { if (n) box.replaceChildren(el('p', { textContent: `The natural voices are being downloaded: ${Math.round((v.getting.part || 0) * 100)} %` })); return; }
+    if ((v.waits || []).includes('talk')) { box.replaceChildren(el('p', { textContent: 'The natural voices are next in line: their download starts by itself as soon as the other one is done.' })); return; }
     const chosen = n.voices.find((x) => x.id === (S.settings.talkVoice === 'system' ? n.voices[0].id : S.settings.talkVoice)) || n.voices[0];
     if (!s.needs.voices) box.replaceChildren(el('p', {}, 'The natural voices are not on this computer yet. Until then the plain voice of this computer reads the text. ', toVoices()));
     else box.replaceChildren(el('p', { textContent: s.needs.natural ? `${chosen.name} speaks, a natural ${chosen.sex.toLowerCase()} voice.${s.ready ? ' The words for the call are ready as sound on this computer: they need neither the internet nor an AI.' : ' The words for the call are being made.'}` : s.needs.note }), el('p', { className: 'soft' }, 'You choose the voice, its tone and its speed in ', link('Look and voice', () => page('talks-title')), '.'));

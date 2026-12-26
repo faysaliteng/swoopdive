@@ -1,0 +1,23 @@
+[package]
+name = "regress"
+version = "0.12.0"
+edition = "2024"
+authors = ["ridiculousfish <corydoras@ridiculousfish.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ridiculousfish/regress"
+description = "A regular expression engine targeting EcmaScript syntax. This copy differs from 0.12.0 in one function: README-SWOOPDIVE.md"
+
+[features]
+default = ["backend-pikevm", "std"]
+backend-pikevm = []
+index-positions = []
+pattern = []
+prohibit-unsafe = []
+std = ["memchr/std"]
+utf16 = []
+
+[dependencies]
+memchr = { version = "2.7", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = "allow"

@@ -61,6 +61,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         "close" => { open().lock().unwrap().remove(&int(a, "fd")).ok_or_else(|| Fault::new("EBADF", "bad file descriptor"))?; none() }
         "fstat" => Ok((about(&file(int(a, "fd"))?.lock().unwrap().metadata()?), vec![])),
         "sync" => { file(int(a, "fd"))?.lock().unwrap().sync_all()?; none() }
+        "cut" => { File::options().write(true).open(&p)?.set_len(int(a, "len"))?; none() }
         "truncate" => { file(int(a, "fd"))?.lock().unwrap().set_len(int(a, "len"))?; none() }
         "pread" => { let f = file(int(a, "fd"))?; let mut f = f.lock().unwrap(); if let Some(at) = num(a, "at") { f.seek(SeekFrom::Start(at as u64))?; } let mut b = vec![0; (int(a, "len") as usize).min(64 << 20)]; let mut n = 0; while n < b.len() { let k = f.read(&mut b[n..])?; if k == 0 { break; } n += k; } b.truncate(n); Ok((json!(n), b)) }
         "pwrite" => { let f = file(int(a, "fd"))?; let mut f = f.lock().unwrap(); if let Some(at) = num(a, "at") { f.seek(SeekFrom::Start(at as u64))?; } f.write_all(body)?; Ok((json!(body.len()), vec![])) }
