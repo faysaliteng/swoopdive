@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."; ROOT="$PWD"; export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/tiny/target}"; bad=; n=0
 for c in ${@:-$(ls tiny/crates)}; do
   [ -f "tiny/crates/$c/Cargo.toml" ] || { echo "$c is no part" >&2; bad="$bad $c"; continue; }
-  echo; echo "==== $c"; n=$((n + 1)); lock=--locked; [ -f "tiny/crates/$c/Cargo.lock" ] || { lock=; echo "NOTE: it has no Cargo.lock, so the newest versions are taken"; }
+  echo; echo "==== $c"; n=$((n + 1)); lock=--locked
   # the examples are built first and by name: some tests start them, and leave themselves out where they are not
   (cd "tiny/crates/$c" && { [ ! -d examples ] || cargo build $lock --examples; } && cargo test $lock --no-fail-fast) || bad="$bad $c"
 done

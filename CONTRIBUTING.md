@@ -38,7 +38,7 @@ cd swoopdive
 npm ci
 npm run build:helper     # on a Mac only: builds the helper that moves the mouse
 npm test                 # every test, without network
-npm run app              # starts the app from the source
+npm run app              # starts the app from the source; it needs Rust (https://rustup.rs)
 ```
 
 [Layout](README.md#layout) says what lies where. Then:

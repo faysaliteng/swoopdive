@@ -3,7 +3,7 @@
   "name": "io.github.faysaliteng/swoopdive",
   "title": "SwoopDive",
   "description": "Lets your AI use the mouse and keyboard of your computer, in any app and browser (macOS, Windows)",
-  "version": "0.12.4",
+  "version": "0.13.0",
   "repository": {
     "url": "https://github.com/faysaliteng/swoopdive",
     "source": "github"
@@ -13,7 +13,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "swoopdive",
-      "version": "0.12.4",
+      "version": "0.13.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

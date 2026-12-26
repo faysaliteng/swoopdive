@@ -1,6 +1,6 @@
 [package]
 name = "swoopdive-update"
-version = "0.1.0"
+version = "0.13.0"
 description = "New versions of SwoopDive: found on GitHub, fetched, checked, put in the place of the old one, and taken back when they do not start"
 authors = ["AkronLogic"]
 license = "MIT"

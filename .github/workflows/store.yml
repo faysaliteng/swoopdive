@@ -1,133 +1,64 @@
 name: Store
-# The package for the Microsoft Store: built, signed with a certificate made on the spot, installed and used on Windows Server 2025 (x64) and Windows 11 (ARM),
-# and put through Microsoft's own check (Windows App Certification Kit). With Partner Center's names as secrets it is the package to upload.
+# The two packages for the Microsoft Store, with the names of Partner Center. They are made of the very programs that a run of tiny-windows.yml has built and tested for the same commit:
+#   gh workflow run store.yml --ref <branch> -f run=<number of that run>
+# Each is signed with a certificate made on the spot, installed, opened, asked as Claude asks it, removed, and put through Microsoft's own check. The one to upload is not signed: the Store does it.
 on:
   workflow_dispatch:
+    inputs:
+      run:
+        description: The run of "SwoopDive without Electron, Windows" for this commit
+        required: true
 permissions:
   contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
 jobs:
   package:
-    runs-on: windows-2025
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - run: npm ci --prefix app --no-audit --no-fund
-      - run: node app/node_modules/electron/install.js
-      - name: The test package
-        run: npm run dist:store --prefix app
-      - name: The package for the Store
+      - name: That run is of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          is=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.head_sha+" "+.path'); echo "$is"
+          [ "$is" = "$GITHUB_SHA .github/workflows/tiny-windows.yml" ] || { echo "::error::this is $GITHUB_SHA"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs-windows-${{ matrix.arch }}
+          path: tiny
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: The package
         env:
           SWOOPDIVE_STORE_IDENTITY: ${{ secrets.SWOOPDIVE_STORE_IDENTITY }}
           SWOOPDIVE_STORE_PUBLISHER: ${{ secrets.SWOOPDIVE_STORE_PUBLISHER }}
           SWOOPDIVE_STORE_PUBLISHER_NAME: ${{ secrets.SWOOPDIVE_STORE_PUBLISHER_NAME }}
-        if: env.SWOOPDIVE_STORE_IDENTITY != ''
-        shell: pwsh
         run: |
-          Rename-Item dist-store test-store; npm run dist:store --prefix app; if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          New-Item upload -ItemType Directory | Out-Null; Copy-Item dist-store\*.appx upload; Remove-Item dist-store -Recurse; Rename-Item test-store dist-store
+          [ -n "$SWOOPDIVE_STORE_IDENTITY" ] || { echo "::error::the three names of Partner Center are not among the secrets of this repository"; exit 1; }
+          b=tiny/built/${{ matrix.arch }}; node tiny/pack/pack.js store --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe
+          sha256sum dist-tiny/*.msix
       - uses: actions/upload-artifact@v4
         with:
-          name: test-package
-          path: dist-store/*.appx
-          retention-days: 5
-      - uses: actions/upload-artifact@v4
-        with:
-          name: store-package
-          path: upload/*.appx
-          if-no-files-found: ignore
+          name: store-package-${{ matrix.arch }}
+          path: dist-tiny/*.msix
           retention-days: 14
-  installed:
-    needs: package
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-2025, arch: x64 }
-          - { os: windows-11-arm, arch: arm64 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund
-      - uses: actions/download-artifact@v4
-        with:
-          name: test-package
-          path: dist-store
       - name: Windows without its welcome page
         shell: pwsh
         run: |
           $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 -Type DWord
-          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5
-          # Windows on GitHub's ARM machine opens a console of its own every 30 seconds (wsl.exe --update --confirm), which takes the keyboard in the middle of a check. It is kept from starting.
-          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger 'C:\Windows\System32\systray.exe'
-          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0
-      - name: Signed and installed
+          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0
+      - name: Signed on the spot, installed, opened and removed
         shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'; $pkg = (Get-ChildItem dist-store\*-${{ matrix.arch }}.appx).FullName
-          $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=SwoopDive Test' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-          Export-Certificate -Cert $c -FilePath test.cer | Out-Null; Import-Certificate test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-          $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\(x64|arm64)\\' | Sort-Object FullName -Descending | Select-Object -First 1
-          & $tool.FullName sign /fd SHA256 /sha1 $c.Thumbprint $pkg; if ($LASTEXITCODE) { exit 1 }
-          Add-AppxPackage $pkg; Get-AppxPackage *SwoopDive* | Format-List Name, Version, Architecture, PackageFamilyName, InstallLocation
-          if ((Get-AppxPackage *SwoopDive*).Version -notmatch '^[1-9]\d*\.\d+\.\d+\.0$') { throw 'the Store takes no such number' }
-      - name: It opens, asks, and does a job
-        shell: powershell
-        env:
-          SHOTS: ${{ github.workspace }}\shots
-        run: |
-          $p = Get-AppxPackage *SwoopDive*; Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; Start-Sleep 12
-          Get-Process SwoopDive | Select-Object Name, Id, MainWindowTitle, Path | Format-List
-          node test/store-live.js; $code = $LASTEXITCODE
-          $kept = Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)"; Get-ChildItem $kept -Recurse -File -Filter settings.json -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName | Select-String 'agreed|captcha' }
-          exit $code
-      - name: Pictures for the listing
-        if: always()
-        shell: powershell
-        env:
-          SHOTS: ${{ github.workspace }}\shots
-        run: |
-          node test/store-shots.js
-          cmd /c "npm ci --prefix app --no-audit --no-fund 2>&1 & node app\node_modules\electron\install.js 2>&1"; $env:SWOOPDIVE_APP_TEST = Resolve-Path test\store-shots.js; $env:SWOOPDIVE_STORE = '1'; $env:SWOOPDIVE_APP_DATA = "$env:RUNNER_TEMP\box"; $env:SWOOPDIVE_APP_LOG = '1'
-          $e = Start-Process (Resolve-Path app\node_modules\electron\dist\electron.exe) app -PassThru -NoNewWindow; if (-not $e.WaitForExit(150000)) { $e.Kill() }; exit 0
-      - name: Its parts start from inside the package
-        if: always()
-        shell: powershell
-        run: |
-          # As the job of a Claude Code on this computer needs it: another program of the package's own session starts SwoopDive's tools.
-          $p = Get-AppxPackage *SwoopDive*; $exe = Join-Path $p.InstallLocation 'app\SwoopDive.exe'; $core = Join-Path $p.InstallLocation 'app\resources\app\core\bin\swoopdive.js'; Test-Path $exe, $core
-          if (Select-String -Path $core -SimpleMatch "argv.includes('--allow-captcha')" -Quiet) { throw 'the Store copy has the switch' }
-          Set-Content in.txt '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' -Encoding ascii
-          Set-Content try.cmd "@set ELECTRON_RUN_AS_NODE=1`r`n@`"$exe`" `"$core`" mcp < `"$PWD\in.txt`" > `"$PWD\out.txt`" 2>&1" -Encoding ascii
-          Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId SwoopDive -Command cmd.exe -Args "/c `"$PWD\try.cmd`""; Start-Sleep 10
-          Get-Content out.txt | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }; if (-not (Select-String -Path out.txt -Pattern 'serverInfo' -Quiet)) { exit 1 }
-      - name: Removed again without a trace
-        if: always()
-        shell: powershell
-        run: |
-          Get-Process SwoopDive -ErrorAction SilentlyContinue | Stop-Process -Force; $p = Get-AppxPackage *SwoopDive*; Remove-AppxPackage $p.PackageFullName; Start-Sleep 3
-          if (Get-AppxPackage *SwoopDive*) { throw 'still there' }; Test-Path (Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)")
-      - name: Microsoft's own check
-        if: always()
-        shell: powershell
-        run: |
-          $kit = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'; if (-not (Test-Path $kit)) { 'the kit is not on this machine'; exit 0 }
-          $pkg = (Get-ChildItem dist-store\*-${{ matrix.arch }}.appx).FullName; New-Item shots -ItemType Directory -Force | Out-Null
-          & $kit reset; & $kit test -appxpackagepath $pkg -reportoutputpath "$PWD\shots\certification.xml"; "exit $LASTEXITCODE"
-          [xml]$r = Get-Content shots\certification.xml; "OVERALL: $($r.REPORT.OVERALL_RESULT)"
-          $r.REPORT.REQUIREMENTS.REQUIREMENT | ForEach-Object { $_.TEST } | ForEach-Object { "$($_.RESULT.InnerText.Trim())  $($_.NAME)$(if ($_.OPTIONAL -eq 'TRUE') { ' (optional)' })"; if ($_.RESULT.InnerText -notmatch 'PASS') { $_.MESSAGES.MESSAGE | Select-Object -First 8 | ForEach-Object { "    $($_.TEXT)" } } }
-          exit 0
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: store-${{ matrix.arch }}
-          path: shots
-          if-no-files-found: warn
-          retention-days: 5
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/pack/test/store.ps1 -Arch ${{ matrix.arch }}

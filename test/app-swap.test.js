@@ -79,7 +79,7 @@ test('swap on a Mac: where SwoopDive may not write, the file goes to the Downloa
 
 test('swap: paths are arguments of the shell and never part of its text', notWindows, () => {
   assert.doesNotMatch(SCRIPT, /Applications|SwoopDive/); const source = fs.readFileSync(path.join(__dirname, '../app/lib/swap.js'), 'utf8'); const text = source.slice(source.indexOf('const SCRIPT = `'), source.indexOf('/** What the user reads')); assert.ok(text.length > 900); assert.doesNotMatch(text, /[^\\]\$\{/, 'nothing is put into it'); assert.strictEqual(spawnSync('/bin/sh', ['-n', '-c', SCRIPT]).status, 0); assert.match(fs.readFileSync(path.join(__dirname, '../app/lib/swap.js'), 'utf8'), /alone\('\/bin\/sh', \['-c', SCRIPT, 'swoopdive-update', String\(pid\), app, made\.fresh, made\.old, dir, opener, String\(wait\)\]/);
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '../app/package.json'), 'utf8')).build.appId, OWN); assert.deepStrictEqual([appOf('/Applications/SwoopDive.app/Contents/MacOS/SwoopDive'), appOf('/usr/local/bin/node'), appOf('/a/B.app/Contents/Resources/x')], ['/Applications/SwoopDive.app', '', '']);
+  assert.strictEqual(require('../tiny/pack/lib').ID, OWN); assert.deepStrictEqual([appOf('/Applications/SwoopDive.app/Contents/MacOS/SwoopDive'), appOf('/usr/local/bin/node'), appOf('/a/B.app/Contents/Resources/x')], ['/Applications/SwoopDive.app', '', '']);
 });
 
 test('swap: a name with quotes, blanks and a $( ) does nothing but be a name', mac, async () => {
