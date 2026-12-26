@@ -30,11 +30,13 @@ pub fn random(n: usize) -> String { let mut b = vec![0u8; n]; #[cfg(unix)] { use
 
 /// Where the app's own files are: beside the program in a built app, the repository when it runs from its source.
 struct Place { root: PathBuf, resources: PathBuf, packaged: bool, engine: PathBuf }
+/// Where the source is, for runs from source. A program that goes out does not hold a folder of the computer that built it (tiny/pack/build.sh).
+const SOURCE: &str = if option_env!("SWOOPDIVE_PACKED").is_some() { "." } else { env!("CARGO_MANIFEST_DIR") };
 fn place() -> &'static Place {
     static P: OnceLock<Place> = OnceLock::new(); P.get_or_init(|| {
         let exe = std::env::current_exe().and_then(|p| p.canonicalize()).unwrap_or_default(); let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         for r in [dir.join("../Resources"), dir.join("resources"), dir.join("../lib/swoopdive")] { if r.join("app/engine.js").is_file() { let r = r.canonicalize().unwrap_or(r); return Place { root: r.join("app"), engine: r.join("app/engine.js"), packaged: !cfg!(feature = "trial"), resources: r }; } }
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap_or_default(); Place { engine: root.join("tiny/dist/engine.js"), resources: root.join("tiny/dist"), root, packaged: false }
+        let root = Path::new(SOURCE).join("..").canonicalize().unwrap_or_default(); Place { engine: root.join("tiny/dist/engine.js"), resources: root.join("tiny/dist"), root, packaged: SOURCE == "." && !cfg!(feature = "trial") }
     })
 }
 pub fn packaged() -> bool { place().packaged }
@@ -146,7 +148,7 @@ fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    speech::begins(); if script().is_none() { take_over(); }
+    speech::begins(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
     if !tools && std::env::var_os("SWOOPDIVE_APP_DATA").is_none() { b = b.plugin(tauri_plugin_single_instance::init(|_, args, _| { if !args.iter().any(|a| a == "--hidden") { hub::engine(json!({ "k": "app", "e": "second-instance" })); } })); }
     // the app comes to the front when it wants to show something, not because it was started: at the start of the computer, for Claude and in a test nobody is to lose the keyboard

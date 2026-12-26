@@ -30,7 +30,7 @@ tokio-tungstenite = { version = "=0.30.0", features = ["native-tls"] }
 swoopdive-seal = { path = "crates/seal" }
 swoopdive-sound = { path = "crates/sound" }
 swoopdive-update = { path = "crates/update" }
-swoopdive-speech = { path = "crates/speech" }
+swoopdive-speech = { path = "crates/speech", default-features = false, features = ["app"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
@@ -39,7 +39,7 @@ objc2-app-kit = "=0.3.2"
 block2 = "=0.6.2"
 
 [features]
-trial = []
+trial = ["swoopdive-speech/worker"] # for runs from source and for tests: the test hooks work, and the program hears and speaks itself
 
 [profile.release]
 opt-level = "s"
