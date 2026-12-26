@@ -7,4 +7,6 @@ function wear(s) {
 }
 /** How many times larger than written this is drawn. An older WebKit has no currentCSSZoom: there it is worked out from what it lies in, or a window would be made too low for a large bar. */
 function zoomOf(e) { if (e.currentCSSZoom) return e.currentCSSZoom; let z = 1; for (let n = e; n; n = n.parentElement) z *= Number(getComputedStyle(n).zoom) || 1; return z; }
+/** Whether it is drawn at all. Safari before 17.4 has no checkVisibility. */
+const isShown = (e) => (e.checkVisibility ? e.checkVisibility() : e.getClientRects().length > 0);
 wear(Object.fromEntries(new URLSearchParams(location.search)));
