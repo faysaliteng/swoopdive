@@ -190,20 +190,22 @@ function drawVoice(s, v) {
   $('voiceLanguage').value = s.voiceLanguage;
   const best = suits(v.models, S.tongues); const named = best ? new Intl.DisplayNames(['en'], { type: 'language' }).of(best.language) : ''; const title = (id) => (v.models.find((m) => m.id === id) || {}).name || '';
   $('voice-which').textContent = `${best ? `This computer also uses ${named}: take ${title(best.id)} for it. ` : ''}For Hindi and Bengali take Precise, and then choose yours under “Language you speak”. For a language that neither Quick nor Precise knows, take Worldwide.`;
-  const load = async (m) => { if (offline()) return; getting({ id: m.id, part: 0 }); const r = await api.call('getModel', { id: m.id }); if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
-  fresh($('voice-models'), v.models.map((m) => el('li', {}, el('div', {}, m.name, best && best.id === m.id ? el('span', { className: 'tag', textContent: `For ${named}` }) : '', el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : `Download: ${MB(m.bytes)}.`}` })),
+  const waits = v.waits || []; const load = async (m) => { if (offline()) return; const p = api.call('getModel', { id: m.id }); refresh(); const r = await p; if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
+  fresh($('voice-models'), v.models.map((m) => el('li', {}, el('div', {}, m.name, best && best.id === m.id ? el('span', { className: 'tag', textContent: `For ${named}` }) : '', el('small', { textContent: `${m.about} ${m.has ? `Uses ${(m.disk / 1e9).toFixed(1)} GB of disk.` : waits.includes(m.id) ? NEXT : `Download: ${MB(m.bytes)}.`}` })),
     m.has && s.voiceModel === m.id ? el('span', { className: 'good', textContent: 'In use' }) : '', m.has && s.voiceModel !== m.id ? button('Use this one', () => act('set', { voiceModel: m.id, voice: true })) : '',
-    m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting }))));
+    m.has ? button('Remove', () => act('dropModel', { id: m.id }, 'Removed.')) : waits.includes(m.id) ? button('Cancel', () => act('stopGet', { id: m.id })) : Object.assign(button(any ? `Download (${MB(m.bytes)})` : `Turn on voice (${MB(m.bytes)})`, () => load(m), !any && m.id === 'quick' ? 'main' : ''), { disabled: !!v.getting && v.getting.id === m.id }))));
   $('voice-credit').textContent = `Speech models: ${v.models.map((m) => m.credit).join('. ')}. Speech engine: sherpa-onnx, Apache 2.0. Voice detection: Silero VAD, MIT. Telling voices apart: CAM++ by 3D-Speaker, Apache 2.0. Hearing your own name for it: keyword spotter by the k2-fsa project, Apache 2.0.`;
   drawTalk(s, v);
   getting(v.getting);
 }
+/** One download at a time: what stands beside one that waits. */
+const NEXT = 'Next in line: it starts by itself as soon as the other download is done.';
 /** The voice it talks back with. */
 function drawTalk(s, v) {
   const n = v.natural; const here = !!(n && n.has); $('talks').value = s.talks; $('talks-more').hidden = s.talks === 'off' && !here; $('talk-get').hidden = !n || here; $('talk-drop').hidden = !here;
   const list = [...(here ? ['Female', 'Male'].map((sex) => Object.assign(el('optgroup', {}, ...n.voices.filter((x) => x.sex === sex).map((x) => el('option', { value: x.id, textContent: `${x.name}, ${x.sex.toLowerCase()}: ${x.about}` }))), { label: sex })) : []), el('option', { value: 'system', textContent: 'The computer’s own voice' })];
   $('talkVoice').replaceChildren(...list); $('talkVoice').value = here ? s.talkVoice : 'system'; $('talkTone').value = s.talkTone; $('talkSpeed').value = String(s.talkSpeed);
-  $('talk-credit').textContent = n ? `${n.credit}.` : ''; if (n) { $('talk-licence').href = n.licence; $('talk-load').textContent = `Agree and download (${MB(n.bytes)})`; $('talk-load').disabled = !!v.getting; }
+  $('talk-credit').textContent = n ? `${n.credit}.` : ''; if (n) { $('talk-licence').href = n.licence; const waits = (v.waits || []).includes('talk'); $('talk-load').textContent = waits ? 'Cancel' : `Agree and download (${MB(n.bytes)})`; $('talk-load').classList.toggle('main', !waits); $('talk-load').disabled = !!v.getting && v.getting.id === 'talk'; $('talk-wait').hidden = !waits; $('talk-wait').textContent = waits ? NEXT : ''; }
 }
 /** It learns the user's voice: one sentence after the other to read aloud. */
 function lesson(e) {
@@ -213,7 +215,7 @@ function lesson(e) {
 async function teach() { $('teach').disabled = true; const r = await api.call('teach'); if (!r.ok) { if (r.error) note(r.error, true); refresh(); } }
 function getting(g) {
   const home = $(g && g.id === 'talk' ? 'talk-get' : 'voice-get-home'); if ($('voice-get').parentNode !== home) home.append($('voice-get')); $('voice-get').hidden = !g; if (!g) return; if (g.id === 'talk') $('talk-load').disabled = true; // next to the button that started it
-  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : g.id === 'talk' ? ' the natural voices' : ''}: ${Math.round((g.part / 0.8) * 100)} %` : 'Checked. Unpacking…'; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
+  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : g.id === 'talk' ? ' the natural voices' : g.id === 'who' ? ' what tells voices apart' : ' the speech model'}: ${Math.round((g.part / 0.8) * 100)} %` : `Unpacking: ${Math.min(100, Math.max(0, Math.round((g.part - 0.8) * 500)))} %`; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
 }
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 
@@ -391,6 +393,6 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
 // A new voice, speed or way of talking is heard at once.
 for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
-$('talk-load').addEventListener('click', async () => { if (offline()) return; getting({ id: 'talk', part: 0 }); const calls = forCalls; const r = await api.call('getModel', { id: 'talk', calls }); if (r.ok) { note('The natural voices are here.'); if (!calls) api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
+$('talk-load').addEventListener('click', async () => { if (S && S.voice && (S.voice.waits || []).includes('talk')) return act('stopGet', { id: 'talk' }); if (offline()) return undefined; const calls = forCalls; const p = api.call('getModel', { id: 'talk', calls }); refresh(); const r = await p; if (r.ok) { note('The natural voices are here.'); if (!calls) api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
 window.addEventListener('focus', () => { if (document.readyState !== 'loading') refresh(); }); // before that the other scripts are not there yet
 window.addEventListener('DOMContentLoaded', () => { api.on(event); page('job'); refresh(); }); // the pages of absent.js are there then; an answer that comes at once would not find them

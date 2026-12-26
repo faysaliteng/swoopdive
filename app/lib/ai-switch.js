@@ -156,7 +156,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
   }
   /** Another one does the jobs: tried first where the page AI tries it, too, and the one before stays when it does not answer. A job that runs goes on with its own. */
   async function use({ id, model = '' } = {}) {
-    const x = all().find((y) => y.id === id); if (!x) return { ok: false, error: 'This AI is not set up any more.' }; let m = null; if (model && x.kind !== 'live') { let ms = []; try { ms = await models(id); } catch (e) { if (model !== x.model) return { ok: false, error: e.message }; } m = ms.find((y) => y.id === model); if (!m && model !== x.model) return { ok: false, error: `${x.name} has no model of this name.` }; }
+    const x = all().find((y) => y.id === id); if (!x) return { ok: false, error: 'This AI is not set up any more.' }; if (x.off === 'No key') return { ok: false, error: `${x.name} is not in use. It has no key: add one in the window, on the page AI.` }; let m = null; if (model && x.kind !== 'live') { let ms = []; try { ms = await models(id); } catch (e) { if (model !== x.model) return { ok: false, error: e.message }; } m = ms.find((y) => y.id === model); if (!m && model !== x.model) return { ok: false, error: `${x.name} has no model of this name.` }; }
     const named = !model ? x.short : x.kind === 'claude' ? m.name : short(model); const is = full(x, named); if (x.on && (!model || model === x.model)) return { ok: true, same: true, full: is };
     emit({ kind: 'ai', trying: x.kind === 'plan' || (x.kind === 'service' && model && model !== x.model) ? named : '' }); let r;
     try {

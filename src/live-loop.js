@@ -1767,7 +1767,7 @@ function createLiveLoop(deps = {}) {
             const why = part === '' ? '' : !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             if (part === null) { await press('down'); typed++; continue; }
-            pulse();
+            if (part) pulse();
             const sent = await put({ text: part, pid, secret: secret || undefined, careful: careful || undefined, keyDelayMs: box ? 1 : bare ? (body.length > 12 ? 1 : 5) : pace, ...held1, chunks: (long && !drawn) || undefined, keys: (bare && platform !== 'darwin') || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
             typed += sent.typed; if (sent.via !== 'insert') queued += sent.typed; toCaret(); // the pointer goes along with the text
             if (sent.why) return finish({ ok: false, typed, reason: `${sent.why} after ${typed} characters${/^the user|^stopped/.test(sent.why) ? '' : secret ? '; nothing more was typed. Look, then empty the field and fill it in again' : '; the rest was not typed. Look, go back into the field, and type only what is missing'}` });

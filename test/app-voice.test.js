@@ -97,6 +97,11 @@ test('voice: a model comes from the pinned address, is checked before it is unpa
     const d = temp(); const y = createModels({ dir: d, fetch: web(body).fetch, models, vad, host: 'https://h/', waits: [1, 1] }); await assert.rejects(y.get('a'), error); assert.strictEqual(y.has('a'), false); assert.deepStrictEqual(fs.readdirSync(d), ['vad.onnx'], String(error)); assert.strictEqual(y.busy(), null);
   }
   const d = temp(); const z = createModels({ dir: d, fetch: web(archive).fetch, models: { a: m }, vad, host: 'https://h/' }); const p = z.get('a', () => z.stop()); await assert.rejects(p, (e) => e.stopped === true); assert.ok(!fs.existsSync(path.join(d, 'a')));
+  // more than one is wanted: one after the other, nobody is sent away; one that waits can be taken out, and stopping the first lets the next begin
+  const l = () => { const dir = temp(); return createModels({ dir, fetch: web(archive).fetch, models: { a: m, b: { ...m, file: 'b.tar.bz2' }, c: { ...m, file: 'c.tar.bz2' } }, vad, host: 'https://h/' }); };
+  const q = l(); const order = []; const go = (x, id) => x.get(id, () => { if (order[order.length - 1] !== id) order.push(id); }); const all = [go(q, 'a'), go(q, 'b'), go(q, 'c')]; assert.strictEqual(q.busy().id, 'a'); assert.deepStrictEqual(q.waits(), ['b', 'c']); await assert.rejects(q.get('b'), /running already/); await assert.rejects(q.get('a'), /running already/); await Promise.all(all); assert.deepStrictEqual(order, ['a', 'b', 'c']); assert.ok(['a', 'b', 'c'].every((id) => q.has(id))); assert.strictEqual(q.busy(), null); assert.deepStrictEqual(q.waits(), []);
+  const h = l(); const [a1, b1, c1] = ['a', 'b', 'c'].map((id) => h.get(id).then(() => 'here', (e) => (e.stopped ? 'stopped' : String(e)))); h.stop('b'); assert.deepStrictEqual(h.waits(), ['c']); h.stop('a'); assert.deepStrictEqual(await Promise.all([a1, b1, c1]), ['stopped', 'stopped', 'here']); assert.ok(h.has('c') && !h.has('a') && !h.has('b'));
+  const e1 = l(); const both = ['a', 'b'].map((id) => e1.get(id).then(() => 'here', (e) => (e.stopped ? 'stopped' : String(e)))); e1.stop(); assert.deepStrictEqual(await Promise.all(both), ['stopped', 'stopped']); assert.strictEqual(e1.busy(), null);
 });
 
 test('voice: a download that breaks off or falls silent goes on where it stopped, and gives up in the end', async () => {
