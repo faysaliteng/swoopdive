@@ -2179,16 +2179,17 @@ public static class Helper {
     if (next) { double was = eyeTaken; long until = clock.ElapsedMilliseconds + (long)Clamp(Num(r, "wait", 0), 0, 100); do { if (Native.DwmFlush() != 0) Thread.Sleep(8); } while (Ms() - was < 3 && clock.ElapsedMilliseconds < until); }
     lock (watch) {
       if (!watching) throw new HelperError("no_frame", "no frame yet"); if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now");
-      Rectangle all = WhereNow(), part = Rectangle.Empty; int many = Math.Min(12, asks.Length); Rectangle[] where = new Rectangle[many];
+      Rectangle all = WhereNow(), part = Rectangle.Empty; int many = Math.Min(12, asks.Length); Rectangle[] where = new Rectangle[many]; bool pieces = false; double old = Clamp(Num(r, "old", 6), 6, 40);
       for (int i = 0; i < many; i++) {
         Dictionary<string, object> q = asks[i] as Dictionary<string, object>; if (q == null) continue; Dictionary<string, object> g = Get(q, "within") as Dictionary<string, object>, piece = Get(q, "part") as Dictionary<string, object>;
-        Rectangle a = piece != null ? Piece(piece) : Get(q, "color") == null ? new Rectangle((int)Math.Floor(Num(q, "x", 0)) - 2, (int)Math.Floor(Num(q, "y", 0)) - 2, 5, 5) : g == null ? all
+        if (piece != null) pieces = true; Rectangle a = piece != null ? Piece(piece) : Get(q, "color") == null ? new Rectangle((int)Math.Floor(Num(q, "x", 0)) - 2, (int)Math.Floor(Num(q, "y", 0)) - 2, 5, 5) : g == null ? all
           : Rectangle.FromLTRB((int)Math.Floor(Num(g, "x", 0)), (int)Math.Floor(Num(g, "y", 0)), (int)Math.Ceiling(Num(g, "x", 0) + Num(g, "w", 0)), (int)Math.Ceiling(Num(g, "y", 0) + Num(g, "h", 0)));
         a.Intersect(all); if (a.Width < 1 || a.Height < 1) continue; where[i] = a; part = part.IsEmpty ? a : Rectangle.Union(part, a);
       }
+      if (pieces && !part.IsEmpty) part = all; // whoever asks for one piece asks for its neighbours next: one picture for all of them
       if (eye == null || eye.X != all.X || eye.Y != all.Y || eye.W != all.Width || eye.H != all.Height) { if (eye != null) eye.Dispose(); eye = new Look(all); eyePart = Rectangle.Empty; }
       if (part.IsEmpty) { if (next) { eyeFrame++; eyeTaken = Ms(); eyeSeen = NowMs(); eyePart = Rectangle.Empty; } }
-      else if (next || Ms() - eyeTaken > 6 || !eyePart.Contains(part)) {
+      else if (next || Ms() - eyeTaken > old || !eyePart.Contains(part)) {
         List<Rectangle> kept = Veil.places; List<string> named = Veil.names;
         try {
           Veil.Look(clock.ElapsedMilliseconds); List<Rectangle> before = Veil.places; if (!eye.Take(part)) throw new HelperError("no_frame", "Windows gives no picture of the screen right now");
