@@ -8,6 +8,11 @@ on:
       run:
         description: The run of "SwoopDive without Electron, Windows" for this commit
         required: true
+  workflow_call: # tiny-release.yml: the programs are of the same run then
+    inputs:
+      run:
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
@@ -32,6 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run }}
         run: |
+          [ "$RUN" != "$GITHUB_RUN_ID" ] || { echo "of this very run"; exit 0; }
           is=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.head_sha+" "+.path'); echo "$is"
           [ "$is" = "$GITHUB_SHA .github/workflows/tiny-windows.yml" ] || { echo "::error::this is $GITHUB_SHA"; exit 1; }
       - uses: actions/download-artifact@v4

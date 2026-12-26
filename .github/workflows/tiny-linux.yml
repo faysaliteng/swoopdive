@@ -3,8 +3,9 @@ name: SwoopDive without Electron, Linux
 # AppImage by the updater of that version, the .deb by apt. The packages alone with a made-up 0.12.4, the real app with the published one. Nothing is published.
 on:
   push:
-    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands', '!tiny-app']
   workflow_dispatch:
+  workflow_call: # tiny-release.yml has it done for the branch tiny-app
 permissions:
   contents: read
 concurrency:

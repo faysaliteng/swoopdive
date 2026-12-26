@@ -23,7 +23,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -w tiny-mac.yml -L 10 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-mac -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-mac -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
       - name: Put into Applications, opened, asked, and looked at from outside
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
@@ -53,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -w tiny-windows.yml -L 10 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-windows-${{ matrix.arch }} -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-windows-${{ matrix.arch }} -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
       - run: rustup update stable --no-self-update && rustup default stable && cargo build --locked --manifest-path tiny/test/win/Cargo.toml
       - name: Put in, opened, asked, and looked at from outside
         run: INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed
