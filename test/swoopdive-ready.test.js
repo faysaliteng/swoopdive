@@ -95,6 +95,13 @@ test('watched places: in the helper, each thing that comes calls once, however l
   const r = moves({ frames, spots: [{ x: 120, y: 200 }, { x: 220, y: 200 }, { x: 220, y: 200, color: [30, 160, 60] }, { x: 120, y: 200, color: [30, 160, 60] }, { x: 500, y: 300 }] }); assert.deepStrictEqual(r.calls, [come(0), come(1), come(1), 0, 0]);
 });
 
+test('watched places: in the helper, a light over the whole line on every beat calls none of them, and what comes to one of them still does', { skip: !built }, () => {
+  const xs = [100, 200, 300, 400, 500]; const beat = (i) => i > 5 && i % 30 < 8; const comes = (k, i) => i > 20 && ((i + 13 - k * 11) % 90) < 6 && !beat(i);
+  const frames = Array.from({ length: 240 }, (_, i) => [...(beat(i) ? [{ x: 60, y: 190, w: 500, h: 20, c: [120, 200, 230] }] : []), ...xs.flatMap((x, k) => (comes(k, i) ? [{ x: x - 20, y: 180, w: 40, h: 40, c: [200, 60, 40] }] : []))]);
+  const spots = xs.map((x) => ({ x, y: 200 })); const r = moves({ frames, spots }); const starts = (k) => frames.filter((_, i) => comes(k, i) && !comes(k, i - 1) && !beat(i - 1)).length; const beats = frames.filter((_, i) => beat(i) && !beat(i - 1)).length;
+  assert.ok(beats >= 7); r.calls.forEach((c, k) => assert.ok(c >= 1 && c <= starts(k) + 1, `place ${k}: ${c} calls for ${starts(k)} things, ${beats} beats`)); const two = moves({ frames, spots: spots.slice(0, 2) }); assert.ok(two.calls[0] >= beats, 'two places alone say nothing about the whole');
+});
+
 test('the moment: what stood there so many ms ago, with the ones before it, small and only as long as it is kept', { skip: !built }, () => {
   const show = (c, n) => Array.from({ length: n }, () => [{ x: 200, y: 100, w: 400, h: 200, c }]); const frames = [...show([200, 30, 30], 12), ...show([30, 160, 30], 12), ...show([30, 30, 200], 12), ...show([20, 20, 20], 6)]; const r = moves({ frames, dt: 40, past: { ago: 480, n: 3 } }); assert.ok(r.kept >= 4, String(r.kept)); const m = r.moment; assert.ok(m.other); assert.strictEqual(m.tiles.length, 3); [1680, 1200, 720].forEach((ms, i) => assert.ok(Math.abs(m.tiles[i] - ms) <= 2, `the times are those of the pictures, however slow this computer is: ${m.tiles}`)); assert.ok(m.width > 800 && m.jpeg.length > 1000); assert.strictEqual(moves({ frames, dt: 40, past: { ago: 0, n: 1 } }).moment.other, false);
 });
@@ -262,4 +269,8 @@ test('over and over: in the helper, a thing is pressed again as soon as it is re
   const a = live(480); assert.ok(a.length >= 7, a.join()); assert.ok(a.slice(1).every((x, i) => x - a[i] >= 1180 && x - a[i] <= 1240), a.join());
   const b = live(480, { begin: 900 }); assert.ok(b.filter((x) => x > 880).length >= 6, b.join()); const c = live(560, { stop: 3000, dark: 3000 }); assert.ok(!c.some((x) => x >= 3000 && x < 6000), c.join()); assert.ok(c.some((x) => x >= 6000 && x < 6060), c.join());
   const d = live(340, { stop: 3000, dark: 700 }); assert.ok(!d.some((x) => x >= 3000), `grey only as long as after any press is no new round: ${d.join()}`); const e = show(Array(250).fill(G)); assert.ok(e.length >= 5 && e.slice(1).every((x, i) => x - e[i] >= 690), `shows nothing: ${e.join()}`);
+});
+test('ready: a watched place that presses one key after the other, each time the next', () => {
+  const { readLine } = require('../src/hand-lines'); const a = readLine('when change 300 200: in turn key b h m').steps[0]; assert.deepStrictEqual([a.combo, a.turn, a.times, a.x2, a.y2], ['b', ['b', 'h', 'm'], 3, 300, 200]);
+  assert.deepStrictEqual(readLine('when orange 300 200 always: in turn key b, then h').steps[0].turn, ['b', 'h']); assert.strictEqual(readLine('when change 300 200: in turn key b return'), null, 'a key that can send is not made ready, wherever it stands in the row');
 });
