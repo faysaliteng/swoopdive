@@ -79,6 +79,11 @@ test('program: words that are not there are nothing, so that a question for them
   const x = helper(); const said = []; const p = createPlay({ source: 'if (words("Wait", 0, 0, 500, 100)) return "wrong"\nconst w = words("Go")\nreturn w.x + " " + w.y + " " + w.all.length', eyes: x.native.eyes, hand: x.native.hand, toPoint: (x, y) => ({ x, y }), toSeen: (q) => q, words: async (q) => { said.push(q.words); return q.words === 'Go' ? [{ x: 10, y: 20, w: 30, h: 10 }, { x: 90, y: 20, w: 30, h: 10 }] : []; } });
   const e = await p.run; assert.strictEqual(e.why, 'it gave back 25 25 2'); assert.deepStrictEqual(said, ['Wait', 'Go']);
 });
+test('program: how fast a thing goes that was there before is known from the first look on, and from two looks that lie well apart', async () => {
+  const things = (t) => [box(RED, 300 + t * 0.006, 300, 8, 8), box(RED, 600, 300, 8, 8)]; const w = world({ things }); const moving = async () => [{ x: 300 + w.t * 0.006, y: 300, w: 9, h: 8, vx: 6.2, vy: 0, color: [220, 40, 40] }];
+  const e = await w.play('const a = areas("red")\nreturn a.map((x) => Math.round(x.vx * 10) + " " + x.known).join(",")', { moving }).run; assert.strictEqual(e.why, 'it gave back 62 undefined,0 undefined');
+  const f = await world({ things }).play('area("red", 0, 0, 500, 500)\nwait(500)\nreturn Math.round(area("red", 0, 0, 500, 500).vx)').run; assert.strictEqual(f.why, 'it gave back 6');
+});
 test('program: until waits for what it asks and gives it back, or null in time; what moves can be asked for in one part, whatever its color', async () => {
   const w = world({ things: (t) => [box(RED, 100 + t * 0.2, 300)] }); const moving = async () => [{ x: 100 + w.t * 0.2, y: 300, w: 30, h: 30, vx: 200, vy: 0, color: [220, 40, 40] }, { x: 700, y: 500, w: 9, h: 9, vx: 0, vy: 40, color: [40, 170, 70] }];
   const e = await w.play('const a = until(() => moves(0, 200, 800, 400).find((m) => m.vx > 5 && m.x > 300), 5000)\nwait(msTo(a, 700))\nconst b = until(() => area("green"), 300)\nreturn a.color + " " + moves(0, 200, 800, 400).length + moves().length + " " + b', { moving }).run; assert.strictEqual(e.why, 'it gave back red 12 null'); assert.ok(e.ms >= 3290 && e.ms < 3360, String(e.ms));
