@@ -75,6 +75,11 @@ test('program: it runs beside what comes next, by the checks of the loop; a clic
   assert.ok((await pc.do('click', { name: 'Next' })).ok); assert.strictEqual(x.did[x.did.length - 1].do, 'off'); assert.match(pc.loop.playNews(), /something else needed the mouse/); assert.strictEqual(pc.loop.playNews(), '');
   const n = x.did.length; await pc.do('react', { when: 'program', program: 'tell("x")\nwhile (true) next()' }); await pc.end(); await until(() => x.did.length > n); assert.strictEqual(x.did[x.did.length - 1].do, 'off');
 });
+test('program: pictures that it takes in its moments reach the AI with the next answer, once, also when it has ended', async () => {
+  const x = helper(); const asked = []; const pc = computer({ native: { ...x.native }, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); const w = pc.watcher || pc.loop.watcher; if (w) { const was = w.frame.bind(w); w.frame = async (q) => { asked.push(q); return was(q); }; }
+  const r = await pc.do('react', { when: 'program', ms: 60000, program: 'for (let i = 0; i < 11; i++) { picture("moment " + i, 100, 100, 300, 200); wait(70) }\npicture("all of it")\nreturn "seen"' }); assert.ok(r.ok, r.reason);
+  const l = await pc.loop.shots(); assert.ok(Array.isArray(l) && l.length === 8, JSON.stringify((l || []).map((k) => k.what))); assert.strictEqual(l[0].what, 'moment 0'); assert.strictEqual(l[7].what, 'all of it'); for (const k of l) assert.ok(k.data && k.at >= 0); assert.deepStrictEqual(await pc.loop.shots(), []);
+});
 test('program: a new one takes over when the one before has nothing in its hand, and one that is written wrongly does not end it', async () => {
   const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); const first = 'hold("a")\ntell("has it")\nwait(900)\nrelease("a")\ntell("put down")\nwhile (true) next()'; let r = await pc.do('react', { when: 'program', ms: 600000, program: first }); assert.match(r.note, /has it/);
   r = await pc.do('react', { when: 'program', ms: 600000, program: 'next(\nclick(1, 1)' }); assert.ok(!r.ok); assert.match(r.reason, /the new program was not begun: line \d+: .*The one before goes on/); assert.ok(pc.loop.playing());
