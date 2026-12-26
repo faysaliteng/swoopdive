@@ -24,7 +24,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdiv
 
 /** The copy from the Microsoft Store: updates come from there, and it asks once before an AI sees the screen. */
 const SHOP = !!process.windowsStore || (!app.isPackaged && process.env.SWOOPDIVE_STORE === '1');
-let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let hears = null; let upkeep = null; let closedMic = null; const looks = require('./lib/look'); const floats = require('./lib/floats'); const loudness = require('./lib/loudness').createLoudness(); // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
+let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let owns = null; let hears = null; let upkeep = null; let closedMic = null; const looks = require('./lib/look'); const floats = require('./lib/floats'); const loudness = require('./lib/loudness').createLoudness(); // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
 
 function secure(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -80,7 +80,7 @@ const free = () => !process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE 
 const pointer = () => (mouse ? mouse.at() : screen.getCursorScreenPoint()); let choosing = false; let typed = false; // the menu of the bar is open; words stand in its field that are not sent
 const idle = require('./lib/shrink').makeShrink({
   after: () => (floats.trace(worn, free()) ? store.settings().shrinkAfter * 1000 || (due() === 'small' ? 10000 : 0) : 0), seen: () => !!box && !box.isDestroyed() && box.isVisible(), small: () => shape === 'small', go: (small) => { if (!small) { grow(); return; } full = ''; Promise.resolve(writes ? write(false) : null).then(() => { if (!writes && !asked) become('small'); }); }, // an empty field in which nobody writes gives the keyboard back
-  used: () => !(['bar', 'voice'].includes(shape) || (shape === 'box' && due() === 'small')) || !!listed || choosing || opened || (writes && typed) || asked || !!held || picking || ['job', 'end'].includes(full) || ((service.busy() || !!service.facts()) && due() !== 'small') || service.holds() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
+  used: () => recs() || !(['bar', 'voice'].includes(shape) || (shape === 'box' && due() === 'small')) || !!listed || choosing || opened || (writes && typed) || asked || !!held || picking || ['job', 'end'].includes(full) || ((service.busy() || !!service.facts()) && due() !== 'small') || service.holds() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
   at: () => { const p = pointer(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return within(b, p) ? p : null; },
   quiet: screen.near && !mouse ? unasked : null,
 });
@@ -117,7 +117,7 @@ function voiceAt() {
 }
 const sayShape = () => toBoxWindow({ kind: 'shape', shape, ...(shape === 'voice' && spot ? { left: spot.left, up: spot.up } : {}) });
 /** What there is while nothing goes on, and what is due now, by the user's choice (floats.js). */
-const rest = () => floats.rests(worn, free()); /* what comes out of the small button: what is due, or, where beside a job nothing else is wanted, the box for as long as the mouse is there */ const large = () => { const d = due(); return d !== 'small' && d !== 'none' ? d : service.busy() || service.facts() ? 'box' : rest(); }; const grow = () => become(large(), true); const due = () => floats.due({ look: worn, free: free(), facts: !!service.facts(), busy: !!service.busy(), quick });
+const rest = () => floats.rests(worn, free()); /* what comes out of the small button: what is due, or, where beside a job nothing else is wanted, the box for as long as the mouse is there */ const large = () => { const d = due(); return d !== 'small' && d !== 'none' ? d : service.busy() || service.facts() ? 'box' : rest(); }; const grow = () => become(large(), true); const due = () => floats.due({ look: worn, free: free(), facts: !!service.facts(), busy: !!service.busy(), quick, records: recs() }); const recs = () => !!(service && service.own && service.own.recording());
 /**
  * Where the mouse goes: through the window while it is away or makes way for a click of SwoopDive, and through everything of the voice button but the button itself, so the text beside it is never in
  * anybody's way. Whether the mouse is on the button is decided here, from where both are. The page hears of the mouse while it passes (forward) and says so at once; the clock finds it all the same.
@@ -212,7 +212,7 @@ function toBox(e) {
   if (e.kind === 'facts') { if (e.starts) become(due()); toBoxWindow(e.ready && voice && voice.on() && store.settings().voiceWake ? { ...e, name: store.settings().callName } : e); if (e.starts || e.over || e.failed) menus(); return; }
   if (e.kind === 'started' || e.kind === 'switched') quick = e.kind === 'started' && !!e.quick; const was = full; const now = floats.whole(e); if (now || ['started', 'ended'].includes(e.kind) || (was === 'job' && floats.goesOn(e)) || (was !== 'job' && (['schedule', 'watch', 'standby'].includes(e.kind) || (e.kind === 'voice_did' && !e.error)))) full = now;
   if ((e.kind === 'started' && !e.quick) || e.kind === 'switched') become(service.facts() ? due() : floats.works(worn, free())); else if (now === 'job') { if (ROUND.includes(shape) || !box.isVisible()) become('box'); } else if (now && e.kind !== 'ended') { if (ROUND.includes(shape)) become('bar'); } else if (was && !full && e.kind !== 'ended') { if (was === 'job') { if (shape !== due()) become(due()); } else hideSoon(6000); } toBoxWindow(e); if (e.kind === 'files' && !service.busy()) hideSoon(8000); if (e.kind === 'listens' && !e.text) menus(); if (e.kind === 'noted' && !service.busy()) hideSoon(12000);
-  if (e.kind === 'ended') { clearTimeout(turning); turning = setTimeout(() => { if (service.facts()) return; become(full || shape === 'bar' ? 'bar' : shape === 'voice' && worn.floats === 'none' ? 'voice' : rest(), !!full); hideSoon(e.passed ? 1500 : e.status === 'done' ? 8000 : 15000); }, shape === 'box' ? 500 : 0); } // "Done" is seen where one was looking
+  if (e.kind === 'ended') { clearTimeout(turning); turning = setTimeout(() => { if (service.facts()) return; become(full || shape === 'bar' ? 'bar' : shape === 'voice' && worn.floats === 'none' ? 'voice' : rest(), !!full); hideSoon(e.passed ? 1500 : e.tells ? 25000 : e.status === 'done' ? 8000 : 15000); }, shape === 'box' ? 500 : 0); } // "Done" is seen where one was looking
 }
 /**
  * The bar and the box lie on top of everything and stay where they are: SwoopDive works underneath. Where it is about to click or drag they turn see-through, so
@@ -231,7 +231,7 @@ function hideBar() { if (asked) return; clearTimeout(hiding); full = ''; if (wri
 /** `quietly`: without taking the keyboard from the app in front, which a running job may be typing into. */
 function showBar(quietly = false) {
   if (asked) return;
-  clearTimeout(hiding); idle.use(); asker = 'bar'; const was = shape; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else { if (shape === 'small') { shape = large(); if (shape === 'box' && came !== 'box') putAt.box = null; } if (!quietly && shape === 'voice') shape = 'bar'; }
+  clearTimeout(hiding); idle.use(); asker = 'bar'; const was = shape; if (recs()) shape = 'box'; else if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else { if (shape === 'small') { shape = large(); if (shape === 'box' && came !== 'box') putAt.box = null; } if (!quietly && shape === 'voice') shape = 'bar'; }
   if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].some((x) => ROUND.includes(x))) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
 /** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long (`soon`: and goes again at once). */
@@ -295,10 +295,10 @@ function hearsCard(e) {
 const lasts = () => store.settings().floats !== 'none' || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service && service.schedule && service.schedule.show()) || !!(voice && voice.on() && store.settings().voiceStay);
 /** Something was to be read, or the user was writing: soon it is as they have chosen, the voice button, the box, or nothing. A question stays until it is answered. */
 function hideSoon(ms) {
-  clearTimeout(hiding); if (lasts() && !full && !service.busy() && [rest(), 'small'].includes(shape)) return;
+  clearTimeout(hiding); if (recs()) return; if (lasts() && !full && !service.busy() && [rest(), 'small'].includes(shape)) return;
   hiding = setTimeout(() => {
     if (hid() || writes || picking || listed || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && idle.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
-    if (service.busy() || service.facts()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
+    if (service.busy() || service.facts() || recs()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
   }, ms);
 } // a file that lies there waits for its words
 
@@ -323,6 +323,10 @@ const told = (e) => {
 };
 const liveLog = require('./lib/live-log').createLiveLog(); // the log on the Job page follows the job step by step
 const tell = (e) => {
+  if (e.kind === 'own_record') { // the red sign, for as long as what the user does is written down; then the window with the steps
+    if (e.on) { full = ''; become('box', true); menus(); } toBoxWindow(e); if (e.on === false) { menus(); clearTimeout(turning); turning = setTimeout(() => { if (recs() || service.busy()) return; become(rest(), true); hideSoon(1500); }, 1200); if (e.job && e.job.lines.length) { showWindow(); win.webContents.send('event', { kind: 'goto', page: 'jobs' }); } }
+  }
+  if (/^own_/.test(e.kind)) { if (owns) owns.event(e); if (win && !win.isDestroyed()) win.webContents.send('event', e); return; } // the user's own jobs: only the page and the menus want to know
   if (e.kind === 'ended' && upkeep) upkeep.ended(e);
   if (absent && ['sound', 'speak', 'hush'].includes(e.kind)) hears.own(absent.speaks(e)); // what SwoopDive says itself is no part of a call or a talk
   if (e.kind === 'sound') { if (win && !win.isDestroyed()) win.webContents.send('event', e); toBoxWindow({ kind: 'talks', on: true }); return; } // our own voice: the main window plays it, the ring on the bar shows it
@@ -384,9 +388,10 @@ const access = {
 
 /** The keys that work in every app. The one for the pause belongs to SwoopDive only while a job runs, so no other app misses it in between. */
 const KEYS = { shortcut, pauseKey: () => { service.call('rest'); }, windowKey: () => showWindow() };
-let kept = {}; // which keys are ours now, and what they do
+let kept = {}; let ownActs = {}; let ownWas = ''; /* the shortcuts of the user's own jobs, with what each does */ // which keys are ours now, and what they do
 function setKeys(s = store.settings()) {
   const want = {}; const all = new Set(); let error = ''; for (const [k, act] of Object.entries(KEYS)) if (s[k]) { if (all.has(s[k])) error = 'Two shortcuts cannot have the same keys.'; else if (k !== 'pauseKey' || service.busy()) want[s[k]] = act; all.add(s[k]); } // the one for the pause counts too while no job runs
+  const theirs = owns ? owns.keys() : {}; const now = Object.keys(theirs).join('\n'); if (now !== ownWas) { ownWas = now; ownActs = Object.fromEntries(Object.keys(theirs).map((k) => [k, () => { const f = owns.keys()[k]; if (f) f(); }])); } for (const [k, act] of Object.entries(ownActs)) if (!all.has(k)) want[k] = act;
   for (const k of Object.keys(kept)) if (want[k] !== kept[k]) { globalShortcut.unregister(k); delete kept[k]; }
   for (const [k, act] of Object.entries(want)) if (!kept[k]) { try { if (globalShortcut.register(k, act)) kept[k] = act; else error = 'Another app uses this shortcut already. Choose a different one.'; } catch (_) { error = 'This is not a shortcut the system knows.'; } }
   return error;
@@ -431,7 +436,7 @@ function dotted(icon) {
 }
 function menus() {
   const busy = !!(service && service.busy()); const ears = !!(voice && voice.handsFree());
-  const common = [{ label: 'Open SwoopDive', click: () => showBar() }, { label: 'Settings and history…', click: showWindow }, { label: 'New job…', accelerator: store.settings().shortcut || undefined, registerAccelerator: false, click: shortcut }, { label: rests ? 'Go on' : 'Pause the job', enabled: busy, accelerator: store.settings().pauseKey || undefined, registerAccelerator: false, click: KEYS.pauseKey }, { label: 'Stop the job', enabled: busy, click: () => service.stop() }, { label: 'Keep this computer awake', type: 'checkbox', checked: store.settings().awake === 'open', click: () => { service.call('set', { awake: store.settings().awake === 'open' ? 'job' : 'open' }); } }, ...(service && (service.facts() || service.listens()) ? [{ label: 'Stop listening to this computer', click: () => service.call(service.facts() ? 'facts' : 'deaf', { on: false }) }] : []), { type: 'separator' }, { label: 'Quit SwoopDive', accelerator: mac ? 'Cmd+Q' : undefined, click: () => app.quit() }];
+  const common = [{ label: 'Open SwoopDive', click: () => showBar() }, { label: 'Settings and history…', click: showWindow }, { label: 'New job…', accelerator: store.settings().shortcut || undefined, registerAccelerator: false, click: shortcut }, ...(owns && service ? owns.menu() : []), { label: rests ? 'Go on' : 'Pause the job', enabled: busy, accelerator: store.settings().pauseKey || undefined, registerAccelerator: false, click: KEYS.pauseKey }, { label: 'Stop the job', enabled: busy, click: () => service.stop() }, { label: 'Keep this computer awake', type: 'checkbox', checked: store.settings().awake === 'open', click: () => { service.call('set', { awake: store.settings().awake === 'open' ? 'job' : 'open' }); } }, ...(service && (service.facts() || service.listens()) ? [{ label: 'Stop listening to this computer', click: () => service.call(service.facts() ? 'facts' : 'deaf', { on: false }) }] : []), { type: 'separator' }, { label: 'Quit SwoopDive', accelerator: mac ? 'Cmd+Q' : undefined, click: () => app.quit() }];
   if (tray) {
     tray.setContextMenu(Menu.buildFromTemplate([...(ears ? [{ label: `The microphone is on: say “Hey ${store.settings().callName}”`, enabled: false }, { label: 'Turn the microphone off', click: () => { service.call('set', { voiceWake: false }).then(() => tell({ kind: 'idle' })); } }, { type: 'separator' }] : []), ...common]));
     tray.setToolTip(`${busy ? 'SwoopDive is working' : 'SwoopDive'}${ears ? ' (microphone on)' : ''}`); if (mac) tray.setTitle(ears ? '●' : ''); else tray.setImage(ears ? icons.dot : icons.plain);
@@ -448,7 +453,9 @@ function cipher() {
 
 if (mcpOnly) { /* another program does the work, or this one only asks the keyring */ } else if (again) { app.relaunch(again); app.exit(0); } else if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (service) open(); }); app.on('activate', () => { if (win && service && !service.busy()) open(); });
+  /** A job file that was opened from outside, by a double click: the page shows what is in it, and nothing of it runs. */
+  let early = []; const jobFile = (l) => { const f = l.filter((a) => /\.akron$/i.test(String(a)) && path.isAbsolute(String(a))); if (!f.length) return false; if (service && service.jobFiles) service.jobFiles.open(f).catch(() => {}); else early.push(...f); return true; }; app.on('open-file', (e, p) => { e.preventDefault(); jobFile([p]); });
+  app.on('second-instance', (_e, args) => { if (!jobFile((Array.isArray(args) ? args : []).slice(1)) && service) open(); }); app.on('activate', () => { if (win && service && !service.busy()) open(); });
   app.on('window-all-closed', () => {});
   app.on('before-quit', () => { quitting = true; });
   let closed = false;
@@ -471,7 +478,8 @@ else {
     hears = require('./lib/hear').createHear({ one, models, settings: () => store.settings(), spawn: ears, sound: (fake && fake.computerSound && fake.computerSound((x) => hears.hear(x))) || ((on) => heard.open(on)) });
     awake = require('./lib/awake').createAwake({ blocker: require('electron').powerSaveBlocker, mode: store.settings().awake });
     absent = require('./lib/absent-host').createAbsentHost({ electron: require('electron'), ear: hears.line('call'), mouth: () => mouth, voice: () => voice, service: () => service });
-    service = require('./lib/service').createService({ absent: absent.options, schedule: absent.plans,
+    owns = require('./lib/own-window').createOwnWindow({ electron: require('electron'), win: () => win, service: () => service, tell: (e) => tell(e), show: (page) => { showWindow(); win.webContents.send('event', { kind: 'goto', page }); }, record: () => { showWindow(); win.webContents.send('event', { kind: 'goto', page: 'jobs', record: true }); }, ours: (k) => Object.keys(KEYS).some((x) => store.settings()[x] === k), taken: (k) => taken(k), busy: async (f) => { if (picking) return { ok: true, none: true }; picking = true; try { return await f(); } finally { picking = false; } }, changed: () => { setKeys(); menus(); } });
+    service = require('./lib/service').createService({ absent: absent.options, schedule: absent.plans, ...owns.options,
       hear: hears.line('facts'), ears: hears.line('job'), reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, ask: askHere, cards: Object.assign(() => atTop(), { holds: () => paper.near() || !!(voice && voice.on() && voice.speaking()) }), bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
@@ -501,7 +509,7 @@ else {
         if (op === 'window') { if (writes) write(false, true); showWindow(); if (payload && ['standby', 'emergency', 'schedule', 'look-voice', 'ai'].includes(payload.page)) win.webContents.send('event', { kind: 'goto', page: payload.page, at: String(payload.at || '').slice(0, 80) }); return { ok: true }; }
         if (op === 'settings') { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page: 'settings' }); return { ok: true }; }
         if (op === 'sends') return service.call('set', { sends: payload && payload.how === 'auto' ? 'auto' : 'ask' }); // the one setting it may change
-        if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history
+        if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); if (recs()) service.own.recordStop(); return { ok: true }; } // it never listens on unseen, and writes nothing down unseen; the list is in the history
         if (op === 'near' && payload && 'list' in payload) return listAis(!!payload.list, !!payload.soon);
         if (op === 'near' && payload && 'typed' in payload) { typed = !!payload.typed; idle.use(); return { ok: true }; }
         if (op === 'near') { if (payload && 'text' in payload) aired = !!payload.text; else if (payload && payload.open && shape === 'small') grow(); else if (payload && payload.open && shape === 'voice') opens(true); else if (payload && payload.read && shape === 'voice') { full = 'read'; become('bar', true); hideSoon(20000); } else reach(); return { ok: true }; } // the mouse moves over the voice button's window; a text is there beside it; the button was clicked while it works; the whole answer is wanted
@@ -524,12 +532,13 @@ else {
     worn = looks.lookOf(store.settings()); nativeTheme.themeSource = worn.theme === 'light' ? 'light' : 'dark'; makeWindow(); makeBox(); makeCard(fake);
     const icon = nativeImage.createFromPath(path.join(__dirname, 'ui', mac ? 'trayTemplate.png' : 'tray.png'));
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', () => open()); }
-    const error = setKeys(); menus();
+    owns.look(); const error = setKeys(); menus();
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     barTo(kept1('smallAt')); if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); } else if (floats.trace(worn, free())) become('small'); // started with the computer: it is there to be found
+    { const f = [...early, ...(testFile ? [] : process.argv.slice(1))]; early = []; jobFile(f); }
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
-    absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
+    absent.begin(); upkeep.begin(); if (!testFile) setTimeout(() => owns.boot().catch(() => {}), 12000).unref(); /* a computer that has just started opens its own things first */ if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do
     if (fake && fake.start) fake.start({ app, win, bar: box, box, service, store, open, toggleBar, shortcut, voice, models });
   }).catch((e) => { dialog.showErrorBox('SwoopDive could not start', String((e && e.message) || e)); app.exit(1); });

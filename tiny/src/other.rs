@@ -53,6 +53,8 @@ pub fn mouse() -> Answer { let p = app().cursor_position().map_err(bad)?; let (x
 /// Where the system has no picture of a file, the page shows the sign of its kind (app/lib/peek.js).
 pub fn image(op: &str, a: &Value, _body: &[u8]) -> Answer { if op == "thumb" { os::thumb(text(a, "p"), num(a, "width").unwrap_or(512.0).max(num(a, "height").unwrap_or(0.0))) } else { Err(not_yet(&format!("image.{op}"))) } }
 pub fn open(what: &str) -> Answer { os::open(what)?; ok(json!(true)) }
+/// Into the bin, from which it can be put back: never away for good.
+pub fn trash(p: &str) -> Answer { os::trash(p)?; ok(json!(true)) }
 pub fn reveal(p: &str) -> Answer { os::reveal(p)?; ok(Value::Null) }
 /// Neither system asks: what is allowed there is a switch in its settings.
 pub fn ask(k: &str) -> Answer { ok(json!(os::allowed(k) == "granted")) }

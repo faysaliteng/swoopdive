@@ -24,7 +24,8 @@ function inWords(command, { under = '', target = '', platform = process.platform
     case 'your': return '';
     case 'look': case 'aim': return 'Look closer';
     case 'mark': { const m = /^(done|skipped|later) ("(?:[^"\\]|\\.)*")\s*([\s\S]*)$/.exec(more); if (!m) return ''; const name = named(bare(m[2])); return m[1] === 'done' ? `${name} is done` : m[1] === 'later' ? `${name}: later${m[3] ? `, ${m[3]}` : ''}` : `Skip ${name}${m[3] ? `: ${m[3]}` : ''}`; }
-    case 'remember': { const m = /^("(?:[^"\\]|\\.)*")\s*([\s\S]*)$/.exec(more); return m ? `Remember${m[2] ? ` for ${m[2]}` : ''}: ${bare(m[1])}`.slice(0, 200) : ''; }
+    case 'run': return /^a small program/.test(more) ? 'Act by a small program' : ''; case 'change': return /^the small program/.test(more) ? 'Change the small program' : ''; case 'stop': return /^the small program/.test(more) ? 'Stop the small program' : '';
+    case 'remember': { if (/^a program/.test(more)) return 'Remember this program for next time'; const m = /^("(?:[^"\\]|\\.)*")\s*([\s\S]*)$/.exec(more); return m ? `Remember${m[2] ? ` for ${m[2]}` : ''}: ${bare(m[1])}`.slice(0, 200) : ''; }
     default: return '';
   }
 }
