@@ -13,7 +13,7 @@ concurrency:
 jobs:
   hands:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,12 +29,34 @@ jobs:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: |
           set +e -o pipefail; node tiny/test/mac-hands.js dist-tiny/SwoopDive-*-mac-arm64.dmg hands 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'Hands, Mac'; exit $e
+      - name: Spoken to, through a made-up sound device
+        if: ${{ !cancelled() }}
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew install --cask blackhole-2ch blackhole-16ch && sudo killall coreaudiod; sleep 5; which SwitchAudioSource sox || brew install switchaudio-osx sox
+          set +e -o pipefail; node tiny/test/mac/mic.js hands/mic 2>&1 | tee mic.txt; e=$?; node tiny/pack/together.js told mic.txt 'Spoken to, Mac'; exit $e
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: tiny-mac-hands
           path: hands/
           retention-days: 5
+  seldom:
+    # the app for tests, from source: that it starts at all, and what happens seldom
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - name: It starts, a page and the engine that break off, Escape twice, a locked screen
+        run: bash tiny/pack/test/seldom.sh
   windows:
     strategy:
       fail-fast: false

@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025]
+        os: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -58,7 +58,8 @@ jobs:
           cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol
           ls -l tiny/target/release/*.exe tiny/test/win/target/debug/*.exe
       - name: Used on the desktop
-        run: node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen
+        run: |
+          set +e -o pipefail; node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen 2>&1 | tee tried.txt; e=$?; node tiny/pack/together.js told tried.txt 'Tried, ${{ matrix.os }}'; exit $e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,7 +69,11 @@ jobs:
   packed:
     if: "!contains(github.event.head_commit.message, '[eyes]')"
     # the app as a user gets it: built like a release, put in by its installer, used from outside
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
       run:
@@ -86,21 +91,22 @@ jobs:
             ~/.cargo/git
             tiny/target
             tiny/test/win/target
-          key: tiny-win-packed-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
-          restore-keys: tiny-win-packed-
+          key: tiny-win-packed-${{ matrix.arch }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-packed-${{ matrix.arch }}-
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
       - name: The app and its installer
         run: |
           cargo build --locked --manifest-path tiny/test/win/Cargo.toml
-          bash tiny/pack/build.sh app x64; b=tiny/built/x64
-          node tiny/pack/pack.js windows --arch x64 --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
+          bash tiny/pack/build.sh app ${{ matrix.arch }}; b=tiny/built/${{ matrix.arch }}
+          node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
           ls -l dist-tiny/*.exe
       - name: Used on the desktop
-        run: INSTALLER=$(ls dist-tiny/*-win-x64.exe) node tiny/test/win-try.js "$(cygpath -w tiny/built/x64/SwoopDive.exe)" tiny/test/win/target/debug/wintry.exe seen packed
+        run: |
+          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed 2>&1 | tee packed.txt; e=$?; node tiny/pack/together.js told packed.txt 'Packed, Windows ${{ matrix.arch }}'; exit $e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: seen-packed
+          name: seen-packed-${{ matrix.arch }}
           path: seen
           retention-days: 3

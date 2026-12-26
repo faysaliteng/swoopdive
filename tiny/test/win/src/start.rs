@@ -7,11 +7,11 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::BOOL;
 
-/// The largest window of this program that a person can see.
-fn window(pid: u32) -> Option<(HWND, RECT)> {
+/// The largest window of this program that a person can see; `dialog`: only its messages (class #32770), which are never the program's own window.
+fn window(pid: u32, dialog: bool) -> Option<(HWND, RECT)> {
     extern "system" fn one(h: HWND, l: LPARAM) -> BOOL { unsafe { (*(l.0 as *mut Vec<HWND>)).push(h); } BOOL(1) }
     let mut all: Vec<HWND> = vec![]; let _ = unsafe { EnumWindows(Some(one), LPARAM(&mut all as *mut _ as isize)) };
-    all.into_iter().filter_map(|h| unsafe { let mut p = 0u32; GetWindowThreadProcessId(h, Some(&mut p)); if p != pid || !IsWindowVisible(h).as_bool() || look::about(h)["cloaked"] != 0 { return None; } let mut r = RECT::default(); GetWindowRect(h, &mut r).ok()?; ((r.right - r.left) >= 300 && (r.bottom - r.top) >= 100).then_some((h, r)) }).max_by_key(|(_, r)| (r.right - r.left) as i64 * (r.bottom - r.top) as i64)
+    all.into_iter().filter_map(|h| unsafe { let mut p = 0u32; GetWindowThreadProcessId(h, Some(&mut p)); if p != pid || !IsWindowVisible(h).as_bool() { return None; } let w = look::about(h); if w["cloaked"] != 0 || (w["class"] == "#32770") != dialog { return None; } let mut r = RECT::default(); GetWindowRect(h, &mut r).ok()?; ((r.right - r.left) >= 300 && (r.bottom - r.top) >= 100).then_some((h, r)) }).max_by_key(|(_, r)| (r.right - r.left) as i64 * (r.bottom - r.top) as i64)
 }
 /// The window's place on the screen in a coarse picture of 96 x 64 dots, as single pixels, so that letters count.
 fn dots(r: RECT) -> Vec<u32> {
@@ -21,19 +21,20 @@ fn dots(r: RECT) -> Vec<u32> {
 }
 /// Bright dots are letters and signs: SwoopDive's ground is dark.
 fn letters(d: &[u32]) -> usize { d.iter().filter(|c| ((*c >> 16) & 255) + ((*c >> 8) & 255) + (*c & 255) > 520).count() }
-/// Starts it and looks every few milliseconds. `window`: it is there; `letters`: its page has something to read; `still`: from here on nothing changes for a second any more. The program goes on.
+/// Starts it and looks every few milliseconds. `window`: it is there; `letters`: its page has something to read; `still`: from here on nothing changes for a second any more; `message`: it shows only a message, whose words are in `says`. The program goes on.
 pub fn time(exe: &str, args: &[String]) -> Value {
     let log = || std::env::var_os("WINTRY_LOG").and_then(|f| std::fs::File::create(f).ok()).map(std::process::Stdio::from).unwrap_or_else(std::process::Stdio::null); let err = log(); let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
     // The program must not get our own ends of the line: whoever asked us waits until the last of them is closed.
     unsafe { use windows::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT, HANDLE_FLAGS}; use windows::Win32::System::Console::*; for n in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] { if let Ok(h) = GetStdHandle(n) { let _ = SetHandleInformation(h, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)); } } }
     let t0 = Instant::now(); let ms = || (t0.elapsed().as_secs_f64() * 1000.0).round() as u64; let mut child = match std::process::Command::new(exe).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(err).spawn() { Ok(c) => c, Err(e) => return json!({ "failed": e.to_string() }) }; let begun = ms();
-    let (mut seen, mut read, mut changed) = (None, None, 0u64); let mut last: Vec<u32> = vec![]; let mut most = 0;
+    let (mut seen, mut read, mut changed) = (None, None, 0u64); let mut last: Vec<u32> = vec![]; let mut most = 0; let mut what = Value::Null; let mut message: Option<u64> = None;
     while t0.elapsed() < Duration::from_secs(40) {
         if let Ok(Some(c)) = child.try_wait() { return json!({ "pid": child.id(), "ended": c.code(), "after": ms() }); }
-        if let Some((_, r)) = window(child.id()) { if seen.is_none() { seen = Some(ms()); } let d = dots(r); let n = letters(&d); most = most.max(n); if read.is_none() && n >= 25 { read = Some(ms()); } if d != last { changed = ms(); last = d; } if read.is_some() && ms() - changed > 1000 { break; } }
+        if let Some((h, r)) = window(child.id(), false) { if what.is_null() || read.is_none() { what = look::about(h); } if seen.is_none() { seen = Some(ms()); } let d = dots(r); let n = letters(&d); most = most.max(n); if read.is_none() && n >= 25 { read = Some(ms()); } if d != last { changed = ms(); last = d; } if read.is_some() && ms() - changed > 1000 { break; } }
+        else if window(child.id(), true).is_some() { let since = *message.get_or_insert(ms()); if ms() - since > 1500 { return json!({ "at": at, "pid": child.id(), "message": since, "says": crate::words::of(child.id()) }); } }
         std::thread::sleep(Duration::from_millis(if seen.is_some() { 8 } else { 3 }));
     }
-    json!({ "at": at, "pid": child.id(), "begun": begun, "window": seen, "letters": read, "still": changed, "bright dots": most })
+    json!({ "at": at, "pid": child.id(), "begun": begun, "window": seen, "letters": read, "still": changed, "bright dots": most, "title": what["title"], "class": what["class"] })
 }
 
 /// What a program and everything it has started use: seconds of the processor since their start, and the memory that is theirs alone, as the Task Manager counts it.
