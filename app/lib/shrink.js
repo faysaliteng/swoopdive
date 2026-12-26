@@ -11,7 +11,7 @@ function makeShrink({ after, used, seen, small, at, go, now = Date.now, rest = 1
   const use = (ms = 0) => { last = now(); read = Math.max(read, last + ms); };
   return {
     at, use,
-    /** Asked about three times a second. */
+    /** Asked about once a second. */
     look() { if (!seen() || small()) { last = now(); return; } const ms = after(); if (!ms || used() || at()) { last = now(); return; } if (now() - last >= ms && now() >= read) { read = 0; go(true); } },
     /** It is the small button from now on. A mouse that lies there already, or has just put it there, has not come to it: it opens nothing until it moves, or the bar would come and go all night. */
     shrunk(p) { since = 0; lies = p || null; },

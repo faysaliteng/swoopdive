@@ -108,8 +108,6 @@ fn keep_top(h: HWND, on: bool) {
         for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
     }); });
 }
-/// The mouse in pixels, asked for directly: cheap enough for every look.
-pub fn pointer() -> Option<(i32, i32)> { let mut p = POINT { x: 0, y: 0 }; unsafe { GetCursorPos(&mut p) != 0 }.then_some((p.x, p.y)) }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);
 fn feel(w: &WebviewWindow, on: bool) {
