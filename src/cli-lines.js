@@ -8,7 +8,7 @@
  * put into the shape of a Claude Code process (one JSON line in, one out), so that one and the same driver works with all.
  */
 const { spawn, spawnSync } = require('node:child_process'); const { EventEmitter } = require('node:events'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { createClaudeLines } = require('./claude-lines');
+const { createClaudeLines } = require('./claude-lines'); const firstFile = require('./first-file');
 
 const NAMES = { codex: 'Codex', grok: 'Grok', copilot: 'GitHub Copilot', cursor: 'Cursor', kimi: 'Kimi', opencode: 'OpenCode' };
 /** Codex's own tools and extras. They are handed over when the talk begins, where a version that does not know one of them passes over it; as an argument an unknown name would keep it from starting. */
@@ -196,13 +196,13 @@ function started({ kind, command, model, effort, spawnFn, env, cwd }) {
 
 const COMMANDS = { codex: ['codex'], grok: ['grok'], copilot: ['copilot'], cursor: ['cursor-agent'], kimi: ['kimi'], opencode: ['opencode'] };
 /** Where its program is on this computer; '' when it is not there. An app started from the Dock or the Start menu has no shell PATH, so the usual places are looked at too. */
-function findAgent(kind, { env = process.env, home = os.homedir(), platform = process.platform, exists = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }, names: inside = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } }, version = versionOf } = {}) {
+function findAgent(kind, { env = process.env, home = os.homedir(), platform = process.platform, exists, names: inside = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } }, version = versionOf } = {}) {
   const win = platform === 'win32'; const p = win ? path.win32 : path.posix; const names = (COMMANDS[kind] || []).flatMap((n) => (win ? [`${n}.exe`, `${n}.cmd`] : [n]));
   const own = [p.join(home, '.local', 'bin'), p.join(home, `.${kind}`, 'bin')]; const shared = win ? [p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'npm'), ...(env.LOCALAPPDATA ? [p.join(env.LOCALAPPDATA, 'cursor-agent')] : [])] : ['/opt/homebrew/bin', '/usr/local/bin', p.join(home, '.volta', 'bin'), p.join(home, '.npm-global', 'bin'), p.join(home, '.bun', 'bin')];
-  let first = ''; for (const d of [...String(env.PATH || env.Path || '').split(p.delimiter), ...own, ...shared]) if (!first && d && p.isAbsolute(d)) for (const n of names) if (!first && exists(p.join(d, n))) first = p.join(d, n);
+  const pick = (all) => (exists ? all.find(exists) || '' : firstFile(all)); const first = pick([...new Set([...String(env.PATH || env.Path || '').split(p.delimiter), ...own, ...shared])].filter((d) => d && p.isAbsolute(d)).flatMap((d) => names.map((n) => p.join(d, n))));
   if (kind !== 'codex') return first;
   // OpenAI's extension for VS Code brings a Codex of its own and keeps it up to date; one that was installed by hand once may know only models that a plan no longer has.
-  const other = ['.vscode', '.vscode-insiders', '.cursor'].flatMap((x) => { const at = p.join(home, x, 'extensions'); return inside(at).filter((n) => /^openai\.chatgpt-/.test(n)).flatMap((n) => inside(p.join(at, n, 'bin')).map((m) => p.join(at, n, 'bin', m, win ? 'codex.exe' : 'codex'))); }).filter(exists);
+  const other = ['.vscode', '.vscode-insiders', '.cursor'].flatMap((x) => { const at = p.join(home, x, 'extensions'); return inside(at).filter((n) => /^openai\.chatgpt-/.test(n)).flatMap((n) => inside(p.join(at, n, 'bin')).map((m) => p.join(at, n, 'bin', m, win ? 'codex.exe' : 'codex'))); }).filter((f) => pick([f]));
   if (!other.length) return first; const rank = (f) => (/(\d+)\.(\d+)\.(\d+)/.exec(version(f) || '') || [0, 0, 0, 0]).slice(1).map(Number); const newer = (a, b) => { const x = rank(a); const y = rank(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
   return other.reduce((best, f) => (!best || newer(f, best) ? f : best), first);
 }

@@ -140,3 +140,31 @@ jobs:
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: node tiny/pack/test/live.js --to 9.0.0 --packages live/new --published --real --broken live/broken --broken-to 9.9.9
+  hands:
+    # the very installer of the job "app", in the hands of a person: put in, opened seven times with a clock beside it, asked with real keys
+    needs: app
+    if: ${{ !cancelled() && github.ref_name != 'tiny-pack' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-windows-${{ matrix.arch }}
+          path: dist-tiny
+      - run: rustup update stable --no-self-update && rustup default stable && cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+      - name: Put in, opened, asked, and looked at from outside
+        run: INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-windows-hands-${{ matrix.arch }}
+          path: hands
+          retention-days: 5

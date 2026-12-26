@@ -43,7 +43,7 @@ function inside() {
       };
       const wav = fs.readFileSync(path.join(process.env.SWOOPDIVE_APP_DATA, 'order.wav')); const from = wav.indexOf('data') + 8; const order = Float32Array.from({ length: Math.floor((wav.length - from) / 2) }, (_, i) => wav.readInt16LE(from + i * 2) / 32768);
       say('the sound file', { seconds: order.length / RATE, loud: order.reduce((m, v) => Math.max(m, Math.abs(v)), 0) }); const a = await turn('the order, called by its name', order); const right = /look at my screen/i.test(a.words || '') && a.ended && a.ended.status === 'done' && a.ended.message === SAYS && a.all.length > RATE * 0.6 && a.loud > 0.01; let b = null;
-      if (right) { await since(log.length, (e) => e.kind === 'voice' && e.next, 6000); await sleep(1500); b = await turn('the answer, given back to it by the talk button', a.all, true); } const again = !!b && /looked at the screen/i.test(b.words || ''); say('RIGHT', { order: right, answer: again }); if (right && again) code = 0;
+      if (right) { await since(log.length, (e) => e.kind === 'voice' && e.next, 6000); await sleep(1500); b = await turn('the answer, given back to it while it listens for what comes next', a.all); } const again = !!b && /looked at the screen/i.test(b.words || ''); say('RIGHT', { order: right, answer: again }); if (right && again) code = 0;
       if (code) say('events', log.filter((e) => !['voice_get', 'sound'].includes(e.kind)).slice(-30).map((e) => `${e.at - t0} ${JSON.stringify(e).slice(0, 160)}`));
     } catch (e) { say('FAIL', `${e} ${e && e.stack}`); }
     say('the part that listens', voice.inner()); if (code) say('it said', told.filter((m) => !/"alive"/.test(m)).slice(-20));

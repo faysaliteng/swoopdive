@@ -36,6 +36,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let p = PathBuf::from(text(a, "p")); let mode = num(a, "mode").map(|m| m as u32);
     match op {
         "exists" => Ok((json!(p.exists()), vec![])),
+        "first" => Ok((a["all"].as_array().into_iter().flatten().find(|f| f.as_str().is_some_and(|f| Path::new(f).is_file())).cloned().unwrap_or(json!("")), vec![])),
         "stat" => Ok((about(&fs::metadata(&p)?), vec![])),
         "lstat" => Ok((about(&fs::symlink_metadata(&p)?), vec![])),
         "read" => { if fs::metadata(&p)?.is_dir() { return Err(Fault::new("EISDIR", "illegal operation on a directory")); } Ok((json!({}), fs::read(&p)?)) }
