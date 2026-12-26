@@ -103,7 +103,7 @@ function createService(o) {
   const asked = (said) => ((busy.asks === 'pay' ? busy.bought : busy.asks === 'delete' ? busy.wipes : busy.sends) && !(sending && sending.asks(said)) ? '' : busy.asks);
   /** What a job that ended with a question waits for: 'pay', 'send', or '' when it is about something else. */
   /** It could not go on without something only the user knows, and asks for it: that is a question, not a job that went wrong. */
-  const asksBack = (e) => (e && ['failed', 'asked'].includes(e.status) && !e.code && !!sending && sending.asks(e.message) ? { ...e, status: 'done' } : e);
+  const asksBack = (e) => (e && ['failed', 'asked'].includes(e.status) && !e.code && !!sending && (sending.asks(e.message) || (e.status === 'asked' && !!busy && !busy.away && !!still())) ? { ...e, status: 'done' } : e); // a step was held back, and it asks: also when a sentence follows its question
   /**
    * What the card shows when a job ends with a question: what the program itself read of the step that was held (ask-card.js). Where the AI asked before it came to the button, only the kind is known, and the
    * title is empty: then the question itself says it. `more`: it said that more of the same kind come, so “yes to all” makes sense.
