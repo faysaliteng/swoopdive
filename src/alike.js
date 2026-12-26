@@ -11,6 +11,8 @@ function alike(heard, label) {
   const other = a.map((w, i) => i).filter((i) => a[i] !== low(b[i])); if (other.length !== 1) return false; const i = other[0]; if (!b.some((w) => /^\p{Ll}/u.test(w)) || (i > 0 && !/^\p{Ll}/u.test(b[i]))) return false; // "Call Anne", "Anne Miller", "Chat with Anne"
   return !SURE.has(a[i]) && !/\p{N}/u.test(a[i] + b[i]) && oneLetter(a[i], low(b[i]));
 }
+// More that has to be heard exactly than what gate.js asks about: nobody should be signed out, hung up on or have a file replaced by a misheard word.
+const EXACT = /\b(?:sign|log|replace|overwrite|sell|buy|order|cancel|hang|call|accept|approve|confirm|allow|agree|reject|decline|ban|block|report|leave|reset|erase|remove|discard|live|sync|install|uninstall|shut|close|end)\b/i;
 /** The one of these names that was meant, or ''. `risky`: what must be said and heard exactly. */
-function meantOf(heard, names, risky = () => false) { const l = [...new Set(names)].filter((n) => alike(heard, n)); return l.length === 1 && !risky(l[0]) ? l[0] : ''; }
+function meantOf(heard, names, risky = () => false) { const l = [...new Set(names)].filter((n) => alike(heard, n)); return l.length === 1 && !EXACT.test(l[0]) && !risky(l[0]) ? l[0] : ''; }
 module.exports = { alike, meantOf };
