@@ -38,13 +38,22 @@ function createScreenStream() {
     for (const i of wrong) { used.delete(was.get(i)); was.delete(i); }
     const before = new Map(); const taken = new Set(); for (const i of news) { if (was.has(i) || i.kind !== 'controls') continue; const q = olds.find((x) => !used.has(x) && !taken.has(x) && far(x.p, i.p) <= SAME && sortOf(x) === sortOf(i)); const w = q && /"([^"]*)"/.exec(q.line); if (w && /"/.test(i.line)) { before.set(i, w[1]); taken.add(q); } } return { before, taken };
   }
+  /**
+   * Did a list roll on so far that part of it went by between two screens, unseen? Then nothing of what it shows now was there before, only
+   * further up or down. Yes, no, or not known. Only words that stand there once count: "paid" in another row is no sign of the same row.
+   */
+  function leapt(olds, news) {
+    const once = (l) => { const m = new Map(); for (const i of l) if (i.kind !== 'shapes' && i.kind !== 'menu') m.set(i.line, m.has(i.line) ? null : i); return m; }; const [a, b] = [once(olds), once(news)]; const by = new Map(); let both = 0; let came = 0;
+    for (const [k, i] of b) { if (!i) continue; const o = a.get(k); if (!o) { came++; continue; } const d = i.p[1] - o.p[1]; if (Math.abs(d) <= NEAR || Math.abs(i.p[0] - o.p[0]) > NEAR) continue; both++; const q = Math.round(d / 3); by.set(q, (by.get(q) || 0) + 1); }
+    if (came < 4) return undefined; const most = Math.max(0, ...[...by.keys()].map((q) => (by.get(q) || 0) + (by.get(q + 1) || 0))); return !(most >= 1 && most * 2 >= both);
+  }
   /** `only`: nothing is said and nothing counts when nothing is different. */
-  const FAR = 3200; let toldFar = new Set();
+  const FAR = 3200; let toldFar = new Set(); let unsaid = 0;
   /** The words of a list or a page that are out of sight; each is told once. */
   function further(view, anew) {
     if (anew) toldFar = new Set(); const names = (view.far || []).filter((f) => !toldFar.has(f.line)); const out = []; let left = FAR; let more = 0;
     for (const down of [true, false]) { const l = []; for (const f of names) if (f.down === down) { if (left < f.line.length) { more++; continue; } left -= f.line.length + 2; toldFar.add(f.line); l.push(f.line); } if (l.length) out.push(`Out of sight, further ${down ? 'down' : 'up'} (a click by its name brings a thing into view): ${l.join('; ')}`); }
-    if (more) out.push(`(${more} more out of sight; scroll to read them)`); return out.length ? `\n\n${out.join('\n')}` : '';
+    unsaid = more; if (more) out.push(`(${more} more out of sight; scroll to read them)`); return out.length ? `\n\n${out.join('\n')}` : '';
   }
   /**
    * Still the same page, whatever moves on it: every control and every text that was told is where it was and says what it said, the keyboard
@@ -66,11 +75,11 @@ function createScreenStream() {
     const things = view.parts.filter((p) => p.items); const f = view.parts.find((p) => p.kind === 'front') || { line: '', app: '' }; const b = (view.parts.find((p) => p.kind === 'bar') || { line: '' }).line; const app = f.app || '';
     const count = {}; for (const p of things) if (p.kind !== 'menu' && p.kind !== 'shapes') count[p.kind] = p.rest || ''; const t = view.parts.find((p) => p.kind === 'tabs'); if (t) count.tabs = t.n > 1 ? t.line : '';
     // What is known from here on is what this text says, with the places it says.
-    const all = () => { n++; known = things.flatMap((p) => p.items.map((i) => fresh(i, p.kind))); away = (view.news || []).map((i) => fresh(i, 'away')); front = f.line; bar = b; notes = count; since = 0; told = 0; whole = view.text.length; next.app = app; return { text: `Screen ${n}, all of it:\n${view.text}${further(view, true)}`, whole: true }; };
+    const old = known; let went; const gap = () => ((view.far || []).length && !unsaid ? false : went); /* what is out of sight has been told in words */ const all = () => { n++; known = things.flatMap((p) => p.items.map((i) => fresh(i, p.kind))); away = (view.news || []).map((i) => fresh(i, 'away')); front = f.line; bar = b; notes = count; since = 0; told = 0; whole = view.text.length; next.app = app; return { text: `Screen ${n}, all of it:\n${view.text}${further(view, true)}`, whole: true, get leapt() { return gap(); } }; };
     if (just && (!n || next.app !== app)) return { text: '', whole: true }; if (!n || next.app !== app || ++since > ROUNDS + (just ? 1 : 0)) return all();
     const out = []; let moved = 0; let last = ''; const list = []; const news = []; const shown = new Set(); for (const p of things) { const cap = new Set(p.items); for (const i of p.full || p.items) { const x = fresh(i, p.kind); news.push(x); if (cap.has(i)) shown.add(x); } }
     const say = (sign, i, more = '') => { if (i.kind !== 'controls' && i.kind !== last) out.push(i.kind === 'menu' ? 'Open menu:' : i.kind === 'shapes' ? 'Shapes:' : 'Text:'); last = i.kind; out.push(`${sign} ${i.line} ${i.p.join(',')}${i.end}${more}`); };
-    const { was, used } = paired(known, news); const { before, taken } = inPlace(known, news.filter((i) => shown.has(i)), was, used);
+    went = leapt(old, news); const { was, used } = paired(known, news); const { before, taken } = inPlace(known, news.filter((i) => shown.has(i)), was, used);
     // Of a list that is cut another part may be told now: a word that stands there as a control and as text by turns has neither come nor gone.
     const half = (c) => (/^row: /.test(c.line) ? 1e6 : c.left == null ? 0 : c.p[0] - c.left); const twin = (x, l) => x.kind === 'text' && !!(count.controls || notes.controls) && l.some((c) => c.kind === 'controls' && Math.abs(c.p[1] - x.p[1]) <= 40 && Math.abs(c.p[0] - x.p[0]) <= 40 + half(c) && (c.knows || []).includes(x.id.slice(2))); const stays = known.filter((o) => used.has(o));
     for (const o of known) if (!used.has(o) && !taken.has(o) && !twin(o, news)) out.push(`- ${o.line} at ${o.p.join(',')}`);
@@ -88,7 +97,7 @@ function createScreenStream() {
     const text = out.join('\n'); told += text.length;
     if (text.length > view.text.length * 0.5 || moved > 12 || told > whole) return all();
     const more = further(view, false); n++; known = list; away = left; front = f.line; bar = b; notes = count;
-    return { text: out.length || more ? `Screen ${n}, only what is different from screen ${n - 1}:\n${text}${more}` : `Screen ${n}: nothing is different from screen ${n - 1}.`, whole: false };
+    return { text: out.length || more ? `Screen ${n}, only what is different from screen ${n - 1}:\n${text}${more}` : `Screen ${n}: nothing is different from screen ${n - 1}.`, whole: false, leapt: gap() };
   }
   return { next, reset };
 }
