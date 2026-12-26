@@ -235,7 +235,7 @@ function event(e) {
   if (e.kind === 'schedule') { schedule.event(e); return undefined; }
   if (e.kind === 'updates') return updates.event(e);
   if (e.kind === 'note') return note(e.text, true);
-  if (e.kind === 'goto') { if (e.at) return putRight(e.at); page(e.page); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open ? undefined : refresh();
+  if (e.kind === 'goto') { if (e.at) return putRight(e.at); if (e.set) return find.go({ e: $(e.set) }); page(e.page); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open ? undefined : refresh();
   if (e.kind === 'mic') return mic(e.on);
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();

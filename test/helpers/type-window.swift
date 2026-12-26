@@ -8,7 +8,7 @@ func say(_ o: [String: Any]) { FileHandle.standardOutput.write(try! JSONSerializ
 final class Desk: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSTextFieldDelegate, WKScriptMessageHandler {
     let name = CommandLine.arguments.dropFirst().first ?? "SwoopDive typing test"
     var win: NSWindow!, page: NSTextView!, field: NSTextField!, secret: NSSecureTextField!, boxes: [NSTextField] = [], web: WKWebView!, other: NSTextField!, extra: [NSWindow] = [], sheet: NSWindow?
-    var at = Int.max, what = "", began = Date(), last = Date()
+    var at = Int.max, had = 0, what = "", began = Date(), last = Date()
     func applicationDidFinishLaunching(_ n: Notification) {
         win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 640), styleMask: [.titled, .closable], backing: .buffered, defer: false); win.title = name; win.isReleasedWhenClosed = false; win.center()
         let v = win.contentView!; let scroll = NSScrollView(frame: NSRect(x: 20, y: 360, width: 600, height: 260)); page = NSTextView(frame: scroll.bounds); page.isRichText = false; page.delegate = self; page.isAutomaticSpellingCorrectionEnabled = false; page.isAutomaticQuoteSubstitutionEnabled = false; page.isAutomaticDashSubstitutionEnabled = false; page.isAutomaticTextReplacementEnabled = false
@@ -30,7 +30,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSTextFie
         guard let f = n.object as? NSTextField, f !== other else { last = Date(); return }
         if f.tag > 0 { if f.tag < 6, !f.stringValue.isEmpty { win.makeFirstResponder(boxes[f.tag]) }; came(boxes.map { $0.stringValue.count }.reduce(0, +)) } else { came(f.stringValue.count) }
     }
-    func came(_ n: Int) { last = Date(); if n == 1 { began = last }; if n >= at { at = .max; happen() } }
+    func came(_ n: Int) { last = Date(); if had == 0 { began = last }; had = n; if n >= at { at = .max; happen() } }
     func happen() {
         if what == "stop" { say(["now": "stop"]); return }; if what == "front" { say(["now": "front"]); return }
         let w = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 90), styleMask: [.titled, .closable], backing: .buffered, defer: false); w.isReleasedWhenClosed = false; w.title = "Just opened"
@@ -40,7 +40,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSTextFie
     func order(_ o: [String: Any]) {
         switch o["do"] as? String ?? "" {
         case "page", "field", "secret", "boxes", "web":
-            if let s = sheet { win.endSheet(s); s.orderOut(nil); sheet = nil }; for w in extra { w.close() }; extra = []; at = .max; page.string = ""; field.stringValue = ""; secret.stringValue = ""; boxes.forEach { $0.stringValue = "" }; other = nil; said = [:]
+            if let s = sheet { win.endSheet(s); s.orderOut(nil); sheet = nil }; for w in extra { w.close() }; extra = []; at = .max; had = 0; page.string = ""; field.stringValue = ""; secret.stringValue = ""; boxes.forEach { $0.stringValue = "" }; other = nil; said = [:]
             win.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); let k = o["do"] as! String; win.makeFirstResponder(k == "page" ? page : k == "field" ? field : k == "secret" ? secret : k == "boxes" ? boxes[0] : web)
             if k == "web" { web.evaluateJavaScript("fresh(\(o["n"] as? Int ?? 1_000_000_000))") { _, _ in say(["ok": true]) } } else { say(["ok": true, "front": NSApp.isActive]) }
         case "at": at = o["n"] as? Int ?? .max; what = o["what"] as? String ?? ""; say(["ok": true])
