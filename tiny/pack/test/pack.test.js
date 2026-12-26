@@ -55,6 +55,11 @@ test('the Store: the next version of the same package, and "I am not a robot" is
   for (const f of m.match(/assets\\[\w]+\.png/g)) assert.ok(fs.readdirSync(path.join(ROOT, 'app', 'icons', 'appx')).some((n) => n.startsWith(f.slice(7, -4))), f); const cap = (s) => [...s.matchAll(/<(?:rescap:|Device)?Capability Name="([^"]+)"/g)].map((x) => x[1]); assert.deepStrictEqual(cap(m), ['runFullTrust', 'microphone']);
   const f = path.join(folder(), 'engine.js'); const put = (t) => { fs.writeFileSync(f, t); store.usersPart(f); return fs.readFileSync(f, 'utf8'); }; assert.strictEqual(put('a=process.argv.includes("--allow-captcha")&&b'), 'a=false&&b'); said(() => put('a'), /not found exactly once/); said(() => put("process.argv.includes('--allow-captcha')||process.argv.includes('--allow-captcha')"), /not found exactly once/);
   const real = path.join(ROOT, 'tiny', 'dist', 'engine.js'); if (fs.existsSync(real)) { put(fs.readFileSync(real, 'utf8')); assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /includes\(["']--allow-captcha/); }
+test('Windows: the installer never takes the error of an earlier line for one of the line before', () => {
+  const lines = text('tiny', 'pack', 'windows', 'installer.nsi').split('\n').map((l) => l.replace(/\s;.*$/, '').trim()); const sets = /^(?:ReadRegStr|ReadRegDWORD|ExecWait|ExecShell|Exec|File|Delete|RMDir|Rename|CreateShortCut|WriteReg\w+|WriteUninstaller|DeleteReg\w+|CopyFiles|\$\{GetOptions\})\b|^\$\{GetOptions\}/; let asked = 0;
+  lines.forEach((l, i) => { if (!/^\$\{(?:If|IfNot|AndIf|OrIf)\} \$\{Errors\}/.test(l)) return; asked++; let j = i - 1; while (j >= 0 && lines[j] !== 'ClearErrors') { assert.ok(!/^(?:Section|Function|!macro|SectionEnd|FunctionEnd|!macroend)\b/.test(lines[j]), `line ${i + 1} of installer.nsi asks for an error without ClearErrors before it`); j--; } assert.ok(lines.slice(j, i).some((x) => sets.test(x)), `line ${i + 1}: nothing there can fail`); }); assert.ok(asked >= 4, String(asked));
+});
+
 });
 
 const trial = (arch) => { const d = folder(); return { program: program(path.join(d, 'p'), `linux-${arch}`), arch, version: V, out: path.join(d, 'out'), trial: true }; };

@@ -6,6 +6,7 @@
  * With ELECTRON_RUN_AS_NODE=1 the old SwoopDive itself can be that "node". More: exec, id, opener, wait, image, args, pid (all as createSwap takes them), log (a file for what it said).
  */
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const { spawn } = require('child_process');
+delete process.env.ELECTRON_RUN_AS_NODE; // that is only for this program: what the update starts must not find it
 const o = JSON.parse(process.argv[2]); const { createUpdates, FILES, LATEST, fileFor } = require(path.join(o.lib, 'updates.js')); const { createSwap } = require(path.join(o.lib, 'swap.js'));
 const log = []; const say = (x) => { log.push(x); if (o.log) fs.writeFileSync(o.log, JSON.stringify(log, null, 1)); };
 const tag = `v${o.to}`; const names = fs.readdirSync(o.packages).filter((f) => f.startsWith(`SwoopDive-${o.to}-`)); const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(o.packages, f))).digest('hex'); const sums = `${names.map((n) => `${sha(n)}  ${n}`).join('\n')}\n`;

@@ -44,6 +44,7 @@ Var Fresh    ; 1: there was no SwoopDive of this user
 Var Linked   ; 1: the user has the shortcut on the desktop
 Var Shared   ; where an older installation for all users is, or empty
 Var WasNumber
+Var Lock     ; held while files are changed
 Var Answer
 
 !define MUI_ICON "${ICON}"
@@ -130,6 +131,7 @@ Function .onInit
   ; two at a time would write over each other
   System::Call 'kernel32::CreateMutex(p 0, i 0, t "${APP_ID}-setup")p.r1 ?e'
   Pop $0
+  StrCpy $Lock $1
   ${If} $0 = 183
     Quit
   ${EndIf}
@@ -196,11 +198,24 @@ Function aborted ; the user closed it before anything was changed, and SwoopDive
 FunctionEnd
 
 !macro HELPER WORDS
+  ClearErrors ; ExecWait only ever sets the flag, and anything before it may have: a value that is not in the registry does
   ExecWait '"$PLUGINSDIR\swoopdive-setup.exe" ${WORDS}' $Answer
   ${If} ${Errors}
     StrCpy $Answer 1
     ClearErrors
   ${EndIf}
+!macroend
+
+; It is over, and the user reads why. After an update the version that was there is opened first, so nobody is without SwoopDive until he has pressed OK; and another try finds no lock.
+!macro SORRY CODE ICON WORDS
+  ${If} $Updated = 1
+  ${AndIf} ${FileExists} "$INSTDIR\${PROGRAM}"
+    Call open_app
+  ${EndIf}
+  System::Call 'kernel32::CloseHandle(p $Lock)'
+  MessageBox MB_OK|${ICON} "${WORDS}" /SD IDOK
+  SetErrorLevel ${CODE}
+  Quit
 !macroend
 
 Section "Install"
@@ -213,12 +228,8 @@ Section "Install"
   DetailPrint "Looking for Microsoft's WebView2"
   !insertmacro HELPER 'webview "$PLUGINSDIR" --silent'
   ${If} $Answer <> 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "SwoopDive draws its windows with Microsoft's WebView2, which this computer does not have, and it could not be fetched from Microsoft.$\r$\n$\r$\nPlease install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and start this again. Nothing on your computer was changed." /SD IDOK
-    ${If} $Updated = 1
-      Call open_app ; the version that was there
-    ${EndIf}
-    SetErrorLevel 3
-    Quit
+    !insertmacro HELPER 'tell "$INSTDIR" webview'
+    !insertmacro SORRY 3 MB_ICONEXCLAMATION "SwoopDive draws its windows with Microsoft's WebView2, which this computer does not have, and it could not be fetched from Microsoft.$\r$\n$\r$\nPlease install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and start this again. Nothing on your computer was changed."
   ${EndIf}
 
   DetailPrint "Closing SwoopDive"
@@ -228,13 +239,7 @@ Section "Install"
   ${EndIf}
   ${If} $Answer <> 0
     !insertmacro HELPER 'back "$INSTDIR" running'
-    ${If} $Updated = 1
-    ${AndIf} ${FileExists} "$INSTDIR\${PROGRAM}"
-      Call open_app
-    ${EndIf}
-    MessageBox MB_OK|MB_ICONEXCLAMATION "SwoopDive is still in use by another program, so it could not be replaced. Restart the computer and try again. Nothing was changed." /SD IDOK
-    SetErrorLevel 4
-    Quit
+    !insertmacro SORRY 4 MB_ICONEXCLAMATION "SwoopDive is still in use by another program, so it could not be replaced. Restart the computer and try again. Nothing was changed."
   ${EndIf}
 
   DetailPrint "Laying the files"
@@ -245,7 +250,8 @@ Section "Install"
   ${If} ${Errors}
   ${OrIfNot} ${FileExists} "$INSTDIR\${PROGRAM}"
     SetOutPath "$TEMP"
-    !insertmacro HELPER 'back "$INSTDIR" place'
+    !insertmacro HELPER 'back "$INSTDIR" place' ; and opened
+    System::Call 'kernel32::CloseHandle(p $Lock)'
     MessageBox MB_OK|MB_ICONSTOP "The files of SwoopDive could not be written to $INSTDIR. Is the disk full? What was there before is back." /SD IDOK
     SetErrorLevel 5
     Quit

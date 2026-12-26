@@ -27,7 +27,8 @@ The versions with Electron that people have (0.12.4 and 0.12.5) bring themselves
 - The installer is started with `--updated` and nothing else, without administrator rights, and the old version ends itself right after that. The installer waits for the programs in its folder and closes what is left.
 - It finds the folder in `HKCU\Software\27462281-67bd-5daf-9228-d21950d06588`, `InstallLocation`. The program is `SwoopDive.exe` in it, as before.
 - The entry in "Apps", the shortcuts with their id for the taskbar, and the value `com.akronlogic.swoopdive` for the start at login (`"<program>" --hidden`) are those of the old version, not second ones.
-- When the new version does not say that it runs, the installer itself puts the old one back.
+- When the new version ends without having said that it runs, the installer itself puts the old one back. One that hangs ends itself, as on the Mac.
+- What the installer did, step by step and with times, is in `%TEMP%\swoopdive-setup.log`. After an update it asks and tells nothing in windows of its own before the version that was there is open again.
 - WebView2 is looked for before anything is changed. If it is missing, the installer fetches it from Microsoft. If that fails, it ends with 3, and the version that was there is opened again. The other ends: 4 it is still in use, 5 the files could not be written, 6 the new version did not start.
 - The package for the Store cannot do that. There the app looks for WebView2 itself at its start (`setup::before_start`).
 
