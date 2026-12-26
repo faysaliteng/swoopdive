@@ -37,8 +37,8 @@ const ATSPI_ROLES = {
   'level bar': 'AXLevelIndicator', 'rating': 'AXSlider', 'dial': 'AXSlider', 'calendar': 'AXTable', 'internal frame': 'AXGroup', 'notification': 'AXGroup', 'info bar': 'AXGroup', 'color chooser': 'AXWindow', 'font chooser': 'AXWindow', 'desktop icon': 'AXImage',
 };
 
-function winRole(r) { if (!r) return 'AXGroup'; if (/^AX/.test(r)) return r; return WIN_ROLES[r] || 'AXGroup'; }
-function atspiRole(r) { if (!r) return 'AXGroup'; if (/^AX/.test(r)) return r; return ATSPI_ROLES[String(r).toLowerCase()] || 'AXGroup'; }
+function winRole(r) { if (!r) return 'AXGroup'; if (/^AX/.test(r)) return r; return Object.hasOwn(WIN_ROLES, r) ? WIN_ROLES[r] : 'AXGroup'; }
+function atspiRole(r) { if (!r) return 'AXGroup'; if (/^AX/.test(r)) return r; const k = String(r).toLowerCase(); return Object.hasOwn(ATSPI_ROLES, k) ? ATSPI_ROLES[k] : 'AXGroup'; }
 
 /** GTK and Qt call a field for one line and one for many both "text", and every list that opens a "combo box", also one that can be written into, as the address field of Firefox. */
 const nearer = (role, n) => (n.multi && role === 'AXTextField' ? 'AXTextArea' : n.edit && role === 'AXPopUpButton' ? 'AXComboBox' : role);
