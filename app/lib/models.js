@@ -55,7 +55,7 @@ const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1;
 /** @param {object} o { dir, fetch, models?, vad?, who?, host? }: the last three only in a test */
 function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, talk = TALK, host = HOST, waits = [1000, 3000, 8000, 20000], silent = 45000 }) {
   const all = { ...models, spot, talk };
-  const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); const whoFile = path.join(dir, who.file); let job = null;
+  const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); const whoFile = path.join(dir, who.file); let job = null; let queue = []; // `queue`: who waits for the download that is running
   const has = (id) => !!all[id] && (all[id].alone || size(vadFile) === vad.bytes) && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
 
   const BROKEN = 'The download broke off. Try again.';
@@ -65,7 +65,7 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
     const part = `${to}.part`; let sum = crypto.createHash('sha256'); let n = 0; let out = null; let far = 0; // far: how far it had come at the last break
     const inTime = async (p) => { let late = null; const quiet = new Promise((_, rej) => { late = setTimeout(() => rej(new Error('silent')), silent); }); try { return await Promise.race([p, quiet]); } finally { clearTimeout(late); } };
     /** One connection. Whatever becomes of it, it is closed at the end: one left open would hold up the next to the same server. */
-    const once = async () => { const line = new AbortController(); const off = () => line.abort(); signal.addEventListener('abort', off, { once: true }); try { await take(line.signal); } finally { signal.removeEventListener('abort', off); line.abort(); } };
+    const once = async () => { signal.throwIfAborted(); const line = new AbortController(); const off = () => line.abort(); signal.addEventListener('abort', off, { once: true }); try { await take(line.signal); } finally { signal.removeEventListener('abort', off); line.abort(); } };
     const take = async (mine) => {
       let r; try { r = await inTime(fetch((item.host || host) + item.file, { signal: mine, redirect: 'follow', cache: 'no-store', ...(n ? { headers: { range: `bytes=${n}-` } } : {}) })); } catch (e) { if (signal.aborted) throw e; throw Object.assign(new Error(BROKEN), { again: true }); }
       const says = (k) => (r.headers && r.headers.get(k)) || ''; const whole = Number((/\/(\d+)\s*$/.exec(says('content-range')) || [])[1] || (r.status === 200 && !says('content-encoding') && says('content-length')) || 0); if (whole && whole !== item.bytes && (r.ok || r.status === 416)) throw new Error(CHANGED); // another file stands there now: no try more would help
@@ -90,19 +90,28 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
     } finally { if (out) await out.close().catch(() => {}); fs.rmSync(part, { force: true }); }
   }
   const unpack = (work, signal, step) => new Promise((res, rej) => {
+    if (signal.aborted) { rej(new Error('stopped')); return; } // stopped between two parts
     const w = new Worker(path.join(__dirname, 'unpack.js'), { workerData: { swoopdiveUnpack: work } }); const off = () => { w.terminate(); rej(new Error('stopped')); };
     signal.addEventListener('abort', off, { once: true });
     w.on('message', (m) => { if (m.ok) { signal.removeEventListener('abort', off); res(); } else step(m.done); }); w.on('error', rej); w.on('exit', (c) => { if (c) rej(new Error('The download could not be unpacked.')); });
   });
+  const STOPPED = () => Object.assign(new Error('The download was stopped.'), { stopped: true });
+  /** One download at a time; who comes later waits in line, and may leave it. Then the place is theirs, until `next`. */
+  const turn = async (id) => {
+    if ((job && job.id === id) || queue.some((w) => w.id === id)) throw new Error('This download is running already.');
+    if (job) await new Promise((res, rej) => { queue.push({ id, res, rej }); }); else job = { id, part: 0, stop: new AbortController() }; return job.stop; // `next` has made it theirs
+  };
+  const next = () => { const w = queue.shift(); if (w) { job = { id: w.id, part: 0, stop: new AbortController() }; w.res(); } else job = null; };
   return {
     home, vadFile, whoFile, has,
     hasWho: () => size(whoFile) === who.bytes,
     list: () => Object.entries(models).map(([id, m]) => ({ id, name: m.name, about: m.about, languages: m.languages, credit: m.credit, bytes: m.bytes + (size(vadFile) === vad.bytes ? 0 : vad.bytes), disk: Object.values(m.files).reduce((a, b) => a + b, 0), has: has(id) })),
     busy: () => job && { id: job.id, part: job.part },
+    waits: () => queue.map((w) => w.id),
     /** Download, check, unpack. `step` gets a number from 0 to 1. */
     async get(id, step = () => {}) {
-      const m = all[id]; if (!m) throw new Error('There is no such model.'); if (job) throw new Error('A download is running already.'); if (has(id)) return;
-      const stop = new AbortController(); job = { id, part: 0, stop }; const at = (p) => { if (job) job.part = p; step(p); };
+      const m = all[id]; if (!m) throw new Error('There is no such model.'); if (has(id)) return;
+      const stop = await turn(id); const at = (p) => { if (job) job.part = p; step(p); };
       const archive = path.join(dir, `${id}.download`); const fresh = `${home(id)}.new`; const total = Object.values(m.files).reduce((a, b) => a + b, 0);
       try {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -112,15 +121,16 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
         fs.rmSync(fresh, { recursive: true, force: true }); fs.mkdirSync(fresh, { recursive: true, mode: 0o700 });
         await unpack({ archive, dir: fresh, files: m.files }, stop.signal, (n) => at(0.8 + (n / total) * 0.2));
         fs.rmSync(home(id), { recursive: true, force: true }); fs.renameSync(fresh, home(id)); if (!has(id)) throw new Error(CHANGED);
-      } catch (e) { throw stop.signal.aborted ? Object.assign(new Error('The download was stopped.'), { stopped: true }) : e; } finally { fs.rmSync(archive, { force: true }); fs.rmSync(fresh, { recursive: true, force: true }); job = null; }
+      } catch (e) { throw stop.signal.aborted ? STOPPED() : e; } finally { fs.rmSync(archive, { force: true }); fs.rmSync(fresh, { recursive: true, force: true }); next(); }
     },
     /** The small part that tells voices apart. */
     async getWho(step = () => {}) {
-      if (size(whoFile) === who.bytes) return; if (job) throw new Error('A download is running already.'); const stop = new AbortController(); job = { id: 'who', part: 0, stop };
-      try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); await get(who, whoFile, stop.signal, (n) => { job.part = (n / who.bytes) * 0.8; step(job.part); }); } catch (e) { throw stop.signal.aborted ? Object.assign(new Error('The download was stopped.'), { stopped: true }) : e; } finally { job = null; }
+      if (size(whoFile) === who.bytes) return; const stop = await turn('who');
+      try { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); await get(who, whoFile, stop.signal, (n) => { job.part = (n / who.bytes) * 0.8; step(job.part); }); } catch (e) { throw stop.signal.aborted ? STOPPED() : e; } finally { next(); }
     },
     dropWho: () => fs.rmSync(whoFile, { force: true }),
-    stop: () => { if (job) job.stop.abort(); },
+    /** Without a name: all of them, the waiting ones too. */
+    stop: (id) => { for (const w of queue.filter((x) => !id || x.id === id)) { queue = queue.filter((x) => x !== w); w.rej(STOPPED()); } if (job && (!id || job.id === id)) job.stop.abort(); },
     drop(id) { if (!all[id]) return; fs.rmSync(home(id), { recursive: true, force: true }); if (!Object.keys(models).some((k) => fs.existsSync(home(k)))) { fs.rmSync(vadFile, { force: true }); fs.rmSync(home('spot'), { recursive: true, force: true }); } },
     talk: () => ({ has: has('talk'), bytes: talk.bytes, credit: talk.credit, licence: talk.licence }),
     config: (id, hotwords) => all[id].config(home(id), hotwords),

@@ -131,6 +131,12 @@ test('speed: three profiles, normalised names, routine turns only in Balanced af
   assert.strictEqual(speed.isRoutineTurn({ turn: 3, feedback: ['press e1: ok'], sameApp: true, interrupted: true }), false, 'after an interrupt the main model looks');
 });
 
+test('type: only the letters that went into the field are counted when another window came up', async () => {
+  const seen = []; const h = harness({ nodes: [{ role: 'AXTextField', title: 'Note', x: 10, y: 10, w: 200, h: 24, focused: true }], plan: async (o) => { seen.push(JSON.stringify(o.messages || o)); o.onDelta(seen.length === 1 ? 'type e1 "one two three four"\n' : 'done "x"\n'); return ''; } });
+  const sent = []; h.native.type = async (o) => { sent.push(o); return o.text ? { ok: true, sent: 7, left: 'window', into: '7:1', by: 'Chat' } : { ok: true, sent: 0, left: 'window', into: '7:1' }; };
+  await h.loop.run({ task: 'write it' }); assert.ok(sent.length <= 2, `${sent.length} times`); assert.match(seen[1] || '', /another window came to the front[^"]* after 7 of 18 chars/);
+});
+
 // ---- 2. the input monitor
 test('monitor: spawns the helper with --monitor, reports ready / input / stop lines, ignores noise, stops its child', () => {
   const spawned = [];

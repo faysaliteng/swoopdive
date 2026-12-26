@@ -54,5 +54,6 @@ exports.default = async (c) => {
   const platform = c.electronPlatformName; const arch = ARCH[c.arch]; if (!arch) throw new Error('One processor at a time: the speech engine has no universal build.');
   const res = platform === 'darwin' ? path.join(c.appOutDir, `${c.packager.appInfo.productFilename}.app`, 'Contents', 'Resources') : path.join(c.appOutDir, 'resources');
   console.log(`  • speech engine: ${await put({ modules: path.join(res, 'app', 'node_modules'), platform, arch })} is in the app`);
+  const { tongues } = require('./slim').thin({ where: platform === 'darwin' ? path.join(res, '..', '..') : c.appOutDir, platform, arch }); console.log(`  • smaller: ${tongues} language files of Chromium are one now`);
 };
 Object.assign(exports, { put, untgz, archOf, nameFor });

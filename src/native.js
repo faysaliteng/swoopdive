@@ -73,7 +73,8 @@ function adapter(h, { platform, mapRole, backgroundPosting, rich = platform === 
     clickAt: ({ x, y, button = 'left', clicks = 1, pid, pressMs, hold }) => h.call('click', compact({ x, y, button, clicks, pid, pressMs, hold: hold || undefined })),
     drag: ({ x, y, x2, y2, button = 'left', pid, through, restMs, ms, hold }) => h.call('drag', compact({ x, y, x2, y2, button, pid, restMs, ms, through: through && through.length ? through : undefined, hold: hold || undefined })),
     letGo: () => (h.letGo ? h.letGo() : false),
-    type: ({ text, pid, keyDelayMs, holdMs, chunks, keys }) => h.call('type', compact({ text, pid, keyDelayMs, chunks: chunks && !pid && rich ? true : undefined, ...(keys && !pid && rich ? { keys: true, holdMs } : {}) })),
+    /** `{ into, sent, left, by }`: see native-mac.js. */
+    type: ({ text, pid, keyDelayMs, holdMs, chunks, keys, into, back, secret, careful }) => h.call('type', { ...compact({ pid, keyDelayMs, chunks: chunks && !pid && rich ? true : undefined, ...(keys && !pid && rich ? { keys: true, holdMs } : {}), into, back: back || undefined, secret: secret || undefined, careful: careful || undefined }), text }),
     key: ({ combo, pid, holdMs }) => h.call('key', compact({ combo, pid, holdMs })),
     hush: () => h.call('hush', {}),
     scroll: ({ dx = 0, dy = 0, pid, x, y }) => h.call('scroll', compact({ dx, dy, pid, ...(rich ? { x, y } : {}) })),

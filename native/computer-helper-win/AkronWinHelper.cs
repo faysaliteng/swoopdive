@@ -167,7 +167,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.6.0"; // 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
+  public const string VERSION = "2.7.0"; // 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -1074,17 +1074,74 @@ public static class Helper {
     IntPtr res; if (Native.SendText(g.focus, 0xC2, new IntPtr(1), s.Replace("\n", "\r\n"), 2, 3000, out res) == IntPtr.Zero) throw new HelperError("busy", "the app does not answer; look before typing again"); // it may still take the text: typing it again would write it twice
     return WholeText(g.focus) != before || (marked && !Marked(g.focus)); // the same text typed over itself: only the marking is gone
   }
+  // ---------------------------------------------------------------- letters stay where they began
+  /// Typing takes a while, and meanwhile a window opens by itself, the person changes to another one, or the job is stopped. So before every letter it is asked whether the window in front and the
+  /// part of it with the keyboard are still those of the first letter, and whether something came in. With the first doubt nothing more is sent; windows that change places for a moment get a
+  /// short while to come back. The answer says how much really went out (`sent`, counted as the text of the request is), why it ended (`left`: stop, window, field) and where it went (`into`),
+  /// so that the caller can come back there (`back`) and type the rest. `secret`: only into a field for passwords.
+  sealed class SamePlace {
+    static IntPtr lastFront, lastFocus; static long lastTurned = -9999; static bool lastMarked, lastEnded;
+    public string left = ""; public int sent = 0;
+    readonly string raw; readonly bool posted, secret; IntPtr front, focus; long turned = -9999; bool ended; string why = "";
+    public SamePlace(Dictionary<string, object> r, bool toOne) { raw = Str(r, "text"); posted = toOne; secret = Yes(r, "secret"); front = Native.GetForegroundWindow(); focus = KeysGo(); }
+    static bool Edit(IntPtr h) { string c = ClassOf(h).ToLowerInvariant(); return c == "edit" || c.StartsWith("richedit") || c.StartsWith("windowsforms10.edit") || c.StartsWith("windowsforms10.richedit"); }
+    static bool Near(IntPtr a, IntPtr b) { Native.RECT x = RectOf(a), y = RectOf(b); return Native.GetAncestor(a, 1) == Native.GetAncestor(b, 1) && ClassOf(a) == ClassOf(b) && x.R - x.L < 160 && Math.Abs((x.R - x.L) - (y.R - y.L)) < 4 && Math.Abs(x.T - y.T) < 4; } // the next small box of a code or a serial number
+    /// What is typed into the Start menu goes on in the window for searching, which takes its place.
+    static bool Search(IntPtr h) { string n = ProcOf(PidOf(h))[1]; return n == "startmenuexperiencehost.exe" || n == "searchhost.exe" || n == "searchapp.exe" || n == "searchui.exe" || n == "shellexperiencehost.exe"; }
+    /// Is this a field for passwords? 1 yes, 0 no, -1 it does not say.
+    static int Secret(IntPtr k) {
+      if (Edit(k)) return (Native.GetWindowLong(k, -16) & 0x20) != 0 ? 1 : 0; if (Mute(Native.GetForegroundWindow())) return -1;
+      try { AutomationElement e = AutomationElement.FocusedElement; return e == null ? -1 : e.Current.IsPassword ? 1 : 0; } catch (Exception) { return -1; }
+    }
+    static void Split(string into, out long a, out long b) { a = b = 0; string[] p = into.Split(':'); if (p.Length == 2 && long.TryParse(p[0], out a)) long.TryParse(p[1], out b); }
+    /// Before the first letter. False: nothing may be typed, and `left` says why.
+    public bool Begin(Dictionary<string, object> r) {
+      if (posted) return true; long a, b; Split(Str(r, "into"), out a, out b);
+      if (a != 0) { front = new IntPtr(a); focus = new IntPtr(b); turned = lastEnded ? clock.ElapsedMilliseconds : lastTurned; if (!GoesOn()) return false; }
+      if (secret) for (long end = clock.ElapsedMilliseconds + 300; Secret(KeysGo()) == 0; Thread.Sleep(20)) if (clock.ElapsedMilliseconds > end) { left = "field"; return false; }
+      if (a == 0) focus = KeysGo(); return true;
+    }
+    bool Same() {
+      IntPtr f = Native.GetForegroundWindow(), k = KeysGo();
+      if (f != front) { if (f != IntPtr.Zero && Search(front) && Search(f)) { front = f; focus = k; return true; } why = "window"; return false; }
+      if (k == focus || focus == IntPtr.Zero) { if (secret && !Edit(k) && Secret(k) == 0) { why = "field"; return false; } return true; } // a page has one window for all of its fields
+      why = "field"; if (k == IntPtr.Zero) return false; if (secret) { if (Secret(k) != 1 || !Near(focus, k)) return false; }
+      else if (Edit(focus) && !Near(focus, k) && clock.ElapsedMilliseconds - turned > 600) return false; // out of a list into a field, or a cell that opens for writing: that is how it goes on by itself
+      focus = k; return true;
+    }
+    /// Before every letter.
+    public bool GoesOn() {
+      if (left.Length > 0) return false;
+      for (long end = clock.ElapsedMilliseconds + 180;; Thread.Sleep(4)) {
+        if (Called()) { left = "stop"; return false; } if (posted || Same()) return true;
+        if (clock.ElapsedMilliseconds > end) { left = why; return false; }
+      }
+    }
+    public void Went(int n, bool turn) { sent += n; ended = turn; if (turn) turned = clock.ElapsedMilliseconds; }
+    public Dictionary<string, object> End(Dictionary<string, object> d) {
+      int n = 0; for (int k = 0; n < raw.Length && k < sent; k++) n += raw[n] == '\r' && n + 1 < raw.Length && raw[n + 1] == '\n' ? 2 : 1; // a line end of two signs was typed as one
+      d["sent"] = n; if (posted) { if (left.Length > 0) d["left"] = left; return d; }
+      d["into"] = front.ToInt64() + ":" + focus.ToInt64(); lastFront = front; lastFocus = focus; lastTurned = turned; lastEnded = ended; if (left.Length == 0) return d;
+      d["left"] = left; lastMarked = !secret && Edit(focus) && Marked(focus); if (left == "window") d["by"] = TextOf(Native.GetForegroundWindow()); return d;
+    }
+    /// Back to the window that was typed into, after another one has come up by itself.
+    public static void GoBack(string into) {
+      long a, b; Split(into, out a, out b); IntPtr f = new IntPtr(a), k = new IntPtr(b), res; if (a == 0 || !Native.IsWindowVisible(f)) return;
+      if (Native.GetForegroundWindow() != f) Raise(f); for (int i = 0; i < 40 && b != 0 && KeysGo() != k; i++) Thread.Sleep(10);
+      if (f == lastFront && k == lastFocus && !lastMarked && b != 0 && KeysGo() == k && Edit(k) && Marked(k)) Native.Nudge(k, 0xB1, new IntPtr(-1), new IntPtr(-1), 2, 400, out res); // some mark all of their text when they get the keyboard: the next letter would take its place
+    }
+  }
   /// A long text, up to 32 characters handed to Windows at a time, which keeps them in order; line ends and tabs stay real keys.
-  static Dictionary<string, object> TypeChunks(string s) {
+  static Dictionary<string, object> TypeChunks(string s, SamePlace stay) {
     List<Native.INPUT> part = new List<Native.INPUT>();
     for (int i = 0; i <= s.Length; i++) {
       char c = i < s.Length ? s[i] : '\0'; bool end = i == s.Length, key = !end && (c == '\n' || c == '\r' || c == '\t');
-      if (part.Count > 0 && (end || key || (part.Count >= 64 && !char.IsLowSurrogate(c)))) { Press(part.ToArray()); part.Clear(); lastPost = Native.GetTickCount(); posted = true; Thread.Sleep(8); Taken(); }
+      if (part.Count > 0 && (end || key || (part.Count >= 64 && !char.IsLowSurrogate(c)))) { if (!stay.GoesOn()) break; Press(part.ToArray()); stay.Went(part.Count / 2, false); part.Clear(); lastPost = Native.GetTickCount(); posted = true; Thread.Sleep(8); Taken(); }
       if (end) break;
-      if (key) { int vk = c == '\t' ? 0x09 : 0x0D; Press(KeyInput(vk, false), KeyInput(vk, true)); Thread.Sleep(12); }
+      if (key) { if (!stay.GoesOn()) break; int vk = c == '\t' ? 0x09 : 0x0D; Press(KeyInput(vk, false), KeyInput(vk, true)); stay.Went(1, true); Thread.Sleep(12); }
       else { part.Add(CharInput(c, false)); part.Add(CharInput(c, true)); }
     }
-    Mark(); return D("ok", true, "via", "send-input", "chars", s.Length, "chunks", true);
+    Mark(); return stay.End(D("ok", true, "via", "send-input", "chars", stay.sent, "chunks", true));
   }
   /// One key, down for so long, with Shift where the letter needs it. What went down comes up, whatever happens in between.
   static void Tap(int vk, bool shift, int ms) {
@@ -1093,16 +1150,18 @@ public static class Helper {
   }
   static Dictionary<string, object> TypeText(Dictionary<string, object> r) {
     string s = Str(r, "text").Replace("\r\n", "\n"); int pid = (int)Num(r, "pid", 0), delay = (int)Clamp(Num(r, "keyDelayMs", 8), 0, 200), hold = (int)Clamp(Num(r, "holdMs", 0), 0, 200); bool keys = pid <= 0 && Yes(r, "keys");
-    IntPtr h = pid > 0 ? Focused(pid) : IntPtr.Zero;
+    IntPtr h = pid > 0 ? Focused(pid) : IntPtr.Zero; if (pid <= 0 && Yes(r, "back")) SamePlace.GoBack(Str(r, "into"));
     if (pid <= 0) { Reachable(Native.GetForegroundWindow()); Awake(); }
+    SamePlace stay = new SamePlace(r, pid > 0); if (!stay.Begin(r) || s.Length == 0) return stay.End(D("ok", true, "via", "send-input", "chars", 0));
     bool whole = Yes(r, "chunks"); if (pid <= 0 && !whole && !keys && s != "\n" && s != "\t") whole = ClassOf(KeysGo()).StartsWith("RichEditD2D", StringComparison.OrdinalIgnoreCase); // Notepad of Windows 11: 5 ms for a sentence instead of a second
-    if (pid <= 0 && whole) { try { if (Insert(s)) { Mark(); return D("ok", true, "via", "insert", "chars", s.Length); } } finally { allMarked = false; } if (Yes(r, "chunks")) return TypeChunks(s); }
+    if (pid <= 0 && whole) { try { if (Insert(s)) { Mark(); stay.Went(s.Length, false); return stay.End(D("ok", true, "via", "insert", "chars", s.Length)); } } finally { allMarked = false; } if (Yes(r, "chunks")) return TypeChunks(s, stay); }
     // PowerShell throws letters away that come without a key of their own: a terminal gets the real keys. So does a program that draws itself (`keys`: a
     // 3D program, a game), which counts keys and not letters; there each one is down for `holdMs`, as many look only now and then at what is pressed.
     IntPtr layout = IntPtr.Zero; bool caps = false, real = false;
     if (pid <= 0) { uint p; IntPtr f = Native.GetForegroundWindow(); string kind = ClassOf(f); real = kind == "ConsoleWindowClass" || kind == "CASCADIA_HOSTING_WINDOW_CLASS" || keys; if (real) { layout = Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(f, out p)); caps = Caps(); } }
     allMarked = false; if (pid <= 0) Native.timeBeginPeriod(1); try {
     foreach (char c in s) {
+      if (!char.IsLowSurrogate(c) && !stay.GoesOn()) break;
       int vk = c == '\n' || c == '\r' ? 0x0D : c == '\t' ? 0x09 : 0; int[] own = null;
       if (pid > 0) { if (vk != 0) { Native.PostMessage(h, 0x100, new IntPtr(vk), IntPtr.Zero); Native.PostMessage(h, 0x101, new IntPtr(vk), IntPtr.Zero); } else Native.PostMessage(h, 0x102, new IntPtr(c), IntPtr.Zero); }
       else if (vk != 0) { if (hold > 0) Tap(vk, false, hold); else Press(KeyInput(vk, false), KeyInput(vk, true)); }
@@ -1111,11 +1170,11 @@ public static class Helper {
         Native.INPUT d = new Native.INPUT(), u = new Native.INPUT(); d.type = u.type = 1; d.u.ki.wScan = u.u.ki.wScan = c; d.u.ki.dwFlags = 4; u.u.ki.dwFlags = 6; d.u.ki.dwExtraInfo = u.u.ki.dwExtraInfo = MARK;
         Press(d, u);
       }
-      lastPost = Native.GetTickCount(); posted = true;
+      lastPost = Native.GetTickCount(); posted = true; stay.Went(1, vk != 0);
       if (delay > 0) Thread.Sleep(delay); if (pid <= 0 && !(keys && (vk != 0 || own != null))) Taken(); // real keys keep their order, and a program that draws sixty pictures a second would answer only three pictures later
     }
     } finally { if (pid <= 0) Native.timeEndPeriod(1); }
-    Mark(); return D("ok", true, "via", pid > 0 ? "post-message" : "send-input", "chars", s.Length);
+    Mark(); return stay.End(D("ok", true, "via", pid > 0 ? "post-message" : "send-input", "chars", stay.sent));
   }
 
   // ---------------------------------------------------------------- a long text at once
@@ -1182,6 +1241,7 @@ public static class Helper {
     if (Num(r, "pid", 0) > 0) return D("ok", true, "pasted", false, "why", "not in front"); if (s.Length == 0 || s.IndexOf('\0') >= 0) return D("ok", true, "pasted", false, "why", "text");
     Reachable(Native.GetForegroundWindow()); Awake();
     try { if (Insert(s)) { Mark(); return D("ok", true, "pasted", true, "via", "insert", "typed", s.Length, "why", "", "ms", clock.ElapsedMilliseconds - began); } } finally { allMarked = false; } // Windows' own text fields take it without the clipboard
+    IntPtr front = Native.GetForegroundWindow(); // reading the clipboard takes a moment: whatever came to the front in it does not get the text
     Dictionary<string, object> res = null; Exception bad = null; int stage = 0; // 0: the clipboard is read; 1: it is ours; 2: the reading was given up
     Thread t = new Thread(delegate () {
       Dpi(); Handover hand = null; List<Held> kept = new List<Held>(); string not = null; bool open = false;
@@ -1191,6 +1251,7 @@ public static class Helper {
         if (not != null) { res = D("ok", true, "pasted", false, "why", "clipboard", "detail", not); return; }
         Native.EmptyClipboard(); Native.SetClipboardData(TEXT, IntPtr.Zero); Unseen(null); Native.CloseClipboard(); open = false;
         hand.Pump(25); if (hand.Open(300)) Native.CloseClipboard(); // who watches the clipboard looks at it now: a program that finds it open at its paste does not ask a second time
+        if (Native.GetForegroundWindow() != front) { PutBack(hand, kept); res = D("ok", true, "pasted", false, "why", "window"); return; }
         long pressed = clock.ElapsedMilliseconds, free = -1, look = 200, gone = 0; IntPtr to = KeysGo(); hand.since = pressed;
         try { Key(D("combo", "ctrl+v")); } catch (Exception) { PutBack(hand, kept); throw; }
         // A program that is busy comes to the keys later, and must not find then what the person had copied: only one that answers and still does not ask does not take it.

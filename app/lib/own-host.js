@@ -12,14 +12,14 @@ const NAMED = (n) => `Run my job “${n}”`; const NAME_IN = /^Run my job “(.
 const READY = /^\W*(?:done|ready|ok(?:ay)?|yes|fertig|erledigt|ja|gut|hecho|listo|si|fini|prêt|oui|fatto|pronto|klaar|gotowe|tamam|হয়েছে|हो गया|تم)\W*$/iu;
 
 function createOwnHost(o, s) { // o: core, store, tools, away(), clipboard, notify, trash, key, choose, folders, home, and of the schedule plansSeen(name), plansOf(name), addPlan(x), renamed(list, text), dropPlans(list)
-  const { core, store, platform = process.platform, tools } = o; let hands = null; let engine = null; let allowed = []; let waits = null; // waits: the job that was held at a button that pays
+  const { core, store, platform = process.platform, tools } = o; let hands = null; let engine = null; let allowed = []; let waits = null; let held = null; // waits: the job that was held at a button that pays or deletes; held: what was to be deleted there
   const settings = () => store.settings(); const mine = () => { const b = s.job(); return b && b.own ? b : null; };
   const theHands = () => hands || (hands = s.makeTools({ createAgent: (x) => (engine = s.makeAgent(x, { files: () => allowed })), onEvent: (e) => { if (e.kind === 'asks_first') s.heldBack(e); if (e.kind === 'went') { s.wentOut(e); return; } if (['confirm_pill', 'your_turn', 'paused', 'resumed', 'system_asks'].includes(e.kind)) s.send(e); } }));
 
   /** One job takes its turn: `work` does it, and here is everything around it. */
   function turn(x, work) {
     const no = s.free(); if (no) return { ok: false, error: no }; const lacks = x.screen ? s.access() : ''; if (lacks) return { ok: false, needsAccess: true, error: lacks };
-    const real = !x.trying; const task = real ? NAMED(x.name) : x.name; const b = s.begin({ task, quick: true, planned: x.planned || null, secrets: (x.secrets || []).slice(), buys: !!x.yes, own: { id: x.id, name: x.name, words: x.words || [], inner: false, wait: null, trying: x.trying } }); allowed = []; if (!x.yes) waits = null;
+    const real = !x.trying; const task = real ? NAMED(x.name) : x.name; const b = s.begin({ task, quick: true, planned: x.planned || null, secrets: (x.secrets || []).slice(), buys: x.yes === 'pay', ...(x.yes === 'delete' ? { wipes: 'one', wipeMeant: held } : {}), own: { id: x.id, name: x.name, words: x.words || [], inner: false, wait: null, trying: x.trying } }); allowed = []; if (!x.yes) waits = null;
     s.jot('order', { text: s.told(task), ai: 'none, steps of the user', from: x.planned ? 'a plan' : x.by || 'click' }, { when: b.at }); let byAI = ''; const t0 = Date.now();
     const ctx = {
       stopped: () => b.stopped,
@@ -34,7 +34,7 @@ function createOwnHost(o, s) { // o: core, store, tools, away(), clipboard, noti
     };
     const done = (async () => {
       let out; try { if (x.screen) await o.away(); s.send({ kind: 'started', task, quick: !x.screen || x.trying === 'step', own: true, by: 'none' }); out = await work(ctx); } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300), actions: 0 }; }
-      out = { actions: 0, ms: Date.now() - t0, ...out }; if (out.held && b.held === 'pay') waits = { id: x.id, at: Date.now() }; const e = s.send({ kind: 'ended', status: out.status, message: out.message, actions: out.actions, ms: out.ms, own: x.id || '', ...(out.line ? { line: out.line } : {}), ...(out.ai ? { ai: true } : {}) });
+      out = { actions: 0, ms: Date.now() - t0, ...out }; if (out.held && ['pay', 'delete'].includes(b.held)) waits = { id: x.id, at: Date.now(), what: b.held, thing: b.thing || null }; const e = s.send({ kind: 'ended', status: out.status, message: out.message, actions: out.actions, ms: out.ms, own: x.id || '', ...(out.line ? { line: out.line } : {}), ...(out.ai ? { ai: true } : {}) });
       s.over({ job: b, real, screen: x.screen, past: { at: b.at, task: s.hide(x.planned ? x.planned.title : task), app: '', status: (e && e.status) || out.status, message: s.hide(out.message).slice(0, 600), actions: out.actions, ms: out.ms, by: byAI || 'none', own: x.id || '', ...(x.planned ? { planned: true } : {}) } }); return out;
     })(); s.running(done); return { ok: true, done };
   }
@@ -53,7 +53,7 @@ function createOwnHost(o, s) { // o: core, store, tools, away(), clipboard, noti
 
   /** Words that mean a job of the user, typed or spoken. null: they mean something else. */
   function words(text, { by = 'words' } = {}) {
-    const l = s.last(); if (waits && l && l.own === waits.id && Date.now() - waits.at < 3600000 && s.waitsFor(l) === 'pay' && s.buys(text)) return goOn({ id: waits.id, by, yes: true });
+    const l = s.last(); if (waits && l && l.own === waits.id && Date.now() - waits.at < 3600000 && s.waitsFor(l) === waits.what && (waits.what === 'pay' ? s.buys(text) : s.wipes(text))) return goOn({ id: waits.id, by, yes: true });
     const m = NAME_IN.exec(String(text).trim()); const j = m ? own.called(m[1]) : own.match(text); if (!j) return null; if (j.needsAI) return { needsAI: true, task: j.task, app: j.app || '' }; return start(j, { by });
   }
   /** Started from somewhere else than its page: what it asks for is asked there. */
@@ -70,7 +70,8 @@ function createOwnHost(o, s) { // o: core, store, tools, away(), clipboard, noti
     const r = o.addPlan ? o.addPlan({ ...(p.x || {}), kind: 'do', do: NAMED(j.name) }, p.n) : { ok: false, error: 'There are no plans here.' }; if (r.ok && asks.length) own.fix(r.n || p.n, given); if (r.ok) s.emit({ at: Date.now(), kind: 'own_list' }); return r;
   }
   const page = (r) => { if (!r) return r; const { done, ...x } = r; void done; return x; };
-  const goOn = (p) => own.goOn(p);
+  /** The yes is one to what was held, and to nothing else. */
+  const goOn = (p) => { const w = waits && waits.id === p.id ? waits : null; const yes = p.yes && w ? w.what : ''; held = yes === 'delete' ? w.thing : null; return own.goOn({ ...p, yes }); };
   const OPS = ['get', 'read', 'copy', 'remove', 'tryStep', 'tryAll', 'example', 'unpractise', 'back'];
   const ops = {
     ...Object.fromEntries(OPS.map((k) => [k, (p) => own[k](p)])), list: async () => ({ ...own.list(), kinds: own.read({ lines: [], kinds: true }).kinds, ai: !!s.who() && s.agreed(), busy: !!s.job(), practising: !!(await own.files.stat(own.practice).catch(() => null)) }),

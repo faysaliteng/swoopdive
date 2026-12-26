@@ -10,7 +10,7 @@ const stuck = (why, more = {}) => Object.assign(new Stuck(why), more);
 
 /**
  * `o`: hands { do(step), shows(text), read(step), rest() }, files, sleep, now, clipboard { read, write }, say(text), tell(text), me(text) → 'go' or 'stop', ai(text) → { ok, why }, job(name) →
- * { id, name, steps } or null, mayDelete(path) → true or false, event({ at, how, why, text, n, of }), stopped() → true when the user stopped it.
+ * { id, name, steps } or null, mayDelete(path) → true, false or { why }, event({ at, how, why, text, n, of }), stopped() → true when the user stopped it.
  */
 function createRun(o) {
   const sleep = o.sleep || ((ms) => new Promise((r) => { setTimeout(r, ms); })); const now = o.now || (() => new Date()); const stopped = o.stopped || (() => false); const event = o.event || (() => {}); const tries = o.tries || TRIES; const values = new Map(); const stack = []; const log = []; const moved = []; let count = 0; let last = ''; let comma = false;
@@ -58,7 +58,7 @@ function createRun(o) {
     async read(x) { const r = await again(() => o.hands.read(filled(x))); if (!r) return; let t = String(r.text || '').trim(); if (x.number) { const m = /-?\d[\d.,' \u00a0\u202f]*\d|-?\d/.exec(t); if (!m) throw stuck(`There is no number beside “${T(x.name)}”: it says “${t.slice(0, 60)}”.`); t = m[0].trim(); } values.set(key(x.into), t); }, async readFile(x) { values.set(key(x.into), (await o.files.text(o.files.place(T(x.path)), 5e6)).replace(/\r?\n$/, '')); },
     async ai(x) { if (!o.ai) throw stuck('This step needs an AI, and none is set up.'); await o.hands.rest(); const r = await o.ai(T(x.text)); if (stopped()) return; if (!r.ok) throw stuck(r.why || 'The AI did not get it done.'); },
     mkdir: (x) => o.files.mkdir(T(x.path)), copyFile: (x) => o.files.copyFile(T(x.path), T(x.to), x.into), moveFile: (x) => o.files.moveFile(T(x.path), T(x.to), x.into), rename: (x) => o.files.rename(T(x.path), T(x.to)), sort: (x) => o.files.sort(T(x.path), x.by, { lang: x.lang || 'en', go: () => !stopped() }), dated: (x) => o.files.dated(T(x.path), x.only, { go: () => !stopped() }),
-    async trash(x) { const p = T(x.path); if (o.mayDelete && !(await o.mayDelete(p))) throw stuck(`You did not want ${p} to be deleted.`, { no: true }); return o.files.trash(p); },
+    async trash(x) { const p = T(x.path); const may = o.mayDelete ? await o.mayDelete(p) : true; if (may !== true) throw stuck((may && may.why) || `You did not want ${p} to be deleted.`, { no: true }); return o.files.trash(p); },
     write(x) { if (x.how === 'new') return o.files.writeNew(T(x.path), T(x.text)); if (x.how === 'line') return o.files.addLine(T(x.path), T(x.text)); const sep = (/[;\t]|,/.exec(x.text.replace(/\{[^{}]*\}/g, '')) || [','])[0]; const cells = x.text.split(sep).map((c) => c.trim()); return o.files.addRow(T(x.path), cells.map(T), cells.every((c) => W.isValue(c)) ? cells.map((c) => W.isValue(c)) : null, sep); },
   };
   /** Done, or tried again when something was not there yet: a moment later, and once more. What has been done in part is not done twice. */
