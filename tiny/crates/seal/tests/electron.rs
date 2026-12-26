@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const TEXT: &str = "{\"openai\":\"made-up, no key\",\"note\":\"grün ✓ 漢字\"}";
-fn example(name: &str) -> PathBuf { std::env::current_exe().unwrap().ancestors().nth(2).unwrap().join("examples").join(name) }
+/// Not beside this test: since Cargo has a folder for each test program, nothing else lies there.
+fn example(name: &str) -> PathBuf { Path::new(env!("CARGO_TARGET_TMPDIR")).with_file_name(if cfg!(debug_assertions) { "debug" } else { "release" }).join("examples").join(name) }
 fn temp(name: &str) -> PathBuf { let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
 fn feed(c: &mut Command, text: &[u8]) -> String { let mut p = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap(); p.stdin.take().unwrap().write_all(text).unwrap(); String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap() }
 fn b64(b: &[u8]) -> String { STANDARD.encode(b) }
