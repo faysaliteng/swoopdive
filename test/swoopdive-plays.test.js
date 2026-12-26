@@ -79,6 +79,11 @@ test('program: words that are not there are nothing, so that a question for them
   const x = helper(); const said = []; const p = createPlay({ source: 'if (words("Wait", 0, 0, 500, 100)) return "wrong"\nconst w = words("Go")\nreturn w.x + " " + w.y + " " + w.all.length', eyes: x.native.eyes, hand: x.native.hand, toPoint: (x, y) => ({ x, y }), toSeen: (q) => q, words: async (q) => { said.push(q.words); return q.words === 'Go' ? [{ x: 10, y: 20, w: 30, h: 10 }, { x: 90, y: 20, w: 30, h: 10 }] : []; } });
   const e = await p.run; assert.strictEqual(e.why, 'it gave back 25 25 2'); assert.deepStrictEqual(said, ['Wait', 'Go']);
 });
+test('program: until waits for what it asks and gives it back, or null in time; what moves can be asked for in one part, whatever its color', async () => {
+  const w = world({ things: (t) => [box(RED, 100 + t * 0.2, 300)] }); const moving = async () => [{ x: 100 + w.t * 0.2, y: 300, w: 30, h: 30, vx: 200, vy: 0, color: [220, 40, 40] }, { x: 700, y: 500, w: 9, h: 9, vx: 0, vy: 40, color: [40, 170, 70] }];
+  const e = await w.play('const a = until(() => moves(0, 200, 800, 400).find((m) => m.vx > 5 && m.x > 300), 5000)\nwait(msTo(a, 700))\nconst b = until(() => area("green"), 300)\nreturn a.color + " " + moves(0, 200, 800, 400).length + moves().length + " " + b', { moving }).run; assert.strictEqual(e.why, 'it gave back red 12 null'); assert.ok(e.ms >= 3290 && e.ms < 3360, String(e.ms));
+  const f = await world().play('next()\nuntil(() => nothing.x, 50)').run; assert.match(f.why, /^line 2: /); assert.strictEqual((await world().play('function until(a) { return a + 1 }\nreturn until(1)').run).why, 'it gave back 2');
+});
 test('program: it hears what is said since a moment, also a sentence that is not over yet, and goes by it', async () => {
   const w = world(); const l = []; w.later.push([500, () => l.push({ began: 400, at: 500, text: 'Hang' })], [700, () => { l[0] = { began: 400, at: 700, text: 'Hang on.' }; }], [1500, () => l.push({ began: 1200, at: 1500, text: 'Take the LEFT one' })]);
   const e = await w.play('const t = now()\nwhile (!heard(t).includes("hang on")) next()\nnote(now())\nconst u = now()\nif (heard(u)) return "old words"\nwhile (!heard(u)) next()\nreturn heard(u)', { voices: () => l }).run; assert.strictEqual(e.why, 'it gave back take the left one');
