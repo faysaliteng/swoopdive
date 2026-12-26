@@ -6,13 +6,27 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tiny-win-try
+  group: tiny-win-try${{ contains(github.event.head_commit.message, '[eyes]') && '-eyes' || '' }}
   cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
 jobs:
+  eyes:
+    # the eyes and hands of the test by themselves, for a Windows machine without Rust
+    if: contains(github.event.head_commit.message, '[eyes]')
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-pc-windows-msvc; cargo build --locked --release --target aarch64-pc-windows-msvc --manifest-path tiny/test/win/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eyes
+          path: tiny/test/win/target/aarch64-pc-windows-msvc/release/wintry.exe
+          retention-days: 3
   try:
+    if: "!contains(github.event.head_commit.message, '[eyes]')"
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +66,7 @@ jobs:
           path: seen
           retention-days: 3
   packed:
+    if: "!contains(github.event.head_commit.message, '[eyes]')"
     # the app as a user gets it: built like a release, put in by its installer, used from outside
     runs-on: windows-2025
     timeout-minutes: 60
