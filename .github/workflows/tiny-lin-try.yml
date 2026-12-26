@@ -13,7 +13,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
   NEEDS: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev libxtst-dev libasound2-dev libdbus-1-dev pkg-config build-essential
-  DESK: pulseaudio pulseaudio-utils gstreamer1.0-tools xvfb desktop-file-utils tigervnc-standalone-server sway xwayland grim openbox picom dbus dbus-x11 at-spi2-core x11-utils x11-xserver-utils x11-apps xdotool wmctrl xclip imagemagick gnome-keyring libsecret-tools zenity libnotify-bin xdg-utils
+  DESK: pulseaudio pulseaudio-utils gstreamer1.0-tools flite espeak-ng xvfb desktop-file-utils tigervnc-standalone-server sway xwayland grim openbox picom dbus dbus-x11 at-spi2-core x11-utils x11-xserver-utils x11-apps xdotool wmctrl xclip imagemagick gnome-keyring libsecret-tools zenity libnotify-bin xdg-utils
 jobs:
   source:
     strategy:
@@ -140,6 +140,9 @@ jobs:
       - name: Somebody who had it before, the sign beside the clock, the login
         if: always()
         run: mkdir -p out/old; chmod +x packages/swoop*; PACKED=/opt/SwoopDive/swoopdive TOOLS=$PWD/packages TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/old/desk bash tiny/test/lin/try-old.sh "$PWD/out/old" 2>&1 | grep -v 'dbus-daemon\|portal\|^$'; exit ${PIPESTATUS[0]}
+      - name: A spoken order, written down and carried out
+        if: always()
+        run: mkdir -p out/voice; dpkg -l 'gstreamer1.0-*' | awk '/^ii/{print $2}' | tr '\n' ' '; echo; PACKED=/opt/SwoopDive/swoopdive TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/voice/desk bash tiny/test/lin/try-voice.sh "$PWD/out/voice" 2>&1 | grep -v 'dbus-daemon\|portal\|^$'; exit ${PIPESTATUS[0]}
       - name: How long a start takes, installed
         if: always()
         run: chmod +x packages/swoopclock; p=$(grep -h '^Exec=' /usr/share/applications/swoopdive*.desktop | head -1 | sed 's/^Exec=//;s/ .*//;s/"//g'); for w in first next; do COMPOSE=1 bash tiny/test/lin/desk.sh "$PWD/packages/swoopclock" 6 $w "$p" 2>/dev/null | grep '^{'; done | tee out/clock.txt
@@ -176,6 +179,34 @@ jobs:
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: env -u DESK sh scripts/linux-desk.sh node tiny/pack/test/live.js --to 9.0.0 --packages live --published --real
+  records:
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-x64
+          path: packages
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq $DESK fuse3 "$PWD"/packages/*.deb >/dev/null 2>&1; dpkg -s swoopdive-app | grep Status; chmod +x packages/swoop*; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: SwoopDive 0.12.4 as people have it, checked with its own list
+        run: mkdir before && cd before && for f in SwoopDive-0.12.4-linux-x86_64.AppImage SHA256SUMS.txt; do curl -fsSL --retry 5 -O "https://github.com/faysaliteng/swoopdive/releases/download/v0.12.4/$f"; done; grep ' \*\?SwoopDive-0.12.4-linux-x86_64.AppImage$' SHA256SUMS.txt | sha256sum -c && chmod +x *.AppImage
+      - name: Its key and its history, the keyring is open
+        if: always()
+        run: mkdir -p out/open; BEFORE=$(ls "$PWD"/before/*.AppImage) PACKED=/opt/SwoopDive/swoopdive TOOLS=$PWD/packages TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/open/desk bash tiny/test/lin/try-old.sh "$PWD/out/open" 2>&1 | grep -v 'dbus-daemon\|portal\|^$'; exit ${PIPESTATUS[0]}
+      - name: The same, the keyring is locked when the new one starts
+        if: always()
+        run: mkdir -p out/locked; LOCK=1 BEFORE=$(ls "$PWD"/before/*.AppImage) PACKED=/opt/SwoopDive/swoopdive TOOLS=$PWD/packages TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/locked/desk bash tiny/test/lin/try-old.sh "$PWD/out/locked" 2>&1 | grep -v 'dbus-daemon\|portal\|^$'; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: records
+          path: out
+          retention-days: 3
   kali:
     needs: pack
     runs-on: ubuntu-24.04
