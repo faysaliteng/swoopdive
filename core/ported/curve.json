@@ -1,0 +1,12 @@
+{
+ "module": "src/curve.js",
+ "exports": [
+  "curve"
+ ],
+ "tests": [
+  "swoopdive-teach"
+ ],
+ "from": "1e7e965 2026-12-25T03:02:23+01:00",
+ "stamp": "ea523ac12024",
+ "notCompared": "A coordinate that is a list or an empty text: JavaScript then joins texts with + here and there (\"2.5\" for 2.5). live-loop.js, the only caller, makes every point with Math.round (toPoint), so none ever is one. core/compare.js gives no such coordinate."
+}

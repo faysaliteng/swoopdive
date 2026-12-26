@@ -352,7 +352,7 @@ func pressModifiers(_ flags: CGEventFlags) {
 final class Stay {
     typealias Kind = (role: String, secret: Bool, box: CGRect)
     struct Place { var pid: pid_t = 0, win = 0, field: CFTypeRef? = nil, kind: Kind? = nil, turned = Date.distantPast, ended = false, flow = Flow() } // win 0: not known, -1: none; turned: when a Tab or a Return went there, which move on by themselves; ended: it was the last one
-    struct Flow { var on = false, base = 0, out = 0, seen = 0, moved = Date(), sure = false; var under: Int { on ? out - seen : 0 } } // base: where the caret stood before the first letter; out: sent since; seen: arrived; sure: the two were equal once
+    struct Flow { var on = false, base = 0, out = 0, seen = 0, moved = Date(), sure = false; var under: Int { on ? out - seen : 0 } } // base: where the caret stood before the first letter; out: sent since; seen: arrived; sure: the two were equal once, which is seen to after the first letters
     static let BUSY = Int.min // the program did not answer in time
     /// How it looks outside. The tests with made-up windows (`--play`) put their own here.
     struct Eyes {
@@ -423,7 +423,7 @@ final class Stay {
         let began = Date(); var idle = locked { max(place.flow.moved, Date().addingTimeInterval(-0.02)) }
         while locked({ place.flow.under > most }) {
             if !measure() { idle = Date() } else { idle = max(idle, locked { place.flow.moved }) }; if locked({ place.flow.under <= most }) || see.called() { return }
-            judge(see.look()); if locked({ !doubt.isEmpty }) { return }; if -idle.timeIntervalSinceNow > 0.12 || -began.timeIntervalSinceNow > 1.5 { locked { place.flow.on = false }; return }; sleepMs(1)
+            judge(see.look()); if locked({ !doubt.isEmpty }) { return }; if -idle.timeIntervalSinceNow > 0.1 || -began.timeIntervalSinceNow > 1.5 { locked { place.flow.on = false }; return }; sleepMs(1)
         }
     }
     /// A program that always said at once where the keyboard is, and now says nothing: a window is just opening in it, or it is busy and would take no letter anyway.
@@ -472,7 +472,7 @@ final class Stay {
     /// Before every stroke.
     func goesOn() -> Bool {
         if !left.isEmpty { return false }; var end = Date().addingTimeInterval(0.18)
-        while true { pace(most); if see.called() { left = "stop"; return false }; if overdue() { end = Date().addingTimeInterval(0.18); sleepMs(2); continue }; if same() { return true }; if Date() > end { break }; sleepMs(4) }
+        while true { pace(locked { !place.flow.sure && place.flow.out >= 8 } ? 0 : most); if see.called() { left = "stop"; return false }; if overdue() { end = Date().addingTimeInterval(0.18); sleepMs(2); continue }; if same() { return true }; if Date() > end { break }; sleepMs(4) }
         left = locked { doubt }; return false
     }
     /// After it was sent. False: it was held back (one window only, a question of the system), so it does not count.

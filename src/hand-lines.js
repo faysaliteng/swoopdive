@@ -143,6 +143,9 @@ function fromJson(a) {
   return x.steps && x.steps.length && !x.when ? { steps: under(x.steps, c) } : null;
 }
 const plainQuotes = (v) => { const q = /^"(.*)"$/.exec(v.trim()); return q && !q[1].includes('"') ? q[1] : v; };
+/** What a thought behind a place begins with when it takes the place back, and what it says when it may do so. */
+const TAKEN = /^\(?(?:no|nope|wait|actually|sorry|oops|never\s?mind|h+m+|skip|don['’]t|do not|nein|nicht|halt|warte|moment)(?!\p{L})/iu;
+const UNSURE = /(?<!\p{L})(?:no|not|n['’]t|already|instead|rather|if|unless|or|maybe|perhaps|let me|let['’]s|nicht|kein\p{L}*|schon|lieber|doch|oder|falls|wenn|vielleicht)(?!\p{L})/iu;
 /** One line → { steps } or { end } or null when it is no action. */
 function readLine(line) {
   let s = String(line).replace(/\r$/, ''); const lead = /^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+)?/.exec(s)[0]; s = s.slice(lead.length);
@@ -157,6 +160,9 @@ function readLine(line) {
   const every = /^each\s+(-?\d+)[ ,]+(-?\d+)(?:\s*(?:x|×|times)\s*(\d+))?\s*:\s+(\S.*)$/i.exec(s); if (every) { const x = readLine(every[4]); return x && x.steps && x.steps.length === 1 ? { steps: [{ ...x.steps[0], each: [+every[1], +every[2]], times: every[3] ? +every[3] : 1 }] } : null; }
   // Two steps in one line. Only behind a place: a button can be called "Save, then close".
   const both = /^((?:click|tap|press|double|right)\s+(?:at\s+)?\d{1,4}[ ,]+\d{1,4})\s*,?\s+(?:and\s+)?then\s+([a-z]+\s+\S.*)$/i.exec(s); if (both) { const [a, b] = [readLine(both[1]), readLine(both[2].replace(/^press\s+(?=(?:up|down|left|right|home|end)\s*$)/i, 'key '))]; if ([a, b].every((x) => x && x.steps && x.steps.length && !x.when)) return { steps: [...a.steps, ...b.steps] }; }
+  // A place with a thought behind it ("click 610 429 - the red one") is that place. Where the thought takes it back ("click 610 429? No, that one is done"), it is talk and nothing is clicked, least of all a place that the thought names; where it may take it back, the line is refused.
+  const aside = /^((?:click|tap|double|right)(?:[-_ ]?click)?\s+(?:at\s+|on\s+)?\(?\d{2,4}[ ,]+\d{2,4}\)?(?:\s*[x×]\s*\d{1,2})?)(?:([?!;:,.])\s+|\s+(?:[-–—]+|#|\/\/)\s+|\s+(?=\())([^\s\d].*)$/iu.exec(s);
+  if (aside) { if (aside[2] === '?' || TAKEN.test(aside[3])) return null; if (UNSURE.test(aside[3])) return { steps: [{ action: 'click', name: s.replace(/^\S+\s+/, '').trim() }] }; const x = readLine(aside[3]); if (!(x && ((x.steps && x.steps.length) || x.end))) return readLine(aside[1]); }
   if (/^\d{1,4}[ ,]+\d{1,4}$/.test(s.trim())) return readLine(`click ${s.trim()}`); // a place and nothing else: the word before it got lost
   if (/^(?!done|stop)[a-z]+(?:[,!?…]|\.+)\s+\S/i.test(s)) return null; s = s.replace(/^([a-z]+)[.!…]+(?=\s|$)/i, '$1'); // "Wait, the list is not there yet." is talk; "wait." is not
   const m = /^([a-z]+)(?::?[ \t]?(.*))?$/i.exec(s.replace(/^(double|right)[-_ ]?click\b/i, '$1')); if (!m) return null; const verb = m[1].toLowerCase(); const rest = m[2] || ''; const t = /^(?:click|tap|press|double|right)$/.test(verb) ? rest.trim().replace(/^(?:click\s+)?on\s+(?=["'“‘«(\[\d\p{Lu}])/u, '') : rest.trim();

@@ -25,3 +25,4 @@ site/films/portrait.*
 dist-tiny/
 tiny/built/
 tiny/licenses-rust.txt
+target/

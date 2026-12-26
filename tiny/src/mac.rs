@@ -6,7 +6,7 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, define_class, msg_send, ClassType, MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEvent, NSPanel, NSPasteboard, NSPasteboardTypeString, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEvent, NSPanel, NSPasteboard, NSPasteboardTypeString, NSScreen, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace};
 use objc2_foundation::{ns_string, NSObjectProtocol, NSArray, NSDistributedNotificationCenter, NSLocale, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString, NSURL};
 use serde_json::{json, Value};
 use std::process::{Command, Stdio};
@@ -35,7 +35,15 @@ pub fn float(w: &WebviewWindow) {
     // The page learns of the mouse also while another app has the keyboard, and while clicks go through the window: the voice button wakes up by that.
     if let Some(web) = n.contentView().and_then(|v| v.subviews().firstObject()) { let none: *mut AnyObject = std::ptr::null_mut(); unsafe { let area: *mut AnyObject = msg_send![class!(NSTrackingArea), alloc]; let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)); let area: *mut AnyObject = msg_send![area, initWithRect: zero, options: 0x283usize, owner: &*web, userInfo: none]; let _: () = msg_send![&*web, addTrackingArea: area]; } }
 }
-pub fn made(_: &WebviewWindow, _: &Value) {}
+pub fn made(w: &WebviewWindow, a: &Value) { if text(a, "titleBarStyle").starts_with("hidden") { let w = w.clone(); let _ = on_main(move |_| if let Ok(n) = ns(&w) { LIGHTS.lock().unwrap().push(Retained::as_ptr(&n) as usize); lights(&n); }); } }
+static LIGHTS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(vec![]); // windows whose three buttons lie where the pages leave room for them
+/// The three buttons of the window, 12 points from the left and 11 from the top as with Electron's `hiddenInset`. macOS lays them out anew whenever it likes, so this is looked at again after each of its updates (see `begin`).
+fn lights(n: &NSWindow) {
+    if n.styleMask().contains(NSWindowStyleMask::FullScreen) { return; } let b: Vec<_> = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton].into_iter().filter_map(|k| n.standardWindowButton(k)).collect(); if b.len() < 3 { return; }
+    let Some(bar) = (unsafe { b[0].superview().and_then(|v| v.superview()) }) else { return }; let (one, two) = (b[0].frame(), b[1].frame()); let step = two.origin.x - one.origin.x; let tall = one.size.height + 22.0; let mut f = bar.frame(); let y = n.frame().size.height - tall;
+    if f.size.height != tall || f.origin.y != y { f.size.height = tall; f.origin.y = y; bar.setFrame(f); } for (i, x) in b.iter().enumerate() { let to = NSPoint::new(12.0 + i as f64 * step, 11.0); let at = x.frame().origin; if at.x != to.x || at.y != to.y { x.setFrameOrigin(to); } }
+}
+pub fn early() {}
 /// The engine's page is never on the screen. The system gives the process of such a page the lowest priority there is, and beside a busy program it hardly gets on: a question to Rust takes 5 ms instead of 0.2, or
 /// seconds. So the page is told that it can be seen; nothing is drawn, and no window comes up.
 pub fn never_rests(w: &WebviewWindow) { if std::env::var_os("SWOOPDIVE_RESTS").is_some() { return; } if let Ok(n) = ns(w) { pretend(&n, true, false); } }
@@ -112,6 +120,7 @@ pub fn begin(app: &AppHandle) {
     let all = NSDistributedNotificationCenter::defaultCenter(); for (n, e, on) in [("com.apple.screenIsLocked", "lock-screen", true), ("com.apple.screenIsUnlocked", "unlock-screen", false)] { watch(&all, n, move || { LOCKED.store(on, Ordering::SeqCst); hub::engine(json!({ "k": "power", "e": e })); }); }
     watch(&NSNotificationCenter::defaultCenter(), "NSApplicationDidChangeScreenParametersNotification", || hub::engine(json!({ "k": "screen", "e": ["display-metrics-changed"] })));
     for (n, e) in [("NSWindowDidBecomeKeyNotification", "focus"), ("NSWindowDidResignKeyNotification", "blur"), ("NSWindowDidMoveNotification", "moved")] { let a = app.clone(); let b = RcBlock::new(move |x: std::ptr::NonNull<NSNotification>| { let Some(o) = (unsafe { x.as_ref() }).object() else { return }; let p = Retained::as_ptr(&o) as *const NSWindow; for (label, w) in a.webview_windows() { if label != "engine" && w.ns_window().is_ok_and(|q| q as *const NSWindow == p) { hub::engine(json!({ "k": "win", "w": label, "e": e })); } } }); let kept = unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(n)), None, None, &b) }; std::mem::forget(kept); }
+    for n in ["NSWindowDidUpdateNotification", "NSWindowDidResizeNotification", "NSWindowDidExitFullScreenNotification"] { let b = RcBlock::new(move |x: std::ptr::NonNull<NSNotification>| { let Some(o) = (unsafe { x.as_ref() }).object() else { return }; let p = Retained::as_ptr(&o) as usize; if LIGHTS.lock().unwrap().contains(&p) { lights(unsafe { &*(p as *const NSWindow) }); } }); let kept = unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(n)), None, None, &b) }; std::mem::forget(kept); }
     let info: *mut AnyObject = unsafe { msg_send![class!(NSProcessInfo), processInfo] }; let kept: Option<Retained<AnyObject>> = unsafe { msg_send![info, beginActivityWithOptions: 0x00FF_FFFF_u64 & !(1u64 << 20), reason: ns_string!("SwoopDive waits for its user and keeps time for its jobs")] }; std::mem::forget(kept);
 }
 /// Version of the system, languages, folders.

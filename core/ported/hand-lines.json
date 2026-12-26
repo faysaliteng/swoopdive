@@ -1,0 +1,61 @@
+{
+ "module": "src/hand-lines.js",
+ "from": "1a0fa97 2026-12-26T12:36:17+01:00",
+ "stamp": "19d99d9948d5",
+ "exports": [
+  "HANDS",
+  "createLineReader",
+  "readLine",
+  "whyNot"
+ ],
+ "left": {},
+ "tests": [
+  "app-facts",
+  "app-sending",
+  "swoopdive-flow",
+  "swoopdive-found-host",
+  "swoopdive-found-lines",
+  "swoopdive-found-talk",
+  "swoopdive-lines",
+  "swoopdive-marks",
+  "swoopdive-memory",
+  "swoopdive-more-hands",
+  "swoopdive-packed",
+  "swoopdive-plans",
+  "swoopdive-reading",
+  "swoopdive-ready",
+  "swoopdive-repeats",
+  "swoopdive-skills",
+  "swoopdive-teach",
+  "swoopdive-wallet-rules"
+ ],
+ "byHand": [
+  "createLineReader"
+ ],
+ "own": [
+  "MOD",
+  "HANDS",
+  "NUM",
+  "ALL",
+  "MODS",
+  "ARMS",
+  "FILLS",
+  "ROUND",
+  "ENDLESS",
+  "BLANK",
+  "EMPTY",
+  "/^s/i",
+  "/[>›→]/",
+  "/^\\{/",
+  "/\\+/",
+  "/^h/",
+  "/\\n/",
+  "/\\r$/",
+  "/^```/",
+  "/^(?:click|tap|press|double|right)$/",
+  "/[=:]/",
+  "/^ /",
+  "/up/i",
+  "/^look$/i"
+ ]
+}

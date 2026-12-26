@@ -4,7 +4,7 @@
  * it, from 340 to 1400 wide, with letters of 100 % and 130 %, in five languages, with empty and with very full lists, and writes what is wrong as JSON. With SHOTS=<folder> it also
  * keeps pictures; TONGUE=ar or en,ar takes only these languages, ONLY=history one page, WINDOW_UI=<folder> another copy of app/ui.
  */
-const { app, BrowserWindow, ipcMain } = require('electron'); const path = require('path'); const fs = require('fs'); const { windowState } = require('./helpers/window-state'); const { reader } = require('./helpers/contrast'); const { CHOICES } = require('../app/lib/look');
+const { app, BrowserWindow, ipcMain } = require('electron'); const path = require('path'); const fs = require('fs'); const { windowState } = require('./helpers/window-state'); const { reader } = require('./helpers/contrast'); const { CHOICES } = require('../app/lib/look'); const { tell, broke, mine } = require('./helpers/measure');
 const UI = process.env.WINDOW_UI || path.join(__dirname, '..', 'app', 'ui'); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const shots = process.env.SHOTS || '';
 
 /** Every page, and what is opened on it besides. */

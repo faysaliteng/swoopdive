@@ -1,0 +1,20 @@
+{
+ "module": "src/amounts.js",
+ "from": "2b2a5fe 2026-12-25T20:13:45+01:00",
+ "stamp": "063f01f0c60d",
+ "exports": [
+  "amountOf",
+  "pricesIn"
+ ],
+ "left": {},
+ "tests": [
+  "swoopdive-wallet-rules"
+ ],
+ "own": [
+  "/\\u066b/g",
+  "/\\u066c/g",
+  "/[.,]/g",
+  "/^\\d+$/",
+  "/\\.$/"
+ ]
+}

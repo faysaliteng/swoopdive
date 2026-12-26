@@ -1109,10 +1109,10 @@ function createLiveLoop(deps = {}) {
       } catch (_) { return null; }
     };
     const noteExpected = async (want) => {
-      r.already = null; r.expect = null; r.held = null;
+      r.already = null; r.expect = null; r.stood = null;
       if (!want) return;
       const known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
-      if (!(await notOnScreen('', want, known)).length) { r.already = want; r.held = await inTheField(want); }
+      if (!(await notOnScreen('', want, known)).length) { r.already = want; r.stood = await inTheField(want); }
     };
     /** One tool call → result object for the model. */
     async function execute(call) {
@@ -1231,10 +1231,10 @@ function createLiveLoop(deps = {}) {
           // Steps that were to end with a given text on the screen: the run ends when it is there, else it stays open.
           if (a.expect) {
             const want = String(a.expect); let gone = [want];
-            if (typeof a.was === 'boolean') { r.already = r.before && (await notOnScreen('', want, r.before)).length ? null : want; r.held = null; r.expect = null; } // the first step went ahead before this text was known: whether it stood there then
+            if (typeof a.was === 'boolean') { r.already = r.before && (await notOnScreen('', want, r.before)).length ? null : want; r.stood = null; r.expect = null; } // the first step went ahead before this text was known: whether it stood there then
             // It stood somewhere before (another document of that name), but the steps wrote it themselves, and there it is now: once more than before.
             const mine = r.already === want && a.typed ? await inTheField(want) : null;
-            if (mine && mine.n > (r.held && r.held.id === mine.id ? r.held.n : 0)) r.already = null;
+            if (mine && mine.n > (r.stood && r.stood.id === mine.id ? r.stood.n : 0)) r.already = null;
             if (r.already === want) return finish({ ok: true, check: true, reason: `"${want}" was on the screen before these steps already, so it proves nothing. Look at the frame and call done if the task is complete.` });
             // What was read for the picture after the last action counts; only when the text is not in it is the app read again.
             let known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
@@ -1767,7 +1767,7 @@ function createLiveLoop(deps = {}) {
             const why = part === '' ? '' : !stillGood() ? 'stopped' : r.paused ? 'the user took over' : typed && !(await keepFront(appInfo)) ? 'another app came to the front' : '';
             if (why) return finish({ ok: false, typed, reason: `${why} after ${typed} characters` });
             if (part === null) { await press('down'); typed++; continue; }
-            pulse();
+            if (part) pulse();
             const sent = await put({ text: part, pid, secret: secret || undefined, careful: careful || undefined, keyDelayMs: box ? 1 : bare ? (body.length > 12 ? 1 : 5) : pace, ...held1, chunks: (long && !drawn) || undefined, keys: (bare && platform !== 'darwin') || undefined, prose: (!long && !pid && !signs && platform === 'darwin' && inSentences(body) && (box || /text|field|web|combo|search/i.test(`${(focused && focused.kind) || ''} ${(focused && focused.role) || ''}`)) && !gate.isTerminal(appInfo)) || undefined });
             typed += sent.typed; if (sent.via !== 'insert') queued += sent.typed; toCaret(); // the pointer goes along with the text
             if (sent.why) return finish({ ok: false, typed, reason: `${sent.why} after ${typed} characters${/^the user|^stopped/.test(sent.why) ? '' : secret ? '; nothing more was typed. Look, then empty the field and fill it in again' : '; the rest was not typed. Look, go back into the field, and type only what is missing'}` });
