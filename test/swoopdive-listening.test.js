@@ -69,6 +69,11 @@ test('listening: each tune has its number, also one that was heard before the AI
   await play(tuneAt(20000, -3, 1, a)); await play(tuneAt(25000, 0, 1, b)); assert.deepStrictEqual(did, [21200]); await play([tone(30000, 40)]); const later = await l.take(); assert.match(later, /tune 2 again/); assert.doesNotMatch(later, /tune 1 again/, 'what was done by itself needs nobody'); assert.doesNotMatch(later, /always/, 'the way is told as long as nothing is ready');
 });
 
+test('listening: a tune that is new while something is ready for another one is told with the way to change over, and a tone that stands before it is none of it', async (t) => {
+  const e = ear(); let at = 0; const did = []; const l = createListening({ ear: e, now: () => at, act: async () => { did.push(at); return { ok: true }; } }); await l.start(); t.after(() => l.stop()); const play = async (list) => { for (const s of list) { at = s.at; e.o.onSound(s); await rest(); } }; const [a, b] = [[60, 64, 62, 67, 65], [60, 64, 62, 69, 60, 65, 62]]; l.tones(true);
+  await play([tone(300, 80), ...tuneAt(1000, 0, 1, a)]); await play([tone(6000, 40)]); assert.match(await l.take(), /tune 1, new: 5 tones without words: C4 0\.0/, 'the tone before it is left out'); l.rule({ id: 'a', tune: { nr: 1 }, wrote: { nr: 1 }, left: 1000, says: 'key space' }); await play(tuneAt(9000, 2, 1, a)); assert.deepStrictEqual(did, [10200]);
+  await play([tone(15000, 40)]); await play(tuneAt(20000, 0, 1, b)); await play([tone(26000, 40)]); const x = await l.take(); assert.match(x, /tune 2, new: 7 tones/); assert.match(x, /Tune 2 is not the one that you made something ready for, that is tune 1\. .*when off, then when tune … always/); l.drop(); l.rule({ id: 'b', tune: { nr: 2 }, wrote: { nr: 2 }, left: 1000, says: 'key space' }); await play(tuneAt(30000, 5, 1, b)); assert.strictEqual(did.length, 2); assert.strictEqual(did[1], 30000 + 6 * 300);
+});
 test('listening: a tune that comes again is told without being asked for, twice at most, and never the first time', async (t) => {
   const e = ear(); let at = 0; const l = createListening({ ear: e, now: () => at }); await l.start(); t.after(() => l.stop()); const play = async (list) => { for (const s of list) { at = s.at; e.o.onSound(s); await rest(); } }; let told = 0; for (let i = 0; i < 6; i++) { await play(tuneAt(1000 + i * 5000, i, 1, [60, 64, 62, 67, 65])); await play([tone(4000 + i * 5000, 40)]); if (l.pending()) { told++; const x = await l.take(); assert.match(x, /tune 1 again/); assert.ok(i > 0); } } assert.strictEqual(told, 2);
 });
@@ -76,4 +81,32 @@ test('listening: a tune that comes again is told without being asked for, twice 
 test('listening: tunes are told when the AI wants them, with their names and times; a rule goes off on the beat', async () => {
   const e = ear(); const l = createListening({ ear: e, act: async () => ({ ok: true }) }); await l.start(); const now = Date.now(); for (const s of tuneAt(now - 9000, 0, 1, [60, 64, 67])) e.o.onSound(s); e.o.onSound(tone(now - 5000, 60)); assert.ok(!l.pending()); l.tones(true); for (const s of tuneAt(now - 2500, 0, 1, [69, 71, 72])) e.o.onSound(s); e.o.onSound(tone(now, 60)); assert.match(await l.take(), /3 tones without words: A4 0\.0, B4 0\.3, C5 0\.6/); await l.stop();
   for (let go = 1; go < 6; go++) { const did = []; const m = createListening({ ear: e, act: async () => { did.push(Date.now()); return { ok: true }; } }); await m.start(); const from = Date.now(); for (let i = 8; i >= 0; i--) e.o.onSound({ at: from - i * 400, tone: null, fresh: false }); m.rule({ id: 'b', onBeat: true, left: 3, says: 'key space' }); for (let i = 0; i < 400 && did.length < 3; i++) await rest(5); assert.strictEqual(did.length, 3); await m.stop(); const off = did.map((d, i) => Math.abs(d + 60 - (from + (i + 1) * 400))); if (off.every((x) => x < 60)) break; assert.ok(go < 5, `${off}`); } // a busy computer: one of five has to be on time
+});
+
+test('listening: many words behind "not" are a list of them, one or two or three are what is said', () => {
+  const { readWords } = require('../src/listening'); assert.deepStrictEqual(readWords("halt not don't never said quote").not, ["don't", 'never', 'said', 'quote']); assert.deepStrictEqual(readWords('next not the last page').not, ['the last page']); assert.deepStrictEqual(readWords('next not page, chapter').not, ['page', 'chapter']);
+  assert.strictEqual(meets(readWords("halt not don't never said quote"), 'He said halt.').hits, 0); assert.strictEqual(meets(readWords("halt not don't never said quote"), 'Kim, please halt.', true, ['kim']).hits, 1);
+});
+
+test('listening: a word like halt at the end counts as soon as it stood there twice, a word that may go on does not', () => {
+  const r = readWords('kim + halt'); assert.strictEqual(meets(r, 'Kim, please halt', false, ['kim']).hits, 0); assert.strictEqual(meets(r, 'Kim, please halt', false, ['kim'], true).hits, 1); assert.strictEqual(meets(readWords('vol'), 'turn the vol', false, [], true).hits, 0); assert.strictEqual(meets(r, "Kim, don't halt", false, ['kim'], true).hits, 0);
+});
+
+test('listening: while the name of whoever does the job is said, what goes on by itself waits; it goes on at once when it was not meant', async () => {
+  const e = ear(); const waits = []; const did = []; const l = createListening({ ear: e, names: ['kim'], attend: (ms) => waits.push(ms), act: async (r) => { did.push(r.id); return { ok: true }; } }); await l.start(); l.rule({ id: 'a1', ...readWords('halt'), left: 1000, says: 'key space', rests: true });
+  const say = (text) => e.o.onPartial({ text }); e.o.onSpeech(true); say('Kim'); assert.deepStrictEqual(waits, [900]); say("Kim, don't"); assert.deepStrictEqual(waits, [900, 1]); say("Kim, don't halt"); e.o.onPiece({ text: "Kim, don't halt, go on." }); assert.deepStrictEqual([waits, did], [[900, 1], []]);
+  e.o.onSpeech(true); say('Tom'); say('Tom, halt'); e.o.onPiece({ text: 'Tom, halt.' }); assert.deepStrictEqual([waits.length, did], [2, []]); e.o.onSpeech(true); say('Kim'); say('Kim, please halt'); await rest(5); assert.deepStrictEqual(did, []); say('Kim, please halt'); await rest(5); assert.deepStrictEqual([waits.slice(2), did], [[900, 900], ['a1']]); await l.stop();
+});
+
+test('words: small words that somebody puts between do not matter, any other one does', () => {
+  const { meets, readWords } = require('../src/listening'); const m = (w, said, whole = true) => meets(readWords(w), said, whole).hits;
+  for (const [w, said] of [['close door', 'Close the door.'], ['close door', 'Now close your door, please.'], ['schließe fenster', 'Schließe das Fenster!'], ['ferme porte', 'Ferme la porte.'], ['close the door', 'Close the door.']]) assert.strictEqual(m(w, said), 1, `${w}: ${said}`);
+  for (const [w, said] of [['close door', 'Close window and open door.'], ['close door', 'Close not the door.'], ['close door', 'Door close.']]) assert.strictEqual(m(w, said), 0, `${w}: ${said}`);
+  assert.strictEqual(m('close door', 'close the doo', false), 0, 'half a word is none yet'); assert.strictEqual(m('close door', 'close the door and', false), 1);
+});
+
+test('words: always may stand before what must not be there', () => {
+  const { readLine } = require('../src/hand-lines'); const w = (l) => { const { id: _i, says: _s, steps: _t, ...x } = readLine(l).when; return x; };
+  assert.deepStrictEqual(w('when heard door always not window: key space'), w('when heard door not window always: key space')); assert.deepStrictEqual(w('when heard door always not window: key space').any, [['door']]); assert.strictEqual(w('when heard door x3 without window: key space').left, 3);
+  assert.deepStrictEqual(w("when heard door always not don't window: key space").not, ["don't", 'window']); assert.deepStrictEqual(w('when heard door not front page: key space').not, ['front page']);
 });

@@ -25,3 +25,9 @@ test('a helper that the system ends or that is not there is told as that, not as
   for (const t of ['helper disabled after repeated failures (watch_start timed out after 8000 ms)', 'watch_start timed out after 8000 ms']) assert.match(said(t), /very busy just now/, t);
   assert.match(said('-3801'), /does not let SwoopDive see the screen/); assert.match(said('no display'), /did not start: no display/);
 });
+test('a helper that holds a button or a key down is not killed at once: its input ends, it lets go, and only then it may go', async () => {
+  for (const platform of ['darwin', 'win32']) for (const [sent, waits] of [[[], false], [[{ do: 'down', x: 1, y: 1 }], true], [[{ do: 'down', x: 1, y: 1 }, { do: 'up' }], false], [[{ do: 'keydown', key: 'w' }, { do: 'keydown', key: 'd' }, { do: 'keyup', key: 'w' }], true], [[{ do: 'keydown', key: 'w' }, { do: 'off' }], false]]) {
+    const did = []; const h = createHelperClient({ platform, platforms: [platform], binPath: '/made/up', spawnFn: () => { const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter(); c.kill = () => { did.push('killed'); }; c.stdin = Object.assign(new EventEmitter(), { end() { did.push('input ends'); }, write(l) { const q = JSON.parse(l); setImmediate(() => c.stdout.emit('data', `${JSON.stringify({ id: q.id, ok: true })}\n`)); } }); return c; } });
+    await h.call('diary'); for (const q of sent) await h.call('hand', q); h.stop(); assert.deepStrictEqual(did, waits ? ['input ends'] : ['input ends', 'killed'], `${platform} ${JSON.stringify(sent)}`); if (waits) { await new Promise((r) => { setTimeout(r, 850); }); assert.deepStrictEqual(did, ['input ends', 'killed'], 'one that does not go by itself is ended after all'); }
+  }
+});

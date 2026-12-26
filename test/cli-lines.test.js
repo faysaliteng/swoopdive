@@ -33,6 +33,12 @@ const clicks = (w) => w.did.filter((d) => d[0] === 'click').map((d) => d[1]);
 const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-lines-')); test.after(() => fs.rmSync(empty, { recursive: true, force: true }));
 const JOB = ['click "Next"\nclick "Save"\n', 'done Step 2 of 2 | The screen shows Step 2 of 2.\n'];
 
+test('Codex: a quick look is taken by the quicker sister of the large model, when the plan has it, and by the chosen model otherwise', async () => {
+  const list = (ids) => ({ 'model/list': () => ({ data: ids.map((id) => ({ id, model: id, inputModalities: /blind/.test(id) ? ['text'] : ['text', 'image'] })) }) }); const look = async (model, ids) => {
+    const f = codex(['2', '0'], list(ids)); const d = createCliLines({ kind: 'codex', command: '/x/codex', model, effort: 'medium', env: { PATH: '/bin' }, home: empty, tools: () => null, spawnFn: f.spawnFn }); const g = d.glance('Say the number.'); const said = [await g.ask('AAAA')]; await g.rest(); said.push(await g.ask('AAAA')); g.close(); d.close();
+    assert.deepEqual(said, ['2', '0']); assert.equal(f.said('turn/start')[0].effort, 'low'); assert.equal(f.said('thread/start').length, 1); return f.said('thread/start')[0].model || ''; };
+  const all = ['gpt-6.3-astra', 'gpt-6.3-blind-sol', 'gpt-6.2-sol', 'gpt-6.1-sol']; assert.equal(await look('gpt-6.3-astra', all), 'gpt-6.2-sol'); assert.equal(await look('', all), 'gpt-6.2-sol'); assert.equal(await look('gpt-6.1-terra', all), 'gpt-6.1-terra', 'whoever chose another one gets that'); assert.equal(await look('gpt-6.3-astra', ['gpt-6.3-astra', 'gpt-6-luna']), 'gpt-6.3-astra');
+});
 test('Codex: the job runs over its own interface for programs, with its tools, servers and web off', async () => {
   fs.writeFileSync(path.join(empty, 'config.toml'), '[mcp_servers.files]\ncommand="x"\n[mcp_servers."my-notes"]\ncommand="y"\n[mcp_servers.files.env]\nA="1"\n');
   const w = screen(); const f = codex(JOB); const d = createCliLines({ kind: 'codex', command: '/x/codex', model: 'gpt-6-luna', env: { PATH: '/bin', CODEX_HOME: empty }, home: empty, tools: () => w.tools, spawnFn: f.spawnFn });

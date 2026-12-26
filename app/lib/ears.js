@@ -8,7 +8,7 @@
  * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.
  * A television or other people do not keep a turn open and are not written down: who of them is the speaker, near.js knows.
  */
-const { isStop, nearlyStop, hasStop, called, calledOther, calledBoth, nameIs } = require('./words');
+const { isStop, aloneStop, hasStop, called, calledOther, calledBoth, nameIs } = require('./words');
 const { heard } = require('./quick'); const { createNear } = require('./near');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, open: 650, more: 1000 }; // ms of silence
@@ -24,6 +24,7 @@ const FADE = 100; // where the words of others are cut off, they fade within thi
 const TAIL = 350; // after the name: less speech than this is the end of the name itself
 // The same sound read once more in other shapes: ms of quiet before and after it, and how loud that quiet is, far below what anybody hears. The model wavers with a short word ("Click Count up" is "count op" in one of three readings), and where the pauses are nothing but zeros, as after an echo canceller, in most of them.
 const SHAPES = [[0, 0, 0.0001], [0, 300, 0.0001], [200, 300, 0.0002], [60, 180, 0.0001]]; const KEEP = 12000; // ms the last sentence is kept for that
+const EARLY = 2000; // the app begins to listen for an answer while somebody is speaking: a sentence that began longer ago than this was no answer, and counts only when it calls the name
 const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at all; one turn; what is kept of a sentence nobody called us in
 
 /**
@@ -73,9 +74,9 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     running = (async () => { try { return String((await write(t.heard = sound(t, to))) || '').trim(); } catch (e) { emit({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); return ''; } })();
     const text = await running; running = null; cost = Math.round(cost * 0.5 + (clock() - t0) * 0.5);
     if (turn !== t) { if (turn && turn.again) ask(turn); return; }
-    const name = t.mode === 'wake' || t.teach ? null : called(text); t.text = name == null ? text : name; // the name may be said with the button down too
+    const name = t.mode === 'wake' || t.teach ? null : called(text); t.text = name == null ? text : name; if (name != null) t.early = false; // the name may be said with the button down too
     t.upto = to; t.ms = clock() - t0;
-    if (t.mode !== 'wake' && t.text && !(t.follows && !theirs(t))) emit({ kind: 'partial', id: t.id, text: t.text });
+    if (t.mode !== 'wake' && t.text && !t.early && !(t.follows && !theirs(t))) emit({ kind: 'partial', id: t.id, text: t.text });
     if (t.again && t.on) ask(t); else settle();
   }
   /** Woken by a sound that could not be read as a name for certain: with more of the sentence the speech model writes whom it was for. Nothing is done for "Hey David, …". Still unclear in the middle, it is read once more at the end. */
@@ -109,7 +110,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (t.on || t.mode === 'hold' || t.end) return;
     if (!covers(t)) { if (!running) ask(t); return; }
     const pause = limit(t.text, t); if (quiet < pause || (t.room && pause >= LIMITS.more && quiet < YOUNG && near.young() && at - t.voice < ms(pause))) return;
-    if (t.text && !(t.follows && !theirs(t))) { done(t, 'silence'); return; }
+    if (t.text && !t.early && !(t.follows && !theirs(t))) { done(t, 'silence'); return; }
     const n = fresh('tap', t.id, [], t.patience); n.start = t.start; n.called = t.called; n.follows = t.follows; n.teach = t.teach; turn = n; // only a noise, or somebody else in the room: go on listening
   }
   /** Hands-free: what was said is looked at here and goes nowhere, unless it is for us. */
@@ -132,7 +133,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (quiet < LOOK) return;
     if (!covers(t)) { if (!running) ask(t); return; }
     const { text } = t; const rest = called(text);
-    if (nearlyStop(text)) { turn = null; emit({ kind: 'stop', text }); return; } // "Stock it": while a job runs it can mean nothing else
+    if (aloneStop(text)) { turn = null; emit({ kind: 'stop', text }); return; } // "Stock it": while a job runs it can mean nothing else
     if (rest == null && t.before) { if (!running) together(t); return; }
     if (rest == null) { turn = null; if (text) emit({ kind: 'passed' }); if (t.last - t.first <= ms(SHORT)) former = { frames: t.frames, from: t.from, first: t.first, last: t.last }; return; } // that someone spoke, never what
     if (!theirs(t)) { turn = null; emit({ kind: 'stranger' }); return; } // called by name, but not by the voice it answers to
@@ -186,7 +187,13 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
       rest = all.slice(i); return true;
     },
     /** `patience`: how long nothing at all may be said. */
-    begin(mode, id, patience) { if (!turn && !wake) { vad.reset(); near.reset(); ring = []; kept = 0; } near.begin(); turn = fresh(mode === 'hold' ? 'hold' : 'tap', id, ring, patience || NOTHING); turn.follows = !!patience; ring = []; kept = 0; },
+    begin(mode, id, patience) {
+      if (!turn && !wake) { vad.reset(); near.reset(); ring = []; kept = 0; }
+      // A job ends, or a question comes up, in the middle of what somebody is saying: their sentence goes on whole. "Not to Robert, to Lena" began while it worked, the job ended, and only its last word was heard.
+      const was = patience && turn && turn.mode === 'wake' && turn.first != null && turn.own == null && speaking == null && (turn.on || at - turn.last < ms(LOOK)) ? turn : null; if (!was) near.begin();
+      turn = fresh(mode === 'hold' ? 'hold' : 'tap', id, was ? was.frames : ring, patience || NOTHING); turn.follows = !!patience; ring = []; kept = 0;
+      if (was) { Object.assign(turn, { first: was.first, last: was.last, on: was.on, voice: was.voice, early: at - was.first > ms(EARLY) }); emit({ kind: 'speech', id }); }
+    },
     /** A sentence read out to learn the voice and the name by: it is written down as it was said, and its voice comes with the end. */
     teach(id) { this.begin('tap', id, 15000); turn.follows = false; turn.teach = true; },
     /** The name it answers to, and how the model writes it. */

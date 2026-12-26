@@ -167,7 +167,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.7.0"; // 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
+  public const string VERSION = "2.8.0"; // 2.8.0: a program of the AI looks at every picture and acts by itself (`eyes`, `hand`), and what moves is told with its speed (`moving`). 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -260,6 +260,9 @@ public static class Helper {
       case "react_start": return ReactStart(r);
       case "react_status": return ReactStatus();
       case "react_stop": return ReactStop();
+      case "eyes": return Eyes(r);
+      case "hand": return Hand(r);
+      case "moving": return Movers.Tell(r);
       case "turn": return Turn(r);
       case "type": return TypeText(r);
       case "key": return Key(r);
@@ -854,6 +857,7 @@ public static class Helper {
       lock (hand) {
         if (run != handRun) return;
         Native.POINT p; if (!Native.GetCursorPos(out p)) continue;
+        if (gripped) { if (p.X != handX || p.Y != handY) { movedAt = clock.ElapsedMilliseconds; try { MoveTo(handX, handY); } catch (HelperError) { } Native.GetCursorPos(out seen); } continue; } // a program holds the button there
         int dx = p.X - seen.X, dy = p.Y - seen.Y; if (dx == 0 && dy == 0 && (lent || !Slipped(p))) continue;
         if (!lent && Slipped(p)) { Native.SetCursorPos(goal.X, goal.Y); Native.GetCursorPos(out seen); movedAt = clock.ElapsedMilliseconds; continue; }
         movedAt = clock.ElapsedMilliseconds; if (lent) GiveBack(dx, dy); else seen = p;
@@ -1506,7 +1510,7 @@ public static class Helper {
     ulong h = 14695981039346656037UL; int pairs = a.Width / 2; byte* p0 = (byte*)bits; int stride = a.Width * 4;
     for (int y = 0; y < a.Height; y++) { ulong* q = (ulong*)(p0 + (long)y * stride); for (int x = 0; x < pairs; x++) h = (h ^ q[x]) * 1099511628211UL; if ((a.Width & 1) != 0) h = (h ^ *(uint*)(p0 + (long)y * stride + stride - 4)) * 1099511628211UL; }
     if (h == hash && luma != null && !elsewhere) return;
-    hash = h; frames++; frameAt = now; keptAt = NowMs(); if (Diary.on) Diary.See(p0, a.Width, a.Height, now);
+    hash = h; frames++; frameAt = now; keptAt = NowMs(); if (Diary.on) Diary.See(p0, a.Width, a.Height, now); Movers.See(p0, a, Ms());
     // A coarse look says how much of the screen moved: a blinking text cursor is a new picture, not a change.
     const int GW = 32, GH = 18; long[] sum = new long[GW * GH]; int[] cnt = new int[GW * GH]; int step = Math.Max(1, Math.Min(a.Width / GW, a.Height / GH) / 6);
     for (int y = 0; y < a.Height; y += step) { byte* row = p0 + (long)y * stride; int gy = Math.Min(GH - 1, y * GH / a.Height) * GW; for (int x = 0; x < a.Width; x += step) { byte* c = row + x * 4; int g = gy + Math.Min(GW - 1, x * GW / a.Width); sum[g] += (114 * c[0] + 587 * c[1] + 299 * c[2]) / 1000; cnt[g]++; } }
@@ -1532,7 +1536,7 @@ public static class Helper {
       return D("ok", true, "fps", fps, "width", area.Width, "height", area.Height, "pointsWidth", area.Width, "pointsHeight", area.Height, "originX", area.X, "originY", area.Y, "scope", hasCrop ? "window" : "display");
     }
   }
-  static void WatchStop() { ReactEnd("the job ended"); lock (watch) { if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); NoPiece(); takenAt = 0; looks.Clear(); given.Clear(); Diary.Off(); } }
+  static void WatchStop() { ReactEnd("the job ended"); HandOff(); lock (watch) { if (eye != null) eye.Dispose(); eye = null; Movers.Clear(); if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); NoPiece(); takenAt = 0; looks.Clear(); given.Clear(); Diary.Off(); } }
   /// What the last pictures handed out looked like, every second pixel in grey: enough to tell whether a spot still looks the same.
   class Seen { public long id; public byte[] grey; public Rectangle area; }
   static readonly List<Seen> looks = new List<Seen>();
@@ -1963,6 +1967,8 @@ public static class Helper {
     public Look(Rectangle r) { X = r.X; Y = r.Y; W = r.Width; H = r.Height; picture = Surface(W, H, out dc, out old, out mem); }
     public unsafe byte* Px { get { return (byte*)mem; } } public IntPtr Mem { get { return mem; } }
     public bool Take() { IntPtr screen = Native.GetDC(IntPtr.Zero); try { return Native.BitBlt(dc, 0, 0, W, H, screen, X, Y, 0x00CC0020); } finally { Native.ReleaseDC(IntPtr.Zero, screen); } }
+    /// Only this part of it, in points of the screen.
+    public bool Take(Rectangle r) { IntPtr screen = Native.GetDC(IntPtr.Zero); try { return Native.BitBlt(dc, r.X - X, r.Y - Y, r.Width, r.Height, screen, r.X, r.Y, 0x00CC0020); } finally { Native.ReleaseDC(IntPtr.Zero, screen); } }
     public void Dispose() { Native.SelectObject(dc, old); Native.DeleteObject(picture); Native.DeleteDC(dc); }
   }
   static bool Fits(Reflex f, Thing b) {
@@ -2159,6 +2165,169 @@ public static class Helper {
     lock (f) { List<int> l = new List<int>(f.lags); l.Sort(); int from = Math.Max(0, f.spots.Count - 40); return D("ok", true, "on", f.on, "done", f.done, "why", f.why, "page", f.page != null, "missed", f.missed, "lagMs", l.Count == 0 ? 0 : l[l.Count / 2], "lagMax", l.Count == 0 ? 0 : l[l.Count - 1], "spots", f.spots.GetRange(from, f.spots.Count - from).ToArray()); }
   }
   static Dictionary<string, object> ReactStop() { ReactEnd("stopped"); return ReactStatus(); }
+  // ---------------------------------------------------------------- the eyes and hands of a small program
+  // One that the AI has written (plays.js) for a stretch in which everything goes by the hundredth of a second. `eyes` tells where the areas of a color are right now, what color stands at
+  // a point, and when that was seen; `hand` presses, moves and lets go, at a moment of the clock when one is given. Only the part of the screen that is asked for is copied.
+  static Look eye; static long eyeFrame = 0, eyeSeen = 0; static double eyeTaken = -1000; static Rectangle eyePart; static List<Rectangle> eyeHid = new List<Rectangle>(); static byte[] eyeMask = new byte[0]; // under the lock of `watch`
+  static bool Within(List<Rectangle> l, double x, double y) { foreach (Rectangle q in l) if (q.Contains((int)Math.Floor(x), (int)Math.Floor(y))) return true; return false; }
+  /// `after`: a newer picture than this one is wanted; it is there when Windows has put the screen together once more.
+  static unsafe Dictionary<string, object> Eyes(Dictionary<string, object> r) {
+    object[] asks = Get(r, "ask") as object[]; if (asks == null) asks = new object[0]; bool next = Get(r, "after") != null && Num(r, "after", -1) >= eyeFrame;
+    if (next && Num(r, "after", -1) > eyeFrame + 1e9) { // only a wait, to the millisecond: the last bit of a longer one, where the clock is exact
+      double end = Ms() + Clamp(Num(r, "wait", 0), 0, 100); for (double left; (left = end - Ms()) > 0.3 && !Called(); ) { if (left > 3) Thread.Sleep(1); else Thread.SpinWait(500); } return D("ok", true, "frame", eyeFrame, "at", eyeSeen, "now", NowMs(), "saw", new object[0]);
+    }
+    if (next) { double was = eyeTaken; long until = clock.ElapsedMilliseconds + (long)Clamp(Num(r, "wait", 0), 0, 100); do { if (Native.DwmFlush() != 0) Thread.Sleep(8); } while (Ms() - was < 3 && clock.ElapsedMilliseconds < until); }
+    lock (watch) {
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now");
+      Rectangle all = WhereNow(), part = Rectangle.Empty; int many = Math.Min(12, asks.Length); Rectangle[] where = new Rectangle[many]; bool pieces = false; double old = Clamp(Num(r, "old", 6), 6, 40);
+      for (int i = 0; i < many; i++) {
+        Dictionary<string, object> q = asks[i] as Dictionary<string, object>; if (q == null) continue; Dictionary<string, object> g = Get(q, "within") as Dictionary<string, object>, piece = Get(q, "part") as Dictionary<string, object>;
+        if (piece != null) pieces = true; Rectangle a = piece != null ? Piece(piece) : Get(q, "color") == null ? new Rectangle((int)Math.Floor(Num(q, "x", 0)) - 2, (int)Math.Floor(Num(q, "y", 0)) - 2, 5, 5) : g == null ? all
+          : Rectangle.FromLTRB((int)Math.Floor(Num(g, "x", 0)), (int)Math.Floor(Num(g, "y", 0)), (int)Math.Ceiling(Num(g, "x", 0) + Num(g, "w", 0)), (int)Math.Ceiling(Num(g, "y", 0) + Num(g, "h", 0)));
+        a.Intersect(all); if (a.Width < 1 || a.Height < 1) continue; where[i] = a; part = part.IsEmpty ? a : Rectangle.Union(part, a);
+      }
+      if (pieces && !part.IsEmpty) part = all; // whoever asks for one piece asks for its neighbours next: one picture for all of them
+      if (eye == null || eye.X != all.X || eye.Y != all.Y || eye.W != all.Width || eye.H != all.Height) { if (eye != null) eye.Dispose(); eye = new Look(all); eyePart = Rectangle.Empty; }
+      if (part.IsEmpty) { if (next) { eyeFrame++; eyeTaken = Ms(); eyeSeen = NowMs(); eyePart = Rectangle.Empty; } }
+      else if (next || Ms() - eyeTaken > old || !eyePart.Contains(part)) {
+        List<Rectangle> kept = Veil.places; List<string> named = Veil.names;
+        try {
+          Veil.Look(clock.ElapsedMilliseconds); List<Rectangle> before = Veil.places; if (!eye.Take(part)) throw new HelperError("no_frame", "Windows gives no picture of the screen right now");
+          eyeTaken = Ms(); eyeSeen = NowMs(); eyePart = part; eyeFrame++; Veil.Look(clock.ElapsedMilliseconds); eyeHid = new List<Rectangle>(Veil.places); foreach (Rectangle q in before) if (!eyeHid.Contains(q)) eyeHid.Add(q);
+        } finally { Veil.places = kept; Veil.names = named; } // those belong to the picture that is kept
+      }
+      List<Rectangle> hid = new List<Rectangle>(eyeHid); hid.AddRange(Rects(Get(r, "mask"))); List<object> saw = new List<object>();
+      for (int i = 0; i < many; i++) {
+        Dictionary<string, object> q = asks[i] as Dictionary<string, object>; if (q == null) { saw.Add(null); continue; } object[] c = Get(q, "color") as object[]; Rectangle a = where[i]; bool none = a.Width < 1 || a.Height < 1;
+        if ((Get(q, "part") as Dictionary<string, object>) != null) { // every point of a small part at once, three bytes each: whoever follows an edge asks for hundreds of them
+          Rectangle g = Piece((Dictionary<string, object>)Get(q, "part")); bool covered = none || g.Width < 1 || g.Height < 1 || (long)g.Width * g.Height > 20000; foreach (Rectangle h in hid) if (h.IntersectsWith(g)) covered = true; if (covered) { saw.Add(null); continue; }
+          byte[] d = new byte[g.Width * g.Height * 3]; int k = 0; for (int y = 0; y < g.Height; y++) for (int x = 0; x < g.Width; x++) { int[] m = Mean(eye.Px, eye.W, eye.H, Math.Min(all.Right - 1, Math.Max(all.X, g.X + x)) - eye.X, Math.Min(all.Bottom - 1, Math.Max(all.Y, g.Y + y)) - eye.Y, 1); d[k++] = (byte)m[0]; d[k++] = (byte)m[1]; d[k++] = (byte)m[2]; }
+          saw.Add(D("x", g.X, "y", g.Y, "w", g.Width, "h", g.Height, "rgb", Convert.ToBase64String(d))); continue;
+        }
+        if (c == null) { double x = Num(q, "x", 0), y = Num(q, "y", 0); saw.Add(none || !all.Contains((int)Math.Floor(x), (int)Math.Floor(y)) || Within(hid, x, y) ? null : Mean(eye.Px, eye.W, eye.H, (int)Math.Floor(x) - eye.X, (int)Math.Floor(y) - eye.Y, 2)); continue; }
+        if (none || c.Length < 3) { saw.Add(new object[0]); continue; } a.Offset(-eye.X, -eye.Y);
+        saw.Add(Areas(eye.Px, eye.W, new int[] { (int)Num(c[0], 0), (int)Num(c[1], 0), (int)Num(c[2], 0) }, Num(q, "wide", 0), a, hid));
+      }
+      return D("ok", true, "frame", eyeFrame, "at", eyeSeen, "now", NowMs(), "saw", saw.ToArray());
+    }
+  }
+  static Rectangle Piece(Dictionary<string, object> g) { return new Rectangle((int)Math.Floor(Num(g, "x", 0)), (int)Math.Floor(Num(g, "y", 0)), (int)Num(g, "w", 0), (int)Num(g, "h", 0)); }
+  /// Is it a shade of the same color, lighter, darker or paler? `wide`: how many degrees apart they may stand on the wheel of colors.
+  static bool Shade(int c0, int c1, int c2, int[] w, double wide) {
+    int m1, d1, m2, d2; double a = Hue(c0, c1, c2, out d1, out m1), b = Hue(w[0], w[1], w[2], out d2, out m2), off = Math.Abs(a - b); return d1 >= 40 && m1 >= m2 - 40 && Math.Min(off, 360 - off) <= wide;
+  }
+  static double Hue(int r, int g, int b, out int d, out int most) {
+    most = Math.Max(r, Math.Max(g, b)); d = most - Math.Min(r, Math.Min(g, b)); if (d == 0) return 0; double k = d, h = most == r ? (g - b) / k : most == g ? (b - r) / k + 2 : (r - g) / k + 4; return (h < 0 ? h + 6 : h) * 60;
+  }
+  /// The areas of a color in a part `a` of the picture that is `w` wide, the largest first: x and y of the middle, left, top, right, bottom, size, in points of the screen. Every second point where the part is large.
+  static unsafe object[] Areas(byte* p, int w, int[] want, double wide, Rectangle a, List<Rectangle> hid) {
+    double dots = Dots(); long size = (long)a.Width * a.Height; int s = size > 6000000 ? 3 : size > 90000 * dots * dots ? 2 : 1, gw = a.Width / s, gh = a.Height / s; if (gw < 1 || gh < 1) return new object[0];
+    int n = gw * gh; if (eyeMask.Length < n) eyeMask = new byte[n]; else Array.Clear(eyeMask, 0, n); byte[] m = eyeMask; int c0 = want[0], c1 = want[1], c2 = want[2];
+    for (int y = 0; y < gh; y++) { byte* q = p + ((long)(a.Y + y * s) * w + a.X) * 4; int row = y * gw; for (int x = 0; x < gw; x++, q += s * 4) if (Math.Abs(q[2] - c0) + Math.Abs(q[1] - c1) + Math.Abs(q[0] - c2) <= 90 || (wide > 0 && Shade(q[2], q[1], q[0], want, wide))) m[row + x] = 1; }
+    List<double[]> found = new List<double[]>(); Stack<int> todo = new Stack<int>();
+    for (int k = 0; k < n; k++) {
+      if (m[k] != 1) continue; int many = 0, x0 = gw, x1 = 0, y0 = gh, y1 = 0; long sx = 0, sy = 0; m[k] = 2; todo.Push(k);
+      while (todo.Count > 0) {
+        int q = todo.Pop(), x = q % gw, y = q / gw; many++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (int v = Math.Max(0, y - 1); v <= Math.Min(gh - 1, y + 1); v++) for (int u = Math.Max(0, x - 1); u <= Math.Min(gw - 1, x + 1); u++) { int o = v * gw + u; if (m[o] == 1) { m[o] = 2; todo.Push(o); } }
+      }
+      if (many < 3) continue; int ox = eye.X + a.X, oy = eye.Y + a.Y;
+      found.Add(new double[] { Math.Round(ox + ((double)sx / many + 0.5) * s, 1), Math.Round(oy + ((double)sy / many + 0.5) * s, 1), ox + x0 * s, oy + y0 * s, ox + (x1 + 1) * s, oy + (y1 + 1) * s, (double)many * s * s });
+    }
+    found.Sort(delegate (double[] one, double[] other) { return other[6].CompareTo(one[6]); }); List<object> res = new List<object>(); foreach (double[] f in found) { if (res.Count >= 40) break; if (!Within(hid, f[0], f[1])) res.Add(f); }
+    return res.ToArray();
+  }
+  // What the hand of a program holds: the button, and the keys by their names. Under the lock of `hand` for the button, of `acting` for the keys.
+  static bool gripped = false, handKnown = false; static int handX, handY; static readonly Dictionary<string, List<int>> pressed = new Dictionary<string, List<int>>();
+  static uint MainButton() { return Native.GetSystemMetrics(23) != 0 ? 0x08u : 0x02u; } // 23: the user has swapped the buttons
+  static void Lift() { lock (hand) { if (!gripped) return; gripped = false; try { Mouse(MainButton() * 2, 0, 0, 0); } finally { Used(); Mark(); } } }
+  static void KeyOff(string name) { List<int> k; lock (acting) { if (!pressed.TryGetValue(name, out k)) return; pressed.Remove(name); for (int i = k.Count - 1; i >= 0; i--) LetGo(k[i]); Mark(); } }
+  /// Nothing stays pressed: at the end of a program, and when whoever started it is gone.
+  static void HandOff() { try { Lift(); } catch (HelperError) { } foreach (string k in new List<string>(pressed.Keys)) try { KeyOff(k); } catch (HelperError) { } handKnown = false; }
+  /// Has that moment come? It is waited for; when something comes in meanwhile, it is asked for again.
+  static bool TooEarly(Dictionary<string, object> r) {
+    if (Get(r, "when") == null) return false; double t = Num(r, "when", 0); long end = clock.ElapsedMilliseconds + 4000;
+    for (double left; (left = t - NowMs()) > 1 && clock.ElapsedMilliseconds < end && !Called(); ) { if (left > 3) Thread.Sleep(1); else Thread.SpinWait(2000); } return t - NowMs() > 2;
+  }
+  /// One deed. Another program in front, a question of the computer, or something with a name that is never pressed unasked stands in the way of it, and is said.
+  static Dictionary<string, object> Hand(Dictionary<string, object> r) {
+    string what = Str(r, "do"); int x = (int)Math.Round(Num(r, "x", 0)), y = (int)Math.Round(Num(r, "y", 0)); uint pid = (uint)Math.Max(0.0, Num(r, "pid", 0)); if (what == "off") { HandOff(); return D("ok", true); }
+    if (what == "keyup") { TooEarly(r); KeyOff(Str(r, "key").ToLowerInvariant()); return D("ok", true); } if (what == "up" && !gripped) return D("ok", true, "did", NowMs());
+    if (what != "up" && Dark() == "locked") { HandOff(); throw new HelperError("locked", "the screen is locked"); } if (TooEarly(r)) return D("ok", true, "early", true);
+    if (what == "keydown") {
+      string name = Str(r, "key").ToLowerInvariant(); if (pressed.ContainsKey(name)) return D("ok", true); uint front = RealPid(Native.GetForegroundWindow());
+      if (pid != 0 && front != 0 && front != pid) { HandOff(); throw new HelperError("elsewhere", "another app came to the front"); } if (AskKeys()) throw new HelperError("system_asks", ASKS);
+      List<int> keys = new List<int>(); int key; Combo(name, keys, out key); keys.Add(key); Reachable(Native.GetForegroundWindow());
+      lock (acting) { pressed[name] = keys; try { foreach (int k in keys) Press(KeyInput(k, false)); } catch (HelperError) { KeyOff(name); throw; } Mark(); } return D("ok", true, "did", NowMs());
+    }
+    if (what != "click" && what != "down" && what != "move" && what != "up") throw new HelperError("bad_request", "this is no deed of the hand: " + what);
+    if (what == "click" || what == "down") {
+      IntPtr h = RootAt(x, y); if (h == IntPtr.Zero) throw new HelperError("in_the_way", "there is no window at that point"); if (AskAt(x, y)) { HandOff(); throw new HelperError("system_asks", ASKS); }
+      if (pid != 0 && PidOf(h) != pid && RealPid(Native.GetAncestor(h, 2)) != pid) { HandOff(); throw new HelperError("elsewhere", "another window lies over that place"); } Reachable(h); string never = Str(r, "never");
+      if (never.Length > 0) { string n = NameAt(x, y); try { if (n.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(n, never, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)) throw new HelperError("never", "there is \"" + Clip(n, 60) + "\" at that place"); } catch (ArgumentException) { throw new HelperError("bad_never", "the words to stay away from could not be read"); } }
+    }
+    if (what == "click") { Lift(); lock (acting) QuickClick(x, y); }
+    else if (what == "down") { if (!gripped) lock (hand) { Borrow(); MoveTo(x, y); Thread.Sleep(3); Mouse(MainButton(), 0, 0, 0); handX = x; handY = y; gripped = true; Native.GetCursorPos(out seen); Mark(); } }
+    else if (what == "up") { lock (hand) { MoveTo(x, y); handX = x; handY = y; } Thread.Sleep(4); Lift(); }
+    else { // over: as evenly as a hand, in so many ms
+      Native.POINT c; int fx = handX, fy = handY; if (!handKnown && !gripped && Native.GetCursorPos(out c)) { fx = c.X; fy = c.Y; } int n = Math.Max(1, (int)(Clamp(Num(r, "ms", 0), 0, 3000) / 8));
+      for (int i = 1; i <= n && (i == 1 || !Called()); i++) { lock (hand) { if (i == 1) Borrow(); int px = fx + (int)Math.Round((x - fx) * (double)i / n), py = fy + (int)Math.Round((y - fy) * (double)i / n); MoveTo(px, py); handX = px; handY = py; Native.GetCursorPos(out seen); Mark(); } if (n > 1) Thread.Sleep(8); }
+      handKnown = true; return D("ok", true, "did", NowMs());
+    }
+    handX = x; handY = y; handKnown = true; return D("ok", true, "did", NowMs());
+  }
+  // What moves: the AI gets a picture now and then, and in one picture nothing moves. So a few pictures of the last second are kept, small, and when it is asked the areas of one color in them are compared:
+  // the same thing, a little further in each of them, moves. Its place and its speed are told in numbers, which any AI can use, also one that cannot see. In memory only; under the lock of `watch`.
+  static class Movers {
+    class Small { public double at; public int w, h, s; public int[] px; public Rectangle area; }
+    class Blob { public double x, y; public int w, h, n, r, g, b; public bool edge; }
+    static readonly List<Small> kept = new List<Small>();
+    public static void Clear() { kept.Clear(); }
+    static unsafe Small Shrunk(byte* p, Rectangle a, double now) {
+      Small s = new Small(); s.s = Math.Max(2, (int)Math.Round(a.Width / 900.0)); s.w = a.Width / s.s; s.h = a.Height / s.s; s.area = a; s.at = now; s.px = new int[s.w * s.h]; long line = (long)a.Width * 4; int half = s.s / 2;
+      for (int y = 0; y < s.h; y++) { byte* q = p + (long)y * s.s * line; int o = y * s.w; for (int x = 0; x < s.w; x++, q += s.s * 4) { byte* b = q + half * 4, c = q + half * line, d = c + half * 4; s.px[o + x] = ((q[2] + b[2] + c[2] + d[2]) >> 2) << 16 | ((q[1] + b[1] + c[1] + d[1]) >> 2) << 8 | ((q[0] + b[0] + c[0] + d[0]) >> 2); } } return s;
+    }
+    public static unsafe void See(byte* p, Rectangle a, double now) {
+      if (kept.Count > 0 && kept[kept.Count - 1].area != a) kept.Clear(); if (kept.Count > 0 && now - kept[kept.Count - 1].at < 190) return;
+      kept.Add(Shrunk(p, a, now)); while (kept.Count > 7 || (kept.Count > 1 && now - kept[0].at > 1400)) kept.RemoveAt(0);
+    }
+    /// The areas of about one color, but for the large ones that things stand on.
+    static List<Blob> Blobs(Small s) {
+      int w = s.w, h = s.h; int[] m = (int[])s.px.Clone(); List<Blob> res = new List<Blob>(); Stack<int> todo = new Stack<int>(4096);
+      for (int k = 0; k < m.Length; k++) {
+        if (m[k] < 0) continue; int c = m[k], r = c >> 16, g = (c >> 8) & 255, b = c & 255, n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; long sx = 0, sy = 0; m[k] = -1; todo.Push(k);
+        while (todo.Count > 0) {
+          int q = todo.Pop(), x = q % w, y = q / w; n++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          for (int side = 0; side < 4; side++) { int o = side == 0 ? (x > 0 ? q - 1 : -1) : side == 1 ? (x + 1 < w ? q + 1 : -1) : side == 2 ? (y > 0 ? q - w : -1) : (y + 1 < h ? q + w : -1); if (o < 0) continue; int v = m[o]; if (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 60) { m[o] = -1; todo.Push(o); } }
+        }
+        int bw = x1 - x0 + 1, bh = y1 - y0 + 1; if (n < 20 || bw < 4 || bh < 4 || bw > w / 3 || bh > h / 2 || n < 0.35 * bw * bh) continue;
+        Blob f = new Blob(); f.x = (double)sx / n; f.y = (double)sy / n; f.w = bw; f.h = bh; f.n = n; f.r = r; f.g = g; f.b = b; f.edge = x0 == 0 || y0 == 0 || x1 == w - 1 || y1 == h - 1; res.Add(f);
+      }
+      return res;
+    }
+    static bool Same(Blob a, Blob b) { return Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b) <= 70 && Math.Abs(a.w - b.w) <= Math.Max(2, b.w / 4) && Math.Abs(a.h - b.h) <= Math.Max(2, b.h / 4) && a.n * 10 <= b.n * 14 && b.n * 10 <= a.n * 14; }
+    static double Far(Blob a, double x, double y) { return Math.Sqrt((a.x - x) * (a.x - x) + (a.y - y) * (a.y - y)); }
+    static bool Any(List<Blob> l, Blob like, double x, double y, double within) { foreach (Blob o in l) if (Same(o, like) && Far(o, x, y) < within) return true; return false; }
+    /// What was a little further back in each of the last pictures, in points of the screen and points a second; the largest first.
+    public static unsafe Dictionary<string, object> Tell(Dictionary<string, object> r) {
+      Small last, first = null, mid = null; List<Rectangle> hid; double t;
+      lock (watch) {
+        if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(16); if (frames == 0 || watchError.Length > 0) return D("ok", true, "moves", new object[0]); t = Ms(); last = Shrunk((byte*)bits, area, t); hid = new List<Rectangle>(Veil.places); hid.AddRange(Rects(Get(r, "mask")));
+        foreach (Small s in kept) if (first == null && t - s.at >= 350 && t - s.at <= 1400 && s.area == area) first = s; if (first == null) return D("ok", true, "moves", new object[0]); double half = (t - first.at) / 2;
+        foreach (Small s in kept) if (s.at > first.at && s.area == area && t - s.at >= half / 2 && (mid == null || Math.Abs(t - s.at - half) < Math.Abs(t - mid.at - half))) mid = s;
+      }
+      double span = t - first.at; List<Blob> a = Blobs(first), b = Blobs(last), c = mid == null ? null : Blobs(mid); List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>();
+      foreach (Blob q0 in b) {
+        Blob q = q0; if (q.edge || Any(a, q, q.x, q.y, 1.2)) continue; // it stands there as before
+        List<Blob> from = a.FindAll(delegate (Blob p) { return Same(p, q) && Far(p, q.x, q.y) <= last.w * 0.5 && !Any(b, p, p.x, p.y, 1.2); }); from.Sort(delegate (Blob one, Blob other) { return Far(one, q.x, q.y).CompareTo(Far(other, q.x, q.y)); }); Blob was = null;
+        // Of several of one kind each is the one that was halfway there in between.
+        foreach (Blob p in from) { double way = Far(p, q.x, q.y); if (c == null) { if (way < q.w + q.h) was = p; } else { double f = (mid.at - first.at) / span; if (Any(c, q, p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, 2 + 0.2 * way)) was = p; } if (was != null) break; }
+        if (was == null) continue; double x = last.area.X + (q.x + 0.5) * last.s, y = last.area.Y + (q.y + 0.5) * last.s; if (Within(hid, x, y)) continue;
+        found.Add(new KeyValuePair<int, object>(q.n, D("x", Math.Round(x), "y", Math.Round(y), "w", q.w * last.s, "h", q.h * last.s, "vx", Math.Round((q.x - was.x) * last.s * 1000 / span), "vy", Math.Round((q.y - was.y) * last.s * 1000 / span), "color", new int[] { q.r, q.g, q.b })));
+      }
+      found.Sort(delegate (KeyValuePair<int, object> one, KeyValuePair<int, object> other) { return other.Key.CompareTo(one.Key); }); List<object> res = new List<object>(); for (int i = 0; i < found.Count && i < 16; i++) res.Add(found[i].Value); return D("ok", true, "moves", res.ToArray(), "span", (int)span);
+    }
+  }
   /// `turn` {dx, dy, ms}: the mouse moves without a place, as a 3D game wants it that holds the pointer.
   static Dictionary<string, object> Turn(Dictionary<string, object> r) {
     double dx = Num(r, "dx", 0), dy = Num(r, "dy", 0), ms = Clamp(Num(r, "ms", 0), 0, 5000); int n = (int)Clamp(Math.Ceiling(Math.Max(ms / 8, Math.Max(Math.Abs(dx), Math.Abs(dy)) / 30)), 1, 400), ax = 0, ay = 0;

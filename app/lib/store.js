@@ -105,7 +105,7 @@ function createStore({ dir, cipher = null, shop = false }) {
     marks: { read: () => (settings.history ? jobs.marks || [] : null), write: (all) => { if (!settings.history) return; jobs.marks = all; writeSealed('jobs.bin', jobs); } },
     forget() { jobs.past = []; jobs.marks = []; writeSealed('jobs.bin', jobs); },
     /** What it has learned stands in a file of its own: it stays when the history goes. Up to 0.10.0 the ways that worked were part of the history; they come along once. */
-    memory: { read: () => readSealed('memory.bin', null) || { ways: jobs.past.filter((j) => j.way && j.status === 'done').map(({ task, app, way, at: t, ms }) => ({ task, app, way, at: t, ms })) }, write: (all) => { if (all.facts.length || all.ways.length || all.own) writeSealed('memory.bin', all); else { unread.delete('memory.bin'); fs.rmSync(at('memory.bin'), { force: true }); } } },
+    memory: { read: () => readSealed('memory.bin', null) || { ways: jobs.past.filter((j) => j.way && j.status === 'done').map(({ task, app, way, at: t, ms }) => ({ task, app, way, at: t, ms })) }, write: (all) => { if (all.facts.length || all.ways.length || all.own || (all.plays && all.plays.length)) writeSealed('memory.bin', all); else { unread.delete('memory.bin'); fs.rmSync(at('memory.bin'), { force: true }); } } },
     /** The user's own words on how they want things done. */
     skills: { read: () => readSealed('skills.bin', null), write: (all) => { if (all.skills.length) writeSealed('skills.bin', all); else { unread.delete('skills.bin'); fs.rmSync(at('skills.bin'), { force: true }); } } },
     /** What the user has set up for the time when they cannot answer, with names, addresses and the words that are ready to be said: encrypted, or not kept at all. */

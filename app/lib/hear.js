@@ -8,17 +8,17 @@
 const { createOneEar } = require('./one-ear');
 const RATE = 16000; const WINDOW = 512; const secs = (n) => n / RATE;
 
-/** @param {object} o { vad: { accept(samples) → speaks?, reset() }, write: async (samples) → text, emit, soon: a job listens along and acts on it: every so many ms, and as soon as the speaker pauses, what was said so far is told ahead of the piece; notes: { hear(samples, at) }, what hears sounds that are no words; breath: seconds of silence that end a piece, least, most: seconds of a piece; short: somebody who talks fast takes short ones, so after `long` seconds that much silence is enough } */
+/** @param {object} o { vad: { accept(samples) → speaks?, reset() }, write: async (samples) → text, emit, soon: a job listens along and acts on it: every so many ms (less often where writing it down takes long), and as soon as the speaker pauses, what was said so far is told ahead of the piece; notes: { hear(samples, at) }, what hears sounds that are no words; breath: seconds of silence that end a piece, least, most: seconds of a piece; short: somebody who talks fast takes short ones, so after `long` seconds that much silence is enough } */
 function createPieces({ vad, write, emit, breath = 0.45, short = 0.16, long = 5, least = 1.2, most = 12, lead = 0.25, soon = 0, notes = null }) {
   let at = 0; let held = []; let from = 0; let spoke = 0; let quiet = 0; let open = false; let before = []; let busy = Promise.resolve(); let left = 0; let lows = [];
   const loud = (w) => { let s = 0; for (const x of w) s += x * x; return Math.sqrt(s / w.length); };
   /** Where in what is held the sound itself began: the recogniser gets a little of the silence before it. */
   const onset = (l) => { const most = Math.max(...l); let i = l.length - 1; while (i > 0 && l[i - 1] > most * 0.12) i--; return i; };
   /** What was said so far of a piece that still goes on: one look at a time, the newest state counts. `talked`: how far somebody had spoken by then; when nobody says more, the piece need not be written down a second time. */
-  let look = null; let looked = 0; let talked = 0; const joined = (l) => { const x = new Float32Array(l.length * WINDOW); l.forEach((w, i) => x.set(w, i * WINDOW)); return x; };
+  let look = null; let looked = 0; let talked = 0; let took = 0; const joined = (l) => { const x = new Float32Array(l.length * WINDOW); l.forEach((w, i) => x.set(w, i * WINDOW)); return x; };
   function peek(pause) {
-    if (look || left || talked <= looked || (!pause && (talked - looked) * 1000 < soon * RATE)) return; const mine = look = { from, talked, text: '' }; const b = from + held.length * WINDOW; const samples = joined(held); looked = talked;
-    busy = busy.then(() => write(samples)).then((t) => { mine.text = String(t || '').replace(/\s+/g, ' ').trim(); if (mine.from === from && open && /[\p{L}\p{N}]/u.test(mine.text)) emit({ kind: 'partial', text: mine.text, pause: !!pause, from: Math.round(secs(mine.from) * 100) / 100, to: Math.round(secs(b) * 100) / 100 }); }).catch(() => {}).then(() => { if (look === mine) look = null; mine.over = true; done = mine; });
+    if (look || left || talked <= looked || (!pause && (talked - looked) * 1000 < Math.max(soon, took * 2) * RATE)) return; const mine = look = { from, talked, text: '' }; const b = from + held.length * WINDOW; const samples = joined(held); looked = talked;
+    let t0 = 0; busy = busy.then(() => { t0 = Date.now(); return write(samples); }).then((t) => { took = Math.min(500, Date.now() - t0); mine.text = String(t || '').replace(/\s+/g, ' ').trim(); if (mine.from === from && open && /[\p{L}\p{N}]/u.test(mine.text)) emit({ kind: 'partial', text: mine.text, pause: !!pause, from: Math.round(secs(mine.from) * 100) / 100, to: Math.round(secs(b) * 100) / 100 }); }).catch(() => {}).then(() => { if (look === mine) look = null; mine.over = true; done = mine; });
   }
   let done = null;
   function flush(upTo = held.length) {

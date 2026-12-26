@@ -91,3 +91,11 @@ test('shortcuts: three can be chosen, the one for the pause belongs to SwoopDive
   assert.match(set({ ...DEFAULTS, windowKey: DEFAULTS.shortcut }), /same keys/); taken.add('F9'); assert.match(set({ ...DEFAULTS, windowKey: 'F9' }), /Another app/); set({ ...DEFAULTS, shortcut: '' }); assert.strictEqual(mine.size, 0);
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'index.html'), 'utf8'); for (const id of ['shortcut', 'pauseKey', 'windowKey', 'historyDays', 'memory-on', 'clear-memory', 'reset-row']) assert.ok(html.includes(`id="${id}"`), id);
 });
+
+test('memory: a program that was kept is on disk by itself, comes back with a job of the same kind after a new start, and goes when it is to be forgotten', async () => {
+  const x = desk(); const src = 'while (true) next()'; const a = await x.job('play the marble game until it is over'); assert.strictEqual(a.memory.play, null); assert.ok(a.memory.keepPlay({ source: src, note: 'waits at the gate' }).ok); x.finish({}); await x.idle(); assert.ok(fs.existsSync(path.join(x.dir, 'memory.bin')));
+  const y = desk({ dir: x.dir }); const b = await y.job('play the marble game until it is over', {}); assert.strictEqual(b.memory.play.source, src); assert.strictEqual((await y.job('write a mail to Kim', {})).memory.play, null);
+  const l = (await y.service.call('memory', {})).plays; assert.deepStrictEqual([l.length, l[0].lines, l[0].note, l[0].source], [1, 1, 'waits at the gate', undefined]); await y.service.call('memory', { action: 'drop', id: l[0].id }); assert.strictEqual((await y.job('play the marble game until it is over', {})).memory.play, null);
+  assert.deepStrictEqual(['remember a program (40 lines)', 'run a small program of its own', 'change the small program', 'stop the small program', 'let the small program go on', 'stop'].map((c) => inWords(c)), ['Remember this program for next time', 'Act by a small program', 'Change the small program', 'Stop the small program', '', '']);
+  const z = desk({ settings: { memory: false } }); assert.ok(!(await z.job('play the marble game until it is over', {})).memory, 'with the memory off nothing is kept');
+});

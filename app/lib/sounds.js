@@ -39,7 +39,7 @@ function createTones({ found }) {
     const s = spectrum(x); past.push(s); if (past.length > BACK + 4) past.shift(); const old = past[past.length - 1 - BACK]; if (!old) return; const peaks = peaksOf(s); let best = null;
     for (const [k, v] of live) { const a = top3(s, v.i); v.most = Math.max(v.most, a); if (a < v.most * 0.6) v.least = Math.min(v.least, a); if (a < v.most * 0.12) live.delete(k); }
     for (const p of peaks) {
-      if (p.f < 150 || p.f > 1700 || p.broad > NARROW) continue; if ([2, 3, 4, 5].some((k) => peaks.some((q) => q.size > p.size * (q.size > top3(old, q.i) * 2.2 ? 0.2 * k : 0.3 + 0.3 * k) && q.broad < 0.8 && Math.abs(q.f - p.f / k) < Math.max(hz * 0.5, q.f * 0.012)))) continue;
+      if (p.f < 150 || p.f > 1700 || p.broad > NARROW) continue; if ([2, 3, 4, 5].some((k) => peaks.some((q) => q.size > p.size * (q.size > top3(old, q.i) * 2.2 ? 0.25 * k : 0.3 + 0.3 * k) && q.broad < 0.8 && Math.abs(q.f - p.f / k) < Math.max(hz * 0.5, q.f * 0.012)))) continue;
       const near = [...live.values()].find((v) => Math.abs(v.i - p.i) <= 1); if (near ? p.size < near.least * 1.8 : p.size < top3(old, p.i) * 2.2) continue; if (!best || p.size > best.size) best = p;
     }
     const same = best && maybe && Math.abs(height(best.f) - height(maybe.f)) < 0.5; if (same && best.size < maybe.size * 1.12) { // it has grown up: only now its height and its size are sure

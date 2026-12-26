@@ -19,7 +19,7 @@ const path = require('path');
 
 const BIN_NAME = 'akron-computer-helper';
 // Commands that move the mouse, press keys or raise an app.
-const INPUT_CMDS = new Set(['move', 'click', 'down', 'up', 'drag', 'scroll', 'type', 'key', 'paste', 'activate', 'open', 'ax_press', 'ax_node']);
+const INPUT_CMDS = new Set(['move', 'click', 'down', 'up', 'drag', 'scroll', 'type', 'key', 'paste', 'activate', 'open', 'ax_press', 'ax_node', 'hand']);
 
 class HelperUnavailable extends Error {
   /** `sent`: the request had already reached the helper, so it may have partly run. */
@@ -75,6 +75,8 @@ function createHelperClient(o = {}) {
   let binPath = o.binPath !== undefined ? o.binPath : undefined;
   let child = null;
   let buf = '';
+  /** What a program holds down through this helper (cmd hand): the button, keys. Whoever ends the helper then has to give it the moment to let go of them: killed, it leaves them pressed for good. */
+  const full = new Set(); const holding = (cmd, a) => { if (cmd !== 'hand' || !a) return; const k = a.key === undefined ? 'button' : `key ${a.key}`; if (a.do === 'down' || a.do === 'keydown') full.add(k); else if (a.do === 'up' || a.do === 'keyup') full.delete(k); else if (a.do === 'off') full.clear(); };
   let inflight = null; // { resolve, reject, timer, cmd }
   const queue = [];
   let nextId = 1;
@@ -111,8 +113,10 @@ function createHelperClient(o = {}) {
     buf = '';
     if (c) {
       try { c.stdin.end(); } catch (_) {}
-      if (platform !== 'linux') { try { c.kill('SIGKILL'); } catch (_) {} } else { try { c.kill('SIGTERM'); } catch (_) {} const t = setTimeout(() => { try { c.kill('SIGKILL'); } catch (_) {} }, 700); if (t.unref) t.unref(); } // on X11 a key that is down stays down when its program is killed: it has a moment to let go
+      if (platform !== 'linux' && full.size) { const t = setTimeout(() => { try { c.kill('SIGKILL'); } catch (_) {} }, 700); if (t.unref) t.unref(); } // its input is over: it lets go and ends by itself
+      else if (platform !== 'linux') { try { c.kill('SIGKILL'); } catch (_) {} } else { try { c.kill('SIGTERM'); } catch (_) {} const t = setTimeout(() => { try { c.kill('SIGKILL'); } catch (_) {} }, 700); if (t.unref) t.unref(); } // on X11 a key that is down stays down when its program is killed: it has a moment to let go
     }
+    full.clear();
     if (inflight) {
       const f = inflight; inflight = null;
       clearTimeout(f.timer);
@@ -182,7 +186,7 @@ function createHelperClient(o = {}) {
       }, job.timeoutMs + extra),
     };
     try {
-      c.stdin.write(`${JSON.stringify({ ...job.args, id, cmd: job.cmd })}\n`);
+      holding(job.cmd, job.args); c.stdin.write(`${JSON.stringify({ ...job.args, id, cmd: job.cmd })}\n`);
     } catch (e) {
       noteFailure(e.message);
       teardown(`helper write failed: ${e.message}`);

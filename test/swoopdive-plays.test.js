@@ -1,0 +1,143 @@
+'use strict';
+require('./helpers/seal');
+/** Small programs of the AI that act by themselves on every new picture (plays.js), on a made-up screen with a made-up clock. */
+const { test } = require('node:test'); const assert = require('node:assert');
+const { createPlay, createTracks, pace, playedBefore } = require('../src/plays');
+
+/** A screen of 1000 x 600 points whose things go by a clock of its own; a picture every 16 ms, shown 20 ms before it can be looked at. */
+function world({ things = () => [], colors = () => [255, 255, 255], hand = null, step = 16 } = {}) {
+  const w = { t: 0, did: [], paused: false, over: '' };
+  w.later = []; const passes = async (ms) => { w.t += ms; for (const x of w.later.splice(0)) if (w.t >= x[0]) x[1](); else w.later.push(x); await null; };
+  w.eyes = async ({ after = -1, wait = 0, ask = [] }) => {
+    const id = () => Math.floor(w.t / step); const end = w.t + wait; while (id() <= after && w.t < end) await passes(Math.min(1, end - w.t)); await passes(0.4); const at = id() * step - 20;
+    return { ok: true, frame: id(), at, saw: ask.map((q) => (q.color ? things(at).filter((a) => a.c === q.color.join() && (!q.within || (a.x >= q.within.x && a.x <= q.within.x + q.within.w && a.y >= q.within.y && a.y <= q.within.y + q.within.h))).map((a) => [a.x, a.y, a.x - a.w / 2, a.y - a.h / 2, a.x + a.w / 2, a.y + a.h / 2, a.w * a.h]) : colors(q, at))) };
+  };
+  w.hand = async (q) => { const no = hand && hand(q); if (no) return no; await passes(q.do === 'move' ? 0.5 : 3); if (q.do !== 'off' || w.off) w.did.push({ ...q, t: w.t }); return { ok: true }; };
+  w.play = (source, o = {}) => createPlay({ source, ms: 20000, eyes: w.eyes, hand: w.hand, now: () => w.t, sleep: (ms) => new Promise((r) => { setImmediate(() => { passes(Math.max(ms, 0.2)).then(r); }); }), toPoint: (x, y) => (x >= 0 && y >= 0 && x <= 1000 && y <= 600 ? { x: Math.round(x), y: Math.round(y) } : null), toSeen: (p) => ({ ...p }), over: () => w.over, paused: () => w.paused, ...o });
+  return w;
+}
+const RED = '220,40,40'; const GREEN = '40,170,70'; const box = (c, x, y, w = 30, h = 30) => ({ c, x, y, w, h });
+
+test('program: where a thing is, how fast it goes, and when it is somewhere: the key is pressed in that moment', async () => {
+  const w = world({ things: (t) => [box(RED, 100 + t * 0.21, 300)] }); // 210 points a second: at x 700 after 2857 ms
+  const p = w.play('let a\ndo { next(); a = area("red") } while (now() < 600)\nwait(msTo(a, 700))\npress("space")\nreturn Math.round(a.vx)');
+  const e = await p.run; assert.strictEqual(e.why, 'it gave back 210'); const d = w.did.find((x) => x.do === 'keydown'); assert.strictEqual(d.key, 'space'); assert.ok(Math.abs(d.t - 2857) < 12, `pressed at ${d.t}`); assert.ok(w.did.some((x) => x.do === 'keyup'), 'and let go');
+});
+test('program: a slow thing too, which goes only a few points a second', async () => {
+  const w = world({ things: (t) => [box(RED, 400 + t * 0.0064, 300)] }); const p = w.play('let a\ndo { next(); a = area("red", 300, 200, 600, 400) } while (now() < 2500)\nconst b = ahead(a, 10000)\nreturn [Math.round(a.vx * 10) / 10, Math.round(b.x)]');
+  assert.strictEqual((await p.run).why, 'it gave back [6.4, 480]');
+});
+test('program: several things of one color keep apart, each with its own speed and number', () => {
+  const track = createTracks(); let l; for (let t = 0; t <= 600; t += 16) l = track([box(RED, 100 + t * 0.1, 50), box(RED, 400 - t * 0.1, 50), box(RED, 250, 90)].map((a) => ({ ...a, size: a.w * a.h })), t);
+  assert.deepStrictEqual(l.map((a) => Math.round(a.vx)), [100, -100, 0]); assert.strictEqual(new Set(l.map((a) => a.id)).size, 3);
+  assert.deepStrictEqual(pace([{ t: 0, x: 1, y: 1 }]), { vx: 0, vy: 0 });
+});
+test('program: the button is held along a way and let go where it says', async () => {
+  const w = world(); const e = await w.play('down(100, 100)\nmove(200, 150)\nmove(300, 200, 80)\nup()\nclick(50, 60)').run; assert.ok(e.ok, e.why);
+  assert.deepStrictEqual(w.did.map((d) => [d.do, d.x, d.y]), [['down', 100, 100], ['move', 200, 150], ['move', 300, 200], ['up', 300, 200], ['click', 50, 60]]); assert.strictEqual(w.did[2].ms, 80);
+});
+test('program: what color stands at a place, also as a plain word', async () => {
+  const w = world({ colors: (q, t) => (t > 500 ? [60, 200, 90] : [60, 60, 60]) }); const e = await w.play('while (!is(300, 200, "green")) next()\nreturn color(300, 200) + " " + (now() > 480 && now() < 560)').run; assert.strictEqual(e.why, 'it gave back green true');
+});
+test('program: it ends with its time, with the job, and nothing stays pressed', async () => {
+  let w = world(); w.off = true; let e = await w.play('hold("a")\nwhile (true) next()', { ms: 900 }).run; assert.strictEqual(e.why, 'its time was over'); assert.ok(e.ok); assert.strictEqual(w.did[w.did.length - 1].do, 'off');
+  w = world(); w.off = true; const p = w.play('try { hold("a"); while (true) next() } catch (x) { while (true) next() }'); w.later.push([500, () => { w.over = 'stopped'; }]); e = await p.run; assert.strictEqual(e.why, 'stopped', 'its own catch does not keep it alive'); assert.strictEqual(w.did[w.did.length - 1].do, 'off');
+  w = world(); const q = w.play('let i = 0\nwhile (true) { next(); i++ }'); w.later.push([500, () => q.stop('something else began')]); assert.strictEqual((await q.run).why, 'something else began');
+});
+test('program: another program in front ends it; something that stands in the way is an error it may take care of', async () => {
+  let w = world({ hand: (q) => (q.do === 'click' ? { ok: false, code: 'elsewhere', error: 'another app came to the front' } : null) }); let e = await w.play('while (true) { try { click(1, 1) } catch (x) {} next() }').run; assert.strictEqual(e.why, 'another app came to the front'); assert.ok(!e.ok);
+  w = world({ hand: (q) => (q.do === 'click' ? { ok: false, code: 'never', error: 'there is "Delete" at that place' } : null) }); e = await w.play('click(1, 1)').run; assert.match(e.why, /^line 1: click 1 1: there is "Delete" at that place/);
+});
+test('program: while the person has the mouse nothing is pressed, and then it goes on', async () => {
+  const w = world(); w.off = true; const p = w.play('hold("a")\nwhile (now() < 3000) next()\nclick(5, 5)'); w.later.push([400, () => { w.paused = true; }], [900, () => { w.paused = false; }]); const e = await p.run; assert.ok(e.ok, e.why); assert.strictEqual(w.did[1].do, 'off', 'what was held is let go of'); assert.ok(w.did.some((d) => d.do === 'click'));
+});
+test('program: only plain keys, places in the picture, colors that are some; the line is told', async () => {
+  for (const [s, why] of [['press("return")', /^line 1: a program presses only plain keys/], ['hold("cmd+q")', /only plain keys/], ['next()\nclick(5000, 1)', /^line 2: 5000 1 is outside the picture/], ['areas("shiny")', /is no color/], ['click(undefined, 3)', /x is missing/], ['area("red", 1, 2)', /four numbers/], ['fetch("http://x")', /there is no "fetch"/], ['let a = ', /line 1/]]) { const e = await world().play(s).run; assert.ok(!e.ok && e.wrong, s); assert.match(e.why, why); }
+});
+test('program: it speaks up while it goes on, a value is changed from outside, and what it did is told once', async () => {
+  const w = world(); const p = w.play('let goal = 1\nnote("begun")\ntell("which one?")\nwhile (goal === 1) next()\nclick(goal, 7)\nreturn "at " + goal'); await p.news(1000); assert.match(p.report(), /^Your program goes on, .* It says: which one\?\. Its notes: .*begun\. It has not pressed anything\.$/);
+  assert.deepStrictEqual(await p.change('goal = 40'), { ok: true }); await p.run; const r = p.report(); assert.match(r, /^Your program ended after .* s: it gave back at 40\. Done by it since you heard last: [\d.]+ s click 40 7\.$/); assert.ok(!/which one/.test(p.report())); assert.strictEqual((await p.change('goal = 2')).ok, false);
+});
+test('program: a round without next is no way to hold everything up', async () => { const e = await world().play('while (true) {}').run; assert.match(e.why, /put next\(\) or wait/); });
+
+const { computer, button, until } = require('./helpers/computer'); const { createLineReader, readLine } = require('../src/hand-lines');
+/** The eyes and hands of the helper, made up: a red thing at 300 200, and what the hands were told. */
+function helper() { const x = { did: [], frame: 0 }; x.native = { eyes: async (q) => (await new Promise(setImmediate), { ok: true, frame: ++x.frame, at: Date.now(), saw: (q.ask || []).map((k) => (k.color ? [[300, 200, 290, 190, 310, 210, 400]] : [250, 250, 250])) }), hand: async (q) => { x.did.push(q); return { ok: true }; } }; return x; }
+test('program: written between two lines it is one step; what stands in it is no line for the hands, also while it is still being written', () => {
+  const all = 'program 90 s\nlet n = 0\n\nwhile (n < 3) {\n  next()\n  click(100, 200)\n  n++\n}\nend program\nclick Next\n'; const r = createLineReader(); for (let i = 1; i <= all.length; i++) r.feed(all.slice(0, i)); r.feed(all, true);
+  assert.deepStrictEqual(r.odd, []); assert.deepStrictEqual(r.steps.map((s) => [s.action, s.when, s.ms, s.name]), [['react', 'program', 90000, undefined], ['click', undefined, undefined, 'Next']]); assert.match(r.steps[0].program, /^let n = 0\n\nwhile[^]*\}$/);
+  for (const t of ['program\n```js\nnext()\n```\nend program', 'program 2 min:\nnext()\nend', 'program 60 s\nnext()']) { const q = createLineReader(); q.feed(t); q.feed(t, true); assert.deepStrictEqual(q.steps.map((s) => s.program), ['next()'], t); assert.ok(!q.wild); }
+  const s = (l) => (readLine(l) || { steps: [] }).steps[0]; assert.ok(s('program stop').off); assert.ok(s('program goes on').goes); assert.strictEqual(s('program goal = "left"').change, 'goal = "left"'); assert.strictEqual(s('program the lights'), undefined);
+});
+test('program: it runs beside what comes next, by the checks of the loop; a click of another kind ends it, and so does the end of the job', async () => {
+  const x = helper(); const pc = computer({ controls: [button('Next', 100, 100)], native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', ms: 60000, program: 'const a = area("red")\nclick(a.x, a.y)\nreturn "hit"' }); assert.ok(r.ok, r.reason); assert.match(r.note, /it gave back hit\. Done by it since you heard last: .*click 300 200/); assert.deepStrictEqual([x.did[0].do, x.did[0].x, x.did[0].y], ['click', 300, 200]); assert.ok(x.did[0].never, 'names that are never pressed unasked go with it');
+  r = await pc.do('react', { when: 'program', ms: 600000, program: 'let goal = 1\nhold("a")\ntell("begun")\nwhile (true) next()' }); assert.ok(r.ok, r.reason); assert.match(r.note, /^Your program goes on.*It says: begun/); r = await pc.do('react', { when: 'program', change: 'goal = 2; tell("now " + goal)' }); assert.match(r.note, /It says: now 2/); r = await pc.do('react', { when: 'program', change: 'nothing = 2' }); assert.ok(!r.ok); assert.match(r.reason, /there is no "nothing"/);
+  assert.ok((await pc.do('click', { name: 'Next' })).ok); assert.strictEqual(x.did[x.did.length - 1].do, 'off'); assert.match(pc.loop.playNews(), /something else needed the mouse/); assert.strictEqual(pc.loop.playNews(), '');
+  const n = x.did.length; await pc.do('react', { when: 'program', program: 'tell("x")\nwhile (true) next()' }); await pc.end(); await until(() => x.did.length > n); assert.strictEqual(x.did[x.did.length - 1].do, 'off');
+});
+test('program: a new one takes over when the one before has nothing in its hand, and one that is written wrongly does not end it', async () => {
+  const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); const first = 'hold("a")\ntell("has it")\nwait(900)\nrelease("a")\ntell("put down")\nwhile (true) next()'; let r = await pc.do('react', { when: 'program', ms: 600000, program: first }); assert.match(r.note, /has it/);
+  r = await pc.do('react', { when: 'program', ms: 600000, program: 'next(\nclick(1, 1)' }); assert.ok(!r.ok); assert.match(r.reason, /the new program was not begun: line \d+: .*The one before goes on/); assert.ok(pc.loop.playing());
+  const t = pc.now(); r = await pc.do('react', { when: 'program', ms: 600000, program: 'press("b")\nreturn "mine"' }); assert.match(r.note, /it gave back mine/); const keys = x.did.filter((d) => d.key).map((d) => `${d.do} ${d.key}`); assert.deepStrictEqual(keys, ['keydown a', 'keyup a', 'keydown b', 'keyup b'], 'it let go by itself before the next one began'); assert.ok(pc.now() - t < 12000);
+  await pc.do('react', { when: 'program', ms: 600000, program: 'hold("c")\ntell("never lets go")\nwhile (true) next()' }); const t2 = pc.now(); r = await pc.do('react', { when: 'program', ms: 600000, program: 'return "at last"' }); assert.match(r.note, /at last/); assert.ok(pc.now() - t2 >= 11900 && pc.now() - t2 < 14000, String(pc.now() - t2)); await pc.end();
+});
+test('program: back is the one before the last, again the last one', () => {
+  const asked = []; const l = createLineReader({ played: (back) => { asked.push(!!back); return back ? 'one()' : 'two()'; } }); l.feed('program again 60 s\nprogram back 2 min\nprogram back', true); assert.deepStrictEqual(l.steps.map((s) => [s.program, s.ms, s.back, s.again]), [['two()', 60000, undefined, undefined], ['one()', 120000, undefined, undefined], ['one()', 600000, undefined, undefined]]); assert.deepStrictEqual(asked, [false, true, true]);
+});
+test('program: words that are not there are nothing, so that a question for them can be asked plainly', async () => {
+  const x = helper(); const said = []; const p = createPlay({ source: 'if (words("Wait", 0, 0, 500, 100)) return "wrong"\nconst w = words("Go")\nreturn w.x + " " + w.y + " " + w.all.length', eyes: x.native.eyes, hand: x.native.hand, toPoint: (x, y) => ({ x, y }), toSeen: (q) => q, words: async (q) => { said.push(q.words); return q.words === 'Go' ? [{ x: 10, y: 20, w: 30, h: 10 }, { x: 90, y: 20, w: 30, h: 10 }] : []; } });
+  const e = await p.run; assert.strictEqual(e.why, 'it gave back 25 25 2'); assert.deepStrictEqual(said, ['Wait', 'Go']);
+});
+test('program: how fast a thing goes that was there before is known from the first look on, and from two looks that lie well apart', async () => {
+  const things = (t) => [box(RED, 300 + t * 0.006, 300, 8, 8), box(RED, 600, 300, 8, 8)]; const w = world({ things }); const moving = async () => [{ x: 300 + w.t * 0.006, y: 300, w: 9, h: 8, vx: 6.2, vy: 0, color: [220, 40, 40] }];
+  const e = await w.play('const a = areas("red")\nreturn a.map((x) => Math.round(x.vx * 10) + " " + x.known).join(",")', { moving }).run; assert.strictEqual(e.why, 'it gave back 62 undefined,0 undefined');
+  const n = await w.play('const a = area("red")\nreturn a.color + " " + areas([200, 0, 0]).map((x) => x.color.length)[0]', { moving }).run; assert.match(n.why, /^it gave back red (?:3|undefined)$/);
+  const f = await world({ things }).play('area("red", 0, 0, 500, 500)\nwait(500)\nreturn Math.round(area("red", 0, 0, 500, 500).vx)').run; assert.strictEqual(f.why, 'it gave back 6');
+});
+test('program: until waits for what it asks and gives it back, or null in time; what moves can be asked for in one part, whatever its color', async () => {
+  const w = world({ things: (t) => [box(RED, 100 + t * 0.2, 300)] }); const moving = async () => [{ x: 100 + w.t * 0.2, y: 300, w: 30, h: 30, vx: 200, vy: 0, color: [220, 40, 40] }, { x: 700, y: 500, w: 9, h: 9, vx: 0, vy: 40, color: [40, 170, 70] }];
+  const e = await w.play('const a = until(() => moves(0, 200, 800, 400).find((m) => m.vx > 5 && m.x > 300), 5000)\nwait(msTo(a, 700))\nconst b = until(() => area("green"), 300)\nreturn a.color + " " + moves(0, 200, 800, 400).length + moves().length + " " + b', { moving }).run; assert.strictEqual(e.why, 'it gave back red 12 null'); assert.ok(e.ms >= 3290 && e.ms < 3360, String(e.ms));
+  const f = await world().play('next()\nuntil(() => nothing.x, 50)').run; assert.match(f.why, /^line 2: /); assert.strictEqual((await world().play('function until(a) { return a + 1 }\nreturn until(1)').run).why, 'it gave back 2');
+});
+test('program: it hears what is said since a moment, also a sentence that is not over yet, and goes by it', async () => {
+  const w = world(); const l = []; w.later.push([500, () => l.push({ began: 400, at: 500, text: 'Hang' })], [700, () => { l[0] = { began: 400, at: 700, text: 'Hang on.' }; }], [1500, () => l.push({ began: 1200, at: 1500, text: 'Take the LEFT one' })]);
+  const e = await w.play('const t = now()\nwhile (!heard(t).includes("hang on")) next()\nnote(now())\nconst u = now()\nif (heard(u)) return "old words"\nwhile (!heard(u)) next()\nreturn heard(u)', { voices: () => l }).run; assert.strictEqual(e.why, 'it gave back take the left one');
+});
+test('program: what is said reaches it through the loop, word by word', async () => {
+  const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Do as the voice says'); const at = pc.now(); pc.loop.overheard({ began: at - 9000, at: at - 8000, text: 'Right' }); pc.loop.overheard({ began: at, at, text: 'Now' }); pc.loop.overheard({ began: at, at: at + 5000, text: 'Now left' }); const q = await pc.do('react', { when: 'program', ms: 60000, program: 'while (!heard().includes("left")) next()\nreturn heard()' }); assert.match(q.note, /it gave back now left/); await pc.end();
+});
+test('program: a fault in it is told with its line, an empty one is none, and on Linux it says that it is not there yet', async () => {
+  const x = helper(); let pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', program: 'next()\npress("return")' }); assert.ok(!r.ok); assert.match(r.reason, /line 2: a program presses only plain keys/); assert.ok(!(await pc.do('react', { when: 'program', program: ' ' })).ok); await pc.end();
+  pc = computer({ native: x.native, deps: { platform: 'linux' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.match(r.reason, /not run on Linux yet/); await pc.end();
+});
+test('program: kept with a note, told at the next job of this kind, and begun again by one short line', async () => {
+  const { createMemory } = require('../src/memory'); let kept = null; const m = createMemory({ read: () => kept, write: (x) => { kept = JSON.parse(JSON.stringify(x)); } }); const src = 'let goal = 1\nwhile (true) next()';
+  assert.ok(m.keepPlay({ task: 'Play the marble game to the end', source: src, note: 'Good at slow ones' }).ok); assert.ok(!m.keepPlay({ task: 'x y z', source: '' }).ok); assert.ok(!m.keepPlay({ task: 'Play the marble game', source: src, note: 'my password: Tr0ub4dor&3xyz' }).ok);
+  const again = createMemory({ read: () => kept }); assert.strictEqual(again.playFor('Play the marble game to the end').source, src); assert.strictEqual(again.playFor('Write a mail to Anna about lunch'), null); assert.deepStrictEqual(again.list().plays.map((p) => [p.lines, p.note, p.source]), [[2, 'Good at slow ones', undefined]]);
+  assert.ok(m.keepPlay({ task: 'Play the marble game to the end', source: `${src}\n// better`, note: '' }).ok); assert.strictEqual(kept.plays.length, 1); assert.strictEqual(kept.plays[0].times, 2); assert.ok(m.drop(kept.plays[0].id)); assert.strictEqual(m.playFor('Play the marble game to the end'), null);
+  const r = createLineReader({ played: () => src }); r.feed('program again 600 s\nprogram goal = 2\nkeep program | sorts well; the places are of this window', true); assert.deepStrictEqual(r.odd, []); assert.deepStrictEqual(r.steps.map((s) => [s.when, s.program, s.ms, s.again, s.change]), [['program', src, 600000, undefined, undefined], ['program', undefined, 60000, undefined, 'goal = 2']]); assert.deepStrictEqual(r.keeps, [{ program: true, text: 'sorts well; the places are of this window' }]); assert.ok(r.program);
+  const k = createLineReader(); k.feed('program keep | waits, then turns\nlet goal = 1\n// watch\nend program\ndone | All is played.', true); assert.deepStrictEqual([k.steps.length, k.odd, k.keeps, k.end.say], [0, [], [{ program: true, source: 'let goal = 1\n// watch', text: 'waits, then turns' }], 'All is played.']);
+  const k2 = createLineReader(); k2.feed('keep program | waits\ndone | All is played.', true); assert.deepStrictEqual([k2.steps.length, k2.keeps, k2.end.say], [0, [{ program: true, text: 'waits' }], 'All is played.']);
+  for (const [text, on] of [['program 9 s\nif (heard(0)) return 1\nend program', true], ['program 9 s\nnext()\nend program', false], ['program again 9 s', true]]) { const l = createLineReader({ played: () => 'until(() => heard (0).includes("stop"), 900)' }); l.feed(text, true); assert.deepStrictEqual([l.steps.length, !!l.listen, !!l.listens], [1, on, false], text); }
+  const q = createLineReader(); q.feed('program again', true); assert.deepStrictEqual([q.steps.length, q.odd.length], [0, 1]); const t = playedBefore({ source: src, note: 'n' }); assert.ok(t.includes(src) && /program again 600 s/.test(t)); assert.strictEqual(readLine('keep clicking Next').keep, undefined);
+});
+const { execFile } = require('node:child_process'); const path = require('node:path'); const fs = require('node:fs'); const BIN = path.join(__dirname, '..', 'build', 'computer-helper', 'akron-computer-helper'); const built = process.platform === 'darwin' && fs.existsSync(BIN) && fs.readFileSync(BIN).includes('this is no deed of the hand');
+test('program: the eyes of the helper find the areas of a color, its middle to a fraction of a point, and leave out what is hidden', { skip: !built }, async () => {
+  const ask = (l) => new Promise((ok, no) => { const c = execFile(BIN, ['--play'], (e, out) => (e && e.code ? no(e) : ok(out.trim().split('\n').map((x) => JSON.parse(x))))); c.stdin.write(`${l.map((x, i) => JSON.stringify({ id: i, ...x })).join('\n')}\n`); setTimeout(() => c.stdin.end(), 700); }); // whatever comes in ends a wait
+  const look = { play: 'look', w: 900, h: 500, boxes: [{ x: 100, y: 100, w: 41, h: 20, c: [220, 40, 40] }, { x: 300, y: 100, w: 10, h: 10, c: [200, 60, 50] }, { x: 500, y: 300, w: 60, h: 60, c: [40, 170, 70] }] }; const red = { color: [220, 40, 40], wide: 16 };
+  const l = await ask([look, { cmd: 'eyes', ask: [red, { ...red, within: { x: 250, y: 50, w: 100, h: 100 } }, { x: 520, y: 320 }, { x: 5, y: 5 }, { x: 5000, y: 5 }] }, { cmd: 'eyes', ask: [red, { x: 105, y: 105 }], mask: [{ x: 90, y: 90, w: 60, h: 40 }] }, { cmd: 'eyes', after: 1e9, wait: 30 }]);
+  const near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= 1.1, `${a} / ${b}`)); assert.strictEqual(l[1].saw[0].length, 2); near(l[1].saw[0][0].slice(0, 6), [120.5, 110, 100, 100, 141, 120]); near(l[1].saw[1][0].slice(0, 6), [305, 105, 300, 100, 310, 110]); assert.deepStrictEqual(l[1].saw.slice(2), [[40, 170, 70], [255, 255, 255], null]); assert.strictEqual(l[2].saw[0].length, 1); assert.strictEqual(l[2].saw[1], null); assert.ok(l[3].now - l[1].now >= 28 && l[3].now - l[1].now < 90, 'a wait by the clock of the helper');
+});
+test('program: many points one after the other cost only a few looks, and a line is told as its colors', async () => {
+  // a screen of its own: white, with green ground from y 400 on that has a gap from x 300 to 360; it answers for one point and for a whole part, as the helper does
+  const at = (x, y) => (y >= 400 && !(x >= 300 && x < 360) ? [40, 170, 70] : [255, 255, 255]); let looks = 0; let old = false; const w = world();
+  const eyes = async ({ ask = [] }) => { looks += ask.length ? 1 : 0; w.t += 0.4; return { ok: true, frame: Math.floor(w.t / 16), at: w.t, saw: ask.map((q) => { if (!q.part) return at(q.x, q.y); if (old) return [255, 255, 255]; const b = Buffer.alloc(q.part.w * q.part.h * 3); for (let j = 0; j < q.part.h; j++) for (let i = 0; i < q.part.w; i++) b.set(at(q.part.x + i, q.part.y + j), (j * q.part.w + i) * 3); return { ...q.part, rgb: b.toString('base64') }; }) }; };
+  const find = 'let n = 0; const top = (x) => { for (let y = 300; y < 500; y += 4) { n++; if (color(x, y) === "green") return y } return null }\nconst gaps = []\nfor (let x = 200; x < 460; x += 4) if (top(x) === null) gaps.push(x)\nreturn gaps[0] + " " + gaps[gaps.length - 1] + " " + n';
+  let e = await w.play(find, { eyes }).run; assert.strictEqual(e.why, 'it gave back 300 356 2050'); assert.ok(looks < 120, `${looks} looks for more than a thousand points`);
+  looks = 0; e = await w.play('const r = row(450, 100, 500)\nconst c = column(200, 300, 499)\nreturn r.map((x) => x.color + " " + x.left + "-" + x.right).join(", ") + " | " + c.map((x) => x.color + " " + x.top + "-" + x.bottom + " " + x.h).join(", ")', { eyes }).run; assert.strictEqual(e.why, 'it gave back green 100-300, white 300-360, green 360-501 | white 300-400 100, green 400-500 100'); assert.strictEqual(looks, 2);
+  // where every look takes long (Windows takes a picture for each), it is still one picture for many points, and not a new start for each few of them
+  looks = 0; const slow = async (q) => { w.t += q.old ? 1 : 30; return eyes(q); }; e = await w.play(find, { eyes: slow }).run; assert.strictEqual(e.why, 'it gave back 300 356 2050'); assert.ok(looks < 200, `${looks} slow looks`);
+  // a helper from before knows no parts: it is asked point by point, and the answer is the same
+  old = true; e = await w.play('return row(450, 100, 500).map((x) => x.color + " " + x.left + "-" + x.right).join(", ") + " " + color(200, 450) + color(200, 300) + color(204, 450) + color(208, 450) + color(212, 450)', { eyes }).run; assert.strictEqual(e.why, 'it gave back green 100-300, white 300-360, green 360-501 greenwhitegreengreengreen');
+  old = false; e = await w.play('row(450)', { eyes }).run; assert.match(e.why, /the left end is missing/);
+});
