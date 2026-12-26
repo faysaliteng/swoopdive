@@ -7,7 +7,7 @@
  *   without a password: the key is built into the apps, and these are open to be read by everybody. Other programs show nothing and a changed file is refused, but it is no protection for a secret.
  *   with a password: only who has it can open the file. Passwords, cards and API keys go into a file only in this way.
  */
-const crypto = require('crypto'); const zlib = require('zlib'); const { promisify } = require('util'); const scrypt = promisify(crypto.scrypt); const deflate = promisify(zlib.deflateRaw); const inflate = promisify(zlib.inflateRaw);
+const crypto = require('crypto'); const zlib = require('zlib');
 const MAGIC = Buffer.from([0x89, 0x41, 0x4b, 0x52, 0x4f, 0x4e, 0x0d, 0x0a]); const VERSION = 1; const HEAD = 52; const TAG = 16; const KINDS = { jobs: 1 }; const OPEN = 0; const WORD = 1;
 /** This key is no secret: it stands here for everybody to read. SHA-256 of the words "akron file 1: this key is public and protects nothing". */
 const BUILT_IN = crypto.createHash('sha256').update('akron file 1: this key is public and protects nothing').digest(); const INFO = Buffer.from('akron file 1 open');
@@ -19,7 +19,10 @@ const TELLS = {
 const no = (code) => { throw Object.assign(new Error(TELLS[code]), { code: `akron_${code}`, akron: true }); };
 const text = (t, most) => String(t == null ? '' : t).replace(/[\u0000-\u0008\u000a-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, most); // no signs that nobody sees or that turn the words round
 const word = (p) => Buffer.from(String(p).normalize('NFC'), 'utf8');
-const keyOf = async (way, salt, password, cost) => { if (way === OPEN) return Buffer.from(crypto.hkdfSync('sha256', BUILT_IN, salt, INFO, 32)); const w = word(password); try { return await scrypt(w, salt, 32, { N: 2 ** cost, r: 8, p: 1, maxmem: 256 * 8 * 2 ** cost }); } finally { w.fill(0); } };
+/** HKDF and HMAC with SHA-256, made of the hash alone: 32 bytes are one round. Everything else that is needed is scrypt and aes-256-gcm of the system underneath, asked for only when a file is made or opened. */
+const sha = (...l) => { const h = crypto.createHash('sha256'); for (const x of l) h.update(x); return h.digest(); }; const hmac = (key, ...l) => { const k = Buffer.alloc(64); key.copy(k); return sha(k.map((x) => x ^ 0x5c), sha(k.map((x) => x ^ 0x36), ...l)); }; const hkdf = (key, salt, info) => hmac(hmac(salt, key), info, Buffer.from([1]));
+const scrypt = (w, salt, cost) => new Promise((yes, no1) => { crypto.scrypt(w, salt, 32, { N: 2 ** cost, r: 8, p: 1, maxmem: 256 * 8 * 2 ** cost }, (e, k) => (e ? no1(e) : yes(k))); });
+const keyOf = async (way, salt, password, cost) => { if (way === OPEN) return hkdf(BUILT_IN, salt, INFO); const w = word(password); try { return await scrypt(w, salt, cost); } finally { w.fill(0); } };
 
 /** Only what a job may hold, each of it in its right form. Everything else that stands there falls out. */
 function jobOf(j) {
@@ -44,7 +47,7 @@ async function pack(jobs, { password = '', secrets = null, by = '', at = 0, salt
   const list = (Array.isArray(jobs) ? jobs : [jobs]).map(jobOf).filter(Boolean); const hid = secretsOf(secrets); if (!list.length && !hid) no('empty'); if (hid && !password) no('secrets'); if (list.length > MOST.jobs || count(list) > MOST.all) no('many');
   const body = Buffer.from(JSON.stringify({ kind, ...(by ? { by: text(by, 80) } : {}), ...(at ? { at: Number(at) } : {}), jobs: list, ...(hid ? { secrets: hid } : {}) }), 'utf8'); let small = null; let key = null;
   try {
-    if (body.length > MOST.content) no('many'); small = await deflate(body, { level: 9 }); const way = password ? WORD : OPEN; const head = Buffer.alloc(HEAD); MAGIC.copy(head); head[8] = VERSION; head[9] = way; head[10] = KINDS[kind] || no('kind'); head[11] = way === WORD ? COST : 0; salt.copy(head, 12); nonce.copy(head, 28); head.writeUInt32BE(small.length, 40); head.writeUInt32BE(body.length, 44); // 48 to 51: nothing yet
+    if (body.length > MOST.content) no('many'); small = zlib.deflateRawSync(body, { level: 9 }); const way = password ? WORD : OPEN; const head = Buffer.alloc(HEAD); MAGIC.copy(head); head[8] = VERSION; head[9] = way; head[10] = KINDS[kind] || no('kind'); head[11] = way === WORD ? COST : 0; salt.copy(head, 12); nonce.copy(head, 28); head.writeUInt32BE(small.length, 40); head.writeUInt32BE(body.length, 44); // 48 to 51: nothing yet
     key = await keyOf(way, salt, password, COST); const c = crypto.createCipheriv('aes-256-gcm', key, nonce); c.setAAD(head); const out = Buffer.concat([head, c.update(small), c.final(), c.getAuthTag()]); if (out.length > MOST.file) no('many'); return out;
   } finally { body.fill(0); if (small) small.fill(0); if (key) key.fill(0); }
 }
@@ -58,7 +61,7 @@ async function open(bytes, { password = '' } = {}) {
   const b = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes || []); const p = peek(b); if (p.locked && !password) no('password'); const bad = p.locked ? 'wrong' : 'damaged'; let key = null; let small = null; let body = null;
   try {
     key = await keyOf(b[9], b.subarray(12, 28), password, b[11]); const d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(28, 40)); d.setAAD(b.subarray(0, HEAD)); d.setAuthTag(b.subarray(b.length - TAG)); try { small = Buffer.concat([d.update(b.subarray(HEAD, b.length - TAG)), d.final()]); } catch (_) { no(bad); }
-    const size = b.readUInt32BE(44); try { body = await inflate(small, { maxOutputLength: Math.max(1, size) }); } catch (_) { no('damaged'); } if (body.length !== size) no('damaged'); let x = null; try { x = JSON.parse(body.toString('utf8')); } catch (_) { no('damaged'); } if (!x || typeof x !== 'object' || !Array.isArray(x.jobs) || x.kind !== p.kind) no('damaged');
+    const size = b.readUInt32BE(44); try { body = zlib.inflateRawSync(small, { maxOutputLength: Math.max(1, size) }); } catch (_) { no('damaged'); } if (body.length !== size) no('damaged'); let x = null; try { x = JSON.parse(body.toString('utf8')); } catch (_) { no('damaged'); } if (!x || typeof x !== 'object' || !Array.isArray(x.jobs) || x.kind !== p.kind) no('damaged');
     if (x.jobs.length > MOST.jobs) no('big'); const jobs = x.jobs.map(jobOf).filter(Boolean); if (count(jobs) > MOST.all) no('big'); const secrets = p.locked ? secretsOf(x.secrets) : null; if (!jobs.length && !secrets) no('damaged'); return { kind: p.kind, by: text(x.by, 80).trim(), at: Number(x.at) || 0, jobs, ...(secrets ? { secrets } : {}) };
   } finally { for (const z of [key, small, body]) if (z) z.fill(0); }
 }
