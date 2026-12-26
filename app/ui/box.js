@@ -77,7 +77,7 @@ function facts(e) {
 /** Words that are not sent yet hold the bar: it does not shrink over them. */
 let draft = false; const drafts = () => { const on = !!$('t').value.trim(); if (on !== draft) { draft = on; api.call('near', { typed: on }); } };
 const slim = () => { drafts(); const small = document.documentElement.dataset.shows === 'step'; $('box').classList.toggle('slim', small); $('box').classList.toggle('lists', small && (checking || !$('facts').hidden)); $('box').classList.toggle('open', small && (writing || talking || !!$('t').value || !$('files').hidden)); };
-const hint = () => { slim(); $('t').disabled = working && !steers; invite(); $('talk').classList.toggle('ears', ears); ring(); };
+const hint = () => { slim(); invite(); $('talk').classList.toggle('ears', ears); ring(); };
 /** The keys of a shortcut, the way they stand on the keyboard. */
 const keysOf = (x, platform) => (!x ? '' : platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 /** What is written already and comes next; while nothing is, it reads the screen. */
@@ -94,8 +94,9 @@ async function write(on) {
   clearTimeout(rest); if (on && working) rest = setTimeout(() => write(false), QUIET); if (on === writing) return; writing = on; slim();
   if (on) { await api.call('write', { on: true }); if (writing) $('t').focus(); } else { $('t').blur(); await api.call('write', { on: false }); slim(); }
 }
+/** A job of the AI takes what is said on its way, and only then the hands go on. Simple commands (`steers` is false) take nothing: there the keyboard goes back first, they end, and this is the next job. They would wait for the field, and the field for them. */
 async function send() {
-  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } setText(''); typed = false; if (text) keep(text); const was = working; const p = was ? api.call('tell', { text }) : null;
+  const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } setText(''); typed = false; if (text) keep(text); const was = working && steers; const p = was ? api.call('tell', { text }) : null;
   if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { setText(text); told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
   await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { setText(text); told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
