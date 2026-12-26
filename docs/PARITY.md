@@ -46,7 +46,7 @@ How it was seen:
 
 ## Not seen
 
-Nobody has seen these in the Rust app on a Mac.
+None of the results that this list is made from shows these in the Rust app on a Mac. Runs on GitHub after 15:25 are not in it.
 
 Sound
 - a real microphone, a room, and macOS's own question for the microphone
