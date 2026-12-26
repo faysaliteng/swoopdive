@@ -1738,18 +1738,22 @@ public static class Helper {
     }
     return D("ok", true, "inks", res.ToArray());
   }
+  static bool Near(int v, int seed, int r, int g, int b) { return v == seed || (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48); }
   static unsafe Dictionary<string, object> Shapes(bool all, bool marks) { // all: also the ground that things stand on; marks: also small drawings that stand alone
     lock (watch) {
       if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
       int w = area.Width, h = area.Height, s = Math.Max(1, w / 1100), gw = w / s, gh = h / s; byte* p = (byte*)bits; int[] m = new int[gw * gh];
-      for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++) { byte* c = p + ((long)y * s * w + x * s) * 4; m[y * gw + x] = c[2] << 16 | c[1] << 8 | c[0]; }
-      List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); Stack<int> todo = new Stack<int>(4096); int[] to = new int[4]; List<int> sizes = new List<int>(); // how large each area is; what was seen carries the number of its area, below zero
-      for (int k = 0; k < m.Length; k++) {
-        if (m[k] < 0) continue; int r = m[k] >> 16, g = (m[k] >> 8) & 255, b = m[k] & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0, part = -1 - sizes.Count; m[k] = part; todo.Push(k);
-        while (todo.Count > 0) {
-          int q = todo.Pop(), x = q % gw, y = q / gw; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-          to[0] = x > 0 ? q - 1 : -1; to[1] = x + 1 < gw ? q + 1 : -1; to[2] = y > 0 ? q - gw : -1; to[3] = y + 1 < gh ? q + gw : -1;
-          for (int i = 0; i < 4; i++) { int o = to[i]; if (o < 0) continue; int v = m[o]; if (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48) { m[o] = part; todo.Push(o); } }
+      for (int y = 0; y < gh; y++) { int* c = (int*)(p + (long)y * s * w * 4); for (int x = 0, o = y * gw; x < gw; x++, o++) m[o] = c[x * s] & 0xffffff; }
+      List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); int[] todo = new int[4096]; List<int> sizes = new List<int>(); // how large each area is; what was seen carries the number of its area, below zero
+      fixed (int* at = m) for (int k = 0; k < m.Length; k++) {
+        if (at[k] < 0) continue; int seed = at[k], r = seed >> 16, g = (seed >> 8) & 255, b = seed & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0, part = -1 - sizes.Count, count = 0; todo[count++] = k;
+        while (count > 0) { // a whole stretch of a row at a time: the same points as one by one, several times as fast
+          int q = todo[--count]; if (!Near(at[q], seed, r, g, b)) continue; int y = q / gw, row = y * gw, end = row + gw - 1, a = q, z = q; while (a > row && Near(at[a - 1], seed, r, g, b)) a--; while (z < end && Near(at[z + 1], seed, r, g, b)) z++;
+          for (int i = a; i <= z; i++) at[i] = part; n += z - a + 1; if (a - row < x0) x0 = a - row; if (z - row > x1) x1 = z - row; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          for (int side = -1; side <= 1; side += 2) {
+            if (side < 0 ? y == 0 : y + 1 == gh) continue; int d = side * gw; bool on = false;
+            for (int i = a + d; i <= z + d; i++) { bool near = Near(at[i], seed, r, g, b); if (near && !on) { if (count == todo.Length) Array.Resize(ref todo, count * 2); todo[count++] = i; } on = near; }
+          }
         }
         sizes.Add(n);
         int bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s; double fill = (double)n / ((x1 - x0 + 1) * (y1 - y0 + 1)); if (n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > m.Length / 5)) continue;
