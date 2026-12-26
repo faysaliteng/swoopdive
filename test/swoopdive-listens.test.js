@@ -116,3 +116,11 @@ test('a job listens: what is pressed over and over rests in the moment the word 
   const run = x.run('Press Next over and over, listen, and press space when the voice says halt'); await until(() => x.ear && x.armed.size > 0, 'ready'); await rest(40); x.said('Nice weather today.'); await until(() => x.asked.length === 2, 'told'); assert.match(x.asked[1], /press by themselves, over and over[^)]*click \\*"Next\\*", 4 times so far/); assert.deepStrictEqual(order, []); await rest(40);
   x.ear.onSpeech(true); x.ear.onPartial({ text: 'Halt now' }); await until(() => x.fired.length === 1, 'fired'); assert.deepStrictEqual(order, ['rest', 'fire']); x.ear.onPiece({ text: 'Halt now.' }); await run;
 });
+
+test('a job listens: a long order that is begun with nothing made ready is asked for once more before the first click, and only then', async () => {
+  const long = 'Listen to the voice in the page. It calls out what is to be shut: the gate, the door or the window, one after the other, and later it says that all may be open again. Shut only what is called, at once, and let go when it says so. Click Play once to begin.';
+  const ready = 'when heard gate always: click Halt\nwhen heard open again always: click Next\nclick Play\nlisten\n';
+  const x = made(['click Play\nlisten\n', ready, 'done Next | Done.'], { news: true }); const run = x.run(long); await until(() => x.done.includes('Play'), 'play'); assert.strictEqual(x.asked.length, 2, 'asked once more'); assert.match(x.asked[1], /Not one line of that was carried out yet/); assert.strictEqual(x.done.filter((d) => d === 'Play').length, 1); assert.strictEqual(x.armed.size, 2, 'both lines were ready before the click'); x.said('That is all.'); await run;
+  const y = made([ready, 'done Next | Done.'], { news: true }); const run1 = y.run(long); await until(() => y.done.includes('Play'), 'play at once'); assert.strictEqual(y.asked.length, 1, 'who has made it ready is not asked'); y.said('That is all.'); await run1;
+  const z = made(['click Play\nlisten\n', 'click Play\nlisten\n', 'done Next | Done.'], { news: true }); const run2 = z.run(long); await until(() => z.done.includes('Play'), 'play the second time'); assert.strictEqual(z.asked.length, 2, 'never asked twice'); z.said('That is all.'); await run2;
+});

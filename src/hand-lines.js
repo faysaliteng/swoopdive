@@ -59,7 +59,7 @@ stop It is sold out.       it cannot be done`;
 const SEES = `
 
 One more line, for what happens in a film, a game or the picture of a machine and is over before you could answer:
-when seen the gate opens in 100 200 > 700 500 at "Now" always: key g     a quick helper looks at that part of the screen several times a second, and the hands do the line by themselves as soon as it sees that (in …: the part where it happens and no more; at "…": it is made out beforehand and done in the very moment these words come up; always or x3 as with when heard). Say how it looks from its first beginning, and what sets it apart from the others. One line for each thing, all of them in one answer and before it starts. For a colour, a light or words at a known place the other when … lines are quicker.`;
+when seen the gate opens in 100 200 > 700 500 at "Now" always: key g     a quick helper looks at that part of the screen several times a second, and the hands do the line by themselves as soon as it sees that (in …: the part where it happens and no more; at "…": the words on the screen that show the right moment, if there are any: a look takes about a second, so the thing is made out before, as soon as it begins, and the line is done in the very moment these words come up; they belong there and not into what is seen; always or x3 as with when heard). Say how it looks from its first beginning, and what sets it apart from the others. One line for each thing, all of them in one answer and before it starts. For a colour, a light or words at a known place the other when … lines are quicker.`;
 
 const NUM = '(-?\\d+(?:\\.\\d+)?)'; const AT = new RegExp(`^${NUM}[ ,;]+${NUM}$`);
 /** \n, \t and \\ as they are meant; anything else stays as it stands. */

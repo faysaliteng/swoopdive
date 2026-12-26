@@ -27,12 +27,12 @@ function createGlances({ open, look, reads = async () => [], act, now = Date.now
   const shut = () => { for (const t of talks) { try { t.talk.close(); } catch (_) {} } talks = []; };
   /** A talk that is free and knows what is looked for; an old one is long and slow, so it is exchanged after `fresh` looks, and the new one is there before the old one goes. */
   const free = () => { if (!asked || [...rules.values()].some((r) => !asked.includes(r))) { shut(); asked = list(); told = askFor(asked); } const text = told; let t = talks.find((x) => !x.busy && x.n < fresh); if (talks.filter((x) => x.n < fresh).length < many) { const x = { talk: open(text), busy: false, n: 0 }; talks.push(x); t = t || x; } for (const x of talks.filter((y) => !y.busy && y.n >= fresh)) { talks.splice(talks.indexOf(x), 1); try { x.talk.close(); } catch (_) {} } return t || null; };
-  const fire = async (r) => { if (r.left <= 0 || over) return; r.left--; const at = now(); const got = await act(r).catch((e) => ({ ok: false, why: String((e && e.message) || e) })); off.push({ id: r.id, seen: r.seen, what: r.what || '', ok: !!(got && got.ok), why: (got && got.why) || '', at, over: r.left <= 0 }); if (off.length > 60) off.shift(); if (r.left <= 0) rules.delete(r.id); };
+  const fire = async (r, from = 0) => { if (r.left <= 0 || over) return; r.left--; const at = now(); const got = await act(r).catch((e) => ({ ok: false, why: String((e && e.message) || e) })); off.push({ id: r.id, seen: r.seen, what: r.what || '', ok: !!(got && got.ok), why: (got && got.why) || '', at, late: from ? at - from : 0, over: r.left <= 0 }); if (off.length > 60) off.shift(); if (r.left <= 0) rules.delete(r.id); };
   /** What one look says. Answers come in out of order: an older picture than the last one that counted says nothing any more. */
   const heard = (seen, k, at, about) => {
     if (k < answered) return; answered = k; about.filter((r) => rules.get(r.id) === r).forEach((r) => {
       const there = seen.includes(about.indexOf(r) + 1); if (!there) { r.gone = r.gone || at; if (at - r.gone >= r.clear) r.there = false; return; } r.gone = 0; if (r.there) return; r.there = true; onEvent({ kind: 'glance', seen: r.seen });
-      if (!r.at) fire(r); else { waiting.push({ r, at }); meet(); }
+      if (!r.at) fire(r, at); else { waiting.push({ r, at }); meet(); }
     });
   };
   /** A thing that was seen and its sign: the first with the first. A sign that is still there when the thing is made out counts, too: a little late is better than not at all. */
