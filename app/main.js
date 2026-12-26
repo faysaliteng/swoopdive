@@ -130,6 +130,7 @@ function reach() {
   if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false);
 }
 /** The wave on the voice button shows how loud the microphone is, while it listens. */
+const said = (samples) => { voice.hear(samples); wave(samples); }; // the microphone
 function wave(samples) { if (!(samples instanceof Float32Array) || !samples.length || samples.length > 16000) return; const level = loudness.hear(samples); if (level === null) return; if (cards && cards.id()) paper.send({ kind: 'level', level }); if (shape !== 'voice' || !box.isVisible()) return; const v = voice.status(); if (v.listening && v.from !== 'win') toBoxWindow({ kind: 'level', level }); }
 /**
  * The user has chosen another look, or tries one while a slider moves: the window and what the system draws in it follow at once, and the bar or the box, where it stands. How see-through it is
@@ -341,7 +342,9 @@ const { controlName } = require('./lib/permission-names');
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
 function micSwitch() {
-  let want = false; let asks = null; let last = false; const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on }); return gone; }; // closing is over when the window says so
+  let want = false; let asks = null; let last = false; const page = (on, was = !on) => { if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on }); return gone; }; // closing is over when the window says so
+  const own = linux && linux.microphone ? linux.microphone({ hear: said, failed: (error) => voice.micFailed(error), page }) : null; // where the app hears by itself, the window is asked only when that does not work
+  const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); return own ? own(on) : page(on, was); };
   return async (on) => {
     want = on; if (!on || !mac) return send(on);
     let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); asks = asks || systemPreferences.askForMediaAccess('microphone').catch(() => false); s = (await asks) ? 'granted' : 'denied'; asks = null; } else await null;
@@ -471,7 +474,7 @@ else {
       listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } if (p.none) voiceless(String(p.none)); return voice.spoken(p.text || ''); },
       getModel: (p) => voice.get(String(p.id), { calls: !!p.calls }), stopGet: (p) => voice.stopGet(p && p.id ? String(p.id) : ''), dropModel: (p) => voice.drop(String(p.id)), teach: () => voice.teach(), stopTeach: () => voice.stopTeach(), forgetVoice: () => voice.forgetVoice(), sampleVoice: () => voice.sample(),
     };
-    ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) { voice.hear(samples); wave(samples); } });
+    ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) said(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       if (paper && paper.is(e.sender)) return Object.prototype.hasOwnProperty.call(paper.ops, op) ? paper.ops[op](payload || {}) : { ok: false, error: 'not allowed' }; // the card answers its question, and nothing else
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };

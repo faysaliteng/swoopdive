@@ -20,10 +20,13 @@ pub fn early() {
     // Said before GTK begins, and before there is a second thread.
     if std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() { std::env::set_var("GDK_BACKEND", "x11"); }
     // Without a graphics card, or with NVIDIA's own driver, WebKit's newer way of handing over a picture is slower or shows nothing at all: measured on a computer without a card with a third of the processor's work for the older one, and half the memory.
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
+    // From 2.53 on the older one draws a page that is partly see-through wrongly (it empties the whole picture and paints only what has changed: on Kali the bar was gone but for its cursor), so there only the card is left out of it.
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() { std::env::set_var(if newer() { "WEBKIT_DMABUF_RENDERER_FORCE_SHM" } else { "WEBKIT_DISABLE_DMABUF_RENDERER" }, "1"); }
     // An AppImage puts its own folders into the search paths; the programs that SwoopDive opens would look there for their libraries.
     if let Ok(own) = std::env::var("APPDIR") { let inside = format!("{own}/"); for k in OWN { if let Ok(v) = std::env::var(k) { let v: Vec<&str> = v.split(':').filter(|d| !d.is_empty() && *d != own && !d.starts_with(&inside)).collect(); if v.is_empty() { std::env::remove_var(k) } else { std::env::set_var(k, v.join(":")) } } } }
 }
+/// WebKitGTK 2.53 or later: it draws only what has changed.
+fn newer() -> bool { unsafe { webkit2gtk::ffi::webkit_get_minor_version() >= 53 } }
 /// Is there a graphics card that Mesa draws with? The nodes of cards that only show a picture (most virtual machines) have no "renderD".
 fn card() -> bool { !std::path::Path::new("/proc/driver/nvidia/version").exists() && std::fs::read_dir("/dev/dri").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"))) }
 /// WebKitGTK does not slow the process of a page that nobody sees, and the clock of the engine is Rust's.
@@ -47,7 +50,7 @@ pub fn float(w: &WebviewWindow) {
 pub fn made(w: &WebviewWindow) {
     // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
     let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
-    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); without(&s); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); without(&s); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); eprintln!("web view {}.{}, draws {:?}", unsafe { webkit2gtk::ffi::webkit_get_major_version() }, unsafe { webkit2gtk::ffi::webkit_get_minor_version() }, s.hardware_acceleration_policy()); } } });
 }
 /// Rules of WebKit that do not suit an app which lives in a small bar. A page that nobody sees waits with its microphone until it is seen: the one that hears is the window of the settings, and mostly that is closed.
 /// And since 2.54 only what has changed is drawn anew: a window that lets the desktop shine through then lacks everything that has no layer of its own, seen on Kali. Older versions do not have the calls for it, and draw everything.

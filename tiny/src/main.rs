@@ -217,7 +217,7 @@ fn main() {
             _ => {}
         } })
         .setup(move |app| {
-            host::set(app.handle()); #[cfg(target_os = "macos")] if tools || unseen() { app.set_activation_policy(tauri::ActivationPolicy::Accessory); } sys::begin(app.handle()); let say = || std::sync::Arc::new(|v: Value, b: Vec<u8>| hub::emit("engine", &v, &b)); speech::start(say()); sound::start(std::sync::Arc::new(|mut v: Value, b: Vec<u8>| { v["k"] = json!("sound"); hub::emit("engine", &v, &b) }));
+            host::set(app.handle()); #[cfg(target_os = "macos")] if tools || unseen() { app.set_activation_policy(tauri::ActivationPolicy::Accessory); } sys::begin(app.handle()); let say = || std::sync::Arc::new(|v: Value, b: Vec<u8>| hub::emit("engine", &v, &b)); speech::start(say()); sound::start(std::sync::Arc::new(|mut v: Value, b: Vec<u8>| { v["k"] = v["part"].clone(); hub::emit("engine", &v, &b) }));
             let u = if cfg!(windows) { "http://engine.localhost/" } else { "engine://localhost/" }; let b = WebviewWindowBuilder::new(app, "engine", WebviewUrl::CustomProtocol(u.parse()?)).title("SwoopDive engine").decorations(false).visible(false).focused(false).skip_taskbar(true).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).devtools(cfg!(debug_assertions)); #[cfg(windows)] let b = b.additional_browser_args(&host::browser()); let w = b.build()?; sys::never_rests(&w); Ok(())
         }).build(context).expect("SwoopDive could not start: the system's web view is missing");
     app.run(|app, e| match e {
