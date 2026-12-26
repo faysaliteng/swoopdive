@@ -146,6 +146,17 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const s = shapes.find((i) => i.size && Math.abs(i.p[0] - a.x) <= i.size[0] / 2 + 2 && Math.abs(i.p[1] - a.y) <= i.size[1] / 2 + 2); const other = s && kin.p && Math.abs(s.p[0] - kin.p[0]) + Math.abs(s.p[1] - kin.p[1]) > 12;
     kin = !s ? { id: '', n: 0, p: null } : { id: s.id, line: s.line, n: s.id === kin.id && other ? kin.n + 1 : 1, p: s.p };
   }
+  // A thing without a name that was dragged: whether it got where it was to go is seen on the next screen, and is said. It may have met something on its way and gone back to where it was.
+  let pulled = null; const sized = (a, b) => a.every((n, i) => Math.abs(n - b[i]) <= Math.max(4, n * 0.25)); const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  function pull(name, a) {
+    if (['wait', 'look'].includes(name)) return; pulled = null; if (name !== 'drag' || a.x == null || a.value != null || a.smooth) return; const last = a.x2 != null ? [a.x2, a.y2] : Array.isArray(a.path) && a.path.length ? [].concat(a.path[a.path.length - 1]) : null; if (!last || !last.every(Number.isFinite)) return;
+    const at = shapes.filter((i) => i.size && !/^w:/.test(i.id) && Math.abs(i.p[0] - a.x) <= i.size[0] / 2 + 2 && Math.abs(i.p[1] - a.y) <= i.size[1] / 2 + 2 && Math.max(...i.size) <= 200).sort((p, q) => p.size[0] * p.size[1] - q.size[0] * q.size[1])[0]; if (!at) return;
+    pulled = { thing: at, to: last, others: shapes.filter((i) => i !== at && i.id === at.id).map((i) => i.p) };
+  }
+  function cameTo(w) {
+    const d = pulled; pulled = null; if (!d) return ''; const r = Math.max(...d.thing.size) / 2; const now = (w.shapes || []).filter((i) => i.size && i.id === d.thing.id && sized(d.thing.size, i.size) && !d.others.some((p) => apart(p, i.p) <= 4)); if (now.length !== 1 || apart(now[0].p, d.to) <= r + 6) return '';
+    const name = d.thing.line.replace(/ \d+x\d+$/, ''); const p = now[0].p.join(','); return apart(now[0].p, d.thing.p) <= 6 ? `The ${name} that was dragged is at ${p} again, where it was before: it did not stay at ${d.to.join(',')}. It met something on its way, or it is not taken there.` : `The ${name} that was dragged stands at ${p} now, not at ${d.to.join(',')}.`;
+  }
   /** The color a thing without a name was told in, for a thing that has moved on by the time the hands get there. */
   const looksAt = (x, y) => { const s = shapes.filter((i) => i.size && Math.abs(i.p[0] - x) <= 3 && Math.abs(i.p[1] - y) <= 3).sort((a, b) => a.size[0] * a.size[1] - b.size[0] * b.size[1])[0]; const m = s && /^((?:light |dark )?[a-z]+) (?:box|round)/.exec(s.line); return m ? m[1] : ''; };
   const again = () => { if (kin.n < 2) return null; const s = shapes.find((i) => i.id === kin.id && i.size && (i.p[0] !== kin.p[0] || i.p[1] !== kin.p[1])); return { line: kin.line, color: kin.id.split(':')[2] || '', ...(s ? { x: s.p[0], y: s.p[1] } : {}) }; };
@@ -156,7 +167,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   async function send(name, args, o = {}) {
     if (!job) return say('No job is running. Call swoopdive_start first.', true);
     if (caller.pending()) { if (name !== 'look') return say('The step before is not finished; this one was not done. Call swoopdive_step with "look" to wait for it.', true); return answer(); }
-    const from = Date.now(); kinOf(name, args); caller.command(name, name === 'click' && inOpenList(args.name) ? { ...args, listed: true } : args); // refused when the job has ended by itself: the answer is then how it ended
+    const from = Date.now(); kinOf(name, args); pull(name, args); caller.command(name, name === 'click' && inOpenList(args.name) ? { ...args, listed: true } : args); // refused when the job has ended by itself: the answer is then how it ended
     const out = await answer(name === 'yours' ? { ...o, ms: 3600000 } : ['wait', 'react'].includes(name) && Number(args.ms) >= 10000 ? { ...o, ms: Math.min(120000, Number(args.ms)) + 8000 } : inWords && name === 'type' && String(args.text || '').length > 1000 ? { ...o, ms: stepMs + String(args.text).length * 30 } : o); // a whole script is typed for minutes
     // After a deed a row of lights begins anew, and what lights up right after it is the answer to it. A click that was not done, on a button that is still off, leaves the row as it is.
     if (!['look', 'wait'].includes(name) && !out.isError) { readOld = true; lights.list = []; lights.after = from + 400; } return out;
@@ -366,7 +377,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (!inWords && job && f && f.where && f.where.silent && out && out.content && out.content.length > 1) out.content[0].text += ` ${f.where.app} does not answer just now: it hangs or is busy. What was done may still come, so do not do it again; wait and look.`;
     const more = guides && out && !out.waiting && out.content ? lesson(name, a, ask.text) : ''; if (more) out.content[0].text += `\n\n${more}`;
     // For a model that reads faster than it looks: the view after the last step in words as well, read by this computer.
-    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; readOld = false; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); Object.assign(out, { screen: [s.text, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, leapt: s.leapt, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
+    if (inWords && out && job && f && !out.waiting) { try { const p = picture(); const w = await readScreen({ agent, frame: f, before: elsewhere, isBrowser: gate.isBrowser, told: true, kept: lights }); if (w.text) { read = w.text; readOld = false; keep(w); const more = again(); if (more) out.again = more; const s = stream.next(w); toldAt = idOf(await p); if (had != null && toldAt != null && toldAt !== had && /: nothing is different from screen \d+\.$/.test(s.text)) { out.drawn = true; s.text = s.text.replace(/nothing is different from (screen \d+)\.$/, 'the words and controls are the same as on $1, but the picture has changed.'); } out.brings = brings(s.text, s.whole); out.figures = figures(s.text); telling(s.text, s.whole); const met = out.brings || s.whole ? (pulled = null, '') : cameTo(w); Object.assign(out, { screen: [s.text, met, w.meanwhile].filter(Boolean).join('\n\n'), whole: s.whole, leapt: s.leapt, rich: w.rich, unseen: w.unseen }); } } catch (_) {} }
     return out;
   }
   const LEFT_OPEN = /no step came/; // nobody ended it: the chat was silent for a while, perhaps because the user had the mouse

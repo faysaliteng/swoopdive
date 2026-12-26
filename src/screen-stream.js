@@ -14,6 +14,8 @@
 const HOW = `The screen comes as a text that goes on. "Screen 1, all of it" is the whole view. After that you are told only what is different from the screen before: + is new, ~ says something else now ("before" is what the same thing said until then), > is at another place now, - is gone. The place after "was at" or "at" is the one told before: it says which one is meant when there are several of a name. Everything that is not mentioned is still there, exactly where it was told last. A new "all of it" replaces everything before it. "(covered)": something lies over it, a notice or a question; deal with that first. "(looks like ...?)" after a thing without a name is SwoopDive's own guess from its picture, not its name: click it at its x,y and see whether it did what you expected. "Meanwhile at x,y" tells what stood at a place in between and has left again; "from its beginning" repeats what was told of that place before, with the rest of it. So what shows itself only for a moment does not need an answer of its own each time: do several such looks in one answer, with a wait in between as long as each of them stays, and read afterwards what each showed.`;
 const ROUNDS = 12; const NEAR = 6;
 
+/** A way is worked out from the picture each time: a few points more or less are the same way. */
+const same = (o, i) => { if (o.line === i.line && o.end === i.end) return true; if (!/^w:/.test(i.id)) return false; const [a, b] = [o, i].map((x) => `${x.line}${x.end}`); const n = (t) => (t.match(/-?\d+/g) || []).map(Number); const [p, q] = [n(a), n(b)]; return a.replace(/-?\d+/g, '') === b.replace(/-?\d+/g, '') && p.every((v, k) => Math.abs(v - q[k]) <= NEAR); };
 const far = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 const fresh = (i, kind) => ({ id: i.id, kind, line: i.line, end: i.end || '', p: i.p, left: i.left, knows: i.knows });
 
@@ -86,7 +88,7 @@ function createScreenStream() {
     for (const i of news) {
       const o = was.get(i); if (before.has(i)) { say('~', i, ` (before: "${before.get(i)}")`); list.push(i); continue; } if (!o) { if (shown.has(i)) { if (!twin(i, stays)) say('+', i); list.push(i); } continue; } // what never was told and is too much now is only counted
       list.push(i); const far1 = far(o.p, i.p) > NEAR; const from = far1 ? `, was at ${o.p.join(',')}` : '';
-      if (o.line !== i.line || o.end !== i.end) say('~', i, from); else if (far1) { moved++; say('>', i, from); } else i.p = o.p;
+      if (!same(o, i)) say('~', i, from); else if (far1) { moved++; say('>', i, from); } else { i.p = o.p; if (/^w:/.test(i.id)) i.end = o.end; }
     }
     if (f.line !== front) out.unshift(f.line); if (b !== bar && b) out.push(b);
     for (const k of Object.keys({ ...notes, ...count })) if ((notes[k] || '') !== (count[k] || '')) out.push(count[k] || (k === 'tabs' ? '(1 tabs are open.)' : k === 'text' ? '(0 more lines)' : '(0 more)'));
