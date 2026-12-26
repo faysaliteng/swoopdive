@@ -39,14 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 on
-      - name: WSL, which GitHub's ARM machine asks for every 30 seconds and does not have
+      - name: No window of wsl.exe on GitHub's ARM machine
         if: always()
-        # its provjobd.exe calls "wsl -u root -e ls"; without WSL Windows opens a window each time ("wsl.exe --update --confirm"), and that takes the keyboard away in the middle of an order
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
         shell: powershell
-        timeout-minutes: 5
-        continue-on-error: true
         run: |
-          wsl.exe --install --no-distribution; "wsl --install: $LASTEXITCODE"; Get-Process wsl, WindowsTerminal -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -match 'wsl' | ForEach-Object { "still open: $($_.Name) $($_.Id)"; Stop-Process -Id $_.Id -Force }; exit 0
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: 1. The bare machine
         run: |
           "phase 1 from $(Get-Date -Format HH:mm:ss)"; Start-Sleep 40; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
@@ -91,14 +90,13 @@ jobs:
             tiny/test/win/target
           key: tiny-win-try-${{ matrix.os }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
           restore-keys: tiny-win-try-${{ matrix.os }}-
-      - name: WSL, which GitHub's ARM machine asks for every 30 seconds and does not have
+      - name: No window of wsl.exe on GitHub's ARM machine
         if: matrix.os == 'windows-11-arm'
-        # its provjobd.exe calls "wsl -u root -e ls"; without WSL Windows opens a window each time ("wsl.exe --update --confirm"), and that takes the keyboard away in the middle of an order
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
         shell: powershell
-        timeout-minutes: 5
-        continue-on-error: true
         run: |
-          wsl.exe --install --no-distribution; "wsl --install: $LASTEXITCODE"; Get-Process wsl, WindowsTerminal -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -match 'wsl' | ForEach-Object { "still open: $($_.Name) $($_.Id)"; Stop-Process -Id $_.Id -Force }; exit 0
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: The app and the eyes of the test
         run: |
           node tiny/build.js
@@ -143,14 +141,13 @@ jobs:
           restore-keys: tiny-win-packed-${{ matrix.arch }}-
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
-      - name: WSL, which GitHub's ARM machine asks for every 30 seconds and does not have
+      - name: No window of wsl.exe on GitHub's ARM machine
         if: matrix.arch == 'arm64'
-        # its provjobd.exe calls "wsl -u root -e ls"; without WSL Windows opens a window each time ("wsl.exe --update --confirm"), and that takes the keyboard away in the middle of an order
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
         shell: powershell
-        timeout-minutes: 5
-        continue-on-error: true
         run: |
-          wsl.exe --install --no-distribution; "wsl --install: $LASTEXITCODE"; Get-Process wsl, WindowsTerminal -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -match 'wsl' | ForEach-Object { "still open: $($_.Name) $($_.Id)"; Stop-Process -Id $_.Id -Force }; exit 0
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: The app and its installer
         run: |
           cargo build --locked --manifest-path tiny/test/win/Cargo.toml
