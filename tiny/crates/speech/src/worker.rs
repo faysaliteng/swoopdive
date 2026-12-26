@@ -6,10 +6,10 @@ use rquickjs::{function::Opt, CatchResultExt, Context, Ctx, Exception, Function,
 use serde_json::{json, Value};
 use std::{cell::{Cell, OnceCell, RefCell}, io::Write, path::PathBuf, rc::Rc, sync::mpsc, thread};
 
-/// The lines that are the same in Electron. The ones that depend on each other find each other by these names.
-const FILES: &[(&str, &str)] = &[
+/// The lines that are the same in Electron. The ones that depend on each other find each other by these names; tests/files.rs sees to it that none is missing when one of them asks for a new one.
+pub const FILES: &[(&str, &str)] = &[
     ("/app/lib/voice-worker.js", include_str!("../../../../app/lib/voice-worker.js")), ("/app/lib/talk-worker.js", include_str!("../../../../app/lib/talk-worker.js")),
-    ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
+    ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/near.js", include_str!("../../../../app/lib/near.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
     ("/app/lib/names.js", include_str!("../../../../app/lib/names.js")), ("/app/lib/quick.js", include_str!("../../../../app/lib/quick.js")), ("/app/lib/wording.js", include_str!("../../../../app/lib/wording.js")),
     ("/app/lib/hear.js", include_str!("../../../../app/lib/hear.js")), ("/app/lib/one-ear.js", include_str!("../../../../app/lib/one-ear.js")), ("/app/lib/sounds.js", include_str!("../../../../app/lib/sounds.js")),
     ("/app/lib/spotter.js", include_str!("../../../../app/lib/spotter.js")), ("/src/language.js", include_str!("../../../../src/language.js")),
@@ -17,6 +17,9 @@ const FILES: &[(&str, &str)] = &[
 
 /// What a file gets behind its last line: the arithmetic of sounds.js is Rust here (src/sounds.rs). A name that is gone there would be told at once, when the file is loaded.
 const MORE: &[(&str, &str)] = &[("/app/lib/sounds.js", "createSpectrum = (n = SIZE) => require('rust').spectrum(n); toneOf = (x) => require('rust').toneOf(x) ?? null; Object.assign(module.exports, { createSpectrum, toneOf });")];
+
+/// JavaScript that is run before everything else. Only examples/steady.rs has any; in the app it is empty.
+pub static BEFORE: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
 enum Job { Recogniser(Value), Decode(Value, Vec<f32>), Tts(Value), Say(Value) }
 /// What a job leaves: words, or sound and its rate.
@@ -94,7 +97,7 @@ impl Script {
                     let src = FILES.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let more = MORE.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let mut o = rquickjs::context::EvalOptions::default(); o.strict = false; o.filename = Some(name);
                     let f: Function = c.eval_with_options(format!("(function(exports,require,module,__filename,__dirname,process){{{src}\n{more}}})"), o)?; Ok(rquickjs::Persistent::save(&c, f))
                 })?;
-                let make: Function = c.eval(include_str!("../js/host.js"))?; let host: Object = make.call((native(&c, lib, jobs, out)?, files, compile))?; Ok(rquickjs::Persistent::save(&c, host))
+                if let Some(line) = BEFORE.get() { c.eval::<(), _>(*line)?; } let make: Function = c.eval(include_str!("../js/host.js"))?; let host: Object = make.call((native(&c, lib, jobs, out)?, files, compile))?; Ok(rquickjs::Persistent::save(&c, host))
             })().catch(&c).map_err(|e| e.to_string())
         })?;
         Ok(Script { host, ctx })
@@ -115,11 +118,11 @@ impl Script {
 pub struct Rules(Script);
 impl Rules {
     pub fn new() -> Result<Rules, String> { let (jobs, _) = mpsc::channel(); Script::new(PathBuf::new(), jobs, Rc::new(|_, _| ())).map(Rules) }
-    /// Every sound that sounds.js finds in these samples, given to it in blocks as from the microphone.
-    pub fn sounds(&self, x: Vec<f32>) -> Result<String, String> {
+    /// What a line of a test, `(module, samples) => …`, makes of one of the files and a piece of sound.
+    pub fn run(&self, file: &str, line: &str, x: Vec<f32>) -> Result<String, String> {
         self.0.ctx.with(|c| (|| -> Js<String> {
-            let h = self.0.host.clone().restore(&c)?; let load: Function = h.get("load")?; let m: Object = load.call(("/app/lib/sounds.js",))?;
-            let ask: Function = c.eval("(m, x) => { const out = []; const s = m.createSounds({ emit: (e) => out.push(e) }); for (let i = 0; i + 512 <= x.length; i += 512) s.hear(x.slice(i, i + 512)); return JSON.stringify(out); }")?; ask.call((m, TypedArray::<f32>::new(c.clone(), x)?))
+            let h = self.0.host.clone().restore(&c)?; let load: Function = h.get("load")?; let m: Object = load.call((file,))?;
+            let ask: Function = c.eval(format!("(m, x) => JSON.stringify(({line})(m, x))"))?; ask.call((m, TypedArray::<f32>::new(c.clone(), x)?))
         })().catch(&c).map_err(|e| e.to_string()))
     }
     pub fn ask(&self, file: &str, name: &str, args: &str) -> Result<String, String> {
