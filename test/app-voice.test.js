@@ -526,3 +526,8 @@ test('voice: no button has the name that was read: another reading decides, then
   assert.deepStrictEqual(await told('click count off', ['Count up'], ['click count up'], {}), ['failed', 0, 'count off'], 'typed: as it stands');
   const no = jobs({ answer: (n) => (n === 'swoopdive_steps' ? { isError: true, content: [{ type: 'text', text: 'Step 1 of 1 (click): Not done: the user said no.' }] } : null) }); let asked = 0; await no.service.say('click count op', { spoken: true, readings: async () => { asked++; return ['click count up']; } }); await no.idle(); assert.strictEqual(asked, 0, 'a no stays a no');
 });
+
+test('voice: who is already speaking when the turn opens is heard from the first word on, not from the middle', async () => {
+  const a = room(); a.ears.wake(true); await a.play(500, 'no', 'take', 'the'); a.ears.begin('tap', 9, 8000); await a.play('blue', 'one', 1500); const f = a.of('final')[0]; assert.ok(f, 'an end'); assert.deepStrictEqual([f.id, f.text], [9, 'no take the blue one']); assert.strictEqual(a.of('final').length, 1);
+  const b = room(); b.ears.wake(true); await b.play(500, 'that', 'was', 'long', 'ago', 6000); b.ears.begin('tap', 4, 8000); await b.play('yes', 1500); assert.strictEqual(b.of('final')[0].text, 'yes', 'what was over before is no part of it');
+});
