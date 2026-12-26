@@ -1158,6 +1158,9 @@ the app's menu, so that yours is never touched.
 - **What it never guesses.** Which one of several is to be deleted, sent or paid for, when neither you nor the screen says it, and facts about you that are nowhere to be found: it does everything up to there, leaves it open and asks you one short question.
 - **Reflexes.** Some things are too quick for any AI on the other end of a line. For those it writes what to watch for, once, and the computer does the rest: catch what moves, press at the right moment, steer round
   a board, click the same kind of thing each time a new one comes. These react in about 0.05 s.
+- **Boards with one empty place.** In a sliding puzzle, or wherever things in rows can only move into the one empty place, the AI says how they shall stand at the end. Your computer finds the way there and
+  makes each move with a real click, and looks after every one whether the thing has moved. Any board from 2 x 3 to 5 x 5, with numbers, letters or names on it. It never knows by itself which order is the right one: the AI
+  takes that from what you ask for or from the page. If an order cannot be reached, or a piece is missing in it, SwoopDive says so before the first click.
 - **With a live model.** The screen goes to a realtime model as pictures (a fresh one after every action, and whenever
   something changes); its function calls run the moment they arrive. That needs an **OpenAI Realtime** key (`gpt-realtime-2.1`)
   or a **Gemini Live** key.

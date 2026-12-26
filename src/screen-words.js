@@ -4,7 +4,7 @@
  * text on the screen, each with its middle in the pixels of the newest picture. Controls come from the accessibility
  * tree, text from the word reader of the computer; both stay on it until the model gets them, like the picture.
  */
-const { nameOfColor } = require('./colors'); const { BETWEEN, frontOf } = require('./rows'); const { lookAt, wordless } = require('./icons');
+const { nameOfColor } = require('./colors'); const { BETWEEN, frontOf } = require('./rows'); const { lookAt, wordless } = require('./icons'); const { boardIn, sayRows } = require('./board');
 const CONTROLS = 90; const SHAPES = 24; const ICONS = 48; const TEXTS = 110; const LONG = 170;
 const short = (n) => String(Math.round(n * 1000) / 1000);
 const plain = (t) => String(t || '').toLowerCase().normalize('NFC').replace(BETWEEN, '');
@@ -270,6 +270,6 @@ async function readScreen({ agent, frame, before, told = false, kept = null, isB
   const clean = (x) => { if (!x || typeof agent.veil !== 'function') return x; const t = JSON.stringify(x); const c = agent.veil(t); return c === t ? x : JSON.parse(c); }; if (lines && typeof agent.bares === 'function') lines = lines.filter((l) => !agent.bares(l.text)); lines = clean(lines); if (past && past.events) past.events = clean(past.events);
   const words1 = screenWords({ snapshot, lines: lines && lines.filter((l) => !hidden.some((f) => l.x < f.x + f.w && l.x + l.w > f.x && l.y < f.y + f.h && l.y + l.h > f.y)), menus: (m && m.items) || null, shapes: ((await forms) || {}).shapes || null, inks, guesses: icons.l, frame, before, browser: isBrowser((snapshot && snapshot.app) || {}) });
   const web = snapshot && (snapshot.elements || []).find((e) => e.kind === 'web area' && e.frame && e.frame.w > 200); const bar = web && snapshot.elements.find((e) => /field/.test(e.kind) && e.center && e.center.y < web.frame.y && e.value);
-  words1.meanwhile = meanwhile(past && past.events, frame, kept, `${((snapshot && snapshot.app) || {}).pid || ''}|${bar ? bar.value : ''}`, heard); return words1;
+  const board = snapshot && boardIn((snapshot.elements || []).filter(frontOf(snapshot)), frame); words1.board = board ? sayRows(board.rows) : ''; words1.meanwhile = meanwhile(past && past.events, frame, kept, `${((snapshot && snapshot.app) || {}).pid || ''}|${bar ? bar.value : ''}`, heard); return words1;
 }
 module.exports = { screenWords, markCovered, meanwhile, readScreen, shapesIn, standOut, groundOf };
