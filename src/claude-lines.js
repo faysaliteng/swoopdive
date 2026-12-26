@@ -18,12 +18,13 @@ const kept1 = (talk) => (talk.notes && talk.notes.length ? ` Your notes:\n${talk
  * @param {Function} o.tools    → SwoopDive's tools: { call, begin, news, anew }
  * @param {string} [o.model]    a Claude model or alias
  * @param {string} [o.effort]   low | medium | high
+ * @param {string} [o.deeper]   how hard it thinks while the hands are busy with a program that it wrote
  * @param {string} [o.harder]   how hard it thinks once it wanted to give up, until another page is there
  * @param {number} [o.wordlessMs]  signs of life, but not one written word for so long: it is stuck
  * @param {number} [o.slowMs]   nothing at all for so long: another process is asked as well (sooner, once it is known how fast this model begins)
  * @param {Function} [o.open]   ({ dir, rules }) → another agent in the shape of a Claude Code process (cli-lines.js), with `name` and `plain`, its errors in words
  */
-function createClaudeLines({ command, tools, extra = '', humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 12 * 3600000, silentMs = 90000, wordlessMs = 240000, slowMs = 15000, maxRounds = 10000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
+function createClaudeLines({ command, tools, extra = '', humanChecks = false, model = 'sonnet', effort = 'low', deeper = effort === 'low' ? 'medium' : effort, harder = 'high', warmMs = 300000, maxMs = 12 * 3600000, silentMs = 90000, wordlessMs = 240000, slowMs = 15000, maxRounds = 10000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
   let ready = null; let live = null; let kept = [];
 
   function start(own = null) {
@@ -125,7 +126,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
             for (const x of [soon, late]) if (x.unref) x.unref();
           };
           const begin = (who, what) => {
-            const r = { who, heard: false, over: false }; on.push(r); who.want = talk.hard ? harder : effort;
+            const r = { who, heard: false, over: false }; on.push(r); who.want = talk.hard ? harder : talk.deep ? deeper : effort;
             turn(who, what, signal, (x) => { take(r); if (won === r) grow(x); }, () => { r.heard = true; begins.push(now() - t1); if (begins.length > 15) begins.shift(); }, count)
               .then((m) => { take(r); if (won === r) yes(m); }, (e) => { r.over = true; if (won ? won !== r : !signal.aborted && on.some((o) => !o.over)) return; if (!won) take(on[0]); no(e); });
           };

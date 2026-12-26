@@ -1968,7 +1968,7 @@ function createLiveLoop(deps = {}) {
       const e = p.ended; const note = p.report(); if (e) r.plays = null; label(''); if (e) log({ kind: 'program_over', why: e.why, ms: e.ms, looks: p.looks }); return e && !e.ok ? { ok: false, reason: note.replace(/\.$/, ''), under } : { ok: true, via: 'program', under, note };
     }
     /** What a program did that ended while the AI was thinking, or what it calls for. */
-    r.playNews = () => { const p = r.plays; if (!p || !(p.ended || p.speaks)) return ''; const t = p.report(); if (p.ended) r.plays = null; return t; };
+    r.playing = () => !!(r.plays && !r.plays.ended); r.playNews = () => { const p = r.plays; if (!p || !(p.ended || p.speaks)) return ''; const t = p.report(); if (p.ended) r.plays = null; return t; };
     async function reflex(a, { pt, to, fr, appInfo, under, el }) {
       if (a.when === 'program') return playing(a, { under, appInfo, fr });
       if (a.when === 'armed') return arm(a, { pt, to, el, appInfo, under, fr }); if (a.when === 'follow' && a.off) { const on = !!r.follows; await release(); r.lostIt = ''; return { ok: true, via: 'follow', under, note: on ? 'It is let go of.' : 'Nothing was followed.' }; } if (a.when === 'follow' && a.rest === true && purse && purse.typed()) return { ok: false, reason: CARD_STANDS, under }; if (a.when === 'follow') return pursue(chase(a, { pt, fr, appInfo }), { under, waits: a.rest === true });
@@ -2277,7 +2277,7 @@ function createLiveLoop(deps = {}) {
   /** What was made ready with `react … armed` is done now: { ok, ms }, or null when it has to be done like any other step. */
   function fire(id) { const r = current; return r && r.status === 'running' && r.fire ? r.fire(id) : Promise.resolve(null); }
   /** Something was heard that calls off what is under way: a wait, a reflex, a long press or a pull ends where it is; the job goes on. */
-  const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const playNews = () => of('playNews', '')(); const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const rest = (o) => of('rest')(o); const presses = () => of('presses', [])(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on)); const areaOf = (b) => of('areaOf')(b); const glimpse = (o) => Promise.resolve(of('glimpse')(o)); const standing = (o) => Promise.resolve(of('standing', [])(o)); const moving = () => Promise.resolve(of('moving', [])());
+  const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const playNews = () => of('playNews', '')(); const playing = () => of('playing', false)(); const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const rest = (o) => of('rest')(o); const presses = () => of('presses', [])(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on)); const areaOf = (b) => of('areaOf')(b); const glimpse = (o) => Promise.resolve(of('glimpse')(o)); const standing = (o) => Promise.resolve(of('standing', [])(o)); const moving = () => Promise.resolve(of('moving', [])());
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
   /** The user's answer to the seconds before a step, and whether somebody speaks just now: then they stand still. False: there are none. */
   const pill = () => (current && current.status === 'running' ? current.pill : null); const answer = (yes) => { const p = pill(); if (!p || p.answer) return false; p.answer = yes ? 'yes' : 'no'; return true; }; const aloud = (on) => { const p = pill(); if (p) p.speaks = on ? now() : 0; return !!p; };
@@ -2288,7 +2288,7 @@ function createLiveLoop(deps = {}) {
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, end, steer, spoke, fire, cut, halt, playNews, wentOff, following, rest, presses, unready, moment, keepPast, areaOf, glimpse, standing, moving, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, end, steer, spoke, fire, cut, halt, playNews, playing, wentOff, following, rest, presses, unready, moment, keepPast, areaOf, glimpse, standing, moving, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
