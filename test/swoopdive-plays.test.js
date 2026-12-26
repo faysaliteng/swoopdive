@@ -75,6 +75,10 @@ test('program: it runs beside what comes next, by the checks of the loop; a clic
   assert.ok((await pc.do('click', { name: 'Next' })).ok); assert.strictEqual(x.did[x.did.length - 1].do, 'off'); assert.match(pc.loop.playNews(), /something else needed the mouse/); assert.strictEqual(pc.loop.playNews(), '');
   const n = x.did.length; await pc.do('react', { when: 'program', program: 'tell("x")\nwhile (true) next()' }); await pc.end(); await until(() => x.did.length > n); assert.strictEqual(x.did[x.did.length - 1].do, 'off');
 });
+test('program: words that are not there are nothing, so that a question for them can be asked plainly', async () => {
+  const x = helper(); const said = []; const p = createPlay({ source: 'if (words("Wait", 0, 0, 500, 100)) return "wrong"\nconst w = words("Go")\nreturn w.x + " " + w.y + " " + w.all.length', eyes: x.native.eyes, hand: x.native.hand, toPoint: (x, y) => ({ x, y }), toSeen: (q) => q, words: async (q) => { said.push(q.words); return q.words === 'Go' ? [{ x: 10, y: 20, w: 30, h: 10 }, { x: 90, y: 20, w: 30, h: 10 }] : []; } });
+  const e = await p.run; assert.strictEqual(e.why, 'it gave back 25 25 2'); assert.deepStrictEqual(said, ['Wait', 'Go']);
+});
 test('program: a fault in it is told with its line, an empty one is none, and on Windows it says that it is not there yet', async () => {
   const x = helper(); let pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', program: 'next()\npress("return")' }); assert.ok(!r.ok); assert.match(r.reason, /line 2: a program presses only plain keys/); assert.ok(!(await pc.do('react', { when: 'program', program: ' ' })).ok); await pc.end();
   pc = computer({ native: x.native, deps: { platform: 'win32' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.match(r.reason, /only on a Mac/); await pc.end();
