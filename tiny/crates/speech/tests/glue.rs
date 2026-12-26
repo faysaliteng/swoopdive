@@ -9,8 +9,6 @@ mod wire;
 pub fn packaged() -> bool { false }
 use serde_json::json;
 use std::sync::{mpsc, Arc, Mutex};
-/// tiny/src/main.rs has it: is this a built app? No.
-fn packaged() -> bool { false }
 
 #[test]
 fn the_app_reaches_it() {
