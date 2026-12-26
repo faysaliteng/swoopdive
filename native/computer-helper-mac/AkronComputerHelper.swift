@@ -361,7 +361,7 @@ final class Stay {
         var called: () -> Bool = calledOff, hushed: () -> Bool = IsSecureEventInputEnabled, kind: (CFTypeRef) -> Kind = Stay.kind
         var caret: (CFTypeRef) -> Int? = Stay.caret // nil: this field does not say it
     }
-    static var last: (into: String, place: Place)? = nil, eyes: Eyes? = nil
+    static var last: (into: String, place: Place, at: Date, front: [UInt8])? = nil, eyes: Eyes? = nil
     static let WRITES: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
     static let ENTRIES: Set<String> = ["", "AXMenu", "AXMenuItem", "AXList", "AXRow", "AXCell", "AXStaticText", "AXOutline", "AXTable", "AXBrowser", "AXColumn"] // of the list that a field opens under itself
     private(set) var left = "", sent = 0
@@ -454,8 +454,10 @@ final class Stay {
 
     /// Before the first letter; `back` has been done by then. False: nothing may be typed, and `left` says why.
     func begin(_ req: [String: Any]) -> Bool {
-        let want = text(req["into"]), a = want.split(separator: ":").compactMap { Int($0) }, now = see.look(); place = now ?? Place(pid: targetPid ?? 0)
-        if a.count == 2 { place = Stay.last.flatMap { $0.into == want ? $0.place : nil } ?? Place(pid: pid_t(a[0]), win: a[1], field: now?.field); if now == nil, targetPid == nil, !isRealFront(place.pid) { left = "window"; return false } }
+        let want = text(req["into"]), a = want.split(separator: ":").compactMap { Int($0) }
+        let on = !careful && Stay.eyes == nil && a.count == 2 && req["back"] == nil && !text(req["text"]).isEmpty && Stay.last.map { $0.into == want && -$0.at.timeIntervalSinceNow < 0.3 && $0.front == frontOne() } ?? false // the next part of a text that is going on: the thread looks at once, and nobody waits for it
+        let now = on ? nil : see.look(); place = now ?? Place(pid: targetPid ?? 0)
+        if a.count == 2 { place = Stay.last.flatMap { $0.into == want ? $0.place : nil } ?? Place(pid: pid_t(a[0]), win: a[1], field: now?.field); if now == nil, !on, targetPid == nil, !isRealFront(place.pid) { left = "window"; return false } }
         if a.count != 2 || !place.flow.on { place.flow = fresh(place.field) }
         if a.count == 2, place.ended { place.turned = Date() } // the part before ended with a Tab: where it led counts, however long ago that was
         if secret { // a password goes into a field for passwords and nowhere else
@@ -465,8 +467,8 @@ final class Stay {
         }
         if a.count == 2 { judge(now); if text(req["text"]).isEmpty { pace(0) }; if !goesOn() { return false } }
         if !careful, Stay.eyes == nil {
-            if now != nil { heard = Date() }
-            DispatchQueue.global(qos: .userInitiated).async { [self] in while true { usleep(6000); if locked({ over }) || Stay.eyes != nil { return }; let t = Date(), n = see.look(); locked { if n != nil { usual = usual * 0.8 - t.timeIntervalSinceNow * 0.2; if heard != .distantFuture { heard = Date() } } }; judge(n); measure() } }
+            if now != nil || on { heard = Date() }
+            DispatchQueue.global(qos: .userInitiated).async { [self] in while true { if locked({ over }) || Stay.eyes != nil { return }; let t = Date(), n = see.look(); locked { if n != nil { usual = usual * 0.8 - t.timeIntervalSinceNow * 0.2; if heard != .distantFuture { heard = Date() } } }; judge(n); measure(); usleep(6000) } }
         }
         return true
     }
@@ -487,7 +489,7 @@ final class Stay {
             for _ in 0..<20 { let was = locked { place.flow.seen }; measure(); if locked({ place.flow.under <= 0 || !place.flow.on }) { break }; sleepMs(10); if Stay.eyes == nil, locked({ place.flow.seen == was && -place.flow.moved.timeIntervalSinceNow > 0.08 }) { break } }
             locked { if place.flow.on, place.flow.sure || secret { stray = max(0, place.flow.under); place.flow.out = place.flow.seen } else { place.flow.on = false } }; if stray >= 0 { out["stray"] = stray }
         }
-        if place.pid > 0 { Stay.last = (into, place); out["into"] = into }
+        if place.pid > 0 { Stay.last = (into, place, Date(), Stay.eyes == nil ? frontOne() : []); out["into"] = into }
         if !left.isEmpty { out["left"] = left; out["typed"] = sent }
         if left == "window", Stay.eyes == nil { let p = Stay.typist(), f = beside && targetPid != nil ? ownApp : targetPid ?? (p > 0 ? p : realFront()?.processIdentifier ?? 0); out["by"] = [NSRunningApplication(processIdentifier: f)?.localizedName ?? "", frontTitle(f)].filter { !$0.isEmpty }.joined(separator: ": ") }
         return out
