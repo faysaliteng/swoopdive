@@ -6,6 +6,6 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."; export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/tiny/target}"; LOG="$(mktemp)"; bad=0; P="$CARGO_TARGET_DIR/debug/swoopdive"
 node tiny/build.js && (cd tiny && cargo build --locked --features trial) || { echo 'NOT OK: it was not built'; exit 1; }
 for w in page escape engine; do node tiny/test/rest.js "$P" $w 2>&1 | tee -a "$LOG" || bad=1; done
-ONLY=lock SCRIPT=tiny/test/features.js LIMIT=170000 node tiny/test/try.js "$P" locked 2>&1 | tee -a "$LOG" || bad=1
+ONLY=lock SCRIPT=tiny/test/features.js LIMIT=170000 node tiny/test/try.js "$P" "$(mktemp -d)" 2>&1 | tee -a "$LOG" || bad=1
 grep -q '^right lock' "$LOG" || { echo 'NOT OK: nothing was said about the locked screen' | tee -a "$LOG"; bad=1; }
 if [ $bad = 1 ]; then { echo 'NOT OK: what happens seldom'; tail -25 "$LOG"; } | tee -a "$LOG"; [ -z "${GITHUB_ACTIONS:-}" ] || node tiny/pack/together.js told "$LOG" 'What happens seldom'; fi; exit $bad
