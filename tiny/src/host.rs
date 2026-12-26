@@ -28,7 +28,7 @@ fn colour(c: &str) -> Option<tauri::window::Color> { let h = c.trim_start_matche
 /// Trial builds also take switches from outside: the tests open the door for the tools of Chromium with it, to hear what the pages complain about.
 #[cfg(windows)] pub fn browser() -> String { let more = if cfg!(feature = "trial") { std::env::var("SWOOPDIVE_BROWSER").unwrap_or_default() } else { String::new() }; format!("{BROWSER} {more}").trim().into() }
 /// Only our own pages are shown, and all they need is the microphone. Whether the user lets this app have it is asked elsewhere.
-fn allows(k: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse { use tauri::webview::{PermissionKind::Microphone, PermissionResponse::{Allow, Deny}}; if matches!(k, Microphone) { Allow } else { Deny } }
+fn allows(k: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse { use tauri::webview::{PermissionKind::Microphone, PermissionResponse::{Allow, Deny}}; #[cfg(all(feature = "trial", target_os = "macos"))] if crate::unseen() && std::env::var_os("SWOOPDIVE_MOCK_MIC").is_none() { return Deny; } /* a run that nobody sees does not listen to the room */ if matches!(k, Microphone) { Allow } else { Deny } }
 const PAGE: &str = include_str!("../js/page.js");
 /// How the windows are addressed: each system's web view has its own way to write an address of ours.
 pub fn address(rest: &str) -> String { if cfg!(windows) { format!("http://ui.localhost/{rest}") } else { format!("ui://localhost/{rest}") } }
