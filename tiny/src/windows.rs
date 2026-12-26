@@ -32,7 +32,7 @@ pub fn never_rests(_: &WebviewWindow) {}
 /// A floating window is a tool of its app: not in the list of windows that Alt and Tab go through, and a click in it does not bring it to the front. It can be see-through from the beginning, so nothing flickers when it becomes so.
 pub fn float(w: &WebviewWindow) { if let Ok(h) = hwnd(w) { ways(h, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, WS_EX_APPWINDOW); fade(h, 255); } }
 pub fn made(_: &WebviewWindow) {}
-pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); }
+pub fn gone(w: &WebviewWindow) { if let Ok(h) = hwnd(w) { ASKED.lock().unwrap().retain(|x| x.0 != h as usize); } FEELS.lock().unwrap().retain(|x| x != w.label()); }
 
 // Tauri keeps a list of its own of how a window is, and with every change it lays all of it on the window again. It does not know of a window that is shown without taking the keyboard, and would hide it at the
 // next change. So on Windows everything that changes while the app runs is said to the system directly, never to Tauri: showing, hiding, the keyboard, the mouse, large and small.
@@ -71,18 +71,29 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
         "handle" => return Ok(json!(h as usize as u32)), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
 }
+/// The size the app last asked of a floating window, in points, and the pixels that came of it. When the scaling of the screen changes, such a window is sometimes left as many pixels large as it was (seen on x64 and ARM; why is not known). Its size in points then came out wrong, and the bar, which only sets its height anew, stayed 770 or 352 pixels wide at 100 % instead of 440.
+type Asked = (usize, (f64, f64), (i32, i32));
+static ASKED: Mutex<Vec<Asked>> = Mutex::new(vec![]);
+fn asked(h: HWND) -> Option<Asked> { ASKED.lock().unwrap().iter().find(|x| x.0 == h as usize).copied() }
+/// The scaling of a window has changed: a floating one gets the size in points again that was asked of it. Not at once, because the window is still being told; and once more a little later, when all screens have settled.
+pub fn scaled(w: &WebviewWindow) {
+    let Ok(h) = hwnd(w) else { return }; if asked(h).is_none() { return; } let w = w.clone();
+    let _ = std::thread::Builder::new().name("swoopdive-scale".into()).spawn(move || for ms in [60, 500] { std::thread::sleep(std::time::Duration::from_millis(ms)); let w2 = w.clone(); let _ = crate::host::app().run_on_main_thread(move || { if let Ok(h) = hwnd(&w2) { if let Some((_, (wide, tall), _)) = asked(h) { bounds(&w2, h, &json!({ "width": wide, "height": tall })); } } }); });
+}
 /// Where a window is: its place in the points of the screen on which its middle lies (screens.rs), its size in its own points.
 fn at(w: &WebviewWindow, h: HWND) -> (f64, f64, f64, f64) {
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k = w.scale_factor().unwrap_or(1.0); let (l, t, wide, tall) = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
-    let (x, y) = screen_of_pixel(l + wide / 2.0, t + tall / 2.0).map(|s| s.points(l, t)).unwrap_or((l / k, t / k)); (x, y, wide / k, tall / k)
+    let size = asked(h).filter(|a| a.2 == (r.right - r.left, r.bottom - r.top)).map(|a| a.1).unwrap_or((wide / k, tall / k)); // as many pixels as the app made it: then it is as large as the app said, whatever the scaling is by now
+    let (x, y) = screen_of_pixel(l + wide / 2.0, t + tall / 2.0).map(|s| s.points(l, t)).unwrap_or((l / k, t / k)); (x, y, size.0, size.1)
 }
 /// `focused` is said by Windows: Tauri says no as soon as the web view in the window has the keyboard, because the frame has lost it then.
 pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { let (x, y, wide, tall) = at(w, hwnd(w)?); Ok(json!({ "x": x.round(), "y": y.round(), "width": wide.round(), "height": tall.round(), "visible": w.is_visible().unwrap_or(false), "minimized": w.is_minimized().unwrap_or(false), "focused": unsafe { GetForegroundWindow() } == hwnd(w)? })) }
 /// Points of the screen on which the middle of the window will be. When it goes to a screen with other points, Windows changes its size on the way, so it is said once more.
 fn bounds(w: &WebviewWindow, h: HWND, a: &Value) {
-    let now = at(w, h); let n = |k: &str, was: f64| num(a, k).unwrap_or(was); let (x, y, wide, tall) = (n("x", now.0), n("y", now.1), n("width", now.2), n("height", now.3)); let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let now = at(w, h); let n = |k: &str, was: f64| num(a, k).unwrap_or(was); let (x, y, wide, tall) = (n("x", now.0), n("y", now.1), n("width", now.2), n("height", now.3)); let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; let points = (wide, tall);
     let (k, (l, t)) = screen_at(x + wide / 2.0, y + tall / 2.0).map(|s| (s.k, s.pixels(x, y))).unwrap_or((1.0, (x, y))); let (l, t, wide, tall) = (l.round() as i32, t.round() as i32, (wide * k).round() as i32, (tall * k).round() as i32);
-    for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), l, t, wide, tall, SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (l, t, wide, tall) { return; } }
+    for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), l, t, wide, tall, SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (l, t, wide, tall) { break; } }
+    let mut all = ASKED.lock().unwrap(); all.retain(|x| x.0 != h as usize); if (r.right - r.left, r.bottom - r.top) == (wide, tall) && unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } & WS_EX_TOOLWINDOW as isize != 0 { all.push((h as usize, points, (wide, tall))); }
 }
 /// The picture that Windows has of a file, or makes of it: only a real one, never the sign of the program. Sizes in pixels, the picture as red, green, blue, see-through.
 pub fn thumb(p: &str, most: f64) -> Answer {

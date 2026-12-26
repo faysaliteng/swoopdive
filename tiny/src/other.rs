@@ -47,6 +47,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
 #[cfg(not(windows))] pub fn picture(w: &WebviewWindow) -> Answer { let (wide, tall, px) = os::picture(w)?; Ok((json!({ "width": wide, "height": tall }), px)) }
 /// Where it lies, how large it is, and how it stands. On the thread of the windows.
 pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { os::state(w) }
+#[cfg(windows)] pub fn scaled(w: &WebviewWindow) { os::scaled(w); }
 pub fn mouse() -> Answer { let p = app().cursor_position().map_err(bad)?; let (x, y) = screen_of_pixel(p.x, p.y).map(|s| s.points(p.x, p.y)).unwrap_or((p.x, p.y)); ok(json!({ "x": x, "y": y })) }
 /// Where the system has no picture of a file, the page shows the sign of its kind (app/lib/peek.js).
 pub fn image(op: &str, a: &Value, _body: &[u8]) -> Answer { if op == "thumb" { os::thumb(text(a, "p"), num(a, "width").unwrap_or(512.0).max(num(a, "height").unwrap_or(0.0))) } else { Err(not_yet(&format!("image.{op}"))) } }
