@@ -58,6 +58,8 @@ test('a program that has played is written once more in peace when all is done, 
     assert.equal(kept.length, want, `${last} ${JSON.stringify(old)}`); if (want) assert.deepEqual(kept[0], { source: 'next()', note: /good/.test(last) ? 'good' : old ? 'old' : '' });
   }
   const f2 = fake(['program again 9 s\n', 'done Finished | It is finished.\n']); const t2 = desk(['"Finished" text 9,9']); t2.plays = true; const r2 = await make(f2, t2).run({ task: order, memory: { ...memory, play: { source: 'wait(10)\nnext()', note: 'waits first' } }, onEvent() {} }); assert.equal(r2.status, 'done', r2.message);
+  const f4 = fake(['program 9 s\nclick(1, 1)\nend program\n', 'program back 9 s\n', 'program again 9 s\n', 'done Finished | It is finished.\n']); const t4 = desk(['"Finished" text 9,9']); t4.plays = true; await make(f4, t4).run({ task: order, memory: { ...memory, play: { source: 'next()', note: '' } }, onEvent() {} });
+  assert.deepEqual(t4.calls.filter(([n]) => n === 'swoopdive_steps').flatMap(([, x]) => x.steps).map((s) => s.program), ['click(1, 1)', 'next()', 'next()'], 'back to the kept one, and again is then that one');
   const steps = t2.calls.filter(([n]) => n === 'swoopdive_steps').flatMap(([, x]) => x.steps); assert.ok(steps.some((s) => s.program === 'wait(10)\nnext()' && s.ms === 9000), JSON.stringify(steps)); assert.match(f2.made[0].heard.filter((m) => m.type === 'user').map(text).join('\n'), /from it you kept this program of your own, with this note: "waits first"/);
 });
 test('a question that gets stuck goes to another process, with all that the first one knew', async () => {
