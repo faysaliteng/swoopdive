@@ -25,7 +25,7 @@ test('the version stands in one place, and the others have to agree', () => {
 
 test('what kind of program a file is', () => {
   const d = folder(); for (const k of ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'mac-x64', 'mac-arm64']) assert.strictEqual(lib.kindOf(program(path.join(d, k), k)), k); fs.writeFileSync(path.join(d, 't'), 'x'.repeat(100)); assert.strictEqual(lib.kindOf(path.join(d, 't')), ''); fs.writeFileSync(path.join(d, 'e'), ''); assert.strictEqual(lib.kindOf(path.join(d, 'e')), '');
-  const other = lib.kindOf(process.execPath); assert.ok(other.startsWith({ darwin: 'mac-', win32: 'win-', linux: 'linux-' }[process.platform]), other); fs.writeFileSync(path.join(d, 'p'), Buffer.concat([Buffer.alloc(50), Buffer.from(path.join(os.homedir(), 'x'))])); assert.deepStrictEqual(lib.traces(path.join(d, 'p'))[0], os.homedir());
+  const other = lib.kindOf(process.execPath); assert.ok(other.startsWith({ darwin: 'mac-', win32: 'win-', linux: 'linux-' }[process.platform]), other); fs.writeFileSync(path.join(d, 'p'), Buffer.concat([Buffer.alloc(50), Buffer.from(path.join(os.homedir(), 'x'))])); assert.ok(lib.traces(path.join(d, 'p'))[0].startsWith(`${os.homedir()}: "`));
 });
 
 test('nothing goes out with a part missing, for another processor, or with a path of the computer that built it', () => {
@@ -39,7 +39,7 @@ test('nothing goes out with a part missing, for another processor, or with a pat
 test('a build for tests, which seals no keys, never lies in a package that goes out, and no other build is taken for one', () => {
   const d = folder(); const real = program(path.join(d, 'real'), 'mac-arm64'); const tests = program(path.join(d, 'tests'), 'mac-arm64'); fs.appendFileSync(tests, 'swoopdive: a build for tests, not to ship'); const beside = [program(path.join(d, 'swoopdive-speech'), 'mac-arm64')]; const o = { arch: 'arm64', beside, out: path.join(d, 'out') };
   for (const what of ['mac', 'windows', 'store', 'linux']) for (const trial of [false, true]) said(() => pack(what, { ...o, trial, program: tests }), /is a build for tests: it seals no keys/); said(() => pack('mac', { ...o, program: real, apart: true }), /no build for tests: it would work with the data of the user/); said(() => pack('linux', { ...o, program: tests, apart: true }), /for the Mac/); assert.strictEqual(fs.existsSync(o.out), false);
-  assert.strictEqual(options(['--apart']).apart, true); assert.ok(text('tiny', 'src', 'main.rs').includes('*b"swoopdive: a build for tests, not to ship"'), 'the words by which it is known stand in the program');
+  assert.strictEqual(options(['--apart']).apart, true); assert.ok(text('tiny', 'src', 'stage.rs').includes('*b"swoopdive: a build for tests, not to ship"'), 'the words by which it is known stand in the program');
 });
 
 test('the parts are those of the version with Electron, and they are in the repository', () => {
