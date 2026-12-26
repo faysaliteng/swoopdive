@@ -179,6 +179,10 @@ final class Grip {
     private static var pane: NSPanel?
     private static let away = NSPoint(x: -4000, y: -4000)
     private(set) var on = false, laid = false, home = CGPoint.zero; private let one = NSLock()
+    /// When a button last came up on a page. A program reads an event a moment after it was sent, and asks macOS only then which buttons are down: a hold that began 15 ms after the last one ended made
+    /// Safari take that "up" for a move with the button still held, and the page then knew of no new press either.
+    static var upAt = Date.distantPast; static let gap = 0.06
+    static func settle() { let left = gap - Date().timeIntervalSince(upAt); if left > 0, left <= gap { sleepMs(left * 1000) } }
     /// Set up once and then only moved: to open a window for every pull costs up to half a second now and then.
     static func ready() {
         guard pane == nil else { return }
@@ -189,7 +193,7 @@ final class Grip {
     }
     init(_ wanted: Bool) {
         guard wanted, beside, aimed != nil, playPosted == nil, CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved) > 0.7, !CGEventSource.buttonState(.combinedSessionState, button: .left), let c = CGEvent(source: nil)?.location, let main = NSScreen.screens.first else { return }
-        Grip.ready(); guard let p = Grip.pane else { return }
+        Grip.settle(); Grip.ready(); guard let p = Grip.pane else { return }
         let at = NSPoint(x: c.x, y: main.frame.height - c.y); p.setFrameOrigin(NSPoint(x: at.x - 7, y: at.y - 7)); RunLoop.main.run(until: Date().addingTimeInterval(0.001))
         for _ in 0..<15 where !on { if NSWindow.windowNumber(at: at, belowWindowWithWindowNumber: 0) == p.windowNumber { on = true } else { sleepMs(2) } }
         if !on { p.setFrameOrigin(Grip.away); return }
@@ -1095,7 +1099,7 @@ var ownEvents = 0, pressedAt: Date? = nil // since when a button of SwoopDive's 
 func postOwn(_ type: CGEventType, _ p: CGPoint, _ b: CGMouseButton, clicks: Int64, to w: ScreenWindow) {
     let kinds: [CGEventType: NSEvent.EventType] = [.mouseMoved: .mouseMoved, .leftMouseDown: .leftMouseDown, .leftMouseUp: .leftMouseUp, .leftMouseDragged: .leftMouseDragged, .rightMouseDown: .rightMouseDown, .rightMouseUp: .rightMouseUp, .rightMouseDragged: .rightMouseDragged, .otherMouseDown: .otherMouseDown, .otherMouseUp: .otherMouseUp, .otherMouseDragged: .otherMouseDragged]
     if Asker.bars(type, p, to: w.pid) { return }
-    if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(type) { pressedAt = Date() } else if [.leftMouseUp, .rightMouseUp, .otherMouseUp].contains(type) { pressedAt = nil }
+    if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(type) { pressedAt = Date() } else if [.leftMouseUp, .rightMouseUp, .otherMouseUp].contains(type) { pressedAt = nil; Grip.upAt = Date() }
     if playPosted != nil { playPosted!.append(["type": Int(type.rawValue), "to": Int(w.pid), "own": true, "win": w.id, "x": Int(p.x), "y": Int(p.y)]); return }
     let down = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(type)
     if down { ownEvents += 1 }
@@ -2647,8 +2651,8 @@ let follow = Follow()
 // grey for a moment after each press). A look in which a click changes nothing is not the ready one. `name`: only while the same thing stands there.
 // `spots_hold`: no such click for so many ms, or (`until: "back"`) until the place has been another one for a moment and is back.
 final class Spots {
-    final class Rule { let x: Int, y: Int, want: (Int, Int, Int)?, combo: String, click: CGPoint?, pid: pid_t, never: NSRegularExpression?; var base: (Int, Int, Int)? = nil, out = false, since = Date(), left: Int, aim: Aim? = nil
-        var again = false, name = "", looks: [(c: (Int, Int, Int), yes: Int, no: Int)] = [], hit = -1, judged = true, at = -1, came = Date(), gone: Date? = nil, usual = 0.0, till = Date.distantPast, rests = false, turn: [String] = [], went = 0
+    final class Rule { let x: Int, y: Int, want: (Int, Int, Int)?; var combo: String; let click: CGPoint?, pid: pid_t, never: NSRegularExpression?; var base: (Int, Int, Int)? = nil, out = false, since = Date(), left: Int, aim: Aim? = nil
+        var again = false, name = "", looks: [(c: (Int, Int, Int), yes: Int, no: Int)] = [], hit = -1, judged = true, at = -1, came = Date(), gone: Date? = nil, usual = 0.0, till = Date.distantPast, rests = false, turn: [String] = [], went = 0, note = false, noted = false, last = Date.distantPast
         init(x: Int, y: Int, want: (Int, Int, Int)?, combo: String, click: CGPoint?, pid: pid_t, never: NSRegularExpression?, left: Int) { self.x = x; self.y = y; self.want = want; self.combo = combo; self.click = click; self.pid = pid; self.never = never; self.left = left } }
     let lock = NSLock(), hand = DispatchQueue(label: "swoopdive.spots", qos: .userInteractive)
     private(set) var on = false
@@ -2657,12 +2661,19 @@ final class Spots {
     /// Does this look call for the deed? Changes what the rule remembers.
     static func calls(_ r: Rule, _ c: (Int, Int, Int), _ now: Date) -> Bool {
         if r.again { return ready(r, c, now) }
-        if let w = r.want { let there = Reflex.off(c, w) <= 130; if !there { r.out = false; r.base = c; return false }; if r.out { return false }; r.out = true; return r.base != nil }
+        if let w = r.want { let there = Reflex.off(c, w) <= 130; if !there { r.out = false; r.base = c; return false }; if r.out { return false }; r.out = true; return r.base != nil && !flicker(r, now) }
         guard let b = r.base else { r.base = c; return false }; let d = Reflex.off(c, b)
         if d <= 40 { r.out = false; return false }; if d <= 60 { return false }
         if r.out { if now.timeIntervalSince(r.since) > 1.5 { r.base = c; r.out = false }; return false }
-        r.out = true; r.since = now; return true
+        r.out = true; r.since = now; return !flicker(r, now)
     }
+    /// What goes out for a picture or two and is there again is still the same thing: a note that lights up as it is hit, a light that trembles.
+    static func flicker(_ r: Rule, _ now: Date) -> Bool { now.timeIntervalSince(r.last) < 0.15 }
+    /// What was noted, one after the other. After a longer pause, and once something of it has been pressed, a new row begins with the next one.
+    static func noting(_ row: inout [String], _ read: inout Int, _ last: inout Date, _ key: String, _ now: Date) { if read > 0 || now.timeIntervalSince(last) > 2.5 { row = []; read = 0 }; if row.count < 400 { row.append(key) }; last = now }
+    static func next(_ row: [String], _ read: inout Int) -> String { if read >= row.count { return "" }; read += 1; return row[read - 1] }
+    func later(_ s: Double) { lock.lock(); for r in rules.values { r.last.addTimeInterval(-s) }; lock.unlock() }
+    private var row: [String] = [], read = 0, noteAt = Date.distantPast
     /// Is the place that is clicked over and over ready for the next click? It learns that from what a click does: a look that is another one right after a
     /// click was the ready one; where nothing comes of the click it was not (a button that is grey for a while). Until one is proven every new look is tried once;
     /// a place without a name is tried less, for something else may have come up there.
@@ -2688,18 +2699,18 @@ final class Spots {
         guard lock.try() else { return }; defer { lock.unlock() }; let now = Date()
         let ids = rules.filter { $0.value.left > 0 && $0.value.x < w && $0.value.y < h }.map { ($0.key, $0.value) }
         let (due, all) = Spots.due(ids.map { $0.1 }, p, w, h, stride, now); if all { flashes += 1 }
-        for i in due { let (id, r) = ids[i]; r.left -= 1; hand.async { [self] in go(id, r, shown) } }
+        for i in due { let (id, r) = ids[i]; r.left -= 1; if r.note { Spots.noting(&row, &read, &noteAt, r.combo, now) }; let key = r.noted ? Spots.next(row, &read) : ""; hand.async { [self] in go(id, r, shown, key) } }
     }
     /// Which of the places call for their deed in this picture, and whether the light of the whole was the reason that some do not.
     static func due(_ list: [Rule], _ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ now: Date) -> ([Int], Bool) {
         func any(_ i: Int) -> Bool { list[i].want == nil && !list[i].again }; let calm = list.indices.filter { any($0) && !list[$0].out }.count // where something stands already, no light can come
         let called = list.indices.filter { Spots.calls(list[$0], Reflex.mean(p, w, h, stride, list[$0].x, list[$0].y, 4), now) }
-        let all = Spots.whole(called.filter(any).count, of: calm); return (called.filter { !(all && any($0)) }, all)
+        let all = Spots.whole(called.filter(any).count, of: calm); let due = called.filter { !(all && any($0)) }; for i in due { list[i].last = now }; return (due, all)
     }
     /// Places all over that become others in one and the same picture: that is the light of the whole (a beat, a flash, another page), not something that has come to each of them.
     static func whole(_ lit: Int, of calm: Int) -> Bool { lit >= 5 || (lit >= 3 && lit * 4 >= calm * 3) }
     private var flashes = 0
-    func go(_ id: String, _ r: Rule, _ shown: UInt64) {
+    func go(_ id: String, _ r: Rule, _ shown: UInt64, _ key: String = "") {
         lock.lock(); let still = rules[id] === r && !(r.again && (r.rests || Date() < r.till)); lock.unlock(); if !still { return }; var why = ""
         acting.lock(); targetPid = nil; aimed = nil
         if elsewhere(r.pid) { why = "another app came to the front" }
@@ -2708,8 +2719,8 @@ final class Spots {
         if why.isEmpty, r.again, !r.name.isEmpty, let c = r.click { let t = nameAt(c); lock.lock(); let sure = r.hit >= 0 && r.hit < r.looks.count && r.looks[r.hit].yes > r.looks[r.hit].no; if t.isEmpty ? !sure : !t.contains(r.name) { r.judged = true; lock.unlock(); targetPid = nil; aimed = nil; acting.unlock(); return }; lock.unlock() } // something else stands there for now: it is waited for
         if why.isEmpty, let c = r.click, let n = r.never { let t = nameAt(c); if !t.isEmpty, n.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) != nil { why = "there is \"\(t.prefix(60))\" at that place now" } }
         let at = mach_absolute_time(), lag = at > shown ? Double(at - shown) * Reflex.tick : 0
-        if why.isEmpty { if let c = r.click { quickClick(c); arrow.back() } else { _ = try? pressCombo(r.turn.isEmpty ? r.combo : r.turn[r.went % r.turn.count], holdMs: 0); r.went += 1 } }; targetPid = nil; aimed = nil; acting.unlock()
-        lock.lock(); count += 1; done.append(["id": id, "ok": why.isEmpty, "why": why, "lagMs": Int(lag.rounded()), "at": Int(Date().timeIntervalSince1970 * 1000), "n": count]); if done.count > 60 { done.removeFirst(20) }; if r.left <= 0 || !why.isEmpty { rules[id] = nil; on = !rules.isEmpty }; let idle = !on; lock.unlock(); if idle, !reflex.on { reflex.speed(false) }
+        if why.isEmpty, !r.note, !(r.noted && key.isEmpty) { if let c = r.click { quickClick(c); arrow.back() } else { _ = try? pressCombo(r.noted ? key : r.turn.isEmpty ? r.combo : r.turn[r.went % r.turn.count], holdMs: 0); r.went += 1 } }; targetPid = nil; aimed = nil; acting.unlock()
+        lock.lock(); count += 1; done.append(["id": id, "key": key, "ok": why.isEmpty, "why": why, "lagMs": Int(lag.rounded()), "at": Int(Date().timeIntervalSince1970 * 1000), "n": count]); if done.count > 60 { done.removeFirst(20) }; if r.left <= 0 || !why.isEmpty { rules[id] = nil; on = !rules.isEmpty }; let idle = !on; lock.unlock(); if idle, !reflex.on { reflex.speed(false) }
     }
     func set(_ req: [String: Any]) throws -> [String: Any] {
         let id = text(req["rule"]), combo = text(req["combo"]); if id.isEmpty { throw bad("bad_rule", "rule required") } // `id` is the number of the request, never the name of a rule
@@ -2719,12 +2730,12 @@ final class Spots {
         let click = combo.isEmpty ? CGPoint(x: num(req["x2"]), y: num(req["y2"])) : nil; if combo.isEmpty, req["x2"] == nil || req["y2"] == nil { throw bad("bad_deed", "a key or a place to click is missing") }
         let want = (req["color"] as? [Any]).flatMap { $0.count >= 3 ? (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) : nil }, never = text(req["never"]).isEmpty ? nil : try? NSRegularExpression(pattern: text(req["never"]), options: [.caseInsensitive])
         let r = Rule(x: x, y: y, want: want, combo: combo, click: click, pid: pid_t(Int(num(req["pid"], 0))), never: never, left: req["again"] as? Bool == true ? 1_000_000 : Swift.max(1, Swift.min(1000, Int(num(req["times"], 1)))))
-        r.again = req["again"] as? Bool == true; r.name = r.again ? text(req["name"]) : ""; r.turn = (req["turn"] as? [Any] ?? []).prefix(200).map { text($0) }.filter { !$0.isEmpty }
+        r.again = req["again"] as? Bool == true; r.name = r.again ? text(req["name"]) : ""; r.turn = (req["turn"] as? [Any] ?? []).prefix(200).map { text($0) }.filter { !$0.isEmpty }; r.note = req["note"] as? Bool == true; r.noted = req["noted"] as? Bool == true
         // The calm look is the one in the picture the AI saw; what has come there since then counts already.
         if !r.again, let o = old, o.w == w, o.h == h { r.base = o.bgra.withUnsafeBufferPointer { Reflex.mean($0.baseAddress!, w, h, w * 4, x, y, 4) } }
         if let c = click { let asks = Asker.stops(c); if !asks.isEmpty { throw bad("system_asks", asks) } }
         if beside, let c = click { let no = aimOwn(c, r.pid, &r.aim); if !no.isEmpty { throw bad("beside", no) } }
-        lock.lock(); if rules.count >= 24, rules[id] == nil { lock.unlock(); throw bad("too_many", "24 places at most are watched at once") }; rules[id] = r; on = true; let first = r.again && !beating; if first { beating = true }; lock.unlock(); reflex.speed(true); if first { beat() }
+        lock.lock(); if rules.count >= 80, rules[id] == nil { lock.unlock(); throw bad("too_many", "80 places at most are watched at once") }; rules[id] = r; on = true; let first = r.again && !beating; if first { beating = true }; lock.unlock(); reflex.speed(true); if first { beat() }
         now.withUnsafeBufferPointer { see($0.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) }; return ["ok": true, "kind": "spots"]
     }
     /// A picture comes only when something moves; a place that is clicked over and over is looked at without one as well.
@@ -4173,24 +4184,24 @@ func runPlay() -> Never {
             watch.lock.lock(); watch.pointsW = Double(w); watch.pointsH = Double(h); watch.originX = 0; watch.originY = 0; watch.fps = 10; watch.bgra = px; watch.width = w; watch.height = h; watch.frames += 1; watch.keptFrame = watch.frames; watch.keptAt = Date(); if q["give"] != nil { watch.given.append((id: Int(num(q["give"])), bgra: px, w: w, h: h, at: Date().addingTimeInterval(-num(q["age"])))) }; watch.lock.unlock()
             let shown = mach_absolute_time() - UInt64(num(q["late"]) / Reflex.tick); px.withUnsafeBufferPointer { b in lookouts.see(b.baseAddress!, w, h, w * 4, shown: shown); follow.see(b.baseAddress!, w, h, w * 4, shown: shown) }; lookouts.hand.sync {}; follow.hand.sync {}
             res["woken"] = playWoken; playWoken = []; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
-        case "later": follow.later(num(q["s"])) // the thing that is followed, and the screen, have been still for so much longer: the tests do not wait for a clock
+        case "later": follow.later(num(q["s"])); lookouts.later(num(q["s"])) // the thing that is followed, and the screen, have been still for so much longer: the tests do not wait for a clock
         case "sent": follow.hand.sync {}; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
         case "kept", "keep", "there", "at", "safe", "keyto", "entry", "display", "crop": res = playOneWindow(q, box)
         case "over": watch.lock.lock(); streamOver(text(q["why"])); watch.lock.unlock()
         case "moves": // pictures with boxes in them, one after the other, `dt` ms apart (or `times`: when the next one comes, for each): where the thing at `at` is followed to (`track`), how often each of the `spots` calls, and what is kept of the last looks (`past`); nothing is clicked
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)), dt = num(q["dt"], 16), at = (q["at"] as? [String: Any]) ?? [:], all = (0, 0, w - 1, h - 1); var track: Track? = nil, way: [[Int]] = [], clock = Date(timeIntervalSince1970: 1e6), shown: UInt64 = 1_000_000_000
-            let rules = ((q["spots"] as? [[String: Any]]) ?? []).map { d -> Spots.Rule in let r = Spots.Rule(x: Int(num(d["x"])), y: Int(num(d["y"])), want: (d["color"] as? [Any]).map { (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) }, combo: "a", click: nil, pid: 0, never: nil, left: 1000); r.again = d["again"] as? Bool == true; r.name = text(d["name"]); return r }; var hits: [Int] = []; var calls = rules.map { _ in 0 }
+            let rules = ((q["spots"] as? [[String: Any]]) ?? []).map { d -> Spots.Rule in let r = Spots.Rule(x: Int(num(d["x"])), y: Int(num(d["y"])), want: (d["color"] as? [Any]).map { (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) }, combo: "a", click: nil, pid: 0, never: nil, left: 1000); r.again = d["again"] as? Bool == true; r.name = text(d["name"]); r.combo = text(d["key"]); r.note = d["note"] as? Bool == true; r.noted = d["noted"] as? Bool == true; return r }; var hits: [Int] = [], row: [String] = [], read = 0, noteAt = Date.distantPast, keys: [String] = []; var calls = rules.map { _ in 0 }
             let times = (q["times"] as? [Any]) ?? []; for (n, f) in ((q["frames"] as? [[[String: Any]]]) ?? []).enumerated() {
                 var px = [UInt8](repeating: 255, count: w * h * 4); for d in f { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d), round = num(d["round"]), ink = (UInt8(num(c[0])), UInt8(num(c[1])), UInt8(num(c[2]))); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { if round > 0, hypot((Double(x) - r.midX) / r.width, (Double(y) - r.midY) / r.height) > 0.5 { continue }; let i = (y * w + x) * 4; px[i + 2] = ink.0; px[i + 1] = ink.1; px[i] = ink.2 } } }
                 px.withUnsafeBufferPointer { b in let p = b.baseAddress!
                     if at["x"] != nil { if track == nil { let k = Track.picked(p, w, h, num(at["x"]), num(at["y"]), all, 1); track = Track(look: k.0, reach: k.1, at: k.2, box: all, hold: false, click: false, pid: 0, until: .distantFuture); track!.seenAt = clock; track!.learn(p, w, h, w * 4, 1); if q["held"] as? Bool == true { if let c = Track.card(p, w, h, (num(at["x"]), num(at["y"])), all, 1) { track!.whole = c.0; track!.at = c.1 }; res["card"] = track!.whole.map { [Int($0.dx), Int($0.dy), Int($0.wide), Int($0.high)] } ?? [] } }; let there = track!.next(p, w, h, w * 4, shown, 1, clock); way.append([Int(track!.at.x.rounded()), Int(track!.at.y.rounded()), there ? 1 : 0]) }
                     if ((q["rests"] as? [Any]) ?? []).contains(where: { Int(num($0)) == n }) { for r in rules { r.rests = true } }
-                    for i in Spots.due(rules, p, w, h, w * 4, clock).0 { calls[i] += 1; if rules[i].again { hits.append(n) } }
+                    for i in Spots.due(rules, p, w, h, w * 4, clock).0 { calls[i] += 1; if rules[i].again { hits.append(n) }; if rules[i].note { Spots.noting(&row, &read, &noteAt, rules[i].combo, clock) }; if rules[i].noted { keys.append(Spots.next(row, &read)) } }
                     if q["past"] != nil { watch.lock.lock(); past.on = true; watch.pointsW = Double(w); watch.pointsH = Double(h); watch.grid = lumaGrid(p, w, h, w * 4); past.see(p, w, h, w * 4, watch.grid, [], at: clock); watch.lock.unlock() }
                 }
                 let step = n < times.count ? num(times[n]) - (n > 0 ? num(times[n - 1]) : 0) : dt; clock.addTimeInterval(step / 1000); shown += UInt64(step / Reflex.tick)
             }
-            res["way"] = way; res["calls"] = calls; res["hits"] = hits; if let m = q["past"] as? [String: Any] { do { res["moment"] = try past.moment(m, at: clock) } catch { res["moment"] = "\(error)" }; res["kept"] = past.scenes.count }
+            res["way"] = way; res["calls"] = calls; res["hits"] = hits; res["keys"] = keys; if let m = q["past"] as? [String: Any] { do { res["moment"] = try past.moment(m, at: clock) } catch { res["moment"] = "\(error)" }; res["kept"] = past.scenes.count }
         default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); case "spots_set": res = try lookouts.set(q); case "spots_clear": lookouts.clear(text(q["rule"])); res = lookouts.status(0); case "spots_status": res = lookouts.status(0); case "react_start": acting.lock(); defer { acting.unlock() }; res = try follow.start(q); case "react_status": res = follow.status(); case "react_stop": follow.end("stopped"); res = follow.status(); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
         }
         if let n = q["id"] { res["id"] = n }
