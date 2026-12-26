@@ -35,6 +35,8 @@ jobs:
           cd native/computer-helper-linux/helper; go vet .; go test .
       - name: Real apps
         run: sh scripts/linux-desk.sh node test/linux-live.js pictures
+      - name: Show me once, and do it again without an AI
+        run: sh scripts/linux-desk.sh node test/record-live.js pictures
       - name: Unit tests
         if: always()
         run: npm test
