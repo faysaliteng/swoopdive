@@ -67,6 +67,8 @@ fn the_password_in_the_keyring_is_found() {
     assert_eq!(b.rust("state", b"")["state"], "open"); let o = b.rust("open", LINUX.as_bytes()); assert_eq!(o["b"], b64(TEXT.as_bytes()), "{o}"); let s = b.rust("seal", TEXT.as_bytes()); assert_eq!(s["b"], LINUX, "{s}"); let _ = Command::new("secret-tool").args(["clear", "application", &b.name]).status();
 }
 
+#[cfg(target_os = "macos")]
+fn cdhash(p: &Path) -> String { let o = Command::new("/usr/bin/codesign").args(["-dvvv"]).arg(p).output().unwrap(); String::from_utf8_lossy(&o.stderr).lines().find_map(|l| l.strip_prefix("CDHash=").map(String::from)).expect("a program of this Mac has a signature") }
 /// The entry in the Keychain as the version with Electron named it. That one belongs to a program with the same signature, which macOS lets in; here every program may read it.
 /// An entry that only another program may read is known as such, without a window being opened.
 #[cfg(target_os = "macos")]
@@ -74,6 +76,8 @@ fn the_password_in_the_keyring_is_found() {
 fn the_password_in_the_keychain_is_found() {
     for (name, who, state) in [("Everybody", "-A", "open"), ("Somebody else", "-T /usr/bin/true", "asks")] {
         let b = Bench::new(name); let file = b.home.join("Library/Keychains/probe.keychain-db"); let f = file.display(); let n = &b.name; b.security(&format!("add-generic-password -a \"{n} Key\" -s \"{n} Safe Storage\" -w {PASSWORD} {who} \"{f}\""));
+        // what `security` makes is for Apple's own tools only, -A or not: which programs may come at all is said by a second list, in which a program with a signature of this Mac stands with its hash
+        if state == "open" { b.security(&format!("set-generic-password-partition-list -S \"apple-tool:,apple:,cdhash:{}\" -a \"{n} Key\" -s \"{n} Safe Storage\" -k made-up \"{f}\"", cdhash(&example("probe")))); }
         assert_eq!(b.rust("state", b"")["state"], state, "{name}"); let o = b.rust("open", MAC.as_bytes()); if state == "asks" { assert_eq!(o["code"], "asks", "{o}"); continue; }
         assert_eq!(o["b"], b64(TEXT.as_bytes()), "{o}"); assert_eq!(b.rust("seal", TEXT.as_bytes())["b"], MAC);
     }
