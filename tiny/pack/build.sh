@@ -15,6 +15,8 @@ export MACOSX_DEPLOYMENT_TARGET=12.0
 # the separator is one that no path has: folders of users have blanks in them
 SEP=$'\x1f'; FLAGS="--remap-path-prefix=$CARGO_HOME_=cargo${SEP}--remap-path-prefix=$ROOT=swoopdive"; if [[ -n "$EXE" ]]; then W="$(cygpath -w "$ROOT")"; FLAGS="$FLAGS${SEP}--remap-path-prefix=$W=swoopdive${SEP}-Ctarget-feature=+crt-static"; fi
 export CARGO_ENCODED_RUSTFLAGS="$FLAGS"
+# the same for the parts in C: glibc's assert() writes the place of the source file into the program
+if [[ -z "$EXE" && "$ROOT$CARGO_HOME_" != *[[:space:]]* ]]; then for v in CFLAGS CXXFLAGS; do export $v="${!v:-} -ffile-prefix-map=$CARGO_HOME_=cargo -ffile-prefix-map=$ROOT=swoopdive"; done; fi
 # macOS 27 does not load a library that the compiler has stripped, and the macros of other crates are such libraries: "can't find crate for ..._derive"
 export CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none
 # tiny/src/main.rs: the folder of the source has no place in a program that goes out

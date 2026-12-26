@@ -5,7 +5,7 @@
  * The Mac's image has its own test (mac-from-electron.test.js), and whole installations are walked through by live.js on GitHub's machines.
  */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawnSync } = require('child_process');
-const lib = require('../lib'); const { PARTS, lay, complete } = require('../parts'); const windows = require('../windows'); const store = require('../store'); const linux = require('../linux'); const sizes = require('../sizes'); const { options, pack } = require('../pack'); const licences = require('../licenses'); const old = require('../../../app/lib/updates');
+const lib = require('../lib'); const { PARTS, lay, complete } = require('../parts'); const windows = require('../windows'); const store = require('../store'); const linux = require('../linux'); const mac = require('../mac'); const sizes = require('../sizes'); const { options, pack } = require('../pack'); const licences = require('../licenses'); const old = require('../../../app/lib/updates');
 const { ROOT, ID, walk } = lib; const V = '9.0.0'; const made = []; test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); }); const folder = () => { const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive pack '))); made.push(d); return d; };
 const text = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8').replace(/\r\n/g, '\n'); const said = (f, words) => assert.throws(f, (e) => e.said === true && words.test(e.message), `${words}`);
 /** The first bytes of a program, as far as anybody looks at them. */
@@ -89,6 +89,14 @@ test('Linux: the AppImage starts the app, or says which line installs what it la
 test('the licences of other people’s parts: each text once, and everybody’s own line above it', () => {
   const mit = fs.readFileSync(path.join(ROOT, 'LICENSE.md'), 'utf8').replace(/^#.*\n/, ''); const p = (name, more) => ({ name, version: '1.0.0', license: 'MIT', authors: ['Ann <ann@example.org>'], text: '', ...more }); const g = licences.groups([p('a', { text: `MIT License\n\nCopyright (c) 2020 A\n\n${mit.slice(mit.indexOf('Permission is'))}` }), p('b'), p('c', { license: 'MPL-2.0' }), p('d', { license: 'Apache-2.0', at: 'inner', text: 'Apache\n\nCopyright [yyyy] [name]' })]);
   assert.deepStrictEqual(g.map((x) => x.who.map((w) => [w.name, ...w.rights].join('|'))), [['a 1.0.0|Copyright (c) 2020 A', 'b 1.0.0|Ann'], ['c 1.0.0|Ann'], ['d 1.0.0 (inner)']]); assert.match(g[0].text, /^The MIT License\n\nPermission is hereby granted/); assert.match(g[1].text, /Its licence is MPL-2\.0/); assert.match(g[2].text, /Copyright \[yyyy\]/); assert.doesNotMatch(licences.page(g), /@/); assert.ok(PARTS.some((x) => x.from === 'tiny/licenses-rust.txt' && !x.may));
+});
+
+test('Mac: the oldest macOS of a program is read in both forms that the linker has for it', () => {
+  assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 12.0\n      sdk 27.2\n   ntools 1\n     tool LD\n  version 27106.1\n'), 12); assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.13\n      sdk 27.2\n'), 10); assert.ok(Number.isNaN(mac.oldest('x:\n')));
+  assert.strictEqual(JSON.parse(text('tiny/tauri.conf.json')).bundle.macOS.minimumSystemVersion, `${mac.OLDEST}.0`, 'Tauri tells it to the linker, whatever build.sh says');
+});
+test('a path of the computer that built it is found in a program, with what stands around it', () => {
+  const f = path.join(folder(), 'p'); fs.writeFileSync(f, Buffer.concat([Buffer.alloc(9), Buffer.from('/home/somebody/.cargo/registry/src/x/part.c'), Buffer.alloc(3)])); const { traces } = require('../lib'); assert.deepStrictEqual(traces(f, ['/home/somebody']), ['/home/somebody: "/home/somebody/.cargo/registry/src/x/part.c"']); assert.deepStrictEqual(traces(f, ['/home/nobody']), []);
 });
 
 test('it stays small: what grows is named, and what is new needs a limit', () => {
