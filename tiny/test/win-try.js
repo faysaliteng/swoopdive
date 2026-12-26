@@ -111,6 +111,7 @@ async function packed() {
 const JOB = ['click Count up', 'click Count up', 'click A word', 'type Pelican', 'click Keep it', 'done Kept: Pelican | It is kept.'];
 const ALL = {
   times: () => times(), start: () => run('start'), job: () => run('job', { lines: JOB }), hands: () => run('hands', { limit: 240000 }), floats: () => run('floats', { limit: 300000 }),
+  keeps: async () => { const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-win-kept-')); await run('keeps', { keep, limit: 300000 }); await run('finds', { keep }); try { fs.rmSync(keep, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { line(`the data folder is still held: ${e.message}`); } },
   tools: async () => { console.log('\n===== tools'); const js = path.join(ROOT, 'bin', 'swoopdive.js'); await talk('the program for Claude, as its settings have it', [js, 'mcp'], { ELECTRON_RUN_AS_NODE: '1' }, true); await talk('with --mcp', ['--mcp'], {}, true); await talk('help', [js, '--help'], { ELECTRON_RUN_AS_NODE: '1' }); await talk('see', [js, 'see'], { ELECTRON_RUN_AS_NODE: '1' }); },
 };
 ALL.packed = packed; ALL.starts = async () => { if (await times(EXE, 'starts', path.join(process.env.APPDATA, 'SwoopDive App'))) line('ok   the app starts and its window can be read'); }; ALL.floor = floor;
