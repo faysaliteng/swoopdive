@@ -172,12 +172,12 @@ jobs:
           path: hands
           retention-days: 5
   rest:
-    # what this very source uses on Windows while nobody asks for anything
+    # what this very source uses on Windows while nobody asks for anything, beside the newest app of tiny-app; and how long after the card the sign comes
     if: ${{ contains(github.event.head_commit.message, 'only the rest') }}
     strategy:
       fail-fast: false
       matrix:
-        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+        include: [{ os: windows-2025, arch: x64, app: now, n: 1 }, { os: windows-2025, arch: x64, app: before, n: 1 }, { os: windows-11-arm, arch: arm64, app: now, n: 1 }, { os: windows-11-arm, arch: arm64, app: now, n: 2 }, { os: windows-11-arm, arch: arm64, app: now, n: 3 }, { os: windows-11-arm, arch: arm64, app: before, n: 1 }, { os: windows-11-arm, arch: arm64, app: before, n: 2 }, { os: windows-11-arm, arch: arm64, app: before, n: 3 }]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -189,13 +189,35 @@ jobs:
         with:
           node-version: 22
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
-      - run: choco install nsis -y --no-progress
-      - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
-      - run: b=tiny/built/${{ matrix.arch }}; node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
+      - name: The newest installer of tiny-app
+        if: matrix.app == 'before'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-windows-${{ matrix.arch }} -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
+      - if: matrix.app == 'now'
+        run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12 && choco install nsis -y --no-progress
+      - if: matrix.app == 'now'
+        run: bash tiny/pack/build.sh app ${{ matrix.arch }}
+      - if: matrix.app == 'now'
+        run: b=tiny/built/${{ matrix.arch }}; node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
       - run: cargo build --locked --manifest-path tiny/test/win/Cargo.toml
-      - name: One order, and then nothing
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: matrix.arch == 'arm64'
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
+      - name: One order, and then nothing; then cards
         env:
           WIN_REST: 1
+          WIN_CARDS: 3
         run: |
-          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'At rest, Windows ${{ matrix.arch }}'; exit $e
+          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'At rest, Windows ${{ matrix.arch }}, ${{ matrix.app }} ${{ matrix.n }}'; exit $e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: rest-${{ matrix.arch }}-${{ matrix.app }}-${{ matrix.n }}
+          path: hands
+          retention-days: 5

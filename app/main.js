@@ -53,8 +53,8 @@ function floating(size, title) {
 }
 function makeBox() {
   box = floating({ width: looks.width('bar', worn), height: tall }, 'SwoopDive bar'); box.loadFile(path.join(__dirname, 'ui', 'box.html'), { query: { ...(linux && !seeThrough ? { glass: 'solid' } : {}), ...worn } }); keysFor(false); if (linux) box.setOpacity = (n) => toBoxWindow({ kind: 'fade', to: n }); // on Linux Electron has no such thing: the page does it
-  box.webContents.on('did-finish-load', () => sayShape()); box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400 && !ROUND.includes(shape)) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
-  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); const beat = () => { if (box.isDestroyed()) return; if (!mac) stayOnTop(); if (shape === 'small' && called()) grow(); idle.look(); setTimeout(beat, shape === 'small' || !box.isVisible() ? 2000 : 1000).unref(); }; setTimeout(beat, 300).unref(); // once a second is enough to see that nobody uses the bar; the small button, and a bar that is away, have nothing to wait for: what is told or called opens it at once (toBox)
+  box.webContents.on('did-finish-load', () => sayShape()); box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { seat = null; if (Date.now() - stepped > 400 && !ROUND.includes(shape)) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
+  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); const beat = () => { if (box.isDestroyed()) return; if (!mac) stayOnTop(); if (shape === 'small' && called()) grow(); setTimeout(beat, idle.look()).unref(); }; setTimeout(beat, 300).unref(); // every second or two is enough to see that nobody uses the bar; the small button, and a bar that is away, have nothing to wait for: what is told or called opens it at once (toBox)
   for (const n of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(n, () => { if (paper) paper.settle(); if (ROUND.includes(shape) && !box.isDestroyed() && box.isVisible() && !held) { set(spotFor(shape)); sayShape(); } }); // the button goes back to the screen it was put on as soon as that is there again
 }
 /** May the floating window have the keyboard? Only while the user writes in it. On Linux Electron cannot change that for a window that is there; the helper tells the window manager. */
@@ -64,9 +64,9 @@ function stayOnTop() { if (!box || box.isDestroyed()) return; if (box.keepOnTop)
 let worn = looks.lookOf(); const putAt = { bar: null, box: null }; let shape = 'bar'; // worn: how the user wants it to look; shape: what it is now: 'bar', 'box', 'voice', 'small' or 'ask'
 const ROUND = ['voice', 'small']; let dot = null; let came = ''; let left = null; // the small button: where it stands, what it is the trace of, and where that was
 let spot = null; let quick = false; let full = ''; // where the voice button stands; the job is a simple command; something is there that has to be seen whole (floats.js)
-let stepped = 0; let writes = false; let wroteAt = 0; let tall = 132; let gliding = 0; let turning = null; let loose = 0; // until then the box may get smaller, too: the user has just changed its size
+let seat = null; let onBar = false; /* where the bar stands, as the system's side was told; the mouse is on it */ let stepped = 0; let writes = false; let wroteAt = 0; let tall = 132; let gliding = 0; let turning = null; let loose = 0; // until then the box may get smaller, too: the user has just changed its size
 const GAP = 56; // half an inch to the edge
-const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); if (ROUND.includes(shape) && !held) clocks(box.isVisible()); };
+const set = (b) => { stepped = Date.now(); seat = null; box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); if (ROUND.includes(shape) && !held) clocks(box.isVisible()); };
 const mute = new Set();
 /** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
 function voiceless(lang) {
@@ -81,8 +81,15 @@ const pointer = () => (mouse ? mouse.at() : screen.getCursorScreenPoint()); let 
 const idle = require('./lib/shrink').makeShrink({
   after: () => (floats.trace(worn, free()) ? store.settings().shrinkAfter * 1000 || (due() === 'small' ? 10000 : 0) : 0), seen: () => !!box && !box.isDestroyed() && box.isVisible(), small: () => shape === 'small', go: (small) => { if (!small) { grow(); return; } full = ''; Promise.resolve(writes ? write(false) : null).then(() => { if (!writes && !asked) become('small'); }); }, // an empty field in which nobody writes gives the keyboard back
   used: () => !(['bar', 'voice'].includes(shape) || (shape === 'box' && due() === 'small')) || !!listed || choosing || opened || (writes && typed) || asked || !!held || picking || ['job', 'end'].includes(full) || ((service.busy() || !!service.facts()) && due() !== 'small') || service.holds() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
-  at: () => { const p = pointer(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10 ? p : null; },
+  at: () => { const p = pointer(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return within(b, p) ? p : null; },
+  quiet: screen.near && !mouse ? unasked : null,
 });
+const within = (b, p) => p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10;
+/** Until the bar is due to shrink nobody asks where the mouse is: the system's side says when it has moved there, and once when it has gone. Where the bar stands is asked when it has been moved, and every ten seconds all the same. */
+function unasked() {
+  if (!box || box.isDestroyed() || held) return; if (ROUND.includes(shape)) { if (over || opened) idle.use(); return; } const t = Date.now(); if (!seat || Math.abs(t - seat.at) > 10000) seat = { at: t, r: box.isVisible() ? box.getBounds() : null };
+  const p = screen.near(seat.r, unasked); const on = !!p && !!seat.r && within(seat.r, p); if (on || onBar) idle.use(); onBar = on;
+}
 /** They talk to it. While the card or the window listens, that is where they look. */
 const called = () => { const v = voice && voice.status(); return !!(v && v.listening && !['card', 'win'].includes(v.from)); };
 /** How long there is something to read in the bar after these. */
@@ -123,7 +130,7 @@ function pass() {
 }
 /** The clock of the round buttons. Where the system's side can say that the mouse is near one (screen.near), it runs only then, and as long as something is open there: while nothing happens nothing is asked and nothing ticks. */
 function clocks(is) {
-  const at = shape === 'small' ? dot : spot; const wakes = is && at && screen.near && !mouse; const runs = is && (!wakes || over || opened || !!screen.near(at.window, reach)); if (!is && screen.near) screen.near(null);
+  const at = shape === 'small' ? dot : spot; const wakes = is && at && screen.near && !mouse; const runs = is && (!wakes || over || opened || !!screen.near(at.window, reach)); if (!is && screen.near) { screen.near(null); seat = null; }
   if (runs && !nearby) { nearby = setInterval(reach, 50); if (nearby.unref) nearby.unref(); } else if (!runs && nearby) { clearInterval(nearby); nearby = null; }
 }
 const opens = (on) => { if (on === opened) return; opened = on; since = Date.now(); toBoxWindow({ kind: 'over', on }); };
@@ -133,7 +140,7 @@ const beside = (r) => (screen.near && !mouse ? screen.near(r, reach) : pointer()
 function reach() {
   if (box.isDestroyed() || !ROUND.includes(shape) || !box.isVisible()) { pass(); return; } if (held || gliding) return; const at = shape === 'small' ? dot : spot; if (!at) return; const p = beside(at.window); const t = Date.now();
   if (shape === 'small') { const here = !!p && looks.onSmall(dot, p); if (here !== over) { over = here; pass(); } if (!passes) idle.hover(here ? p : null); clocks(true); return; }
-  const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
+  const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; idle.use(); pass(); }
   if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false); clocks(true);
 }
 /** The wave on the voice button shows how loud the microphone is, while it listens. */
@@ -194,7 +201,7 @@ function askLoud(on) {
 }
 /** The user wants to write: first SwoopDive's hands rest, then the keyboard goes there, so nothing it types can land in it. Afterwards the app they were in has the keyboard again. `gone`: they went to another window themselves. */
 async function write(on, gone = false) {
-  if (on === writes || (on && asked)) return; writes = on;
+  if (on === writes || (on && asked)) return; writes = on; if (box.keepOnTop) stayOnTop();
   if (on) { clearTimeout(hiding); if (shape === 'voice') become('bar'); else if (shape === 'small') become(service.busy() ? 'box' : 'bar'); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); const may = keysFor(true, () => box.focus()); if (may) await may; toBoxWindow({ kind: 'bar', write: true }); return; }
   if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !linux && !gone && box.isVisible(); /* on Linux the shell gives the keyboard back itself, and a window that goes in the middle of a press never hears the button come up: the next press would count for nothing */ if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
   await service.writing(false); hideSoon(service.busy() ? 3000 : 8000);
