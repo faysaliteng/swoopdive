@@ -17,12 +17,14 @@ class App extends EventEmitter {
 const app = new App(); bridge.on('app', (e) => { if (e.e === 'quit') app.quit(); else app.emit(e.e, event(), ...(e.a || [])); });
 
 // Windows.
+/** What is run in a page may be more than one statement, and the value is that of the last one: Rust can only put one expression there (src/host.rs). `new Function` looks at the words and runs nothing. */
+const oneValue = (code) => { const good = (c) => { try { new (async () => {}).constructor(c); return true; } catch (_) { return false; } }; if (good(`return (${code}\n)`)) return code; for (let i = code.lastIndexOf(';'); i > 0; i = code.lastIndexOf(';', i - 1)) { const end = code.slice(i + 1); if (end.trim() && good(code.slice(0, i)) && good(`return (${end}\n)`)) return `(async () => { ${code.slice(0, i)}\n; return (${end}\n); })()`; } return `(async () => { ${code}\n })()`; };
 const all = new Map(); let nth = 0; const evals = new Map(); const point = (x, y) => ({ x: Math.round(x), y: Math.round(y) });
 class WebContents extends EventEmitter {
   constructor(w) { super(); this.w = w; this.loads = false; this.opens = null; this.id = w.id; }
   send(channel, ...args) { if (this.w.gone) return; const { head, bytes } = bridge.wrap(args); bridge.now('win.send', { w: this.w.label, channel, args: head }, bytes); }
   isLoading() { return this.loads; } reload() { this.loads = true; call('win.do', { w: this.w.label, do: 'reload' }); } setWindowOpenHandler(f) { this.opens = f; } setAudioMuted() {} isDestroyed() { return this.w.gone; }
-  executeJavaScript(code) { const id = ++nth; return new Promise((yes, no) => { evals.set(id, { yes, no }); later('win.run', { w: this.w.label, id, code: String(code) }).catch((e) => { evals.delete(id); no(e); }); }); }
+  executeJavaScript(code) { const id = ++nth; return new Promise((yes, no) => { evals.set(id, { yes, no }); later('win.run', { w: this.w.label, id, code: oneValue(String(code)) }).catch((e) => { evals.delete(id); no(e); }); }); }
   get debugger() { return this.hand || (this.hand = app.hand ? app.hand(this) : null); } setZoomFactor(n) { this.zoom = n; call('win.do', { w: this.w.label, do: 'zoom-to', n }); } getZoomFactor() { return this.zoom || 1; }
   capturePage() { return bridge.go('win.picture', { w: this.w.label }).then((r) => picture(buf(r.body), r.v)); } openDevTools() { call('win.do', { w: this.w.label, do: 'devtools' }); }
 }
@@ -32,7 +34,7 @@ class BrowserWindow extends EventEmitter {
     call('win.new', { ...rest, w: this.label, preload: p ? path.relative(hello.root, p).replace(/\\/g, '/') : '', throttled: !(webPreferences && webPreferences.backgroundThrottling === false) });
   }
   #do(what, a) { if (this.gone) throw new TypeError('Object has been destroyed'); return call('win.do', { w: this.label, do: what, ...a }); } #is() { return this.#do('state'); }
-  load(url) { this.webContents.loads = true; return new Promise((yes) => { this.webContents.once('did-finish-load', () => yes()); this.#do('load', { url }); }); }
+  load(to) { const own = /^(\w+):\/\/[^/]*\/(.*)$/.exec(to); const url = own && served.has(own[1]) ? own[2] : to; this.webContents.loads = true; return new Promise((yes) => { this.webContents.once('did-finish-load', () => yes()); this.#do('load', { url }); }); }
   loadFile(f, o = {}) { const q = new URLSearchParams(Object.entries(o.query || {}).map(([k, v]) => [k, String(v)])).toString(); return this.load(`${path.relative(hello.root, f).split(path.sep).map(encodeURIComponent).join('/')}${q ? `?${q}` : ''}`); } loadURL(u) { return this.load(u); }
   moveTop() { this.#do('front'); } removeMenu() {} setMenu() {} setContentSize(width, height) { this.#do('content', { width, height }); } getContentSize() { return this.getSize(); }
   show() { this.#do('show'); } showInactive() { this.#do('showInactive'); } hide() { this.#do('hide'); } focus() { this.#do('focus'); } blur() { this.#do('blur'); } minimize() { this.#do('minimize'); } restore() { this.#do('restore'); } maximize() { this.#do('maximize'); }
@@ -104,7 +106,7 @@ class Request extends EventEmitter {
 }
 const net = { fetch, request: (o) => new Request(o), isOnline: () => call('app.online') };
 const sessions = new Map(); const sessionFor = (n) => { if (!sessions.has(n)) sessions.set(n, { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest() {}, onHeadersReceived() {} }, protocol: { handle: (s, f) => { served.set(s, f); } }, clearCache: async () => {}, clearStorageData: async () => {} }); return sessions.get(n); };
-const served = new Map(); bridge.on('serve', async (e) => { try { const f = served.get(e.scheme); const r = f ? await f(new Request0(e.url, { headers: new Headers(e.headers) })) : new Response('', { status: 404 }); await bridge.go('ipc.answer', { id: e.id, status: r.status, headers: [...r.headers] }, new Uint8Array(await r.arrayBuffer())); } catch (x) { bridge.go('ipc.answer', { id: e.id, status: 500, headers: [] }).catch(() => {}); } }); class Request0 { constructor(url, o) { this.url = url; this.headers = o.headers; this.method = 'GET'; } }
+const served = new Map(); bridge.on('serve', async (e) => { try { const [scheme, f] = [...served][0] || []; const r = f ? await f(new Request0(`${scheme}://file/${e.path}`, { headers: new Headers(e.headers) })) : new Response('', { status: 404 }); const h = [...r.headers].map(([k, v]) => [k, k === 'content-security-policy' ? v.replace("default-src 'none';", "default-src 'none'; connect-src 'self';") : v]); /* the page has to be able to answer */ await bridge.go('ipc.answer', { id: e.id, status: r.status, headers: h }, new Uint8Array(await r.arrayBuffer())); } catch (_) { bridge.go('ipc.answer', { id: e.id, status: 500, headers: [] }).catch(() => {}); } }); class Request0 { constructor(url, o) { this.url = url; this.headers = o.headers; this.method = 'GET'; } }
 const session = { defaultSession: sessionFor(''), fromPartition: sessionFor }; const protocol = { registerSchemesAsPrivileged() {}, handle: (s, f) => { served.set(s, f); } };
 
 /** The speech engine in a process of its own: this program once more, as what listens or what talks (src/speech.rs). */

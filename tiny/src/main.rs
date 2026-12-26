@@ -140,6 +140,8 @@ fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
         let Some((a, b)) = wire::unpack(q.body()) else { return r.respond(plain(400, "text/plain", vec![])) };
         match what { "ran" => { let mut v = a; v["k"] = json!("ran"); hub::emit("engine", &v, b); r.respond(done()) } "ipc" => { let mut v = a; let waits = v["way"] == "invoke"; v["k"] = json!("ipc"); v["w"] = json!(label); if waits { v["id"] = json!(later(r)); } else { r.respond(done()); } hub::emit("engine", &v, b) } _ => r.respond(plain(404, "text/plain", vec![])) } return;
     }
+    // A file that the app itself hands out to one of its windows (lib/peek.js): the name is one that nobody else knows, and the app answers.
+    if path.len() == 36 && path.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-') { let h: Vec<Value> = q.headers().iter().filter_map(|(k, v)| Some(json!([k.as_str(), v.to_str().ok()?]))).collect(); let id = later(r); return hub::engine(json!({ "k": "serve", "id": id, "path": path, "headers": h })); }
     if path == "blank" { return r.respond(plain(200, "text/html", b"<!doctype html><title></title>".to_vec())); }
     if !(path.starts_with("app/ui/") || path.starts_with("app/call/")) || Path::new(&path).components().any(|c| !matches!(c, std::path::Component::Normal(_))) { return r.respond(plain(404, "text/plain", vec![])); }
     let kind = match path.rsplit('.').next().unwrap_or("") { "html" => "text/html; charset=utf-8", "js" => "text/javascript; charset=utf-8", "css" => "text/css; charset=utf-8", "png" => "image/png", "svg" => "image/svg+xml", "json" => "application/json", _ => "application/octet-stream" };
