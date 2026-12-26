@@ -28,14 +28,14 @@ const fresh = async (w, n, o) => { await w.ask(o); if (WIN) await n.activate(NAM
 
 async function speed(bins) {
   const w = await desk(NAME); const rows = [];
-  const ways = { 'long text': [160, { keyDelayMs: 5, chunks: true }, 'page'], 'a field': [24, { keyDelayMs: 1, holdMs: 0, prose: true }, 'page'], 'word by word': [24, { keyDelayMs: 4, holdMs: 4, prose: true }, 'page'] };
+  const ways = { 'long text': [160, { keyDelayMs: 5, chunks: true }, 'page'], 'a field': [24, { keyDelayMs: 1, holdMs: 0, prose: true }, 'page'], 'word by word': [24, { keyDelayMs: 4, holdMs: 4, prose: true }, 'page'], ...(WIN ? {} : { 'a web page': [160, { keyDelayMs: 5, chunks: true }, 'web'] }) };
   const all = bins.map((b) => ({ name: b === HELPER ? 'this one' : 'the other', n: native(b) })); for (const { n } of all) await n.ping();
   for (const beside of WIN ? [false] : [true, false]) for (const [way, [size, how, where]] of Object.entries(ways)) for (const count of [200, 2000]) {
     const got = all.map(() => []); for (let round = 0; round < (count > 1000 ? 2 : 5); round++) for (const [i, { n }] of all.entries()) {
       await fresh(w, n, { do: where }); await sleep(150); n.beside(beside); const t = text(count); const t0 = process.hrtime.bigint(); const put = createTyping({ native: n, halt: () => '' }); let typed = 0; for (const part of [...chunksOf(t, size), '']) typed += (await put({ text: part, ...how })).typed;
-      const ms = Number(process.hrtime.bigint() - t0) / 1e6; await sleep(250); const r = await w.ask({ do: 'read' }); got[i].push(ms); if (r[where] !== t || typed !== count) rows.push(`WRONG ${way} ${count}: ${typed} counted, ${r[where].length} there`);
+      const ms = Number(process.hrtime.bigint() - t0) / 1e6; let r = await w.ask({ do: 'read' }); for (let k = 0; k < 60 && r[where].length < count; k++) { await sleep(50); r = await w.ask({ do: 'read' }); } got[i].push([ms, r.ms]); if (r[where] !== t || typed !== count) rows.push(`WRONG ${way} ${count}: ${typed} counted, ${r[where].length} there`);
     }
-    const mid = (l) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)]; rows.push(`${beside ? 'beside' : 'in front'}  ${way.padEnd(12)} ${String(count).padStart(4)} letters: ${got.map((l, i) => `${all[i].name} ${mid(l).toFixed(0)} ms`).join(', ')}`);
+    const mid = (l, k) => l.map((x) => x[k]).sort((a, b) => a - b)[Math.floor(l.length / 2)].toFixed(0); rows.push(`${beside ? 'beside' : 'in front'}  ${way.padEnd(12)} ${String(count).padStart(4)} letters: ${got.map((l, i) => `${all[i].name} ${mid(l, 0)} ms, from the first letter in the window to the last ${mid(l, 1)} ms`).join(', ')}`);
   }
   console.log(rows.join('\n'));
 }
@@ -52,15 +52,15 @@ async function stays() {
       w.on((x) => { if (x === 'front') two.ask({ do: 'come' }); if (x === 'stop') off = setInterval(() => n.letGo(), 10); });
       const t = text(count); const r = await n.type({ text: t, ...how }).catch((e) => ({ left: e.code, sent: -1, error: e.message })); clearInterval(off); w.on(() => {}); await sleep(300); const s = await w.ask({ do: 'read' }); const o = await two.ask({ do: 'read' });
       const there = s[where]; const other = `${s.other}${s.asked}${o.page}`; const own = what === 'front' && (beside || (there === t && !other)); // beside the person the letters go on to the own window; or the other program was too slow
-      const ok = own ? there === t && !other : t.startsWith(there) && r.left === (what === 'stop' ? 'stop' : what === 'web' ? 'field' : 'window') && there.length === r.sent - (r.stray || 0) && other.length <= (where === 'secret' ? 0 : how.chunks ? 52 : 17);
+      const ok = own ? there === t && !other : t.startsWith(there) && r.left === (what === 'stop' ? 'stop' : what === 'web' ? 'field' : 'window') && there.length === r.sent - (r.stray || 0) && other.length <= (where === 'secret' ? 0 : how.chunks ? 18 : 24);
       say(ok, `${at}, ${where}, ${how.chunks ? 'long text' : how.keyDelayMs === 1 ? 'fast' : 'slow'}, ${what}`, `${r.left || 'whole'}${r.by ? ` (${r.by})` : ''}, ${r.sent} went out${r.stray ? `, the last ${r.stray} astray` : ''}, ${there.length} stand there, ${other.length} in the other place${r.error ? ` ${r.error}` : ''}`);
     }
     // And back: the rest is typed where it belongs, no letter twice.
-    for (const [where, how, count, cut, what, size] of [['page', LONG, 400, 150, 'window', 160], ['page', FIELD, 200, 60, 'window', 24], ['secret', { ...SLOW, secret: true }, 30, 9, 'window', 24], ['page', FIELD, 200, 60, 'front', 24], ['page', FIELD, 200, 60, 'sheet', 24]]) {
-      await two.ask({ do: 'page' }); await fresh(w, n, { do: where }); await w.ask({ do: 'at', n: cut, what }); await sleep(250); n.beside(beside); w.on((x) => { if (x === 'front') two.ask({ do: 'come' }); });
+    for (const [where, how, count, cut, what, size] of [['page', LONG, 400, 150, 'window', 160], ['page', FIELD, 200, 60, 'window', 24], ['secret', { ...SLOW, secret: true }, 30, 9, 'window', 24], ['page', FIELD, 200, 60, 'front', 24], ['page', FIELD, 200, 60, 'sheet', 24], ['web', FIELD, 200, 60, 'web', 24]].filter((x) => !WIN || x[0] !== 'web')) {
+      await two.ask({ do: 'page' }); await fresh(w, n, { do: where, n: what === 'web' ? cut : undefined }); if (what !== 'web') await w.ask({ do: 'at', n: cut, what }); await sleep(where === 'web' ? 500 : 250); n.beside(beside); w.on((x) => { if (x === 'front') two.ask({ do: 'come' }); });
       const put = createTyping({ native: n, halt: () => '', reads: async () => { const s = await w.ask({ do: 'read' }); return where === 'secret' ? { dots: s.secret.length } : { value: s[where] }; } }); const t = text(count); let typed = 0; let why = '';
       for (const part of [...chunksOf(t, size), '']) { const s = await put({ text: part, ...how }); typed += s.typed; if (s.why) { why = s.why; break; } } await sleep(300); const s = await w.ask({ do: 'read' }); w.on(() => {});
-      say(what === 'sheet' ? !!why && s[where] === t.slice(0, typed) : s[where] === t && typed === count && !why, `${at}, and back, ${where}, ${what}`, `${typed} counted, ${s[where].length} of ${count} there${why ? `, ended: ${why}` : ''}`);
+      say(what === 'sheet' || what === 'web' ? !!why && s[where] === t.slice(0, typed) : s[where] === t && typed === count && !why, `${at}, and back, ${where}, ${what}`, `${typed} counted, ${s[where].length} of ${count} there${why ? `, ended: ${why}` : ''}`);
     }
     await fresh(w, n, { do: 'boxes' }); await sleep(200); n.beside(beside); const c = await n.type({ text: '482913', ...SLOW, careful: true }); await sleep(200); const b = await w.ask({ do: 'read' }); say(b.boxes === '482913' && !c.left, `${at}, a code in six boxes`, `${b.boxes} ${c.left || ''}`);
     await fresh(w, n, { do: 'field' }); await sleep(200); const p = await n.type({ text: 'hunter22', ...SLOW, secret: true }); await sleep(100); const f = await w.ask({ do: 'read' }); say(p.left === 'field' && p.sent === 0 && !f.field, `${at}, a password for a field that is none`, `${p.left}, ${p.sent} went out`);

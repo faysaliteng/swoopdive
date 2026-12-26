@@ -34,12 +34,14 @@ function createTyping({ native, halt, reads = async () => null, sleep = (ms) => 
       const a = await send({ ...x, text: rest, ...(into ? { into } : {}) }).catch((e) => { if (x.text) throw e; return null; }); if (a && a.into && !into) into = a.into; // the question at the end spoils nothing
       if (!a || !a.left) { before += rest; return { typed: typed + rest.length, why: '', via: a && a.via }; }
       const n = Math.max(0, Math.min(rest.length, Number(a.sent) || 0)); typed += n; before += rest.slice(0, n); rest = rest.slice(n); const last = before.slice(-1); const stray = Math.min(before.length, Math.max(0, Number(a.stray) || 0));
-      const end = (why) => ({ typed: typed - stray, why: `${why}${a.left === 'window' && a.by && why === SAID.window ? ` (${String(a.by).slice(0, 80)})` : ''}`, left: a.left });
+      const behind = async () => { const f = await reads().catch(() => null); return !f ? stray : f.value === '' && stray === before.length ? stray : f.dots > 0 ? before.length - f.dots : missing(f.value, before); };
+      const end = (why, off = stray) => ({ typed: typed - off, why: `${why}${a.left === 'window' && a.by && why === SAID.window ? ` (${String(a.by).slice(0, 80)})` : ''}`, left: a.left });
       if (a.left === 'stop') return end(halt() || SAID.stop); await sleep(80); if (halt()) return end(halt()); // a click of the person that brought the other window is told a moment after it
       log({ kind: 'typing_left', why: a.left, sent: typed, stray, of: String(x.text).length }); if (!rest && !stray && (a.stray === 0 || !x.text || /[\n\t]/.test(last))) return { typed, why: '' }; // it was whole when the other window came
-      if (k >= 3 || !a.into || /[\n\t]/.test(last)) return end(SAID[a.left] || SAID.window); // after a Return the new window may be what was wanted: that is looked at first
-      const b = await send({ ...x, text: '', into: a.into, back: true }); if (halt()) return end(halt()); if (b && b.left) return end(SAID[a.left] || SAID.window);
-      const f = await reads().catch(() => null); if (halt()) return end(halt()); const gone = !f || (f.value === '' && stray === before.length) ? stray : f.dots > 0 ? before.length - f.dots : missing(f.value, before);
+      const over = async () => { const m = a.stray === undefined && !/[\n\t]/.test(last) ? await behind() : stray; return end(SAID[a.left] || SAID.window, m > 0 && m <= Math.min(MOST, before.length) ? m : stray); }; // a helper that does not know what arrived: the field does
+      if (k >= 3 || !a.into || /[\n\t]/.test(last)) return over(); // after a Return the new window may be what was wanted: that is looked at first
+      const b = await send({ ...x, text: '', into: a.into, back: true }); if (halt()) return end(halt()); if (b && b.left) return over();
+      const gone = await behind(); if (halt()) return end(halt());
       if (gone < 0 && stray) return end(SAID[a.left] || SAID.window); // letters are missing, and the field does not say which
       if (gone > 0 && gone <= Math.min(MOST, before.length)) { rest = before.slice(-gone) + rest; before = before.slice(0, -gone); typed -= gone; }
       if (!rest) return { typed, why: '' };

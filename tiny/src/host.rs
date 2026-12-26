@@ -35,7 +35,7 @@ fn make(a: Value) -> Answer {
     if a["focusable"] == json!(false) && !cfg!(target_os = "macos") { b = b.focusable(false); }
     if let (Some(w), Some(h)) = (num(&a, "minWidth"), num(&a, "minHeight")) { b = b.min_inner_size(w, h); }
     if !clear { if let Some(c) = colour(text(&a, "backgroundColor")) { b = b.background_color(c); } }
-    if text(&a, "preload").ends_with("app/preload.js") { b = b.initialization_script(PAGE); }
+    b = if text(&a, "preload").ends_with("app/preload.js") { b.initialization_script(PAGE) } else { b.initialization_script(format!("window.__alone = true;{PAGE}")) };
     #[cfg(target_os = "macos")] { if text(&a, "titleBarStyle").starts_with("hidden") { b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true); } if text(&a, "vibrancy") == "under-window" { use tauri::window::{Effect, EffectState, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::UnderWindowBackground).state(EffectState::Active).build()); } }
     #[cfg(not(target_os = "macos"))] if text(&a, "titleBarStyle") == "hidden" { b = b.decorations(false); }
     #[cfg(windows)] { if text(&a, "backgroundMaterial") == "acrylic" { use tauri::window::{Effect, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::Acrylic).build()); } }
