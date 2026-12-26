@@ -11,7 +11,7 @@ const FILES = (v) => ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64.exe', 'win-arm64.
 const TOLD = /^(?:test \S+ \.\.\. FAILED|thread '|✖ |NOT OK|FAIL|WRONG|not ok|window there|until it can be read|first: |again: |[\d.]+ MB in \d+ processes|\d+ (?:WRONG|things? (?:is|are) not right)|all (?:of it is right|as it should be)|::(?:warning|error)|##\[error\])|^ok .*(?:"from Return to the first click"|"ms":|its window is there)/;
 /** A test in Rust that fails, and the line after its place, where it says why. */
 const whole = (t) => t.replace(/(panicked at [^\r\n]*)\r?\n(?:\d{4}-\S+Z )?/g, '$1 ');
-const lines = (t) => whole(t).split(/\r?\n/).map((l) => l.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, '').trim()).filter((l) => TOLD.test(l)).map((l) => (l.length > 420 ? `${l.slice(0, 420)} …` : l));
+const lines = (t) => whole(t).split(/\r?\n/).map((l) => l.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, '').trim()).filter((l) => TOLD.test(l)).map((l) => { const n = /^(?:NOT OK|FAIL|thread)/.test(l) ? 1600 : 420; return l.length > n ? `${l.slice(0, n)} …` : l; });
 const all = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(path.join(d, e.name)) : [path.join(d, e.name)])) : []);
 const file = (name) => `${name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+$/, '')}.txt`;
 
@@ -33,7 +33,7 @@ function together(came, out, jobs, version) {
 }
 module.exports = { together, lines, FILES, STORE, file };
 /** `told <file> <name>`: what a job wrote, as one note on the page of its run, where it can be read without asking GitHub's interface. Red when something in it is not right. */
-const note = (text, name) => { const l = lines(text); const bad = l.filter((x) => /^(?:test |thread |✖|NOT OK|FAIL|WRONG|not ok|\d+ )/.test(x) && !/ MB in /.test(x)); let s = [...bad, ...l.filter((x) => !bad.includes(x) && !/^(?:::|##)/.test(x))].join('\n'); if (s.length > 3600) s = `${s.slice(0, 3600)} …`; return s && `::${bad.length ? 'error' : 'notice'} title=${name}::${s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`; };
+const note = (text, name) => { const l = lines(text); const bad = l.filter((x) => /^(?:test |thread |✖|NOT OK|FAIL|WRONG|not ok|\d+ )/.test(x) && !/ MB in /.test(x)); let s = [...bad, ...l.filter((x) => !bad.includes(x) && !/^(?:::|##)/.test(x))].join('\n'); if (s.length > 12000) s = `${s.slice(0, 12000)} …`; return s && `::${bad.length ? 'error' : 'notice'} title=${name}::${s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`; };
 module.exports.note = note;
 if (require.main === module && process.argv[2] === 'told') { const f = process.argv[3]; const n = fs.existsSync(f) ? note(fs.readFileSync(f, 'utf8'), process.argv[4] || 'told') : ''; if (n) console.log(n); } else if (require.main === module) {
   const [came, out, list] = process.argv.slice(2); const version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'package.json'), 'utf8')).version; const jobs = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));

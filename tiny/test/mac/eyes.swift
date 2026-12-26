@@ -96,7 +96,7 @@ case "key": key(a[2]); say(["ok": true])
 case "type": type(a[2]); say(["ok": true])
 case "words": say(inside(pid_t(a[2]) ?? 0, a[3]).map { [$0.0, $0.1, [$0.2.minX, $0.2.minY, $0.2.width, $0.2.height], $0.3] as [Any] })
 case "press":
-  let all = inside(pid_t(a[2]) ?? 0, a[3]); guard let e = all.first(where: { $0.1.hasPrefix(a[4]) && $0.2.width > 1 && $0.2.height > 1 && $0.0 != "AXStaticText" }) ?? all.first(where: { $0.1.hasPrefix(a[4]) && $0.2.width > 1 }) else { say(["failed": "nothing is called \(a[4])", "there": all.map(\.1)] as [String: Any]); exit(1) }
+  let all = inside(pid_t(a[2]) ?? 0, a[3]); guard let e = all.first(where: { $0.1.trimmingCharacters(in: .whitespaces).hasPrefix(a[4]) && $0.2.width > 1 && $0.2.height > 1 && $0.0 != "AXStaticText" }) ?? all.first(where: { $0.1.trimmingCharacters(in: .whitespaces).hasPrefix(a[4]) && $0.2.width > 1 }) else { say(["failed": "nothing is called \(a[4])", "there": all.map(\.1)] as [String: Any]); exit(1) }
   click(CGPoint(x: e.2.midX, y: e.2.midY)); say(["ok": true, "kind": e.0, "at": [e.2.minX, e.2.minY, e.2.width, e.2.height]] as [String: Any])
 case "lock": DistributedNotificationCenter.default().postNotificationName(Notification.Name(a[2] == "on" ? "com.apple.screenIsLocked" : "com.apple.screenIsUnlocked"), object: nil, userInfo: nil, deliverImmediately: true); rest(200); say(["ok": true])
 case "sign": sign(pid_t(a[2]) ?? 0, a.count > 4 ? a[4] : nil)
