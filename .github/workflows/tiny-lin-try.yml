@@ -35,7 +35,8 @@ jobs:
           cache-dependency-path: native/computer-helper-linux/helper/go.sum
       - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq $NEEDS $DESK >/dev/null && dpkg -s libwebkit2gtk-4.1-0 | grep Version
       - run: rustup update stable --no-self-update 2>&1 | tail -1 && rustup default stable
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: kept
         with:
           path: |
             ~/.cargo/registry
@@ -46,11 +47,91 @@ jobs:
       - name: Build
         run: |
           node tiny/build.js; export CARGO_TARGET_DIR=$PWD/tiny/target; (cd tiny && cargo build --features trial); (cd tiny/test/lin && cargo build); ls -l tiny/target/debug/swoopdive tiny/target/debug/swooptest
+      - uses: actions/cache/save@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            tiny/target
+          key: ${{ steps.kept.outputs.cache-primary-key }}
       - name: Try
         run: mkdir -p out && bash tiny/test/lin/all.sh "$PWD/out"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: source-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          path: out
+          retention-days: 3
+  pack:
+    if: contains(github.event.head_commit.message, 'Round:') && contains(github.event.head_commit.message, 'pack')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/computer-helper-linux/helper/go.mod
+          cache-dependency-path: native/computer-helper-linux/helper/go.sum
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq $NEEDS squashfs-tools zstd file >/dev/null && dpkg -s libwebkit2gtk-4.1-0 | grep Version
+      - run: rustup update stable --no-self-update 2>&1 | tail -1 && rustup default stable
+      - uses: actions/cache/restore@v4
+        id: kept
+        with:
+          path: |
+            ~/.cargo/registry
+            tiny/target
+          key: tiny-lin-pack-${{ hashFiles('tiny/Cargo.lock') }}
+          restore-keys: tiny-lin-pack-
+      - run: npm ci --no-audit --no-fund 2>&1 | tail -2 && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12 2>&1 | tail -1 && npm run build:helper:linux -- x64
+      - run: bash tiny/pack/build.sh app x64
+      - uses: actions/cache/save@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            tiny/target
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+      - run: |
+          curl -fsSL --retry 5 -o runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          node tiny/pack/pack.js linux --arch x64 --program tiny/built/x64/SwoopDive --beside tiny/built/x64/swoopdive-speech --runtime runtime; ls -l dist-tiny
+      - run: (cd tiny/test/lin && CARGO_TARGET_DIR=$PWD/target cargo build && cp target/debug/swooptest ../../../dist-tiny/)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-x64
+          path: |
+            dist-tiny/*.deb
+            dist-tiny/*.AppImage
+            dist-tiny/swooptest
+          retention-days: 3
+  packed:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-x64
+          path: packages
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq $DESK fuse3 >/dev/null
+      - name: The .deb with what it asks for, and nothing else
+        run: sudo apt-get install -yq "$PWD"/packages/*.deb 2>&1 | tail -5; dpkg -s swoopdive-app | grep -E 'Status|Version|Depends'; ls -l /opt/SwoopDive; ldd /opt/SwoopDive/SwoopDive /opt/SwoopDive/swoopdive 2>/dev/null | grep 'not found' && exit 1 || true
+      - name: Installed from the .deb
+        if: always()
+        run: mkdir -p out && chmod +x packages/swooptest && p=$(grep -h '^Exec=' /usr/share/applications/swoopdive*.desktop | head -1 | sed 's/^Exec=//;s/ .*//;s/"//g'); echo "it starts with $p"; PACKED=$p TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/deb/desk bash -c 'mkdir -p out/deb; bash tiny/test/lin/try-packed.sh "$PWD/out/deb"'
+      - name: The AppImage
+        if: always()
+        run: sudo apt-get remove -yq swoopdive-app >/dev/null; chmod +x packages/*.AppImage; p=$(ls "$PWD"/packages/*.AppImage); PACKED=$p TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/image/desk bash -c 'mkdir -p out/image; bash tiny/test/lin/try-packed.sh "$PWD/out/image"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packed-${{ matrix.os }}
           path: out
           retention-days: 3
