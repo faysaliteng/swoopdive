@@ -18,39 +18,57 @@ use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, 
 use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
 use windows_sys::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
 use windows_sys::Win32::System::SystemInformation::GetTickCount;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, IsWindowEnabled, LASTINPUTINFO};
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, IsWindowEnabled, SetFocus, LASTINPUTINFO};
 use windows_sys::Win32::UI::Shell::{DragQueryFileW, ShellExecuteW};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 fn to_wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 fn hwnd(w: &WebviewWindow) -> Result<HWND, Fault> { Ok(w.hwnd().map_err(bad)?.0 as HWND) }
 pub fn early() {}
-/// The clock of the engine is Rust's, and every window is made with the switches that keep hidden pages awake (host::BROWSER), so there is nothing to do here.
+/// The clock of the engine is Rust's, and every window is made with the switches that keep hidden pages awake (host::browser), so there is nothing to do here.
 pub fn never_rests(_: &WebviewWindow) {}
-pub fn float(_: &WebviewWindow) {}
+/// A floating window is a tool of its app: not in the list of windows that Alt and Tab go through, and a click in it does not bring it to the front. It can be see-through from the beginning, so nothing flickers when it becomes so.
+pub fn float(w: &WebviewWindow) { if let Ok(h) = hwnd(w) { ways(h, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, WS_EX_APPWINDOW); fade(h, 255); } }
 pub fn made(_: &WebviewWindow) {}
-pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); if let Ok(h) = hwnd(w) { FADED.lock().unwrap().retain(|x| x.0 != h as usize); } }
+pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); }
 
-pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { if front { w.show().map_err(bad)?; w.set_focus().map_err(bad) } else { unsafe { ShowWindow(hwnd(w)?, SW_SHOWNA); } Ok(()) } }
-/// Tauri does not know of a window that `show` brought up without the keyboard, so Windows is told as well.
-pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { w.hide().map_err(bad)?; unsafe { ShowWindow(hwnd(w)?, SW_HIDE); } Ok(()) }
-
-static FADED: Mutex<Vec<(usize, u8)>> = Mutex::new(vec![]);
-fn fade(h: HWND) { let Some(n) = FADED.lock().unwrap().iter().find(|x| x.0 == h as usize).map(|x| x.1) else { return }; unsafe { let s = GetWindowLongPtrW(h, GWL_EXSTYLE); if s & WS_EX_LAYERED as isize == 0 { SetWindowLongPtrW(h, GWL_EXSTYLE, s | WS_EX_LAYERED as isize); } SetLayeredWindowAttributes(h, 0, n, LWA_ALPHA); } }
+// Tauri keeps a list of its own of how a window is, and with every change it lays all of it on the window again. It does not know of a window that is shown without taking the keyboard, and would hide it at the
+// next change. So on Windows everything that changes while the app runs is said to the system directly, never to Tauri: showing, hiding, the keyboard, the mouse, large and small.
+fn ways(h: HWND, on: WINDOW_EX_STYLE, off: WINDOW_EX_STYLE) { unsafe { let was = GetWindowLongPtrW(h, GWL_EXSTYLE); let now = (was | on as isize) & !(off as isize); if now != was { SetWindowLongPtrW(h, GWL_EXSTYLE, now); } } }
+fn fade(h: HWND, n: u8) { ways(h, WS_EX_LAYERED, 0); unsafe { SetLayeredWindowAttributes(h, 0, n, LWA_ALPHA); } }
+pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let h = hwnd(w)?; unsafe { if front { ShowWindow(h, if IsIconic(h) != 0 { SW_RESTORE } else { SW_SHOW }); to_front(h); } else { ShowWindow(h, SW_SHOWNA); } } Ok(()) }
+pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { unsafe { ShowWindow(hwnd(w)?, SW_HIDE); } Ok(()) }
+pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { to_front(hwnd(w)?); Ok(()) }
+/// In front, with the keyboard. Windows lets a program come to the front only when the user has just used it; otherwise it is asked in the name of the program that is in front.
+fn to_front(h: HWND) {
+    unsafe {
+        if IsWindowVisible(h) == 0 { return; } let now = GetForegroundWindow(); if now != h && SetForegroundWindow(h) == 0 { let (theirs, ours) = (GetWindowThreadProcessId(now, null_mut()), GetCurrentThreadId()); if theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, 1) != 0 { BringWindowToTop(h); SetForegroundWindow(h); AttachThreadInput(ours, theirs, 0); } }
+        SetFocus(null_mut()); SetFocus(h); // the web view takes the keyboard when its window gets it, also when that was in front already
+    }
+}
 /// The keyboard goes back to the window below that a person can type in.
-fn give_back(h: HWND) { unsafe { if GetForegroundWindow() != h { return; } let mut n = h; for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { return; } if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 { SetForegroundWindow(n); return; } } } }
+fn give_back(h: HWND) { unsafe { if GetForegroundWindow() != h { return; } let mut n = h; for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { return; } if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 { SetForegroundWindow(n); return; } } } }
+/// Windows keeps windows that nobody sees among the others: those of sleeping apps, and those of another desktop.
+fn cloaked(h: HWND) -> bool { let mut on = 0u32; unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED as u32, (&mut on as *mut u32).cast(), 4) == 0 && on != 0 } }
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let h = hwnd(w)?; let on = yes(a, "on"); const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
     match what {
         "front" => unsafe { SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, STAY); }, "blur" => give_back(h), "everywhere" => {}
+        "minimize" => unsafe { ShowWindow(h, SW_MINIMIZE); }, "maximize" => unsafe { ShowWindow(h, SW_MAXIMIZE); }, "restore" => unsafe { ShowWindow(h, SW_RESTORE); to_front(h); }, "zoom" => unsafe { ShowWindow(h, if IsZoomed(h) != 0 { SW_RESTORE } else { SW_MAXIMIZE }); },
         // Said again and again by the app: now and then Windows lays another window over one that is on top of everything.
         "top" => unsafe { SetWindowPos(h, if on { HWND_TOPMOST } else { HWND_NOTOPMOST }, 0, 0, 0, 0, STAY); },
-        "bounds" => { let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k0 = w.scale_factor().unwrap_or(1.0); let (x, y) = (num(a, "x").unwrap_or(r.left as f64 / k0), num(a, "y").unwrap_or(r.top as f64 / k0)); let (wide, tall) = (num(a, "width").unwrap_or((r.right - r.left) as f64 / k0), num(a, "height").unwrap_or((r.bottom - r.top) as f64 / k0)); let k = scale_at(x + wide / 2.0, y + tall / 2.0); let px = |n: f64| (n * k).round() as i32; unsafe { SetWindowPos(h, null_mut(), px(x), px(y), px(wide), px(tall), SWP_NOZORDER | SWP_NOACTIVATE); } }
-        "opacity" => { let n = (num(a, "n").unwrap_or(1.0).clamp(0.0, 1.0) * 255.0).round() as u8; { let mut f = FADED.lock().unwrap(); f.retain(|x| x.0 != h as usize); f.push((h as usize, n)); } fade(h); }
-        "focusable" => { w.set_focusable(on).map_err(bad)?; if !on { give_back(h); } fade(h); }
-        "through" => { w.set_ignore_cursor_events(on).map_err(bad)?; fade(h); feel(w, on && yes(a, "forward")); }
+        "bounds" => bounds(w, h, a), "opacity" => fade(h, (num(a, "n").unwrap_or(1.0).clamp(0.0, 1.0) * 255.0).round() as u8),
+        "focusable" => { if on { ways(h, 0, WS_EX_NOACTIVATE); } else { ways(h, WS_EX_NOACTIVATE, 0); give_back(h); } }
+        "through" => { if on { ways(h, WS_EX_TRANSPARENT | WS_EX_LAYERED, 0); } else { ways(h, 0, WS_EX_TRANSPARENT); } feel(w, on && yes(a, "forward")); }
         "handle" => return Ok(json!(h as usize as u32)), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
+}
+/// Points of the screen on which the middle of the window will be. When it goes to a screen with other points, Windows changes its size on the way, so it is said once more.
+fn bounds(w: &WebviewWindow, h: HWND, a: &Value) {
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k0 = w.scale_factor().unwrap_or(1.0); let (x, y) = (num(a, "x").unwrap_or(r.left as f64 / k0), num(a, "y").unwrap_or(r.top as f64 / k0)); let (wide, tall) = (num(a, "width").unwrap_or((r.right - r.left) as f64 / k0), num(a, "height").unwrap_or((r.bottom - r.top) as f64 / k0));
+    let k = scale_at(x + wide / 2.0, y + tall / 2.0); let px = |n: f64| (n * k).round() as i32; for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), px(x), px(y), px(wide), px(tall), SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (px(x), px(y), px(wide), px(tall)) { return; } }
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);

@@ -104,7 +104,7 @@ async function drive(driver, tools, sees = true) {
   process.on('SIGINT', () => { driver.stop(); setTimeout(() => process.exit(130), 1500); });
   const out = await driver.run({ task: app && app !== 'true' ? `${positional[0]} (in ${app})` : positional[0], files, onEvent: (e) => { if (e.kind === 'action') console.error(require('../src/claude-driver').told(e, Date.now() - t0)); } });
   if (flag('json', false)) console.log(JSON.stringify(out, null, 2)); else { console.log(out.message); console.error(`${out.status}: ${out.actions} actions, ${s(out.ms)} s`); }
-  driver.close(); if (tools) await tools.close(); setTimeout(() => process.exit(out.status === 'done' ? 0 : 1), 1600);
+  driver.close(); if (tools) await tools.close(); await new Promise((r) => { setTimeout(r, 1600); }); process.exit(out.status === 'done' ? 0 : 1);
 }
 
 /** Off unless the user says so: who answers "I am not a robot" (src/human-check.js). */
@@ -184,4 +184,5 @@ async function main() {
     console.error(`unknown command "${cmd}"`); process.exitCode = 2;
   } finally { await agent.close(); }
 }
-main().catch((e) => { console.error(e && e.message || e); process.exit(1); });
+// Node ends when nothing is left to do. The engine of the Rust app (tiny/js/node.js) does not know that, so there the end is said.
+main().then(() => { if (process.versions.swoopdive) process.exit(process.exitCode || 0); }).catch((e) => { if (e && e.over) return; console.error(e && e.message || e); process.exit(1); });

@@ -1,0 +1,91 @@
+name: SwoopDive without Electron, tried on Windows
+# The Rust app on a real Windows desktop, from its source: it is started, looked at and used (tiny/test/win-try.js). Only for the test branch tiny-win.
+on:
+  push:
+    branches: [tiny-win]
+permissions:
+  contents: read
+concurrency:
+  group: tiny-win-try
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tiny/target
+            tiny/test/win/target
+          key: tiny-win-try-${{ matrix.os }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-try-${{ matrix.os }}-
+      - name: The app and the eyes of the test
+        run: |
+          node tiny/build.js
+          cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+          cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol
+          ls -l tiny/target/release/*.exe tiny/test/win/target/debug/*.exe
+      - name: Used on the desktop
+        run: node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-${{ matrix.os }}
+          path: seen
+          retention-days: 3
+  packed:
+    # the app as a user gets it: built like a release, put in by its installer, used from outside
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tiny/target
+            tiny/test/win/target
+          key: tiny-win-packed-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-packed-
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: choco install nsis -y --no-progress
+      - name: The app and its installer
+        run: |
+          cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+          bash tiny/pack/build.sh app x64; b=tiny/built/x64
+          node tiny/pack/pack.js windows --arch x64 --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
+          ls -l dist-tiny/*.exe
+      - name: Used on the desktop
+        run: INSTALLER=$(ls dist-tiny/*-win-x64.exe) node tiny/test/win-try.js "$(cygpath -w tiny/built/x64/SwoopDive.exe)" tiny/test/win/target/debug/wintry.exe seen packed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-packed
+          path: seen
+          retention-days: 3
