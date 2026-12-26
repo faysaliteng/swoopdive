@@ -44,6 +44,21 @@ test('ways: a point more or less in the next picture is the same way and is not 
   const s = createScreenStream(); s.next(view()); const a = view({ ball: [121, 151] }); assert.match(s.next(a).text, /nothing is different/); const b = s.next(view({ ball: [420, 150] })); assert.match(b.text, /blue round 30x30 210,75/);
 });
 
+/** A board with one loose piece on it. `goes(o)` says where the piece lies after a drag; `asks`: another page comes up. */
+async function board(goes, steps, { more = [], page = null } = {}) {
+  const { ui, T } = require('./helpers/screen'); let at = [200, 300]; let now = false; const box = (x, y, color = [28, 95, 212]) => ({ x: x - 30, y: y - 20, w: 60, h: 40, fill: 1, color });
+  const s = ui({ inWords: true, controls: () => (now ? [T(page, 400, 100, 300)] : [T('Plan of the week', 400, 100, 300)]), ocr: () => [], agentOptions: {} });
+  s.native.shapes = async () => ({ ok: true, shapes: [box(...at), ...more.map((p) => box(...p))] }); s.native.drag = async (o) => { const to = goes(o); if (to === 'page') now = true; else at = to; s.changed(); return { ok: true }; };
+  await s.tools.call('swoopdive_start', { task: 'Move the blue piece to the right' }); const r = []; for (const a of steps) r.push((await s.tools.call('swoopdive_steps', { steps: [a] })).screen); await s.tools.close(); return r;
+}
+const PULL = { action: 'drag', x: 200, y: 300, x2: 700, y2: 300 };
+test('drag: a thing that went back to where it was, or stopped before it was there, is said so; one that arrived, another page and a second one of its kind are not', async () => {
+  const [back] = await board(() => [200, 300], [PULL]); assert.match(back, /The blue box that was dragged is at 200,300 again, where it was before: it did not stay at 700,300\. It met something on its way/);
+  const [short] = await board(() => [450, 300], [PULL]); assert.match(short, /The blue box that was dragged stands at 450,300 now, not at 700,300\./);
+  const [there] = await board((o) => [o.x2, o.y2], [PULL]); assert.doesNotMatch(there, /that was dragged/); const [page] = await board(() => 'page', [PULL], { page: 'Thank you for your order' }); assert.doesNotMatch(page, /that was dragged/);
+  const [two] = await board(() => [450, 300], [PULL], { more: [[200, 500]] }); assert.match(two, /stands at 450,300 now/, 'the other blue one has not moved and is not taken for it');
+});
+
 /** One area and the things without a name on it, as the helper sends them, told in words. */
 const told = (on, shapes, color = [255, 255, 255]) => screenWords({ frame: FRAME, bands: [rowsOf(on, { color })], shapes, snapshot: { app: { name: 'Draw' }, focusedWindow: 'Plan', windowFrame: { x: 0, y: 0, w: 900, h: 700 }, secureFrames: [], elements: [el('text', 'Plan', 300, 5, 200, 20)] } }).text; const dot = (x, y, w, color = [28, 95, 212]) => ({ x: x - w / 2, y: y - w / 2, w, h: w, fill: 0.78, color });
 test('ways: in a drawing, on a map and at a slider none is told where nothing can go along it; a knob in a bent slot and a train on a curved track have one', () => {
