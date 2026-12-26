@@ -83,7 +83,10 @@ fn native<'js>(ctx: &Ctx<'js>, lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c
 pub struct Script { host: rquickjs::Persistent<Object<'static>>, ctx: Context }
 impl Script {
     fn new(lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c_api::Sherpa, Job)>, out: Rc<dyn Fn(&str, &[u8])>) -> Result<Script, String> {
-        let rt = Runtime::new().map_err(|e| e.to_string())?; rt.set_max_stack_size(4 << 20); rt.set_gc_threshold(8 << 20); let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
+        let rt = Runtime::new().map_err(|e| e.to_string())?; rt.set_max_stack_size(4 << 20); rt.set_gc_threshold(8 << 20);
+        // A promise that breaks and nobody looks: a line for whoever looks into it. Should the script hang by that, the app notices (voice.js asks every few seconds).
+        rt.set_host_promise_rejection_tracker(Some(Box::new(|_, _, why, looked| if !looked { note(&format!("nobody looked at this mistake: {}", why.as_exception().map_or_else(|| format!("{why:?}"), |e| e.to_string()))) })));
+        let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
         let host = ctx.with(|c| -> Result<_, String> {
             (|| -> Js<_> {
                 let files = Object::new(c.clone())?; for (n, _) in FILES { files.set(*n, true)?; }
