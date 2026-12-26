@@ -14,7 +14,7 @@ const own = (() => {
   function step(text = '') {
     const t = auto(el('textarea', { rows: 1, value: text, spellcheck: false })); const li = el('li', { className: 'step' }); const at = () => rows().indexOf(li);
     const put = (n, x, sel) => { const r = step(x); const next = rows()[n]; if (next) next.before(r); else $('own-steps').append(r); const f = r.querySelector('textarea'); f.focus(); if (sel) f.setSelectionRange(...sel); else f.setSelectionRange(0, 0); return r; };
-    t.addEventListener('input', () => { if (/\n/.test(t.value)) { const [first, ...rest] = t.value.split(/\r?\n/); t.value = first; let n = at(); for (const x of rest) put(++n, x); const f = rows()[n].querySelector('textarea'); f.setSelectionRange(f.value.length, f.value.length); } marks.clear(); later(); });
+    t.addEventListener('input', () => { if (/\n/.test(t.value)) { const [first, ...rest] = t.value.split(/\r?\n/); t.value = first; let n = at(); for (const x of rest) put(++n, x); const f = rows()[n].querySelector('textarea'); f.setSelectionRange(f.value.length, f.value.length); } marks.clear(); said(li, null); later(); });
     t.addEventListener('focus', () => means(at())); t.addEventListener('keydown', (e) => {
       if (e.isComposing) return; const n = at();
       if (e.key === 'Enter') { e.preventDefault(); const c = t.selectionStart; const rest = t.value.slice(t.selectionEnd); t.value = t.value.slice(0, c); put(n + 1, rest); later(); }
@@ -23,9 +23,16 @@ const own = (() => {
       else if (e.key === 'ArrowUp' && !t.selectionStart && n > 0) { e.preventDefault(); rows()[n - 1].querySelector('textarea').focus(); } else if (e.key === 'ArrowDown' && t.selectionEnd === t.value.length && rows()[n + 1]) { e.preventDefault(); rows()[n + 1].querySelector('textarea').focus(); }
     });
     const move = (by) => { const to = rows()[at() + by]; if (!to) return; if (by < 0) to.before(li); else to.after(li); t.focus(); later(); };
-    li.append(el('span', { className: 'step-n' }), el('div', { className: 'step-text' }, t, el('small', { className: 'step-why', hidden: true })), el('span', { className: 'step-does' }, icon('▶', 'Try this step', () => tryOne(at())), icon('↑', 'Move up', () => move(-1)), icon('↓', 'Move down', () => move(1)), icon('✕', 'Remove', () => { const n = at(); li.remove(); if (!rows().length) $('own-steps').append(step()); const f = rows()[Math.min(n, rows().length - 1)]; f.querySelector('textarea').focus(); later(); }))); return li;
+    li.append(el('span', { className: 'step-n' }), el('div', { className: 'step-text' }, t, el('small', { className: 'step-why', hidden: true }), el('div', { className: 'step-said', hidden: true })), el('span', { className: 'step-does' }, icon('▶', 'Try this step', () => tryOne(at())), icon('↑', 'Move up', () => move(-1)), icon('↓', 'Move down', () => move(1)), icon('✕', 'Remove', () => { const n = at(); li.remove(); if (!rows().length) $('own-steps').append(step()); const f = rows()[Math.min(n, rows().length - 1)]; f.querySelector('textarea').focus(); later(); }))); return li;
   }
-  const fillSteps = (lines) => { $('own-steps').replaceChildren(...(lines.length ? lines : ['']).map((x) => step(x))); };
+  const fillSteps = (lines, notes = []) => { $('own-steps').replaceChildren(...(lines.length ? lines : ['']).map((x) => step(x))); for (const n of notes) if (rows()[n.at]) said(rows()[n.at], n); show('own-each', notes.some((n) => n.kind === 'value' && n.name)); };
+  /** What is to be known of a step that was made of an AI's job: where a value came from, and where the AI had decided something itself. It goes when the user writes the line anew. */
+  const WAYS = [['always', 'Always the same'], ['ask', 'Ask me'], ['ai', 'Let the AI do this step']];
+  function said(li, n) {
+    li.told = n; const box = li.querySelector('.step-said'); box.hidden = !n; if (!n) { box.replaceChildren(); return; } const turn1 = (x) => async () => { const r = await call.decided({ lines: linesOf(), notes: notesNow(), at: rows().indexOf(li), ...x }); if (r.ok) { fillSteps(r.lines, r.marks); look1(); } else told1(r); };
+    const ways = n.lines ? WAYS.filter(([k]) => n.lines[k]).map(([k, text]) => { const b = button(n.kind === 'hand' && k === 'ask' ? 'I do it myself' : text, turn1({ how: k })); b.setAttribute('aria-pressed', String(n.now === k)); return b; }) : n.kind === 'value' && n.name && n.value ? [button('Always the same', turn1({ name: n.name }))] : []; box.className = `step-said ${n.kind}`; box.replaceChildren(auto(el('small', { textContent: n.said })), ...(ways.length ? [el('span', { className: 'step-ways' }, ...ways)] : []));
+  }
+  const notesNow = () => rows().flatMap((li, at) => (li.told ? [{ ...li.told, at }] : []));
   const later = () => { clearTimeout(timer); timer = setTimeout(look1, 160); };
   /** What the app understood of every line: a sign at each, and one sentence where something is missing. */
   async function look1() {
@@ -48,7 +55,7 @@ const own = (() => {
   // ---- the editor ------------------------------------------------------------------------------------------------------------------------------------
   function open(j, { note: text = '', title = '' } = {}) {
     edit = { id: j.id || '', from: j.from || 'user', of: j.of || '' }; marks.clear(); told = null; $('own-form-title').textContent = title || (j.id ? 'Change this job' : 'A job of your own'); $('own-form-note').textContent = text; show('own-form-note', !!text); $('own-name').value = j.name || ''; $('own-say').value = j.say || ''; $('own-key').value = j.key ? pretty(j.key) : ''; $('own-key').dataset.key = j.key || ''; $('own-boot').checked = !!j.start; $('own-ai').checked = !!j.ai; show('own-kinds', false); show('own-ask-row', false); show('own-new-steps', false); $('own-add').setAttribute('aria-expanded', 'false'); $('own-ask-ai').setAttribute('aria-expanded', 'false');
-    fillSteps(j.lines || []); page('jobs'); only('own-form'); saying(); look1(); document.querySelector('main').scrollTop = 0; if (!j.name) $('own-name').focus({ preventScroll: true });
+    fillSteps(j.lines || [], j.marks || []); page('jobs'); only('own-form'); saying(); look1(); document.querySelector('main').scrollTop = 0; if (!j.name) $('own-name').focus({ preventScroll: true });
   }
   const saying = () => { const n = $('own-name').value.trim(); $('own-when-say').textContent = n ? `Press “Run”, or type or say “run ${n}”.` : 'Press “Run”, or type or say “run” and its name.'; };
   /** The list, or what is being changed: one of them stands there. */
@@ -106,7 +113,7 @@ const own = (() => {
   function recorded(j) { if (!j || !j.lines.length) { note('Nothing was recorded.'); return; } open(j, { title: 'What you showed', note: `${j.lines.length} ${j.lines.length === 1 ? 'step' : 'steps'}. Read them, change what you like, and give it a name. Nothing is saved yet.${j.notes ? ` ${j.notes}` : ''}` }); }
 
   // ---- a job of an AI, kept without one ----------------------------------------------------------------------------------------------------------------
-  async function keep(which) { const r = await call.keep(which); if (!r.ok) { told1(r); return; } open(r.job, { title: 'Keep it, without an AI', note: r.job.notes }); }
+  async function keep(which) { const r = await call.keep(which); if (!r.ok) { told1(r); return; } const n = r.job.marks.filter((x) => x.kind === 'decided').length; open(r.job, { title: 'Keep it, without an AI', note: `These steps are what was done. ${n ? `At ${n === 1 ? 'one of them' : `${n} of them`} the AI had decided something itself: choose there what happens the next time. ` : ''}Press “Try it once” to see which steps hold, then save it.${r.job.told ? ' What the AI told you at the end is not part of it.' : ''}` }); }
 
   // ---- help of an AI ----------------------------------------------------------------------------------------------------------------------------------
   /** Old and new beside each other: nothing is changed before the user takes it. */
@@ -136,6 +143,7 @@ const own = (() => {
 
   // ---- buttons -----------------------------------------------------------------------------------------------------------------------------------------
   $('own-record').addEventListener('click', record); $('own-red-stop').addEventListener('click', stop); $('own-new').addEventListener('click', () => open({ lines: [] })); $('own-close').addEventListener('click', close); $('own-name').addEventListener('input', saying);
+  $('own-each-go').addEventListener('click', async () => { const r = await call.eachRow({ lines: linesOf(), notes: notesNow() }); if (r.none) return; if (!r.ok) { told1(r); return; } fillSteps(r.lines, r.marks); look1(); note(`Once for each of the ${r.rows} rows.`); });
   $('own-keep').addEventListener('click', () => keep({})); // the job that has just ended
   $('own-pick').addEventListener('click', async () => { const r = await call.pick(); if (r.none) return; if (!r.ok) { told1(r); return; } came(r.came); });
   $('own-add').addEventListener('click', () => { kinds(); const on = $('own-kinds').hidden; show('own-kinds', on); $('own-add').setAttribute('aria-expanded', String(on)); }); $('own-ask-ai').addEventListener('click', () => { const on = $('own-ask-row').hidden; show('own-ask-row', on); $('own-ask-ai').setAttribute('aria-expanded', String(on)); if (on) $('own-ask').focus(); }); $('own-ask-go').addEventListener('click', ask); $('own-ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(); } });

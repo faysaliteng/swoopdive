@@ -3,7 +3,7 @@
  * The hands of a job without an AI: each of its steps is one or a few steps of the engine, by the same tools, the same gate and the same settings as everything else SwoopDive does.
  * And its eyes: what stands on the screen is read here by the computer itself (names of controls, and its own word reader), and nothing of it leaves it.
  */
-const W = require('./words'); const { fold } = W; const { SITE } = require('./steps');
+const W = require('./words'); const { fold } = W; const { SITE } = require('./steps'); const { usualApp } = require('../open-file');
 const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text; const FIELD = /field|text area|combo|search|edit|document/; const MISSING = /no control named|greyed out|has not come|has closed meanwhile|something lies over it|did not (?:show|open|come)|not (?:there|found) yet|could not be found|no field|is not on the screen/i;
 const SKIP = /^(?:web area|group|window|scroll area|application|layout area|splitter|split group|tab group|toolbar|unknown|row|cell|outline|table|list|main|region|article|section)$/;
 
@@ -19,6 +19,23 @@ function createHands(o) {
   async function steps(...list) { const b = await begin(); if (!b.ok) return b; for (const s of list) { r = await tools.call('swoopdive_steps', { steps: [s] }); lastCall = Date.now(); await through(); if (/no step came/.test(words(r)) && ended()) { open = false; const again = await begin(); if (!again.ok) return again; r = await tools.call('swoopdive_steps', { steps: [s] }); await through(); } const x = out(s); if (!x.ok) return { ...x, done: list.indexOf(s) }; } return { ok: true }; }
   const front = async () => { const n = o.agent() && o.agent().native; try { const f = await n.front(); return (f && f.front) || f || {}; } catch (_) { return {}; } }; const inBrowser = async () => { const f = await front(); return !o.isBrowser || o.isBrowser(f); };
   const until = async (f, ms) => { for (const t0 = Date.now(); !stopped();) { if (await f()) return true; if (Date.now() - t0 > ms) return false; await sleep(80); } return false; };
+  /**
+   * Whose window the job works in. What it opened stays in front until a click or a key of the job leads somewhere else, or the user has had their turn. When another program comes to the front by
+   * itself, its window must not get the letters and clicks of this job: the right one is brought back first, and if it does not come, the step says so.
+   */
+  let home = null; let leads = true; const HANDS = /^(?:click|key|quick|pick|close|secret|tick|type|paste|copy|scroll|point)$/; const STAYS = /^(?:copy|scroll|point|open)$/; const usual = new Map();
+  const same = (a, b) => !!a && !!b && (a.pid && b.pid ? a.pid === b.pid : fold(a.name) === fold(b.name)); const inFront = async () => { const f = await front(); return f && f.name ? { name: String(f.name), pid: Number(f.pid) || 0 } : null; };
+  /** Before a step with mouse or keyboard, or one that reads. → null, or why it cannot be done. */
+  async function atHome(x) {
+    const f = await inFront(); if (!f || leads || !home || (x.kind === 'quick' && !(x.steps || []).some((s) => ['click', 'type'].includes(s.action)))) { home = f; leads = !f; return null; } if (same(f, home)) return null;
+    const d = await steps({ action: 'open', app: home.name }); if (d.stopped) return d; if (await until(async () => same(await inFront(), home), 2500)) return null; const g = await inFront(); return stopped() ? { stopped: true } : { ok: false, why: `“${(g && g.name) || 'Another program'}” came to the front, and “${home.name}” did not come back.` };
+  }
+  /** After something was opened: it is there once it is in front, and still so a moment later. If something else has come over it, it is called once more, without opening the file a second time. */
+  async function arrives(x, was) {
+    leads = true; if (!was || stopped()) return; const to = String(x.to || '').trim(); let want = x.with || ''; if (!want && W.isPath(to)) { let p = ''; try { p = o.files.place(to); } catch (_) { return; } const end = x.what === 'folder' ? '/' : (/\.[^./\\]+$/.exec(p) || [p])[0]; if (!usual.has(end)) usual.set(end, (await (o.usualApp || usualApp)(p, platform, (o.agent() || {}).native).catch(() => '')) || ''); want = usual.get(end); } else if (!want && !/^(?:the |my )?(?:browser|web ?browser)$/i.test(to) && x.what !== 'site' && !SITE.test(to)) want = to;
+    const came = async () => { const f = await inFront(); return !!f && (want ? fold(f.name) === fold(want) || (!same(f, was) && !W.isPath(to)) : o.isBrowser ? o.isBrowser(f) : !same(f, was)) && f; }; const web = !want; if (web && W.isPath(to)) return;
+    for (let i = 0; i < 2 && !stopped(); i++) { let f = null; if (await until(async () => { f = await came(); return !!f; }, 900)) { await sleep(120); const g = await came(); if (g && same(f, g)) { home = g; leads = false; return; } } if (!i && !(await steps({ action: 'open', app: want || 'browser' })).ok) return; }
+  }
   /** A window in the pixels of the last picture. */
   const inPicture = (p) => { const v = tools.view ? tools.view() : null; const k = (v && Number(v.scale)) || 1; return { x: Math.round((p.x - ((v && v.originX) || 0)) * k), y: Math.round((p.y - ((v && v.originY) || 0)) * k) }; };
 
@@ -91,7 +108,8 @@ function createHands(o) {
   };
   const shows = async (text) => { const s = await look(); if (!s.ok) return s.stopped ? s : { why: s.why }; return s.items.some((i) => has(i.text, text) || has(i.label, text)); };
   return {
-    named: (n) => { name = n; }, do: async (x) => { const f = D[x.kind]; if (!f) return { ok: false, why: 'This step does not work here.' }; const d = await f(x); return d; }, shows, read, look,
+    named: (n) => { name = n; }, do: async (x) => { const f = D[x.kind]; if (!f) return { ok: false, why: 'This step does not work here.' }; if (HANDS.test(x.kind)) { const no = await atHome(x); if (no) return no; } const was = x.kind === 'open' ? await inFront() : null; const d = await f(x); if (x.kind === 'open' && d.ok) await arrives(x, was); else if (!STAYS.test(x.kind)) leads = true; return d; }, shows, look,
+    read: async (x) => (open ? (await atHome(x)) || read(x) : read(x)), /** The user, or an AI, had their turn: what is in front now is where it goes on. */ free: () => { leads = true; },
     /** The screen is the user's again: the job of the engine ends well, and the next step begins a new one. */
     async rest(well = true) { if (!open) return; open = false; try { await tools.call(well ? 'swoopdive_finish' : 'swoopdive_stop', well ? { result: 'Done.' } : {}); } catch (_) { /* it has ended by itself */ } }, get busy() { return open; }, near, anchors, has,
   };

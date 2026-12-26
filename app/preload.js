@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 /** The user's own jobs, without an AI: each thing the page can ask for has a name of its own here, and nothing else can be asked. */
-const OWN = ['list', 'get', 'read', 'save', 'copy', 'remove', 'run', 'goOn', 'tryStep', 'tryAll', 'example', 'practice', 'unpractise', 'back', 'choose', 'record', 'recordStop', 'keep', 'repair', 'inside', 'export', 'pick', 'look', 'unlock', 'accept', 'refuse', 'plan'];
+const OWN = ['list', 'get', 'read', 'save', 'copy', 'remove', 'run', 'goOn', 'tryStep', 'tryAll', 'example', 'practice', 'unpractise', 'back', 'choose', 'record', 'recordStop', 'keep', 'decided', 'eachRow', 'repair', 'inside', 'export', 'pick', 'look', 'unlock', 'accept', 'refuse', 'plan'];
 const own = Object.fromEntries(OWN.map((action) => [action, (payload) => ipcRenderer.invoke('swoopdive', 'own', { ...(payload || {}), action })]));
 contextBridge.exposeInMainWorld('swoopdive', {
   own,

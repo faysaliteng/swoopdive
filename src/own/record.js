@@ -26,10 +26,12 @@ function safe(e) {
 }
 
 /** All that was done, as lines. `browser`: the browser that opens a web address by itself; `isBrowser(name)`. */
-function asLines(events, { platform = process.platform, home = '', browser = '', isBrowser = gate.isBrowser } = {}) {
+const asLines = (events, o) => asItems(events, o).map((x) => x.line);
+/** The same with what each line comes from: [{ line, kind, from: event, left: what could not be written as a step }]. */
+function asItems(events, { platform = process.platform, home = '', browser = '', isBrowser = gate.isBrowser, finish = (l) => l, given = () => [] } = {}) {
   const out = []; let app = ''; let due = null; let copied = false; const been = new Set(); let menu = null; let last = 0; let asked = false; let leaves = ''; /* on the way to another program: what was in front needs no step for that */ const top = () => out[out.length - 1]; const mac = platform === 'darwin';
   const drop = (f) => { let x = null; while (out.length && f(top())) x = out.pop(); return x; }; const short = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length <= LONG ? s : ''; }; const place = (p) => (home && (p === home || p.startsWith(`${home}/`) || p.startsWith(`${home}\\`)) ? `~${p.slice(home.length).replace(/\\/g, '/')}` : p);
-  const push = (line, x = {}, e = {}) => { const gap = last && e.at ? e.at - last : 0; if (gap > WAITS && x.waits && out.length) out.push({ line: write.shows(x.waits, Math.ceil(gap / 1000) * 3), kind: 'wait' }); out.push({ line, ...x }); if (e.at) last = e.at; };
+  const push = (line, x = {}, e = {}) => { const gap = last && e.at ? e.at - last : 0; if (gap > WAITS && x.waits && out.length) out.push({ line: write.shows(x.waits, Math.ceil(gap / 1000) * 3), kind: 'wait' }); out.push({ line, from: e, ...x }); if (e.at) last = e.at; };
   /** The program that is worked in now, only when something is done there: looking at a window is no step. */
   const here = (next = '') => { if (leaves) return; if (!due || !due.app) { due = null; return; } const { app: a, url } = due; due = null; if (a === app) return; app = a; if (isBrowser(a) && /^file:/i.test(url || '') && !been.has(a) && !next) { been.add(a); push(write.file(place(onDisk(url))), { kind: 'file', app: a }); return; } if (isBrowser(a) && /^https?:/i.test(url || '') && !been.has(a) && !next) { been.add(a); push(write.site(clean(url), browser && a !== browser ? a : ''), { kind: 'site' }); return; } been.add(a); if (next === 'site') return; push(write.open(a), { kind: 'open', app: a }); };
   const ask = (text) => { drop((x) => x.kind === 'click' && x.field); push(write.me(text), { kind: 'me' }); asked = true; };
@@ -72,11 +74,14 @@ function asLines(events, { platform = process.platform, home = '', browser = '',
     },
     scroll(e) { here(); const down = Math.abs(e.dy) >= Math.abs(e.dx || 0); const n = down ? e.dy : e.dx; const way = down ? (n < 0 ? 'down' : 'up') : n < 0 ? 'right' : 'left'; const t = top(); const far = Math.abs(n); if (t && t.kind === 'scroll' && t.way === way) { t.far += far; t.line = write.scroll(way, Math.max(1, Math.round(t.far / SCROLL))); return; } push(write.scroll(way, Math.max(1, Math.round(far / SCROLL))), { kind: 'scroll', way, far }, e); },
     drag(e) { const thing = !!e.from && !FIELDS.has(e.role) && e.role !== 'AXStaticText' && !['AXWindow', 'AXSplitter', 'AXScrollBar'].includes(e.role); if (e.role === 'AXSlider' || !thing) { if (FIELDS.has(e.role) || e.role === 'AXStaticText') { drop((x) => x.kind === 'click' && x.name === short(e.from)); push(write.me('Mark the words you want'), { kind: 'me' }, e); } return; } drop((x) => x.kind === 'click' && x.name === short(e.from)); push(write.me(`Drag “${short(e.from)}”${e.to && e.to !== e.from ? ` to “${short(e.to)}”` : ''}`), { kind: 'me' }, e); },
+    /** What an AI did in words of its own: opened something by its name, waited for a text, used what the user keeps (keep.js). */
+    open(e) { if (e.what === 'app') { app = e.name; due = null; push(write.open(e.name), { kind: 'open', app: e.name }, e); return; } due = null; if (e.what === 'site') push(write.site(e.name, e.app && e.app !== browser && !isBrowser(e.app) ? '' : e.app && browser && e.app !== browser ? e.app : ''), { kind: 'site' }, e); else push(e.what === 'folder' ? write.folder(place(e.name)) : write.file(place(e.name), e.app || ''), { kind: 'file', app: e.app || '' }, e); if (e.now) app = e.now; },
+    line(e) { here(); push(e.line, { kind: e.as || 'line' }, e); },
     secret: (e) => { here(); ask(e.by === 'click' ? 'Type your password' : 'Type your password and press Return'); }, card: (e) => { here(); ask(`Fill in the ${SAID[e.part] || 'card number'}`); }, code: (e) => { here(); ask(`Type the code into “${short(e.name) || 'the field'}”`); },
   };
   for (const e of events) { if (e.evt !== 'secret' && e.evt !== 'card' && e.evt !== 'code' && !(e.evt === 'key' && ['return', 'tab'].includes(e.combo))) asked = false; if (Object.hasOwn(F, e.evt)) F[e.evt](e); } void menu;
   /** What the list would not understand is left to the user, in words, and not left out in silence. */
-  return out.map((x) => { const r = read([x.line], { platform }); return r.ok || r.lines[0].ok ? x.line : write.me(`Do this by hand: ${x.line.replace(/["\\{}]/g, '')}`.slice(0, 200)); });
+  return out.map((y) => { const x = { ...y, line: finish(y.line) }; const r = read([...given(x.line), x.line], { platform }); return r.ok || r.lines[r.lines.length - 1].ok ? x : { ...x, line: write.me(`Do this by hand: ${x.line.replace(/["\\{}]/g, '')}`.slice(0, 200)), left: x.line }; });
 }
 
 /**
@@ -108,4 +113,4 @@ function recordHelper(platform = process.platform) {
   if (platform === 'linux') { const { locate, spawnLinux, SCRIPT } = require('../linux-helper'); return { bin: () => { const p = locate(); if (!p || p.endsWith(SCRIPT)) throw new Error('The helper of SwoopDive is missing.'); return p; }, spawn: spawnLinux }; } // the small script that stands in for the program cannot listen
   return null;
 }
-module.exports = { createRecorder, asLines, safe, ear, recordHelper };
+module.exports = { createRecorder, asLines, asItems, safe, ear, recordHelper };
