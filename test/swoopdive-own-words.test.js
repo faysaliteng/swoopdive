@@ -14,3 +14,7 @@ test('a colour, a mark and a speed that nobody named', () => {
   }
   assert.ok(colorOf('red')); assert.strictEqual(speed.normalizeSpeed('Fast'), 'fast');
 });
+test('a screen full of figures is looked through for card numbers at once, and the card in it is still found', () => {
+  const { cards, veil } = require('../src/secrets'); const many = '1 '.repeat(8000); const t = Date.now(); assert.strictEqual(veil(many), many); assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+  assert.deepStrictEqual(cards(`${'7 '.repeat(500)}4242 4242 4242 4242`).map((c) => c.digits.length), [16]);
+});
