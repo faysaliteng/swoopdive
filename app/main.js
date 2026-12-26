@@ -448,7 +448,7 @@ else {
     store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) }); const ears = () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' });
     const mouth = require('./lib/mouth').createMouth({ store, models, emit: tell, spawn: () => utilityProcess.fork(path.join(__dirname, 'lib', 'talk-worker.js'), [], { serviceName: 'SwoopDive talks', stdio: 'ignore' }) });
-    const reader = (fake && fake.reader) || require('./lib/reader').createReader(); reader.look().catch(() => {});
+    const reader = (fake && fake.reader) || require('./lib/reader').createReader(); const looks = () => reader.look().catch(() => {}); if (process.platform === 'win32' && !fake) setTimeout(looks, 2500).unref(); else looks(); // on Windows that is a list of all programs in thousands of pieces, in the way of the first window; each job looks again
     const heard = require('./lib/hear-window').createHearWindow({ electron: require('electron'), onSound: (x) => hears.hear(x), onOver: (why) => hears.lost(why) }); const one = require('./lib/one-ear').createOneEar(); // one window for the sound of the computer, and only one thing that listens, the microphone among them
     hears = require('./lib/hear').createHear({ one, models, settings: () => store.settings(), spawn: ears, sound: (fake && fake.computerSound && fake.computerSound((x) => hears.hear(x))) || ((on) => heard.open(on)) });
     awake = require('./lib/awake').createAwake({ blocker: require('electron').powerSaveBlocker, mode: store.settings().awake });
