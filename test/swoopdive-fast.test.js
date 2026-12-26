@@ -47,6 +47,8 @@ test('live: a name means the control called so: "New Tab" is not "New", and the 
   assert.match(String(await go([tab], 'New')), /there is: "New Tab"/, 'the browser gets no new tab for it'); assert.deepStrictEqual(await go([tab], 'new tab'), [700, 30]);
   assert.deepStrictEqual(await go([button('Copy', 100, 100), entry('Copy', 300, 200)], 'Copy'), [300, 200], 'the open list lies on top');
   assert.deepStrictEqual(await go([button('Save button', 100, 100), button('Save', 200, 100)], 'Save'), [200, 100], 'called exactly so');
+  assert.deepStrictEqual(await go([button('A word', 100, 100)], 'word'), [100, 100], 'the order loses its article, the name of the control keeps it');
+  assert.deepStrictEqual(await go([button('A word', 100, 100), button('Word', 200, 100)], 'word'), [200, 100], 'the one called exactly so goes first');
   assert.deepStrictEqual(await go([button('Save button', 100, 100)], 'Save'), [100, 100]); assert.deepStrictEqual(await go([{ kind: 'tab', role: 'AXRadioButton', label: 'Photos tab', x: 100, y: 100 }], 'Photos'), [100, 100]);
   assert.match(String(await go([button('Copy', 100, 100), button('Copy', 100, 200)], 'Copy')), /2 times/, 'two that are alike are still for the AI to place');
 });
