@@ -1,0 +1,24 @@
+'use strict';
+/**
+ * LINES='click Pay now\ndone Bought | It is paid.' SCRIPT=tiny/test/asks.js node tiny/test/try.js <program> <folder for the pictures>
+ * A real question during a job, in the real app that nobody sees: the AI is to buy something on a made-up computer, its hand comes to "Pay now", and the card at the top asks. Three jobs: "Allow now", "Don’t", and nobody answers.
+ * Whether the button on the made-up computer was pressed, and when, says whether the answer counted.
+ */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const base = require('./inside.js');
+// The parts of the tests' made-up computer, taken where it hands them to its own loop.
+const ll = require('../../src/live-loop'); const real = ll.createLiveLoop; let parts = null; ll.createLiveLoop = (d) => { parts = d; return real(d); }; const { computer, button } = require('../../test/helpers/computer'); const clicks = [];
+const pc = computer({ controls: [button('Pay now', 100, 100), button('Cancel', 300, 100)] }); ll.createLiveLoop = real; pc.after = (name) => { if (name === 'click') clicks.push(Date.now()); };
+exports.mic = () => {}; const tools = { ...require('../../src/mcp'), createBadge: () => new Proxy({}, { get: (_t, k) => (k === 'pid' ? async () => 777 : k === 'ready' ? async () => true : k === 'then' ? undefined : () => {}) }), createSign: () => ({ hud: {} }) }; // SwoopDive clicks only where its pointer can be seen. Here nothing real can be clicked, so the pointer may count as there; the other scripts must not say so.
+exports.options = { ...(base.options || {}), tools, agentOptions: { native: parts.native, watcher: parts.watcher, engine: parts.engine, monitor: null, openApp: null, openTerminal: null, oneWindow: null, whichScreen: null } };
+exports.start = async ({ app, win, service, store, voice }) => {
+  const { BrowserWindow } = require('electron'); const log = []; const send = win.webContents.send.bind(win.webContents); win.webContents.send = (ch, e) => { if (ch === 'event' && e) log.push({ at: Date.now(), ...e }); return send(ch, e); }; let wrong = 0;
+  const js = (w, c) => w.webContents.executeJavaScript(`(() => { try { return ${c}; } catch (e) { return 'ERR ' + e.message; } })()`, true); const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await sleep(20); } return null; };
+  store.setKey('service:demo', 'none'); store.set({ history: true, agreed: true, services: [{ id: 'demo', url: process.env.MADE_UP_AI, model: 'demo', format: 'openai', sees: false }], service: 'demo', backend: 'service', shortcut: '' });
+  const card = () => [...BrowserWindow.getAllWindows()].find((x) => /card\.html/.test(x.webContents.getURL())); const read = async () => { const w = card(); if (!w || !w.isVisible()) return ''; const t = await js(w, "[...document.querySelectorAll('button')].filter((x) => x.offsetParent).map((x) => x.innerText.trim()).join('|') + ' :: ' + document.body.innerText.replace(/\\s+/g, ' ').slice(0, 120)"); return /Allow/.test(t) ? t : ''; };
+  for (const [name, press, want] of [['Allow now', 'Allow', 1], ['Don’t', 'Don', 0], ['no answer', '', 1]]) try {
+    const from = log.length; const n = clicks.length; const r = await service.call('run', { task: `Buy the lamp on this page, ${name}` }); if (!r || !r.ok) throw new Error(JSON.stringify(r)); const says = await until(read, 15000); const at = Date.now(); if (says && press) { await sleep(700); await js(card(), `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && x.innerText.trim().startsWith(${JSON.stringify(press)})); for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) b.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0 })); b.click(); return 1; })()`); } const pressed = Date.now();
+    const e = await until(() => log.slice(from).find((x) => x.kind === 'ended'), 30000); const got = clicks.length - n; const ms = got ? clicks[clicks.length - 1] - (press ? pressed : at) : null; const gone = await until(async () => !(await read()), 3000); const ok = !!says && got === want && !!e && !!gone && (press !== 'Allow' || ms < 1500) && (press || ms > 1500); if (!ok) wrong++;
+    console.log(`${ok ? 'right' : 'WRONG'} ${name}: ${JSON.stringify({ card: says, pressedThere: got, msAfterTheAnswer: ms, job: e && e.status, message: e && e.message, cardGone: !!gone })}`); if (!says) console.log('events', JSON.stringify(log.slice(from).map((x) => [x.kind, x.now || x.message || x.error || x.text || x.category || ''])).slice(0, 1500)); await until(() => !service.busy(), 5000); await sleep(600);
+  } catch (e) { wrong++; console.log(`WRONG ${name}: ${e.stack}`); }
+  console.log(wrong ? `WRONG: ${wrong}` : 'ALL RIGHT'); if (voice) voice.close(); await Promise.race([service.close(), sleep(3000)]).catch(() => {}); app.exit(wrong ? 1 : 0);
+};

@@ -128,6 +128,8 @@ fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("app", "out") => { use std::io::Write; if int(a, "to") == 2 { std::io::stderr().write_all(body)?; } else { let mut o = std::io::stdout(); o.write_all(body)?; o.flush()?; } Ok((Value::Null, vec![])) } ("app", "log") => { eprintln!("{}", text(a, "text")); Ok((Value::Null, vec![])) }
         ("app", "stdin") => { std::thread::spawn(|| { use std::io::Read; let mut i = std::io::stdin(); let mut b = vec![0; 65536]; loop { match i.read(&mut b) { Ok(0) | Err(_) => break, Ok(n) => hub::emit("engine", &json!({ "k": "stdin" }), &b[..n]) } } hub::engine(json!({ "k": "stdin", "over": true })); }); Ok((Value::Null, vec![])) }
         // a test ends the process of one page, as macOS does when memory is short
+        #[cfg(feature = "trial")] ("app", "screens") => { *host::MADE_UP.lock().unwrap() = a.clone(); Ok((Value::Null, vec![])) }
+        #[cfg(all(feature = "trial", target_os = "macos"))] ("app", "notice") => { sys::notice(text(a, "name"))?; Ok((Value::Null, vec![])) }
         #[cfg(all(feature = "trial", target_os = "macos"))] ("app", "breaks") => { sys::breaks(&host::window(a)?)?; Ok((Value::Null, vec![])) }
         // a test cannot carry a file over the window with the hand: what the system tells then, told by the test
         #[cfg(feature = "trial")] ("app", "drops") => { let paths: Vec<PathBuf> = a["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect(); *DROPPED.lock().unwrap() = paths.clone(); for (what, p) in [("dragover", Value::Null), ("drop", json!(paths))] { hub::emit(text(a, "w"), &json!({ "$drop": what, "x": a["x"], "y": a["y"], "paths": p }), &[]); } Ok((Value::Null, vec![])) }
