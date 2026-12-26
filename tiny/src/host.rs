@@ -151,8 +151,10 @@ fn mouse_in(r: [f64; 4]) -> Option<(f64, f64)> { let (v, _) = call("screen.mouse
 fn near(a: &Value) -> Answer {
     let mine = { let mut n = NEAR.lock().unwrap(); *n += 1; *n }; let at = &a["at"]; if at.is_null() { return none(); }
     let r = ["x", "y", "width", "height"].map(|k| num(at, k).unwrap_or(0.0)); let said = |p: Option<(f64, f64)>| match p { Some((x, y)) => json!({ "x": x, "y": y }), None => Value::Null };
-    let first = mouse_in(r); let _ = std::thread::Builder::new().name("swoopdive-near".into()).spawn(move || { let mut last = first; loop {
+    let first = mouse_in(r); let _ = std::thread::Builder::new().name("swoopdive-near".into()).spawn(move || { let mut last = first; #[cfg(windows)] let mut rests = (None, std::time::Instant::now()); loop {
         std::thread::sleep(std::time::Duration::from_millis(40)); if *NEAR.lock().unwrap() != mine { return; }
+        // Where the mouse is in points asks the main thread twice and lists all screens. A mouse that has not moved is where it was; the screens may change, so once a second it is asked all the same.
+        #[cfg(windows)] { let p = sys::pointer(); if p.is_some() && p == rests.0 && rests.1.elapsed().as_millis() < 1000 { continue; } rests = (p, std::time::Instant::now()); }
         let now = mouse_in(r); if now != last { last = now; hub::engine(json!({ "k": "near", "n": mine, "p": said(now) })); }
     } });
     ok(json!({ "n": mine, "p": said(first) }))
