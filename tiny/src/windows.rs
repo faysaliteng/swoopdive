@@ -52,7 +52,7 @@ fn to_front(h: HWND) {
 fn give_back(h: HWND, any: bool) {
     unsafe {
         let ours = |n: HWND| { let mut p = 0u32; GetWindowThreadProcessId(n, &mut p); p == std::process::id() }; let now = GetForegroundWindow(); if now != h && !(any && !now.is_null() && ours(now)) { return; } let mut n = now;
-        for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { return; } if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 && !(any && ours(n)) { SetForegroundWindow(n); return; } }
+        for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { SetForegroundWindow(GetShellWindow()); return; } /* nothing is open: the desktop, as Windows does it */ if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 && !(any && ours(n)) { SetForegroundWindow(n); return; } }
     }
 }
 /// Windows keeps windows that nobody sees among the others: those of sleeping apps, and those of another desktop.
