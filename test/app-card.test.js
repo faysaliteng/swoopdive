@@ -157,6 +157,11 @@ test('card: a screen that is taken away while a question waits takes no question
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'), /'display-added', 'display-removed', 'display-metrics-changed'\]\) screen\.on\(n, \(\) => \{ if \(paper\) paper\.settle\(\);/);
 });
 
+test('card: where the helper draws its sign at the top, on Windows as on Linux, the card stands below it', () => {
+  const top = (o) => { const x = host(o); x.host.show({ id: 7, no: 'Don’t', yes: 'Allow' }, null); x.host.ops.cardReady(); x.host.ops.cardFit({ id: 7, height: 125 }); return x.w.b.y; }; assert.deepStrictEqual([top({}), top({ signed: true }), top({ linux: true })], [25, 53, 53]);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'), /linux: !!linux, signed: !!linux \|\| process\.platform === 'win32'/);
+});
+
 test('card: only the card itself takes the mouse; Esc is its “Don’t” only while the mouse is on it; it makes way for a click of SwoopDive and comes on the screen of the work', async () => {
   const x = host(); const card = { id: 7, no: 'Don’t', yes: 'Allow' }; const shown = x.host.show(card, null); x.host.ops.cardReady(); assert.strictEqual(x.w.is, false, 'not before it knows how tall it is'); x.host.ops.cardFit({ id: 6, height: 125 }); assert.strictEqual(x.w.is, false, 'the size of an older one'); x.host.ops.cardFit({ id: 7, height: 125 }); assert.strictEqual(await shown, true); assert.deepStrictEqual([x.w.is, x.seen, x.w.b.x, x.w.b.y], [true, [7], 545, 25]); assert.deepStrictEqual([x.through, x.forward, x.esc], [true, true, null]);
   x.mouse = { x: 548, y: 60 }; await rest(120); assert.strictEqual(x.through, true, 'the room round it'); x.mouse = { x: 700, y: 60 }; await rest(120); assert.strictEqual(x.through, false); assert.ok(x.esc); x.esc(); assert.deepStrictEqual(x.press, [[7, 'no']]); x.mouse = { x: 5, y: 5 }; await rest(120); assert.deepStrictEqual([x.through, x.esc], [true, null]);

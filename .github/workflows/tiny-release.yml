@@ -1,0 +1,58 @@
+name: SwoopDive, all files of a release
+# Everything of a release out of one commit, in one run: the three systems are built and tested (tiny-mac.yml, tiny-windows.yml, tiny-linux.yml), the packages for the Store are made of the same programs (store.yml),
+# and at the end one artifact, "release-files", holds every file, one summary and the log of every job. The summary stands on the page of the run too. Nothing is published, and nothing is signed with a certificate:
+# that is done on the owner's Mac, with his yes.
+on:
+  push:
+    branches: [tiny-app]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: tiny-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    uses: ./.github/workflows/tiny-mac.yml
+  windows:
+    uses: ./.github/workflows/tiny-windows.yml
+  linux:
+    uses: ./.github/workflows/tiny-linux.yml
+  store:
+    needs: windows
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/store.yml
+    with:
+      run: ${{ github.run_id }}
+    secrets: inherit
+  all:
+    needs: [mac, windows, linux, store]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{tiny-mac,tiny-windows-x64,tiny-windows-arm64,tiny-linux-app-x64,tiny-linux-app-arm64,store-package-x64,store-package-arm64}'
+          path: came
+      - name: What every job said
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p all/logs; r="repos/$GITHUB_REPOSITORY/actions"
+          gh api --paginate "$r/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[]|{id,name,status,conclusion,started_at,completed_at,failed:[.steps[]?|select(.conclusion=="failure")|.name]}' > jobs.txt
+          jq -r 'select(.status=="completed")|[.id,.name]|@tsv' jobs.txt | while IFS=$'\t' read -r id name; do curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/$r/jobs/$id/logs" -o "all/logs/$(echo "$name" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/-*$//').txt" || echo "no log of $name"; done
+      - name: Together
+        run: node tiny/pack/together.js came all jobs.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: release-files
+          path: all
+          compression-level: 1
+          retention-days: 30

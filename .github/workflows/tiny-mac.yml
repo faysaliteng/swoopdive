@@ -4,8 +4,9 @@ name: SwoopDive without Electron, Mac
 # Nothing is published, and nothing is signed with a certificate: that is done by scripts/mac-sign-notarize.sh on the owner's Mac.
 on:
   push:
-    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands', '!tiny-app']
   workflow_dispatch:
+  workflow_call: # tiny-release.yml has it done for the branch tiny-app
 permissions:
   contents: read
 concurrency:
@@ -26,6 +27,10 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: bash tiny/pack/test/crates.sh
+      - name: The voice, from nothing to a sentence that was said and written down
+        run: SPEECH_ROUND="$RUNNER_TEMP/voice" SPEECH_APP="$PWD/tiny/target/debug/examples/app" node --test tiny/crates/speech/test/round.test.js
+        env:
+          NODE_NO_WARNINGS: 1
   update:
     # with a made-up small app: the packages, the updater of 0.12.4 and the way back do not have to wait for the app itself
     runs-on: macos-15
@@ -136,7 +141,8 @@ jobs:
       - name: Put into Applications, opened, asked, and looked at from outside
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
-        run: node tiny/test/mac-hands.js dist-tiny/SwoopDive-*-mac-arm64.dmg hands
+        run: |
+          set +e -o pipefail; node tiny/test/mac-hands.js dist-tiny/SwoopDive-*-mac-arm64.dmg hands 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'Hands, Mac'; exit $e
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
