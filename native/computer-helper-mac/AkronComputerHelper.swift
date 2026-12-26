@@ -633,7 +633,10 @@ func keptClipboard(_ pb: NSPasteboard) -> [NSPasteboardItem]? {
     }
     return out
 }
+/// For tests on a computer that somebody uses: the clipboard is left alone, and a long text is typed.
+let leavesClipboard = ProcessInfo.processInfo.environment["SWOOPDIVE_LEAVES_CLIPBOARD"] != nil
 func pasteText(_ s: String, wait: Double, rest: Double) throws -> [String: Any] {
+    if leavesClipboard { return ["ok": true, "pasted": false, "why": "clipboard"] }
     let pb = NSPasteboard.general, began = Date(), stay = Stay(["careful": true]); if !stay.begin([:]) { return ["ok": true, "pasted": false, "why": "window"] }
     guard let kept = keptClipboard(pb) else { return ["ok": true, "pasted": false, "why": "clipboard"] }
     let hand = Handover(s), item = NSPasteboardItem()
