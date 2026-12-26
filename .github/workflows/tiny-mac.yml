@@ -16,7 +16,14 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
 jobs:
+  later:
+    # GitHub lends five Macs at a time: the app, which others wait for, and the longest job take theirs first
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: sleep 15
   crates:
+    needs: later
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -33,6 +40,7 @@ jobs:
           NODE_NO_WARNINGS: 1
   update:
     # with a made-up small app: the packages, the updater of 0.12.4 and the way back do not have to wait for the app itself
+    needs: later
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -53,6 +61,7 @@ jobs:
           node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --old tiny/built/arm64/stand-in --broken trial-9.9.9 --broken-to 9.9.9
   seldom:
     # the app for tests, from source: that it starts at all, and what happens seldom
+    needs: later
     runs-on: macos-15
     timeout-minutes: 30
     steps:
