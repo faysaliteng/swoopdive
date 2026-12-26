@@ -122,8 +122,19 @@ pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
 }
 fn watch(center: &NSNotificationCenter, name: &str, f: impl Fn() + 'static) { let b = RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| f()); let kept = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(name)), None, None, &b) }; std::mem::forget(kept); }
 /// Sleep, waking up, the lock and the screens; and the system is told that this program may not be put to rest in the background.
+/// "Reduce transparency" in the settings of the Mac. WebKit does not tell its pages; main.rs writes it into the style sheet instead.
+pub fn solid() -> bool { SOLID.load(Ordering::SeqCst) }
+static SOLID: AtomicBool = AtomicBool::new(false);
+fn is_solid() -> bool { unsafe { msg_send![&*NSWorkspace::sharedWorkspace(), accessibilityDisplayShouldReduceTransparency] } }
+/// Is the screen at this place the one built into the Mac? It may have a camera in its upper edge.
+pub fn built_in(x: f64, y: f64) -> bool {
+    #[link(name = "CoreGraphics", kind = "framework")] extern "C" { fn CGGetActiveDisplayList(max: u32, all: *mut u32, n: *mut u32) -> i32; fn CGDisplayIsBuiltin(d: u32) -> u32; fn CGDisplayBounds(d: u32) -> NSRect; }
+    let mut all = [0u32; 16]; let mut n = 0; unsafe { CGGetActiveDisplayList(16, all.as_mut_ptr(), &mut n) == 0 && all[..(n as usize).min(16)].iter().any(|d| { let o = CGDisplayBounds(*d).origin; CGDisplayIsBuiltin(*d) != 0 && (o.x - x).abs() < 1.0 && (o.y - y).abs() < 1.0 }) }
+}
 pub fn begin(app: &AppHandle) {
+    SOLID.store(is_solid(), Ordering::SeqCst);
     let space = NSWorkspace::sharedWorkspace().notificationCenter(); for (n, e) in [("NSWorkspaceWillSleepNotification", "suspend"), ("NSWorkspaceDidWakeNotification", "resume"), ("NSWorkspaceSessionDidResignActiveNotification", "user-did-resign-active"), ("NSWorkspaceSessionDidBecomeActiveNotification", "user-did-become-active")] { watch(&space, n, move || hub::engine(json!({ "k": "power", "e": e }))); }
+    { let a = app.clone(); watch(&space, "NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification", move || { let is = is_solid(); if SOLID.swap(is, Ordering::SeqCst) != is { for w in a.webview_windows().keys().filter(|w| *w != "engine") { hub::emit(w, &json!({ "$solid": is }), &[]); } } }); }
     let all = NSDistributedNotificationCenter::defaultCenter(); for (n, e, on) in [("com.apple.screenIsLocked", "lock-screen", true), ("com.apple.screenIsUnlocked", "unlock-screen", false)] { watch(&all, n, move || { LOCKED.store(on, Ordering::SeqCst); hub::engine(json!({ "k": "power", "e": e })); }); }
     watch(&NSNotificationCenter::defaultCenter(), "NSApplicationDidChangeScreenParametersNotification", || hub::engine(json!({ "k": "screen", "e": ["display-metrics-changed"] })));
     for (n, e) in [("NSWindowDidBecomeKeyNotification", "focus"), ("NSWindowDidResignKeyNotification", "blur"), ("NSWindowDidMoveNotification", "moved")] { let a = app.clone(); let b = RcBlock::new(move |x: std::ptr::NonNull<NSNotification>| { let Some(o) = (unsafe { x.as_ref() }).object() else { return }; let p = Retained::as_ptr(&o) as *const NSWindow; for (label, w) in a.webview_windows() { if label != "engine" && w.ns_window().is_ok_and(|q| q as *const NSWindow == p) { hub::engine(json!({ "k": "win", "w": label, "e": e })); } } }); let kept = unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(&NSString::from_str(n)), None, None, &b) }; std::mem::forget(kept); }

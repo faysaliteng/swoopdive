@@ -145,8 +145,10 @@ fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
     if path == "blank" { return r.respond(plain(200, "text/html", b"<!doctype html><title></title>".to_vec())); }
     if !(path.starts_with("app/ui/") || path.starts_with("app/call/")) || Path::new(&path).components().any(|c| !matches!(c, std::path::Component::Normal(_))) { return r.respond(plain(404, "text/plain", vec![])); }
     let kind = match path.rsplit('.').next().unwrap_or("") { "html" => "text/html; charset=utf-8", "js" => "text/javascript; charset=utf-8", "css" => "text/css; charset=utf-8", "png" => "image/png", "svg" => "image/svg+xml", "json" => "application/json", _ => "application/octet-stream" };
-    r.respond(match std::fs::read(place().root.join(&path)) { Ok(b) if kind.starts_with("text/html") => plain(200, kind, String::from_utf8_lossy(&b).replacen("default-src 'none';", "default-src 'none'; connect-src 'self';", 1).into_bytes()), Ok(b) => plain(200, kind, b), Err(_) => plain(404, "text/plain", vec![]) });
+    r.respond(match std::fs::read(place().root.join(&path)) { Ok(b) if kind.starts_with("text/html") => plain(200, kind, String::from_utf8_lossy(&b).replacen("default-src 'none';", "default-src 'none'; connect-src 'self';", 1).into_bytes()), Ok(b) if kind.starts_with("text/css") && !cfg!(windows) => plain(200, kind, see_through(&String::from_utf8_lossy(&b), sys::solid()).into_bytes()), Ok(b) => plain(200, kind, b), Err(_) => plain(404, "text/plain", vec![]) });
 }
+/// WebKit does not know the question whether see-through is wanted, and drops everything that is asked with it, the glass look too. So the answer is written in here: a question that is always true, or never.
+fn see_through(css: &str, solid: bool) -> String { let is = |on: bool| if on { "(min-width: 0)" } else { "(max-width: 0)" }; css.replace("(prefers-reduced-transparency: reduce)", is(solid)).replace("(prefers-reduced-transparency: no-preference)", is(!solid)) }
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
