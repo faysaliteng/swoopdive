@@ -102,6 +102,15 @@ fn mic() -> &'static str { let s: isize = unsafe { msg_send![class!(AVCaptureDev
 pub fn ask(k: &str) -> Answer {
     if k == "screen" { return Ok((json!(unsafe { CGRequestScreenCaptureAccess() }), vec![])); } let (tx, rx) = std::sync::mpsc::channel(); let done = RcBlock::new(move |yes: Bool| { let _ = tx.send(yes.as_bool()); }); let _: () = unsafe { msg_send![class!(AVCaptureDevice), requestAccessForMediaType: ns_string!("soun"), completionHandler: &*done] }; Ok((json!(rx.recv().unwrap_or(false)), vec![]))
 }
+/// The start at login belongs to the app that turned it on. When another version has taken its place, with another signature, macOS may have forgotten it, though the setting still says yes: then it is
+/// turned on again, once, at the first start of the new version and when that has come up. What the user has switched off in System Settings (status 2) stays off.
+pub fn login_again(data: std::path::PathBuf, up: &'static AtomicBool) {
+    if crate::stage::on() && std::env::var_os("SWOOPDIVE_STAGE_LOGIN").is_none() { return; }
+    std::thread::spawn(move || { for _ in 0..120 { if up.load(Ordering::Relaxed) { break; } std::thread::sleep(std::time::Duration::from_millis(500)); } if !up.load(Ordering::Relaxed) { return; }
+        let wants = std::fs::read(data.join("settings.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some_and(|s| s["openAtLogin"] == true); if !wants { return; }
+        let s: *mut AnyObject = unsafe { msg_send![class!(SMAppService), mainAppService] }; let is: isize = unsafe { msg_send![s, status] }; if is == 1 || is == 2 { return; }
+        let none: *mut *mut AnyObject = std::ptr::null_mut(); let good: bool = unsafe { msg_send![s, registerAndReturnError: none] }; eprintln!("start at login: macOS had forgotten it, {}", if good { "it is on again" } else { "and does not take it" }); });
+}
 static LOCKED: AtomicBool = AtomicBool::new(false);
 pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
     let ok = |v: Value| Ok((v, vec![])); let ns_app = NSApplication::sharedApplication(mark()); let space = NSWorkspace::sharedWorkspace(); let board = if crate::real() { NSPasteboard::generalPasteboard() } else { NSPasteboard::pasteboardWithName(ns_string!("SwoopDive trial")) }; // from source: what the user has copied stays his

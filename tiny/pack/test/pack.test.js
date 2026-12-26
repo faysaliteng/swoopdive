@@ -63,6 +63,7 @@ function guid(id) { const h = require('crypto').createHash('sha1').update(Buffer
 
 test('Windows: the installer never takes the error of an earlier line for one of the line before', () => {
   const lines = text('tiny', 'pack', 'windows', 'installer.nsi').split('\n').map((l) => l.replace(/\s;.*$/, '').trim()); const sets = /^(?:ReadRegStr|ReadRegDWORD|ExecWait|ExecShell|Exec|File|Delete|RMDir|Rename|CreateShortCut|WriteReg\w+|WriteUninstaller|DeleteReg\w+|CopyFiles|\$\{GetOptions\})\b|^\$\{GetOptions\}/; let asked = 0;
+for (const l of lines) for (const m of l.matchAll(/\$PLUGINSDIR\\([\w-]+\.exe)/g)) assert.ok(!/setup|install|update|patch/i.test(m[1]), `${m[1]}: Windows on ARM asks for an administrator because of this name`);
   lines.forEach((l, i) => { if (!/^\$\{(?:If|IfNot|AndIf|OrIf)\} \$\{Errors\}/.test(l)) return; asked++; let j = i - 1; while (j >= 0 && lines[j] !== 'ClearErrors') { assert.ok(!/^(?:Section|Function|!macro|SectionEnd|FunctionEnd|!macroend)\b/.test(lines[j]), `line ${i + 1} of installer.nsi asks for an error without ClearErrors before it`); j--; } assert.ok(lines.slice(j, i).some((x) => sets.test(x)), `line ${i + 1}: nothing there can fail`); }); assert.ok(asked >= 4, String(asked));
 });
 
