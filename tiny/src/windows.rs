@@ -9,6 +9,7 @@ use std::process::Command;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, WebviewWindow};
 use windows_sys::core::{w as wide, PCWSTR};
 use windows_sys::Win32::Foundation::{GlobalFree, ERROR_SUCCESS, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -109,6 +110,13 @@ pub fn thumb(p: &str, most: f64) -> Answer {
 const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
 /// The window has the keyboard although it takes none. Looked at once more in the thread in which the app also says that somebody writes: otherwise the front could be taken from a bar in which they have just begun to.
 fn stuck(h: HWND) -> bool { unsafe { GetForegroundWindow() == h && GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_NOACTIVATE as isize != 0 } }
+/// A window of another program lies over one of ours that is to be on top of everything, or ours is no longer one of those that are. Only looked at: laying it on top anew wakes the thread of the window and its web view each time.
+fn covered(h: HWND) -> bool {
+    unsafe {
+        let none = RECT { left: 0, top: 0, right: 0, bottom: 0 }; let (mut r, mut o) = (none, none); if GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST as isize == 0 || GetWindowRect(h, &mut r) == 0 { return true; } let mut n = h;
+        for _ in 0..500 { n = GetWindow(n, GW_HWNDPREV); if n.is_null() { return false; } if IsWindowVisible(n) == 0 || IsIconic(n) != 0 || GetWindowRect(n, &mut o) == 0 || o.left >= r.right || o.right <= r.left || o.top >= r.bottom || o.bottom <= r.top { continue; } let mut p = 0u32; GetWindowThreadProcessId(n, &mut p); if p != std::process::id() && !cloaked(n) { return true; } }
+    } true // the order changed while it was looked at: then as if something lay over it
+}
 /// Now and then Windows lays another window over one that is on top of everything. The app said it anew three times a second, each time a request through three processes; now it is seen to here.
 static TOPS: Mutex<Vec<usize>> = Mutex::new(vec![]);
 fn keep_top(h: HWND, on: bool) {
@@ -116,15 +124,23 @@ fn keep_top(h: HWND, on: bool) {
     static RUNS: std::sync::Once = std::sync::Once::new(); RUNS.call_once(|| { let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
         std::thread::sleep(std::time::Duration::from_millis(300)); let all = { let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); t.clone() }; // not held meanwhile: the window's own thread may be waiting for it
         // And when the program in front ends, Windows gives the keyboard to the bar, although nobody writes there: every key would be lost. So it goes on to the window below.
-        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
+        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { if covered(h) { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); } if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
     }); });
+}
+/// The mouse by its raw place alone, which costs next to nothing to ask. A look every 40 ms; when it has rested for two seconds every 100 ms, until it moves.
+pub struct Pointer { at: Option<(i32, i32)>, moved: Instant, whole: Instant }
+impl Pointer {
+    pub fn new() -> Self { let t = Instant::now(); Pointer { at: None, moved: t, whole: t } }
+    pub fn pause(&self) -> Duration { Duration::from_millis(if self.moved.elapsed().as_secs() >= 2 { 100 } else { 40 }) }
+    /// It lies where it lay at the last look, so nothing else has to be asked. Once a second the answer is no all the same: the screens may have changed under it.
+    pub fn rests(&mut self) -> bool { let mut p = POINT { x: 0, y: 0 }; let now = (unsafe { GetCursorPos(&mut p) } != 0).then_some((p.x, p.y)); if now != self.at { self.at = now; self.moved = Instant::now(); } else if now.is_some() && self.whole.elapsed().as_secs() < 1 { return true; } self.whole = Instant::now(); false }
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);
 fn feel(w: &WebviewWindow, on: bool) {
     let mut f = FEELS.lock().unwrap(); let was = f.iter().any(|x| x == w.label()); if on == was { return; } if !on { f.retain(|x| x != w.label()); return; } f.push(w.label().into()); drop(f); let w = w.clone(); let h = match hwnd(&w) { Ok(h) => h as usize, Err(_) => return };
-    let _ = std::thread::Builder::new().name("swoopdive-mouse".into()).spawn(move || { let mut last = (i32::MIN, i32::MIN, false); while FEELS.lock().unwrap().iter().any(|x| x == w.label()) {
-        std::thread::sleep(std::time::Duration::from_millis(40)); let mut p = POINT { x: 0, y: 0 }; let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { if IsWindow(h as HWND) == 0 { break; } if IsWindowVisible(h as HWND) == 0 || GetCursorPos(&mut p) == 0 || GetWindowRect(h as HWND, &mut r) == 0 { continue; } }
+    let _ = std::thread::Builder::new().name("swoopdive-mouse".into()).spawn(move || { let mut last = (i32::MIN, i32::MIN, false); let mut mouse = Pointer::new(); while FEELS.lock().unwrap().iter().any(|x| x == w.label()) {
+        std::thread::sleep(mouse.pause()); mouse.rests(); /* only for the pause: the window can also move under a mouse that rests, and then the page is told */ let mut p = POINT { x: 0, y: 0 }; let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { if IsWindow(h as HWND) == 0 { break; } if IsWindowVisible(h as HWND) == 0 || GetCursorPos(&mut p) == 0 || GetWindowRect(h as HWND, &mut r) == 0 { continue; } }
         let over = p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom; let now = (p.x, p.y, over); if now == last || (!over && !last.2) { last = now; continue; } last = now; let k = w.scale_factor().unwrap_or(1.0); hub::emit(w.label(), &json!({ "$mouse": over, "x": (p.x - r.left) as f64 / k, "y": (p.y - r.top) as f64 / k }), &[]);
     } FEELS.lock().unwrap().retain(|x| x != w.label()); });
 }
