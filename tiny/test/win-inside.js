@@ -12,7 +12,8 @@ const titled = (re) => { const w = mine().find((x) => re.test(x.title)); return 
 const js = (w, c) => w.webContents.executeJavaScript(`(() => { try { return ${c}; } catch (e) { return 'ERR ' + e.message; } })()`, true); const AI = process.env.MADE_UP_AI; const CARD = /^SwoopDive asks$/; const DESK = /^SwoopDive test window$/;
 /** Where the middle of a part of a floating window is on the screen, in pixels. */
 const spot = async (w, title, sel) => { const f = titled(title); must(f && f.visible, `no window ${title}`); const r = JSON.parse(await js(w, `JSON.stringify((() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, k: devicePixelRatio }; })())`)); must(r.w > 0, `${sel} is not there`); return [Math.round(f.at[0] + r.x * r.k), Math.round(f.at[1] + r.y * r.k)]; };
-const press = async (w, title, sel) => { const p = await spot(w, title, sel); await hand('click', ...p); return p; };
+/* the bar glides to its place after a job: a click aimed meanwhile would hit what lies behind it */ const still = async (title) => { let was = ''; for (let i = 0; i < 20; i++) { const now = JSON.stringify((titled(title) || {}).at); if (now === was) return; was = now; await sleep(150); } };
+const press = async (w, title, sel) => { await still(title); const p = await spot(w, title, sel); await hand('click', ...p); return p; };
 const front = () => { const f = see('front'); return f ? { title: f.title, keys: f.keys && f.keys.of === f.h } : null; }; const says = (lines) => fetch(`${AI}/next`, { method: 'PUT', body: JSON.stringify(lines) });
 const demo = (store, more = {}) => { store.setKey('service:demo', 'none'); store.set({ history: true, agreed: true, fadeTold: true, services: [{ id: 'demo', url: AI, model: 'demo', format: 'openai', sees: false }], service: 'demo', backend: 'service', ...more }); };
 /** The small window to work in, with a record of its own. */
