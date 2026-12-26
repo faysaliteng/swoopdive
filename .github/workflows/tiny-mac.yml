@@ -27,6 +27,10 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: bash tiny/pack/test/crates.sh
+      - name: The voice, from nothing to a sentence that was said and written down
+        run: SPEECH_ROUND="$RUNNER_TEMP/voice" SPEECH_APP="$PWD/tiny/target/debug/examples/app" node --test tiny/crates/speech/test/round.test.js
+        env:
+          NODE_NO_WARNINGS: 1
   update:
     # with a made-up small app: the packages, the updater of 0.12.4 and the way back do not have to wait for the app itself
     runs-on: macos-15
