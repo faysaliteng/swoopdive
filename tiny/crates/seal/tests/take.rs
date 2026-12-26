@@ -73,7 +73,7 @@ fn cut_off_anywhere_it_goes_on() {
 fn killed_at_any_moment() {
     let probe = Path::new(env!("CARGO_TARGET_TMPDIR")).with_file_name(if cfg!(debug_assertions) { "debug" } else { "release" }).join("examples").join(if cfg!(windows) { "probe.exe" } else { "probe" }); if !probe.exists() { eprintln!("left out: cargo build --examples"); return; }
     let d = temp("killed"); let o = old(&d); for i in 0..60 { put(&o, &format!("log/x{i}.log"), vec![i; 30_000]); } let was = all(&o); let want = without(was.clone(), &NOT); let mut cut = 0;
-    let run = |to: &Path| std::process::Command::new(&probe).arg("take").arg(&o).arg(to).stdout(std::process::Stdio::null()).spawn().unwrap(); let t = std::time::Instant::now(); run(&d.join("first")).wait().unwrap(); let whole = t.elapsed();
+    let run = |to: &Path| std::process::Command::new(&probe).arg("take").arg(&o).arg(to).stdout(std::process::Stdio::null()).spawn().unwrap(); /* the first time is slower than all that follow: the shortest of four counts, or most of the forty would be over before they are killed */ let whole = (0..4).map(|k| { let t = std::time::Instant::now(); run(&d.join(format!("whole{k}"))).wait().unwrap(); t.elapsed() }).min().unwrap();
     for i in 0..40u32 { let n = d.join(format!("n{i}")); let mut p = run(&n); std::thread::sleep(whole * i / 40); if p.try_wait().unwrap().is_none() { cut += 1; } let _ = p.kill(); p.wait().unwrap(); let r = take_over(&o, &n).unwrap(); assert!(matches!(r.how, "taken" | "already"), "{i}: {r:?}"); assert_eq!(without(all(&n), &[NOTE]), want, "{i}"); fs::remove_dir_all(&n).unwrap(); }
     assert!(all(&o) == was); eprintln!("cut off {cut} of 40 times, the whole takes {whole:?}"); assert!(cut > 5); fs::remove_dir_all(&d).unwrap();
 }
