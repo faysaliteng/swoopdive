@@ -13,6 +13,10 @@ function alike(heard, label) {
 }
 // More that has to be heard exactly than what gate.js asks about: nobody should be signed out, hung up on or have a file replaced by a misheard word.
 const EXACT = /\b(?:sign|log|replace|overwrite|sell|buy|order|cancel|hang|call|accept|approve|confirm|allow|agree|reject|decline|ban|block|report|leave|reset|erase|remove|discard|live|sync|install|uninstall|shut|close|end)\b/i;
+const exact = (name) => EXACT.test(String(name || ''));
+const PAIRS = 'on off|up down|in out|left right|open close|show hide|lock unlock|mute unmute|start stop|next previous|next back|more less|first last|follow unfollow|pin unpin|block unblock|yes no|enable disable|connect disconnect|play pause|before after|join leave|undo redo'.split('|').map((x) => x.split(' '));
+/** Was a word turned into its opposite, or a number into another one? */
+function turned(a, b) { const x = wordsOf(a).map(low); const y = wordsOf(b).map(low); const lost = x.filter((w) => !y.includes(w)); const came = y.filter((w) => !x.includes(w)); if (PAIRS.some(([p, q]) => (lost.includes(p) && came.includes(q)) || (lost.includes(q) && came.includes(p)))) return true; if (lost.includes('of') && came.includes('on')) return true; return [...lost, ...came].some((w) => /\p{N}/u.test(w)) || lost.some((w) => came.some((v) => v === `un${w}` || w === `un${v}` || v === `dis${w}` || w === `dis${v}`)); }
 /** The one of these names that was meant, or ''. `risky`: what must be said and heard exactly. */
-function meantOf(heard, names, risky = () => false) { const l = [...new Set(names)].filter((n) => alike(heard, n)); return l.length === 1 && !EXACT.test(l[0]) && !risky(l[0]) ? l[0] : ''; }
-module.exports = { alike, meantOf };
+function meantOf(heard, names, risky = () => false) { const l = [...new Set(names)].filter((n) => alike(heard, n)); return l.length === 1 && !exact(l[0]) && !risky(l[0]) ? l[0] : ''; }
+module.exports = { alike, meantOf, exact, turned };

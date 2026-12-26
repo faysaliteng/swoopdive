@@ -22,6 +22,8 @@ const SHORT = 1800; const NEXT_TO = 1200; // so short is "Hey SwoopDive" alone a
 const YOUNG = 2200; // somebody has only just begun, and only the room is still heard: a sentence that is not whole waits this long, the automatic gain may have turned them down
 const FADE = 100; // where the words of others are cut off, they fade within this
 const TAIL = 350; // after the name: less speech than this is the end of the name itself
+// The same sound read once more in other shapes: ms of quiet before and after it, and how loud that quiet is, far below what anybody hears. The model wavers with a short word ("Click Count up" is "count op" in one of three readings), and where the pauses are nothing but zeros, as after an echo canceller, in most of them.
+const SHAPES = [[0, 0, 0.0001], [0, 300, 0.0001], [200, 300, 0.0002], [60, 180, 0.0001]]; const KEEP = 12000; // ms the last sentence is kept for that
 const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at all; one turn; what is kept of a sentence nobody called us in
 
 /**
@@ -39,6 +41,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   let turn = null; let wake = false; let speaking = null; let at = 0; // samples since the start
   let ring = []; let kept = 0; // the last moments, before a turn starts
   let former = null; // a short sentence that was not for us as far as we understood it, for a moment
+  let said = null; // the last sentence, for a moment: `readings` may ask for it
   let running = null; let cost = 80; let made = 0; const near = createNear(); let owner = null; // the voice it answers to, when it is not to answer to everybody
 
   const fresh = (mode, id, frames = [], patience = NOTHING) => ({ id, mode, patience, frames, from: at - frames.reduce((n, f) => n + f.length, 0), start: at, first: null, last: null, on: false, text: '', upto: -1, asked: 0, end: 0, own: speaking });
@@ -67,7 +70,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (running) { t.again = true; return; }
     if (t.call && (t.first == null || !t.on || (!t.call.read && at - t.first > ms(900))) && await other(t)) return;
     const to = at; t.asked = at; t.again = false; const t0 = clock(); t.apart = !!beside(t);
-    running = (async () => { try { return String((await write(sound(t, to))) || '').trim(); } catch (e) { emit({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); return ''; } })();
+    running = (async () => { try { return String((await write(t.heard = sound(t, to))) || '').trim(); } catch (e) { emit({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); return ''; } })();
     const text = await running; running = null; cost = Math.round(cost * 0.5 + (clock() - t0) * 0.5);
     if (turn !== t) { if (turn && turn.again) ask(turn); return; }
     const name = t.mode === 'wake' || t.teach ? null : called(text); t.text = name == null ? text : name; // the name may be said with the button down too
@@ -87,14 +90,14 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   /** "Hey SwoopDive." and then "Open the calculator.": the call alone is so short that the speech model sometimes writes "He swooped out". With the order behind it, it writes what was said. */
   async function together(t) {
     const { before } = t; const to = at; if (t.on) t.half = true; else t.before = null; t.both = true;
-    running = (async () => { try { return String((await write(sound({ ...t, frames: [...before.frames, ...t.frames.slice(before.twice)], from: before.from, first: before.first }, to))) || '').trim(); } catch (_) { return ''; } })();
+    running = (async () => { try { return String((await write(t.heard = sound({ ...t, frames: [...before.frames, ...t.frames.slice(before.twice)], from: before.from, first: before.first }, to))) || '').trim(); } catch (_) { return ''; } })();
     const text = await running; running = null; t.both = false; if (turn !== t || t.mode !== 'wake') { if (turn && turn.again) ask(turn); return; }
     const so = calledBoth(text); if (so && theirs(t)) { t.before = null; t.upto = to; ours(t, so); return; } settle();
   }
   /** The sentence that was being listened to is for us: it goes on as a turn of ours. */
   function ours(t, text) { t.id = `w${++made}`; t.mode = 'tap'; t.called = true; t.text = text; if (t.on) t.start = at; emit({ kind: 'wake', id: t.id }); if (t.on) emit({ kind: 'speech', id: t.id }); emit({ kind: 'partial', id: t.id, text }); settle(); }
   const covers = (t) => t.upto >= 0 && (t.last == null || t.upto >= t.last) && (t.apart || !beside(t)); // the text has everything that was said, and nothing that others said
-  function done(t, why) { turn = null; ring = []; kept = 0; vad.reset(); emit({ kind: 'final', id: t.id, text: why === 'nothing' ? '' : t.text, why, quiet: t.last == null ? null : Math.round(((at - t.last) * 1000) / RATE), ms: t.ms || 0, ...(t.teach && t.first != null ? { voice: Array.from(voice(t, true) || []), long: Math.round(((t.last - t.first) * 1000) / RATE) } : {}) }); }
+  function done(t, why) { said = t.heard && !t.teach && why !== 'nothing' ? { id: t.id, sound: t.heard, till: at + ms(KEEP) } : null; turn = null; ring = []; kept = 0; vad.reset(); emit({ kind: 'final', id: t.id, text: why === 'nothing' ? '' : t.text, why, quiet: t.last == null ? null : Math.round(((at - t.last) * 1000) / RATE), ms: t.ms || 0, ...(t.teach && t.first != null ? { voice: Array.from(voice(t, true) || []), long: Math.round(((t.last - t.first) * 1000) / RATE) } : {}) }); }
   function settle() {
     const t = turn; if (!t) return;
     const quiet = t.last == null ? 0 : ((at - t.last) * 1000) / RATE;
@@ -158,7 +161,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   function listen(t, frames) { const s = !t.deaf && !t.sure && t.own == null && speaking == null && spot(); if (!s) return; for (const f of frames) { const call = s.hear(f); if (call && at - call.begin - (t.first == null ? at : t.first) < ms(SOON)) { sure(t, Math.min(at, at - call.end + ms(60))); return; } } }
 
   function frame(samples) {
-    at += samples.length; let on = vad.accept(samples); near.hear(samples, on); let t = turn;
+    at += samples.length; if (said && at > said.till) said = null; let on = vad.accept(samples); near.hear(samples, on); let t = turn;
     if (t && t.closed) { settle(); return; }
     if (former && (t || !wake || speaking != null || at - former.last > ms(NEXT_TO))) former = null;
     if (!t && !(wake && on)) { if (former) former.frames.push(samples); ring.push(samples); kept += samples.length; while (kept - ring[0].length > ms(BEFORE)) kept -= ring.shift().length; return; }
@@ -198,6 +201,15 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     release(id) { if (turn && turn.id === id && !turn.end) turn.end = at + ms(turn.on ? 120 : 1); },
     /** No more sound will come: end now. */
     finish(id) { if (turn && turn.id === id) { turn.end = at; settle(); } },
+    /** The order of a moment ago could not be done as it was read: how else does its sound read? Nothing is heard anew, and it is asked for once. */
+    async readings(id) {
+      const s = said && said.id === id ? said : null; said = null; const texts = [];
+      if (s) for (const [before, after, floor] of SHAPES) {
+        while (running) await running; const x = new Float32Array(ms(before) + s.sound.length + ms(after)); x.set(s.sound, ms(before)); let q = 1; for (let i = 0; i < x.length; i++) { q = (Math.imul(q, 1103515245) + 12345) >>> 0; x[i] += ((q >>> 16) / 65536 - 0.5) * 2 * floor; }
+        running = (async () => { try { return String((await write(x)) || '').trim(); } catch (_) { return ''; } })(); const text = await running; running = null; const name = called(text); const so = name == null ? text : name; if (so && !texts.includes(so)) texts.push(so); if (turn && turn.again) ask(turn);
+      }
+      emit({ kind: 'readings', id, texts });
+    },
     cancel(id) { if (turn && (!id || turn.id === id) && turn.mode !== 'wake') { turn = null; vad.reset(); } },
     wake(on) { wake = !!on; former = null; if (!wake && turn && turn.mode === 'wake') turn = null; ring = []; kept = 0; },
     /** The app itself is talking (its words), or not (null). */
