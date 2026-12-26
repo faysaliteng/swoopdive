@@ -22,7 +22,7 @@ function createRun(o) {
   let clip = ''; const usesClip = (t) => W.valuesIn(t).some((n) => key(n) === 'clipboard');
   /** A text with its values. What came out of a table or a page is only text: it is never read as a step. */
   const T = (t) => W.fill(t, (k) => (k === 'clipboard' ? clip : get(k)), miss);
-  const KEEP = new Set(['kind', 'at', 'what', 'how', 'way', 'body', 'other', 'type', 'only', 'by', 'steps', 'combo', 'then', 'test', 'until']);
+  const KEEP = new Set(['kind', 'at', 'lang', 'unit', 'what', 'how', 'way', 'body', 'other', 'type', 'only', 'by', 'steps', 'combo', 'then', 'test', 'until']);
   const filled = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'string' && !KEEP.has(k) && !(k === 'into' && ['read', 'readFile', 'set', 'add'].includes(x.kind)) && !(k === 'from' && x.kind === 'read') ? T(v) : v]));
 
   async function holds(t, { once = false } = {}) {
@@ -49,7 +49,7 @@ function createRun(o) {
   const enter = (f) => { f.k = -1; f.next = async () => { if (f.k + 1 >= f.items.length) return false; f.k++; const v = { ...f.items[f.k], number: String(f.k + 1) }; if (f.dates) { try { v['file date'] = o.files.day(await o.files.dateOf(v.file)); } catch (_) { v['file date'] = ''; } } f.vars = v; return true; }; };
 
   const D = {
-    ask() {}, wait: (x) => rest(x.s * 1000), await: awaits, set(x) { values.set(key(x.into), T(x.text)); }, stop(x) { stack.length = 0; last = T(x.text || ''); return 'end'; },
+    ask() {}, wait(x) { const s = x.unit ? W.amount(T(x.s)) * x.unit : x.s; if (!(s >= 0) || s > 86400) throw stuck(`“${T(String(x.s))}” is no time to wait.`); return rest(s * 1000); }, await: awaits, set(x) { values.set(key(x.into), T(x.text)); }, stop(x) { stack.length = 0; last = T(x.text || ''); return 'end'; },
     async until(x) { const [h, m] = x.clock.split(':').map(Number); await o.hands.rest(); for (;;) { const d = now(); if (stopped() || (d.getHours() === h && d.getMinutes() === m) || (x.t0 && d.getHours() * 60 + d.getMinutes() > h * 60 + m && x.t0 < h * 60 + m)) { delete x.t0; return; } if (x.t0 === undefined) x.t0 = d.getHours() * 60 + d.getMinutes(); await rest(Math.min(o.tick || 5000, 5000)); } },
     add(x) { const a = T(x.text); const n = W.amount(a); const was = String(get(key(x.into))); const b = W.amount(was || '0'); if (Number.isNaN(n)) throw stuck(`“${a.slice(0, 60)}” is not a number.`); if (/\d,\d{1,2}(?!\d)/.test(a)) comma = true; const s = Math.round((n + (b || 0)) * 1e6) / 1e6; values.set(key(x.into), comma ? s.toFixed(2).replace('.', ',') : String(s)); },
     next() { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].next) { stack.length = i + 1; stack[i].i = stack[i].list.length; return 'jump'; } throw stuck('“Next one” only works inside of a loop.'); },
