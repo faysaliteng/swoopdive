@@ -138,6 +138,10 @@ function fromJson(a) {
   const c = Object.fromEntries(['if', 'unless', 'until'].filter((k) => a[k]).map((k) => [k, a[k]])); const text = a.value != null ? a.value : a.text;
   if (/^fill$/i.test(a.action) && text != null && (a.name != null || a.x != null)) { const x = fillIn(a.x != null ? { x: a.x, y: a.y } : { name: String(a.name) }, real(text)); return { steps: under(x.steps, c) }; }
   if (/^(?:follow|when)$/i.test(a.action)) { const l = madeReady(a); return l ? readLine(l) : null; }
+  if (/^steer$/i.test(a.action)) { // the line it means: from where, to where, how often, with which keys
+    const spot = (x, y, p) => { const q = x != null && y != null ? [x, y] : pt(p) || (typeof p === 'string' ? (AT.exec(p.trim()) || []).slice(1) : []); return q.length === 2 && q.every((n) => n !== '' && n !== null && Number.isFinite(Number(n))) ? q.map((n) => Math.round(n)).join(' ') : ''; }; const [f, t] = [spot(a.x, a.y, a.from), spot(a.x2, a.y2, a.to)];
+    return f && t ? readLine(`steer ${f} > ${t}${Number(a.times) > 0 ? ` x${Math.round(a.times)}` : ''}${/^(?:wasd|letters?)$/i.test(String(a.keys || '')) ? ' keys wasd' : ''}`) : null;
+  }
   if (/^mark$/i.test(a.action)) return readLine(`mark ${a.state || 'done'} ${a.item || a.name || a.text || ''}${a.why ? ` | ${a.why}` : ''}`);
   const more = a.name != null && (a.value != null || a.text != null) ? `${a.name} = ${a.value != null ? a.value : a.text}` : a.name != null ? a.name : a.x != null ? `${a.x} ${a.y}` : a.text != null ? a.text : a.app != null ? a.app : ''; if (more !== '' && /\s/.test(a.action.trim())) return null; const x = readLine(`${a.action} ${/^(?:note|done|stop)$/i.test(a.action) ? String(more).replace(/\s*\n\s*/g, '; ') : more}`.trim()); if (!x || !Object.keys(c).length) return x && ((x.steps && x.steps.length) || Object.keys(x).some((k) => k !== 'steps')) ? x : null; // whatever a line can say beside its steps (what it waits for, that it listens) is said here too
   return x.steps && x.steps.length && !x.when ? { steps: under(x.steps, c) } : null;
