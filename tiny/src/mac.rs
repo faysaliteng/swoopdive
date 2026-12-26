@@ -30,7 +30,7 @@ fn mark() -> MainThreadMarker { MainThreadMarker::new().expect("main thread") }
 fn high() -> f64 { NSScreen::screens(mark()).firstObject().map(|s| s.frame().size.height).unwrap_or(0.0) }
 
 pub fn float(w: &WebviewWindow) {
-    let Ok(n) = ns(w) else { return }; unsafe { objc2::ffi::object_setClass(Retained::as_ptr(&n) as *mut AnyObject, Panel::class()); } // smaller than the class it was made as, so nothing of it lies outside
+    let Ok(n) = ns(w) else { return }; unsafe { let o = Retained::as_ptr(&n) as *mut AnyObject; BORN.lock().unwrap().push((o as usize, objc2::ffi::object_getClass(o) as usize)); objc2::ffi::object_setClass(o, Panel::class()); } // smaller than the class it was made as, so nothing of it lies outside
     n.setStyleMask(n.styleMask() | NSWindowStyleMask::NonactivatingPanel); n.setHidesOnDeactivate(false); n.setMovableByWindowBackground(false); let _: () = unsafe { msg_send![&*n, setFloatingPanel: true] }; let _: () = unsafe { msg_send![&*n, setBecomesKeyOnlyIfNeeded: false] }; n.setLevel(101); n.setAcceptsMouseMovedEvents(true);
     // The page learns of the mouse also while another app has the keyboard, and while clicks go through the window: the voice button wakes up by that.
     if let Some(web) = n.contentView().and_then(|v| v.subviews().firstObject()) { let none: *mut AnyObject = std::ptr::null_mut(); unsafe { let area: *mut AnyObject = msg_send![class!(NSTrackingArea), alloc]; let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)); let area: *mut AnyObject = msg_send![area, initWithRect: zero, options: 0x283usize, owner: &*web, userInfo: none]; let _: () = msg_send![&*web, addTrackingArea: area]; } }
@@ -56,8 +56,13 @@ fn lights(n: &NSWindow) {
     if f.size.height != tall || f.origin.y != y { f.size.height = tall; f.origin.y = y; bar.setFrame(f); } for (i, x) in b.iter().enumerate() { let to = NSPoint::new(12.0 + i as f64 * step, 11.0); let at = x.frame().origin; if at.x != to.x || at.y != to.y { x.setFrameOrigin(to); } }
 }
 pub fn early() {}
+static BORN: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(vec![]); // a panel, and the class it was born with
 /// A window goes: what was noted about it by its address goes with it, since the next window may get the same one.
-pub fn gone(w: &WebviewWindow) { let Ok(n) = ns(w) else { return }; let me = Retained::as_ptr(&n) as usize; KEYS.lock().unwrap().retain(|x| *x != me); LIGHTS.lock().unwrap().retain(|x| *x != me); SEEN.lock().unwrap().retain(|x| x.0 != me); ASKS.lock().unwrap().retain(|x| x.0 != me); }
+pub fn gone(w: &WebviewWindow) { let Ok(n) = ns(w) else { return }; let me = Retained::as_ptr(&n) as usize; KEYS.lock().unwrap().retain(|x| *x != me); LIGHTS.lock().unwrap().retain(|x| *x != me); SEEN.lock().unwrap().retain(|x| x.0 != me); ASKS.lock().unwrap().retain(|x| x.0 != me);
+    // A panel goes as the class it was born with: WebKit and AppKit watch the window since then, and look for their own observers under that class when they let go. Under the other one they do not find them, and that ends the
+    // app. It happens when a card's page has died. The empty window itself is kept, closed: nothing can go wrong with it any more.
+    let born = { let mut b = BORN.lock().unwrap(); b.iter().position(|x| x.0 == me).map(|i| b.swap_remove(i).1) }; if let Some(c) = born { unsafe { objc2::ffi::object_setClass(me as *mut AnyObject, c as *const _); } std::mem::forget(n); }
+}
 /// The engine's page is never on the screen. The system gives the process of such a page the lowest priority there is, and beside a busy program it hardly gets on: a question to Rust takes 5 ms instead of 0.2, or
 /// seconds. So the page is told that it can be seen; nothing is drawn, and no window comes up.
 pub fn never_rests(w: &WebviewWindow) { if std::env::var_os("SWOOPDIVE_RESTS").is_some() { return; } if let Ok(n) = ns(w) { pretend(&n, true, false); } }
