@@ -34,12 +34,14 @@ struct Place { root: PathBuf, resources: PathBuf, packaged: bool, engine: PathBu
 const SOURCE: &str = if option_env!("SWOOPDIVE_PACKED").is_some() { "." } else { env!("CARGO_MANIFEST_DIR") };
 fn place() -> &'static Place {
     static P: OnceLock<Place> = OnceLock::new(); P.get_or_init(|| {
-        let exe = std::env::current_exe().and_then(|p| p.canonicalize()).unwrap_or_default(); let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
-        for r in [dir.join("../Resources"), dir.join("resources"), dir.join("../lib/swoopdive")] { if r.join("app/engine.js").is_file() { let r = r.canonicalize().unwrap_or(r); return Place { root: r.join("app"), engine: r.join("app/engine.js"), packaged: !cfg!(feature = "trial"), resources: r }; } }
-        let root = Path::new(SOURCE).join("..").canonicalize().unwrap_or_default(); Place { engine: root.join("tiny/dist/engine.js"), resources: root.join("tiny/dist"), root, packaged: SOURCE == "." && !cfg!(feature = "trial") }
+        let exe = std::env::current_exe().and_then(|p| p.canonicalize()).map(usual).unwrap_or_default(); let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
+        for r in [dir.join("../Resources"), dir.join("resources"), dir.join("../lib/swoopdive")] { if r.join("app/engine.js").is_file() { let r = r.canonicalize().map(usual).unwrap_or(r); return Place { root: r.join("app"), engine: r.join("app/engine.js"), packaged: !cfg!(feature = "trial"), resources: r }; } }
+        let root = Path::new(SOURCE).join("..").canonicalize().map(usual).unwrap_or_default(); Place { engine: root.join("tiny/dist/engine.js"), resources: root.join("tiny/dist"), root, packaged: SOURCE == "." && !cfg!(feature = "trial") }
     })
 }
 pub fn packaged() -> bool { place().packaged }
+/// Rust names a place on Windows as `\\?\C:\…`; the engine knows its files by their usual names.
+fn usual(p: PathBuf) -> PathBuf { let s = p.to_string_lossy(); match s.strip_prefix(r"\\?\") { Some(r) if r.as_bytes().get(1) == Some(&b':') => r.into(), _ => p } }
 /// A test run: nothing is shown on the screen. Only when it is not a built app.
 pub fn unseen() -> bool { static U: OnceLock<bool> = OnceLock::new(); *U.get_or_init(|| !place().packaged && std::env::var_os("SWOOPDIVE_UNSEEN").is_some()) }
 pub fn traces() -> bool { static T: OnceLock<bool> = OnceLock::new(); *T.get_or_init(|| !place().packaged && std::env::var_os("SWOOPDIVE_TRACE").is_some()) }
