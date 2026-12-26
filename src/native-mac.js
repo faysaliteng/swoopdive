@@ -68,7 +68,7 @@ function createMacNative({ helper, helperDir = '', side = null, leaveAsks = null
     // 1.24.0: following and watched places also beside the person, in the window that is worked in.
     // 1.23.0: several places watched at once; what was on the screen a moment ago, kept only while a job listens to the sound.
     spots: { set: ({ id, ...a } = {}) => h.call('spots_set', compact({ ...a, rule: String(id) })), clear: (id) => h.call('spots_clear', id ? { rule: String(id) } : {}), hold: (o = {}) => h.call('spots_hold', compact(o)), status: (after = 0) => h.call('spots_status', { after }) },
-    past: (on) => h.call('past', { on: !!on }), moment: (a = {}) => h.call('moment', compact({ ago: a.ago, n: a.n, after: a.after || undefined, strip: a.strip || undefined, label: a.label, mask: a.mask && a.mask.length ? a.mask : undefined })),
+    past: (on) => h.call('past', { on: !!on }), moment: (a = {}) => h.call('moment', compact({ ago: a.ago, n: a.n, after: a.after || undefined, since: a.since, stood: a.stood, strip: a.strip || undefined, label: a.label, mask: a.mask && a.mask.length ? a.mask : undefined })),
     turn: ({ dx, dy, ms }) => h.call('turn', compact({ dx, dy, ms })),
     /** What stands on the picture as an area of one color, for a model that cannot see. */
     // 1.13.2: `page` names the page it begins on, `stays` asks whether that one is still there.

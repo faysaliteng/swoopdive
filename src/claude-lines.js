@@ -85,7 +85,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
     talk({ text, pictures = [] }) {
       const empty = () => ({ head: '', said: [], screens: [], words: [], given: [], pic: null, whole: false }); const given = blocks(pictures); let next = { ...empty(), head: text, given: [...given], whole: true }; const did = []; let seen = []; const notes = [];
       return {
-        given, show(more) { const b = blocks(more); given.push(...b); next.given.push(...b); }, did, text, notes, seen: () => seen.join('\n\n'), take() { const n = next; next = empty(); return n; },
+        given, show(more, once = false) { const b = blocks(more); if (!once) given.push(...b); next.given.push(...b); }, did, text, notes, seen: () => seen.join('\n\n'), take() { const n = next; next = empty(); return n; },
         told(r, pic, words) { if (r.said) next.said.push(r.said); if (r.screen) { if (r.whole) { next.screens = []; next.whole = true; seen = []; } next.screens.push(r.screen); seen.push(r.screen); } if (pic) next.pic = pic; if (words && words.length) next.words.push(...words); },
         user(words) { next.words.push(...words); }, answer(m) { if (m.counts) m.counts(); if (m.text.trim()) { for (const l of m.text.split('\n')) { const n = /note/i.test(l) && (readLine(l) || {}).note; if (n && !notes.includes(n)) { notes.push(n); if (notes.length > 400) notes.shift(); } } did.push(m.text.trim().slice(0, 400)); if (did.length > 30) did.shift(); } },
       };

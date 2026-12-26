@@ -2776,7 +2776,9 @@ final class Past {
         watch.lock.lock(); let all = scenes, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, now = watch.grid; watch.lock.unlock()
         guard let k = all.lastIndex(where: { $0.at <= then }) ?? all.indices.first, pw > 0 else { throw bad("no_frame", "nothing was kept of that moment") }
         // Before it, only what stood there for a while: a picture on its way to the next one is none.
-        var picks = [k]; for i in stride(from: k - 1, through: 0, by: -1) { if picks.count >= many { break }; if all[i + 1].at.timeIntervalSince(all[i].at) >= 0.3, Past.differ(all[i].grid, all[picks[0]].grid) >= 3 { picks.insert(i, at: 0) } }
+        // `since`: only what came up after that, for so many ms at least (`stood`), and is gone again; each look once.
+        let from = req["since"] == nil ? nil : time.addingTimeInterval(-num(req["since"]) / 1000), stood = Swift.max(0.3, num(req["stood"]) / 1000)
+        var picks = [k]; for i in stride(from: k - 1, through: 0, by: -1) { if picks.count >= many { break }; if let f = from, all[i].at < f { break }; if all[i + 1].at.timeIntervalSince(all[i].at) >= stood, from == nil ? Past.differ(all[i].grid, all[picks[0]].grid) >= 3 : picks.allSatisfy({ Past.differ(all[i].grid, all[$0].grid) >= 3 }) { picks.insert(i, at: 0) } }
         // And after it, when what was said is only done now: “the next one”.
         let first = picks.count - 1, later = Swift.max(0, Swift.min(4, Int(num(req["after"])))); var last = k
         for i in (k + 1)..<Swift.max(k + 1, all.count) { if picks.count - 1 - first >= later { break }; let till = i + 1 < all.count ? all[i + 1].at : time; if till.timeIntervalSince(all[i].at) >= 0.3, Past.differ(all[i].grid, all[last].grid) >= 3 { picks.append(i); last = i } }
