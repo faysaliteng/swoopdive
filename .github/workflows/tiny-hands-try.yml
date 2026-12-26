@@ -8,11 +8,11 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: tiny-hands-${{ github.ref }}-${{ contains(github.event.head_commit.message, 'only Windows') && 'windows' || 'all' }}
+  group: tiny-hands-${{ github.ref }}-${{ contains(github.event.head_commit.message, 'only Windows') && 'windows' || contains(github.event.head_commit.message, 'only the sound') && 'sound' || 'all' }}
   cancel-in-progress: true
 jobs:
   hands:
-    if: ${{ !contains(github.event.head_commit.message, 'only Windows') }}
+    if: ${{ !contains(github.event.head_commit.message, 'only Windows') && !contains(github.event.head_commit.message, 'only the sound') }}
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -59,8 +59,43 @@ jobs:
       - run: npm run build:helper -- --release
       - name: It starts, a page and the engine that break off, Escape twice, a locked screen
         run: bash tiny/pack/test/seldom.sh
+  sound:
+    # how loud a sentence arrives in the page, with real sound devices: the app for tests inside the packed app's folder
+    if: ${{ contains(github.event.head_commit.message, 'only the sound') }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest .dmg into Applications, and the sound devices
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-mac-arm64 -D dist-tiny && { echo "of run $r"; break; }; done
+          mkdir -p disk && hdiutil attach -nobrowse -readonly -mountpoint "$PWD/disk" dist-tiny/SwoopDive-*-mac-arm64.dmg && ditto disk/SwoopDive.app /Applications/SwoopDive.app && hdiutil detach "$PWD/disk"
+          brew install --cask blackhole-2ch blackhole-16ch && sudo killall coreaudiod; sleep 5; which SwitchAudioSource || brew install switchaudio-osx
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - run: node tiny/build.js && cd tiny && cargo build --locked --features trial
+      - name: How loud it is in the page
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: |
+          set +e -o pipefail; node tiny/test/mac/sound.js "${CARGO_TARGET_DIR:-tiny/target}/debug/swoopdive" sound 2>&1 | tee sound.txt; e=$?; node tiny/pack/together.js told sound.txt 'Loudness in the page, Mac'; exit $e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-mac-sound
+          path: |
+            sound/
+            sound.txt
+          retention-days: 5
   windows:
-    if: ${{ !contains(github.event.head_commit.message, 'only the Mac') }}
+    if: ${{ !contains(github.event.head_commit.message, 'only the Mac') && !contains(github.event.head_commit.message, 'only the sound') }}
     strategy:
       fail-fast: false
       matrix:

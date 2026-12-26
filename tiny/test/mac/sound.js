@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * How loud is it in the page? The app for tests, inside the packed app's own folder and with its permissions, opens a real sound device on a Mac of GitHub while a sentence is spoken into it.
+ *   SWOOPDIVE_LIVE=this-computer-is-for-tests node tiny/test/mac/sound.js <program built with --features trial> <folder>      after mic.js, or after rights.sh and with the made-up devices in place
+ * For each device, once as microphone, and three ways to ask for it: the app's own way, the same without the three kinds of processing, and only without echo cancelling: the loudest sample of every second, the track as the page sees it, and what arrived as a .wav (16000 Hz) for the speech part.
+ * MOCK=1 tries this file itself on any Mac: WebKit's own made-up microphone, nothing is switched and nothing is said.
+ */
+const fs = require('fs'); const path = require('path'); const { spawnSync, spawn, execFileSync } = require('child_process'); const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); }); const TEXT = 'Hey SwoopDive. Click Count up.';
+if (process.env.SWOOPDIVE_APP_TEST !== __filename && require.main === module) outside(); else inside();
+
+async function outside() {
+  const mock = process.env.MOCK === '1'; const [, , program, folder = 'sound'] = process.argv; const out = path.resolve(folder); fs.mkdirSync(out, { recursive: true }); const run = (f, ...a) => spawnSync(f, a, { encoding: 'utf8', timeout: 60000 });
+  if (!mock && (process.platform !== 'darwin' || process.env.SWOOPDIVE_LIVE !== 'this-computer-is-for-tests' || process.env.GITHUB_ACTIONS !== 'true')) { console.error('This takes the sound of the Mac. It is only for the machines of GitHub.'); process.exit(2); }
+  const data = fs.mkdtempSync(path.join(require('os').tmpdir(), 'swoopdive-sound-')); const env = { SWOOPDIVE_APP_TEST: __filename, SWOOPDIVE_LEAVES_CLIPBOARD: '1', SWOOPDIVE_APP_DATA: data, AUTOBOT_HOME: path.join(data, 'autobot'), SOUND_OUT: out }; const told = path.join(out, 'told.txt'); const wrong = path.join(out, 'errors.txt'); for (const f of [told, wrong]) fs.rmSync(f, { force: true });
+  if (mock) { const p = spawnSync(path.resolve(program), [], { encoding: 'utf8', timeout: 90000, env: { ...process.env, ...env, SWOOPDIVE_UNSEEN: '1', SWOOPDIVE_MOCK_MIC: '1', SOUND_DEVICES: '["made up"]' } }); fs.writeFileSync(told, `${p.stdout}${p.stderr}`); } else {
+    const sw = run('/usr/bin/which', 'SwitchAudioSource').stdout.trim(); const names = run(sw, '-a', '-t', 'input').stdout.split('\n').map((l) => l.trim()).filter((l) => /^BlackHole/.test(l)); if (names.length < 2) { console.log(`NOT SHOWN: two made-up devices are needed, there is ${names.join(', ') || 'none'}`); process.exit(1); }
+    const app = path.join(out, 'SwoopDive.app'); run('/bin/rm', '-rf', app); execFileSync('/usr/bin/ditto', ['/Applications/SwoopDive.app', app]); fs.copyFileSync(path.resolve(program), path.join(app, 'Contents/MacOS/SwoopDive')); fs.rmSync(path.join(app, 'Contents/Resources/app/engine.js'), { force: true }); /* without it the program takes its files from the source, as in every test */ execFileSync('/usr/bin/codesign', ['--force', '-s', '-', app]); execFileSync('/bin/bash', [path.join(__dirname, 'rights.sh'), 'com.akronlogic.swoopdive'], { stdio: 'ignore' });
+    const more = { ...env, CI: 'true', GITHUB_ACTIONS: 'true', SOUND_REAL: '1', SOUND_SWITCH: sw, SOUND_DEVICES: JSON.stringify(names) }; execFileSync('/usr/bin/open', ['-n', '-g', '-a', app, '--stdout', told, '--stderr', wrong, ...Object.entries(more).flatMap(([k, v]) => ['--env', `${k}=${v}`])]); for (let i = 0; i < 240 && !/^SOUND (?:over|broke)/m.test(fs.existsSync(told) ? fs.readFileSync(told, 'utf8') : ''); i++) await sleep(500); run('/bin/rm', '-rf', app);
+  }
+  const t = fs.existsSync(told) ? fs.readFileSync(told, 'utf8') : ''; const lines = t.split('\n').filter((l) => l.startsWith('SOUND ')); console.log(lines.join('\n') || `nothing was told: ${t.slice(-1500)} ${fs.existsSync(wrong) ? fs.readFileSync(wrong, 'utf8').slice(-1500) : ''}`); fs.rmSync(data, { recursive: true, force: true }); process.exitCode = /^SOUND over/m.test(t) ? 0 : 1;
+}
+
+function inside() {
+  exports.unseen = true; exports.mic = () => {}; const base = require('../inside.js'); if (base.options) exports.options = base.options; const real = process.env.SOUND_REAL === '1' && process.env.GITHUB_ACTIONS === 'true';
+  exports.start = async ({ app, win }) => {
+    let got = []; let from = Date.now(); require('electron').ipcMain.on('sound', (_e, x) => { got.push({ at: Date.now() - from, x: Float32Array.from(x) }); }); const js = (c) => win.webContents.executeJavaScript(c, true); const own = (on) => win.webContents.send('event', { kind: 'mic', on });
+    const wav = (name) => { const n = got.reduce((a, g) => a + g.x.length, 0); const b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); let i = 44; for (const g of got) for (const v of g.x) { b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), i); i += 2; } fs.writeFileSync(path.join(process.env.SOUND_OUT, name), b); };
+    try {
+      await sleep(1500); await js(`(() => { const p = MediaDevices.prototype; const real = p.getUserMedia; window.__got = {}; p.getUserMedia = async function getUserMedia(c) { const mine = window.__got = { asked: c.audio }; try { const s = await real.call(this, c); mine.track = s.getAudioTracks()[0]; return s; } catch (e) { mine.error = e.name + ': ' + e.message; throw e; } }; window.__open = async (audio) => { const s = await navigator.mediaDevices.getUserMedia({ audio, video: false }); const ctx = new AudioContext({ sampleRate: 16000 }); await ctx.audioWorklet.addModule('mic-worklet.js'); const node = new AudioWorkletNode(ctx, 'samples', { numberOfOutputs: 0 }); node.port.onmessage = (e) => api.sound(e.data); await ctx.resume(); const src = ctx.createMediaStreamSource(s); src.connect(node); window.__mine = { s, ctx, src }; return 0; }; window.__shut = () => { const m = window.__mine; if (m) { m.s.getTracks().forEach((t) => t.stop()); m.src.disconnect(); m.ctx.close(); } window.__mine = null; return 0; }; return 0; })()`);
+      for (const device of JSON.parse(process.env.SOUND_DEVICES)) {
+        if (real) { const other = JSON.parse(process.env.SOUND_DEVICES).find((d) => d !== device); for (const [t, d] of [['input', device], ['output', other], ['system', other]]) spawnSync(process.env.SOUND_SWITCH, ['-t', t, '-s', d], { timeout: 10000 }); await sleep(2000); }
+        for (const [way, audio] of [['the app', null], ['no processing', { echoCancellation: false, noiseSuppression: false, autoGainControl: false }], ['no echo cancelling', { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 }]]) {
+          got = []; from = Date.now(); if (audio) js(`window.__open(${JSON.stringify(audio)}).catch((e) => { window.__got.error = String(e); return 0; })`).catch(() => {}); else own(true); for (let i = 0; i < 80 && !got.length; i++) await sleep(100); const opened = got.length ? Date.now() - from : null; await sleep(1000);
+          got = []; from = Date.now(); if (real) { await sleep(1000); spawn('/usr/bin/say', ['-a', device, '-v', 'Samantha', TEXT], { stdio: 'ignore' }); await sleep(5000); } else await sleep(2000);
+          const loud = []; for (const g of got) { const s = Math.floor(g.at / 1000); let m = loud[s] || 0; for (const v of g.x) m = Math.max(m, Math.abs(v)); loud[s] = m; } const info = await js(`(() => { const g = window.__got; const t = g.track; const c = window.__mine ? window.__mine.ctx : (typeof sound === 'object' && sound ? sound.ctx : null); return JSON.stringify({ error: g.error, asked: g.asked, label: t && t.label, muted: t && t.muted, readyState: t && t.readyState, enabled: t && t.enabled, settings: t && t.getSettings(), context: c && [c.state, c.sampleRate], page: document.visibilityState }); })()`);
+          console.log(`SOUND ${JSON.stringify({ device, way, 'first sound after ms': opened, blocks: got.length, 'loudest each second, the sentence begins at 1': Array.from(loud, (v) => Number((v || 0).toFixed(4))), ...JSON.parse(info) })}`); wav(`${device}, ${way}.wav`.replace(/ /g, '-')); if (audio) await js('window.__shut()'); else own(false); await sleep(1200);
+        }
+      }
+      console.log('SOUND over'); app.exit(0);
+    } catch (e) { console.log(`SOUND broke ${e.stack}`); app.exit(1); }
+  };
+}
