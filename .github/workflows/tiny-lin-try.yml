@@ -130,6 +130,9 @@ jobs:
       - name: How long a start takes, installed
         if: always()
         run: chmod +x packages/swoopclock; p=$(grep -h '^Exec=' /usr/share/applications/swoopdive*.desktop | head -1 | sed 's/^Exec=//;s/ .*//;s/"//g'); for w in first next; do COMPOSE=1 bash tiny/test/lin/desk.sh "$PWD/packages/swoopclock" 6 $w "$p" 2>/dev/null | grep '^{'; done | tee out/clock.txt
+      - name: From the click to the picture, and what it weighs
+        if: always()
+        run: mkdir -p out/fast; p=$(grep -h '^Exec=' /usr/share/applications/swoopdive*.desktop | head -1 | sed 's/^Exec=//;s/ .*//;s/"//g'); PACKED=$p CLOCK=$PWD/packages/swoopclock DESK_LOG=$PWD/out/fast/desk bash tiny/test/lin/try-fast.sh "$PWD/out/fast" 2>/dev/null | tee out/fast/said.txt
       - name: The AppImage
         if: always()
         run: sudo apt-get remove -yq swoopdive-app >/dev/null; chmod +x packages/*.AppImage; p=$(ls "$PWD"/packages/*.AppImage); PACKED=$p TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/image/desk bash -c 'mkdir -p out/image; bash tiny/test/lin/try-packed.sh "$PWD/out/image"'

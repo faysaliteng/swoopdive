@@ -1,11 +1,12 @@
 //! How long it takes until the app is there, seen from outside, so that a program with no clock of its own (the one people get, or an older version) is measured the same way.
 //! `swoopclock <times> <first|next> <program> [arguments]`: "first" gives it a new home folder every time, "next" the same one, after one start that does not count. One line of JSON for each start, times in ms:
+//! `swoopclock watch <seconds> <x> <y> <width> <height>` writes the time of day in ms whenever that part of the screen has changed, and how much of it, so that a cause can be held against its picture.
 //! `window` it is on the screen, `picture` there is something in it, `still` its picture no longer changes, and when each program of it began (the system counts those in steps of 10 ms).
 #[cfg(target_os = "linux")]
 fn main() {
     use std::{collections::{BTreeMap, HashSet}, os::unix::process::CommandExt, process::{Command, Stdio}, thread::sleep, time::{Duration, Instant}};
     use x11rb::{connection::Connection, protocol::xproto::{AtomEnum, ConnectionExt, ImageFormat, MapState}};
-    let a: Vec<String> = std::env::args().collect(); let times: usize = a[1].parse().expect("how often"); let first = a[2] == "first"; let (x, screen) = x11rb::connect(None).expect("a desktop"); let root = x.setup().roots[screen].root; let atom = |n: &str| x.intern_atom(false, n.as_bytes()).unwrap().reply().unwrap().atom; let list = atom("_NET_CLIENT_LIST");
+    let a: Vec<String> = std::env::args().collect(); if a[1] == "watch" { return watch(&a); } let times: usize = a[1].parse().expect("how often"); let first = a[2] == "first"; let (x, screen) = x11rb::connect(None).expect("a desktop"); let root = x.setup().roots[screen].root; let atom = |n: &str| x.intern_atom(false, n.as_bytes()).unwrap().reply().unwrap().atom; let list = atom("_NET_CLIENT_LIST");
     let windows = || -> Vec<u32> { x.get_property(false, root, list, AtomEnum::WINDOW, 0, 1024).ok().and_then(|c| c.reply().ok()).and_then(|r| r.value32().map(|v| v.collect())).unwrap_or_default() };
     let own = |w: u32| x.get_property(false, w, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 64).ok().and_then(|c| c.reply().ok()).is_some_and(|r| String::from_utf8_lossy(&r.value).to_lowercase().contains("swoop"));
     // what a process is called and when it began, for everything that descends from one
@@ -28,6 +29,12 @@ fn main() {
         if first || n > 0 { println!("{{\"start\":\"{}\",\"window\":{},\"picture\":{},\"still\":{},\"began\":{{{}}}}}", a[2], show(window), show(picture), show(picture.map(|_| still)), list.join(",")); }
         unsafe { libc::kill(p.id() as i32, libc::SIGTERM) }; for _ in 0..400 { if let Ok(Some(_)) = p.try_wait() { break; } sleep(Duration::from_millis(10)); } let _ = p.kill(); let _ = p.wait(); for k in parts.keys() { if *k != p.id() && std::path::Path::new(&format!("/proc/{k}")).exists() { unsafe { libc::kill(*k as i32, libc::SIGKILL) }; } } sleep(Duration::from_millis(700));
     }
+}
+#[cfg(target_os = "linux")]
+fn watch(a: &[String]) {
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH}; use x11rb::{connection::Connection, protocol::xproto::{ConnectionExt, ImageFormat}};
+    let n = |i: usize| a[i].parse::<f64>().expect("a number"); let (x, screen) = x11rb::connect(None).expect("a desktop"); let root = x.setup().roots[screen].root; let end = Instant::now() + Duration::from_secs_f64(n(2)); let mut old: Vec<u8> = vec![];
+    while Instant::now() < end { let Some(i) = x.get_image(ImageFormat::Z_PIXMAP, root, n(3) as i16, n(4) as i16, n(5) as u16, n(6) as u16, !0).ok().and_then(|c| c.reply().ok()) else { break }; let at = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis(); if i.data != old { let other = i.data.chunks_exact(4).zip(old.chunks_exact(4)).filter(|(a, b)| a != b).count(); println!("{at} {:.1}", other as f64 * 400.0 / i.data.len() as f64); old = i.data; } std::thread::sleep(Duration::from_millis(3)); }
 }
 #[cfg(not(target_os = "linux"))]
 fn main() { eprintln!("only for Linux"); }
