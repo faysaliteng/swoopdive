@@ -667,7 +667,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).
 The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. The installer for Windows
-is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
+is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
 
 ```bash
 npm run app
@@ -1283,7 +1283,7 @@ native/             the macOS helper (Swift), the Windows helper (C#, compiled o
 bin/swoopdive.js     the CLI demo
 site/               the website, swoopdive.com: `npm run site` puts the version in and writes it to site/dist/
 server.json         the entry for the MCP Registry; scripts/prepack.js builds the macOS helper into the npm package
-app/                the window and the floating bar (Electron); it only calls the package above
+app/                the windows and what is behind them; `tiny/` holds the program around it (Rust, Tauri)
 test/               runs with `npm test`; the one test that needs a live server skips without its variables
 ```
 

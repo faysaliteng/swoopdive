@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The package for the Microsoft Store (MSIX), with the tools of the Windows SDK. It has the same identity, the same id inside and the same way of counting as the package with Electron
- * (app/store-package.js), so for the Store and for Windows it is the next version of that. It is not signed: the Store does it. Without the three names of Partner Center it is a test package.
+ * (up to 0.12.4), so for the Store and for Windows it is the next version of that. It is not signed: the Store does it. Without the three names of Partner Center it is a test package.
  * WebView2 cannot be ordered here: `win32dependencies:ExternalDependency` counts only for packages that Microsoft's App Installer lays, not for the Store. So the app looks for it at its start.
  */
 const fs = require('fs'); const path = require('path'); const { ROOT, NAME, said, run, copy, walk } = require('./lib'); const { tree } = require('./windows');

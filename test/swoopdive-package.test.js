@@ -99,6 +99,6 @@ test('the Mac helper has a name of its own for macOS, so that no other app throw
 
 test('package: the guides are in it and in the app, and are found from where the app puts them', () => {
   const own = fs.readdirSync(path.join(root, 'guides')).filter((f) => f.endsWith('.md')).sort(); assert.ok(own.length > 100); assert.deepStrictEqual(packed().map((f) => f.path).filter((f) => f.startsWith('guides/')).sort(), own.map((f) => `guides/${f}`));
-  const core = json('app/package.json').build.files.find((f) => f && f.to === 'core'); assert.strictEqual(core.from, '..'); for (const f of ['src/**', 'guides/**']) assert.ok(core.filter.includes(f), f); const store = require('../app/store-package').storeConfig({}); assert.ok(store.files.find((f) => f && f.to === 'core').filter.includes('guides/**'), 'the Store copy too');
+  const { PARTS } = require('../tiny/pack/parts'); assert.ok(PARTS.some((p) => p.from === 'guides' && !p.on), 'they are in every package of the app');
   const at = temp(); for (const d of ['src', 'guides']) fs.cpSync(path.join(root, d), path.join(at, 'core', d), { recursive: true }); const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require("./core/src/guides").ours().list().length))'], { cwd: at, encoding: 'utf8' }); fs.rmSync(at, { recursive: true, force: true }); assert.strictEqual(r.stdout, String(own.length), r.stderr);
 });

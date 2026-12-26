@@ -4,6 +4,7 @@
  * what SwoopDive is about to press lies under it. Like the floating bar it is no part of the picture the AI gets.
  */
 const PAD = 10; const WIDE = 330; const NEAR = 14; const REACH = 80; // so near the card the pointer is on its way to it
+const SIGN = 28; // Linux: so much lower the card stands, below the sign "SwoopDive is using this PC" that the helper draws at the top (3 + 30 high); without it the sign lies over the question
 const hits = (r, p, by = 0) => p.x >= r.x - by && p.x <= r.x + r.width + by && p.y >= r.y - by && p.y <= r.y + r.height + by; const meet = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 /**
  * Where there is room on a screen: below the menu bar. When that is hidden the room begins at the very top, and there, in the middle, a MacBook has its camera, with nothing to be seen behind it: then below that.
@@ -24,7 +25,7 @@ function createCardHost({ pane, page, screen, look, box = () => null, cursor, ne
   let w = null; let ready = false; let card = null; let at = null; let tall = 125; let clock = null; let over = null; let away = false; let back = null; let shown = null; let from = false; /* it has not moved since the card came */ let last = null; let moved = 0; const size = () => (look().barSize || 100) / 100;
   const send = (e) => { if (w && !w.isDestroyed() && ready) w.webContents.send('event', e); };
   function open() { if (w && !w.isDestroyed()) return; ready = false; w = pane({ width: WIDE + 2 * PAD, height: tall }); w.loadFile(page, { query: look() }); w.webContents.on('render-process-gone', () => { const x = w; w = null; ready = false; if (!x.isDestroyed()) x.destroy(); if (shown) shown(false); }); w.on('close', (e) => { if (card) e.preventDefault(); }); }
-  const real = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null); const area = () => roomOn(screen.getDisplayNearestPoint(real(at) || real(near()) || real(cursor()) || { x: 0, y: 0 }));
+  const real = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null); const area = () => { const a = roomOn(screen.getDisplayNearestPoint(real(at) || real(near()) || real(cursor()) || { x: 0, y: 0 })); return linux ? { ...a, y: a.y + SIGN, height: a.height - SIGN } : a; };
   function put() { const k = size(); const b = place(area(), { width: Math.round((WIDE + 2 * PAD) * k), height: tall }, at, box()); const is = w.getBounds(); if (['x', 'y', 'width', 'height'].some((n) => is[n] !== b[n])) w.setBounds(b); }
   /** Only on the card itself the mouse stops; and only while it is there, Esc means "Don't". */
   function look1() { if (!w || w.isDestroyed() || !card) return; const k = size() * PAD; const b = w.getBounds(); const p = cursor(); if (p && (!last || p.x !== last.x || p.y !== last.y)) { if (last) { moved = now(); from = false; } last = p; } const on = !away && (!p || hits({ x: b.x + k, y: b.y + k, width: b.width - 2 * k, height: b.height - 2 * k }, p)); if (on === over) return; over = on; if (on) w.setIgnoreMouseEvents(false); else w.setIgnoreMouseEvents(true, linux ? undefined : { forward: true }); if (on && p && card.no) esc.on(() => { if (card) press(card.id, 'no'); }); else esc.off(); }

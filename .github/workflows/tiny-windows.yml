@@ -3,7 +3,7 @@ name: SwoopDive without Electron, Windows
 # version (the installer alone with a made-up 0.12.4, the real app with the published one), back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
 on:
   push:
-    branches: [tiny, 'tiny-**']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
   workflow_dispatch:
 permissions:
   contents: read
@@ -76,16 +76,21 @@ jobs:
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
       - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
-      - name: The installer and the package for the Store (with the names of Partner Center only when somebody starts it by hand, else a test package)
-        env:
-          SWOOPDIVE_STORE_IDENTITY: ${{ github.event_name == 'workflow_dispatch' && secrets.SWOOPDIVE_STORE_IDENTITY || '' }}
-          SWOOPDIVE_STORE_PUBLISHER: ${{ github.event_name == 'workflow_dispatch' && secrets.SWOOPDIVE_STORE_PUBLISHER || '' }}
-          SWOOPDIVE_STORE_PUBLISHER_NAME: ${{ github.event_name == 'workflow_dispatch' && secrets.SWOOPDIVE_STORE_PUBLISHER_NAME || '' }}
+      - name: The installer, and a package for the Store with made-up names (store.yml makes the one to upload, out of the same programs)
         run: |
           b=tiny/built/${{ matrix.arch }}; [ -f $b/swoopdive-speech.exe ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
           node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
           node tiny/pack/pack.js store --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe
           (cd dist-tiny && sha256sum *.exe | tee SHA256SUMS-win-${{ matrix.arch }}.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-windows-${{ matrix.arch }}
+          path: |
+            tiny/built/${{ matrix.arch }}/SwoopDive.exe
+            tiny/built/${{ matrix.arch }}/swoopdive-speech.exe
+            tiny/dist/engine.js
+            tiny/licenses-rust.txt
+          retention-days: 14
       - name: The same app under a number that 0.12.4 takes for a newer one, and a higher one that does not start, for the job "live"
         run: |
           b=tiny/built/${{ matrix.arch }}; bash tiny/pack/build.sh trial ${{ matrix.arch }}
