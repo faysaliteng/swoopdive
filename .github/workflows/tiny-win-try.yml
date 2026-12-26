@@ -101,6 +101,12 @@ jobs:
           bash tiny/pack/build.sh app ${{ matrix.arch }}; b=tiny/built/${{ matrix.arch }}
           node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
           ls -l dist-tiny/*.exe
+      - name: What stands on the desktop before SwoopDive has ever been started here
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(wsl|wslhost|wslservice|SwoopDive|WindowsTerminal|SystemPropertiesPerformance)' } | ForEach-Object { "before: $($_.Name) $($_.ProcessId) from $($_.ParentProcessId) since $($_.CreationDate) $($_.CommandLine)" }
+          "before: now $(Get-Date)"
+          exit 0
       - name: Used on the desktop
         run: |
           set +e -o pipefail; export WIN_MORE=1; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed 2>&1 | tee packed.txt; e=$?; node tiny/pack/together.js told packed.txt 'Packed, Windows ${{ matrix.arch }}'; exit $e
