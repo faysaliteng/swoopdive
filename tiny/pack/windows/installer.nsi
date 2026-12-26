@@ -162,7 +162,8 @@ Function .onInit
   ReadRegStr $Shared HKLM "${KEY}" "InstallLocation"
   ReadRegStr $WasNumber HKCU "${UNINSTALL}" "DisplayVersion"
   InitPluginsDir
-  File "/oname=$PLUGINSDIR\swoopdive-setup.exe" "${SETUP}"
+  ; not under its own name: Windows takes a program without a manifest for an installer when "setup", "install", "update" or "patch" stands in its name, and on ARM it then refuses to start it without an administrator (error 740)
+  File "/oname=$PLUGINSDIR\swoopdive-hand.exe" "${SETUP}"
 FunctionEnd
 
 Function only_new ; where it goes is asked once
@@ -199,7 +200,7 @@ FunctionEnd
 
 !macro HELPER WORDS
   ClearErrors ; ExecWait only ever sets the flag, and anything before it may have: a value that is not in the registry does
-  ExecWait '"$PLUGINSDIR\swoopdive-setup.exe" ${WORDS}' $Answer
+  ExecWait '"$PLUGINSDIR\swoopdive-hand.exe" ${WORDS}' $Answer
   ${If} ${Errors}
     StrCpy $Answer 1
     ClearErrors
@@ -354,12 +355,12 @@ Function un.onInit
     ${EndIf}
   ${EndIf}
   InitPluginsDir
-  File "/oname=$PLUGINSDIR\swoopdive-setup.exe" "${SETUP}"
+  File "/oname=$PLUGINSDIR\swoopdive-hand.exe" "${SETUP}"
 FunctionEnd
 Section "Uninstall"
   SetAutoClose true
   SetOutPath "$TEMP"
-  ExecWait '"$PLUGINSDIR\swoopdive-setup.exe" close "$INSTDIR" 1' $Answer
+  ExecWait '"$PLUGINSDIR\swoopdive-hand.exe" close "$INSTDIR" 1' $Answer
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$DESKTOP\${NAME}.lnk"
   DeleteRegValue HKCU "${RUN}" "${APP_ID}"
