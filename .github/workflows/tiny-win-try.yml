@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tiny-win-try
+  group: tiny-win-try${{ contains(github.event.head_commit.message, '[eyes]') && '-eyes' || '' }}
   cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: never
