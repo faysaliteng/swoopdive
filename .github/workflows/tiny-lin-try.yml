@@ -127,6 +127,9 @@ jobs:
       - name: Installed from the .deb
         if: always()
         run: mkdir -p out && chmod +x packages/swooptest && p=$(grep -h '^Exec=' /usr/share/applications/swoopdive*.desktop | head -1 | sed 's/^Exec=//;s/ .*//;s/"//g'); echo "it starts with $p"; PACKED=$p TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/deb/desk bash -c 'mkdir -p out/deb; bash tiny/test/lin/try-packed.sh "$PWD/out/deb"'
+      - name: Installed from the .deb, in the hands of a person
+        if: always()
+        run: mkdir -p out/deb-person; PACKED=/opt/SwoopDive/swoopdive TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/deb-person/desk bash tiny/test/lin/try-person.sh "$PWD/out/deb-person" 2>&1 | grep -v 'dbus-daemon\|portal\|^$'; exit ${PIPESTATUS[0]}
       - name: How long a start takes, installed
         if: always()
         run: chmod +x packages/swoopclock; p=$(grep -h '^Exec=' /usr/share/applications/swoopdive*.desktop | head -1 | sed 's/^Exec=//;s/ .*//;s/"//g'); for w in first next; do COMPOSE=1 bash tiny/test/lin/desk.sh "$PWD/packages/swoopclock" 6 $w "$p" 2>/dev/null | grep '^{'; done | tee out/clock.txt
@@ -136,6 +139,9 @@ jobs:
       - name: The AppImage
         if: always()
         run: sudo apt-get remove -yq swoopdive-app >/dev/null; chmod +x packages/*.AppImage; p=$(ls "$PWD"/packages/*.AppImage); PACKED=$p TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/image/desk bash -c 'mkdir -p out/image; bash tiny/test/lin/try-packed.sh "$PWD/out/image"'
+      - name: The AppImage in the hands of a person
+        if: always()
+        run: mkdir -p out/image-person; PACKED=$(ls "$PWD"/packages/*.AppImage) TESTWIN=$PWD/packages/swooptest DESK_LOG=$PWD/out/image-person/desk bash tiny/test/lin/try-person.sh "$PWD/out/image-person" 2>&1 | grep -v 'dbus-daemon\|portal\|^$'; exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
