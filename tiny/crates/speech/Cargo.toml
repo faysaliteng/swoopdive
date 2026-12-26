@@ -40,6 +40,12 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+# These two calculate for minutes (unpacking a model) or all day (the engine for the word rules).
+[profile.release.package.libbz2-rs-sys]
+opt-level = 3
+[profile.release.package.rquickjs-sys]
+opt-level = 3
+
 [profile.dev]
 debug = 0
 

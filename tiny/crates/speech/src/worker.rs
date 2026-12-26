@@ -152,6 +152,8 @@ pub fn run(which: &str, lib: PathBuf) -> i32 {
     let n = news.clone(); if thread::Builder::new().name("writes".into()).stack_size(8 << 20).spawn(move || { let _guard = Guard; work(todo, n) }).is_err() { return 1; }
     // The end of the pipe is the end of everything, also in the middle of a sentence that is being written down.
     if thread::Builder::new().name("pipe".into()).spawn(move || { let mut i = std::io::stdin().lock(); loop { match pipe::read(&mut i) { Ok(Some((m, b))) => if news.send(News::In(m, b)).is_err() { return; }, Ok(None) => end(0), Err(e) => { note(&e.to_string()); end(1) } } } }).is_err() { return 1; }
+    // The same once more in case somebody else has got hold of the pipe's other end: a process whose app is gone belongs to another.
+    #[cfg(unix)] { let app = unsafe { libc::getppid() }; let _ = thread::Builder::new().name("app".into()).spawn(move || loop { thread::sleep(std::time::Duration::from_secs(3)); if unsafe { libc::getppid() } != app { end(0) } }); }
     let main = thread::Builder::new().name("hears".into()).stack_size(16 << 20).spawn(move || -> i32 {
         let out = Rc::new(RefCell::new(move |m: &str, b: &[u8]| if pipe::write(&mut pipe_out, m, b).is_err() { end(0) }));
         let r = (|| -> Result<(), String> {
