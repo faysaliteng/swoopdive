@@ -17,6 +17,7 @@
   <div id="page-list">
   <div id="find"><input id="find-text" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list" aria-label="Find a setting" placeholder="Find a setting" autocomplete="off" spellcheck="false"><div id="find-list" role="listbox" aria-label="Settings that fit" hidden></div><p id="find-none" role="status" hidden></p></div>
   <button data-page="job"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3.4 16 9.5l-5 1.5-2.3 5z"/></svg><span>Job</span></button>
+  <button data-page="jobs"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 5.4h1.4M3.4 10h1.4M3.4 14.6h1.4M7.6 5.4h9M7.6 10h9M7.6 14.6h9"/></svg><span>Your jobs</span></button>
   <button data-page="ai"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.9l1.7 5.4 5.4 1.7-5.4 1.7-1.7 5.4-1.7-5.4L2.9 10l5.4-1.7z"/></svg><span>AI</span></button>
   <button data-page="permissions"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.7l6.2 2.2v4.7c0 3.7-2.6 6.4-6.2 7.8-3.6-1.4-6.2-4.1-6.2-7.8V4.9zM7.2 9.9l2 2 3.7-3.9"/></svg><span>Permissions</span><i class="dot" id="access-dot" role="img" aria-label="Something must be turned on" title="Something must be turned on" hidden></i></button>
   <button data-page="look"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 8.4v3.2M6.6 5.8v8.4M10 3.2v13.6M13.4 6.6v6.8M16.8 8.4v3.2"/></svg><span>Look and voice</span></button>
@@ -55,14 +56,57 @@
     <div id="live" class="card" hidden>
       <div class="row"><strong id="live-title" class="grow" dir="auto"></strong><button id="stop" class="stop">Stop</button></div>
       <ol id="log"></ol>
+      <div class="row" id="live-keep" hidden><button type="button" id="own-keep" class="main">Keep it, without an AI</button><span class="soft grow">It turns what was done into plain steps, so that next time no AI is needed.</span></div>
       <form id="steer-form" class="row"><input id="steer" class="grow" dir="auto" aria-label="Tell it something while it works" placeholder="Tell it something while it works: use the second result"><button>Send</button></form>
     </div>
-    <h2 id="saved-title">Saved jobs</h2>
-    <ul id="saved" class="list"></ul>
-    <h2>Works without an AI</h2>
-    <p class="soft">Simple commands, one after the other with commas. Typed or spoken.</p>
+    <div id="own-short">
+      <div class="row"><h2 class="grow">Your jobs</h2><button type="button" id="own-short-record"><i class="red" aria-hidden="true"></i>Record a job</button><button type="button" id="own-short-all">All of them</button></div>
+      <ul id="own-last" class="list"></ul>
+      <p class="soft" id="own-none">Show something once, and it is done again whenever you like, without an AI.</p>
+    </div>
+    <p class="soft" id="job-hint">Simple commands work without an AI, one after the other with commas:</p>
     <div id="examples" class="chips"></div>
     <p class="soft" id="job-past">What it did before stands under <a href="#history" data-go="history">History</a>.</p>
+  </section>
+  <section id="jobs" hidden>
+    <h1>Your jobs</h1>
+    <div id="own-home">
+      <p class="soft">Show it once, or write the steps. Then it runs as often as you like: no AI, no cost, no internet needed.</p>
+      <div class="row" id="own-start"><button type="button" id="own-record" class="main" data-words="record, macro, show, repeat, automation, without an ai"><i class="red" aria-hidden="true"></i>Record a job</button><button type="button" id="own-new" data-words="steps, own, write">Write the steps</button><button type="button" id="own-pick" title="A file that ends in .akron. You can also drop it on this window">Import</button></div>
+      <div id="own-red" class="card red-card" role="status" hidden><div class="row"><strong class="grow"><i class="red" aria-hidden="true"></i><span id="own-red-title">Recording</span></strong><button type="button" id="own-red-stop" class="stop">Stop</button></div><p class="soft">Do it once by hand, slowly. Passwords and card numbers are never recorded, and nothing leaves this computer.</p><ol id="own-red-list"></ol></div>
+      <div id="own-came" class="card" hidden></div>
+      <ul id="own" class="list" aria-label="Your jobs"></ul>
+      <details class="about" id="own-learn" open><summary>Examples to learn from</summary><div id="own-examples"></div><div class="row" id="own-practice" hidden><span class="soft grow">What you try is done in the folder “SwoopDive examples”.</span><button type="button" id="own-practice-open">Open it</button><button type="button" id="own-practice-gone">Remove it</button></div></details>
+    </div>
+    <form id="own-form" class="card form" hidden>
+      <h3 id="own-form-title">A job of your own</h3>
+      <p class="soft" id="own-form-note" hidden></p>
+      <label>Name<input id="own-name" maxlength="60" dir="auto" autocomplete="off" placeholder="Morning"></label>
+      <p class="lab" id="own-steps-title">Steps <span class="soft">(one in each line, in plain words)</span></p>
+      <ol id="own-steps" aria-labelledby="own-steps-title"></ol>
+      <p id="own-means" class="soft" role="status"></p>
+      <div class="row"><button type="button" id="own-add" aria-expanded="false" aria-controls="own-kinds">+ Step</button><button type="button" id="own-ask-ai" aria-expanded="false" aria-controls="own-ask-row">Ask an AI</button></div>
+      <div id="own-kinds" hidden></div>
+      <div id="own-ask-row" class="row" hidden><input id="own-ask" class="grow" dir="auto" aria-label="What should be different" placeholder="Also save it as PDF"><button type="button" id="own-ask-go">Ask</button><span class="soft">Only this one question costs something.</span></div>
+      <div id="own-new-steps" hidden></div>
+      <div id="own-each" class="row" hidden><button type="button" id="own-each-go">For each row of a table</button><span class="soft grow">What it would ask for then comes from the columns of the table.</span></div>
+      <details class="about" id="own-when"><summary>How it starts</summary>
+        <p class="soft" id="own-when-say"></p>
+        <label>Your own words for it <span class="soft">(typed or spoken)</span><input id="own-say" dir="auto" maxlength="80" autocomplete="off" placeholder="let us begin"></label>
+        <label>Shortcut<input id="own-key" class="keys" readonly placeholder="Click here, then press the keys"></label>
+        <label class="tick"><input type="checkbox" id="own-boot"> After this computer starts</label>
+        <p class="soft">For a certain time, save it, then press “Plan”.</p>
+      </details>
+      <label class="tick"><input type="checkbox" id="own-ai"> If it gets stuck, let the AI finish</label>
+      <div class="row"><button class="main" id="own-save">Save</button><button type="button" id="own-try">Try it once</button><button type="button" id="own-close">Close</button></div>
+    </form>
+    <form id="own-ai-form" class="card form" hidden>
+      <h3>A job with AI</h3>
+      <label>Name<input id="own-ai-name" maxlength="60" dir="auto" autocomplete="off"></label>
+      <label>What it should do<textarea id="own-ai-task" rows="4" dir="auto"></textarea></label>
+      <label>App <span class="soft">(optional)</span><input id="own-ai-app" dir="auto" autocomplete="off"></label>
+      <div class="row"><button class="main">Save</button><button type="button" id="own-ai-close">Close</button></div>
+    </form>
   </section>
 
   <section id="ai" hidden>
@@ -421,10 +465,18 @@
         <div class="set" id="login-row" data-words="start, login, autostart, startup, boot"><label class="tick"><input type="checkbox" id="openAtLogin"> Open SwoopDive when I sign in</label><p class="more" hidden>It waits quietly in the menu bar or beside the clock. Your plans need it: they are only carried out while SwoopDive is open.</p></div>
       </div>
       <p class="soft"><a href="https://swoopdive.com/support.html" target="_blank" rel="noreferrer">Help</a> · <a href="https://swoopdive.com/privacy.html" target="_blank" rel="noreferrer">Privacy</a></p>
+      <div id="lock-part" hidden>
+      <h2 data-words="akron, export, import, share, jobs, file, encrypted">Job files (.akron)</h2>
+      <div class="card sets">
+        <div class="set" data-words="akron, export, import, encrypted, secret"><div class="row"><span class="grow" id="lock-title">Password for job files: <span id="lock-is"></span></span><button type="button" id="lock-set" aria-expanded="false" aria-controls="lock-form">Set a password</button><button type="button" id="lock-remove" hidden>Remove</button></div>
+          <form id="lock-form" class="form" hidden><label>Password<input id="lock-word" type="password" autocomplete="new-password" maxlength="200"></label><label>Once more<input id="lock-again" type="password" autocomplete="new-password" maxlength="200"></label><label class="tick"><input type="checkbox" id="lock-show"> Show it</label><p class="soft">It cannot be recovered when it is lost. Files you have made already keep the password they were made with.</p><div class="row"><button class="main">Save</button><button type="button" id="lock-close">Cancel</button></div></form></div>
+        <div class="set" data-words="akron, ask, password, remember"><label class="tick"><input type="checkbox" id="lock-never"> Never ask for the password on this computer</label><p class="more" hidden>Export and opening then take the saved password by themselves. A file that was made with another password still asks for it once. Without this tick you are asked each time.</p></div>
+      </div>
+      </div>
       <h2 data-words="reset, erase, delete everything, default, start over, wipe">Factory settings</h2>
       <p class="soft">Puts every setting back to how it was on the first day. Your AI and its key, wallet, saved jobs, history, memory and skills stay.</p>
       <div class="row" id="reset-row"></div>
-      <details class="about"><summary>What “Erase everything” deletes</summary><p>“Erase everything” also deletes your keys, wallet, saved jobs, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list under Wallet and passwords, because nobody else has them.</p></details>
+      <details class="about"><summary>What “Erase everything” deletes</summary><p>“Erase everything” also deletes your keys, wallet, saved jobs, the password for job files, history, log, memory, skills, scheduled jobs, voice, and what you set up for Standby and Emergency from this computer. Only the passwords SwoopDive made stay in their list under Wallet and passwords, because nobody else has them.</p></details>
     </div>
     <div id="history" role="tabpanel" aria-labelledby="tab-history" hidden>
       <div class="card sets">
@@ -490,6 +542,7 @@
 <script src="schedule.js"></script>
 <script src="wallet.js"></script>
 <script src="reach.js"></script>
+<script src="own.js"></script>
 <script src="updates.js"></script>
 <script src="look.js"></script>
 <script src="find.js"></script>

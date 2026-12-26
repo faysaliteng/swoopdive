@@ -85,10 +85,11 @@ test('factory settings: all settings go back, the AI and what was collected stay
 });
 
 test('shortcuts: three can be chosen, the one for the pause belongs to SwoopDive only while a job runs, and no two are the same', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); const code = main.slice(main.indexOf('let kept = {};'), main.indexOf('function onSettings(')); let busy = false; const mine = new Map(); const taken = new Set();
-  const act = { shortcut: () => 1, pauseKey: () => 2, windowKey: () => 3 }; const set = new Function('KEYS', 'globalShortcut', 'store', 'service', `${code}; return setKeys;`)(act, { register: (k, f) => { if (taken.has(k)) return false; mine.set(k, f); return true; }, unregister: (k) => mine.delete(k) }, { settings: () => DEFAULTS }, { busy: () => busy });
+  const main = fs.readFileSync(path.join(__dirname, '..', 'app', 'main.js'), 'utf8'); const code = main.slice(main.indexOf('let kept = {};'), main.indexOf('function onSettings(')); let busy = false; const mine = new Map(); const taken = new Set(); let theirs = {}; let ran = '';
+  const act = { shortcut: () => 1, pauseKey: () => 2, windowKey: () => 3 }; const set = new Function('KEYS', 'globalShortcut', 'store', 'service', 'owns', `${code}; return setKeys;`)(act, { register: (k, f) => { if (taken.has(k)) return false; mine.set(k, f); return true; }, unregister: (k) => mine.delete(k) }, { settings: () => DEFAULTS }, { busy: () => busy }, { keys: () => theirs });
   assert.strictEqual(set(DEFAULTS), ''); assert.deepStrictEqual([...mine.keys()], [DEFAULTS.shortcut]); busy = true; set(DEFAULTS); assert.strictEqual(mine.get(DEFAULTS.pauseKey)(), 2); busy = false; set(DEFAULTS); assert.strictEqual(mine.size, 1);
   assert.match(set({ ...DEFAULTS, windowKey: DEFAULTS.shortcut }), /same keys/); taken.add('F9'); assert.match(set({ ...DEFAULTS, windowKey: 'F9' }), /Another app/); set({ ...DEFAULTS, shortcut: '' }); assert.strictEqual(mine.size, 0);
+  theirs = { F8: () => { ran += 'a'; } }; set(DEFAULTS); mine.get('F8')(); theirs = { F8: () => { ran += 'b'; }, [DEFAULTS.shortcut]: () => { ran += 'x'; } }; set(DEFAULTS); mine.get('F8')(); assert.strictEqual(ran, 'ab'); assert.strictEqual(mine.get(DEFAULTS.shortcut)(), 1); theirs = {}; set(DEFAULTS); assert.deepStrictEqual([...mine.keys()], [DEFAULTS.shortcut]); // the jobs of the user, never in place of SwoopDive's own
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'index.html'), 'utf8'); for (const id of ['shortcut', 'pauseKey', 'windowKey', 'historyDays', 'memory-on', 'clear-memory', 'reset-row']) assert.ok(html.includes(`id="${id}"`), id);
 });
 

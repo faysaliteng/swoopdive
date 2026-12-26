@@ -31,6 +31,8 @@ jobs:
       - name: Real apps
         shell: pwsh
         run: node test/windows-live.js pictures
+      - name: Show me once, and do it again without an AI
+        run: node test/record-live.js pictures
       - name: Speed
         shell: pwsh
         run: npm run speed

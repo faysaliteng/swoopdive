@@ -187,6 +187,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   let said = ''; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
+    if (e.kind === 'say' && e.aloud) { say(e.text); return; } // a step of the user's own job says it: that is what the step is for
     if (e.kind === 'schedule') { if (e.text && s().talks !== 'off' && !(service.quiet && service.quiet())) say(e.text); return; } // a reminder is said, unless they are talking with somebody
     if (e.kind === 'ended') { room = !!e.passed; asked = !e.passed && e.status === 'done' && /[?？؟]\W*$/.test(String(e.message || '')); if (e.quiet) { said = ''; return; } } // in a call nothing is said aloud: the other one would hear it
     if (e.kind === 'started' && reader) reader.look().catch(() => {}); if (e.kind === 'started') { said = ''; short = !!e.quick; quiet(); if (mouth && !short && (s().talks === 'always' || spokenJob)) mouth.warm(); return; }

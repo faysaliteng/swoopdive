@@ -213,7 +213,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null,
-    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   /** How long a step that nobody has to say yes to can be stopped before it is done: 0 where the user has switched that off. Read before every step. */
@@ -1152,6 +1152,7 @@ function createLiveLoop(deps = {}) {
       const goAhead = () => { if (r.paused || !stillGood()) return; const p = toPoint(a.then[0], a.then[1], fr ? fr.meta : frameMeta); if (p) cursor(p.x, p.y, '', false); };
       const heard1 = call.halts == null ? r.halts || 0 : call.halts; const spoke = () => (r.halts || 0) !== heard1; // the user has said something since this step came
       let out1 = null; // what goes out with this step, when the user has asked to be asked
+      let met = {}; // what this step came upon: told to `onDid` when it is over, for a job that is kept without an AI (own/keep.js)
       const finish = (res) => {
         if (res.ok !== false && !['wait', 'look', 'say'].includes(call.name)) r.gone = out1 ? { goes: out1.goes, label: out1.label, names: out1.names || [], dialog: out1.dialog || '', followed: !!out1.follows, at: now() } : null; if (res.ok !== false && out1) { r.once = { ...r.once, [out1.goes]: true }; emit({ type: 'swoopdive', kind: 'went', runId: r.runId, goes: out1.goes, thing: out1 }); }
         if (res.ok !== false && call.name === 'type') r.wrote = own1 || a.given || a.password ? '' : String(a.text || '').slice(0, 300);
@@ -1163,6 +1164,7 @@ function createLiveLoop(deps = {}) {
         if (r.timing.steps.length < 200) r.timing.steps.push({ cmd: safe, obsToCmdMs, queueMs, execMs, ok: res.ok !== false, under: res.under || undefined });
         log({ kind: 'action', cmd: safe, ms: execMs, obsToCmdMs, queueMs, frameId: fid, ok: res.ok !== false, under: res.under });
         emit({ type: 'swoopdive', kind: 'action', runId: r.runId, command: safe, ms: execMs, obsToCmdMs, queueMs, frameId: fid, live: true, ok: res.ok !== false, under: res.under, via: res.via, ...(res.ok === false && res.reason ? { why: String(res.reason).slice(0, 160) } : {}) });
+        if (onDid) { try { onDid({ name: call.name, args: a, res, met, app: r.appInfo, at: now(), secret: own1 ? 'card' : a.password ? 'password' : a.given === true ? 'given' : '' }); } catch (_) {} }
         return { ...res, ...(r.hint && res.ok !== false && !res.note ? { note: r.hint } : {}), ms: execMs, obsToCmdMs, queueMs };
       };
       /** It would have ended in a question of the system. */
@@ -1495,6 +1497,7 @@ function createLiveLoop(deps = {}) {
           if (!r.ownWindow || (r.ownWindow.w > 0 && w && (Math.abs(w.x - r.ownWindow.x) > 2 || Math.abs(w.y - r.ownWindow.y) > 2))) return finish({ ok: false, reason: r.ownWindow ? 'another Terminal window is in front; SwoopDive types only in the one it opened' : 'open Terminal first: SwoopDive types only in a window of its own' });
         }
       }
+      if (onDid) met = { el, of: (named && named.of) || null, focused, view: view || (engine && engine.last && engine.last()) || null, app: appInfo, pt };
       const tj = now();
       // What has no words of its own under the point is judged by the control that is named there. Its words are none of `under`: what was told of that place before is compared with it.
       const at1 = call.name === 'click' || call.name === 'react' || call.name === 'drag' ? await pressedAt(el, a.hover ? null : pt, named && named.of, appInfo) : { el, view: null }; const seen = at1.view || view; const el0 = el; el = at1.el;

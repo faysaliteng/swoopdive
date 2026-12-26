@@ -11,6 +11,7 @@
 //   react_start/_stop/_status, turn        acts by itself the moment something happens on the screen; the mouse without a place
 //   activity, signal
 //   --monitor   the user's own keyboard and mouse, as it happens (what SwoopDive sends carries a mark and is left out)
+//   --record    what the user does by hand, by the names of the controls, for as long as they show a job once
 //   --badge     the sign at the top of the screen and SwoopDive's pointer; both stay out of every screen capture
 //   --ask       an approval window: No unless the user presses Allow
 //
@@ -167,7 +168,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.7.0"; // 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
+  public const string VERSION = "2.8.0"; // 2.8.0: `--record` tells what the user does by hand, by the names of the controls, so that it can be repeated as steps. 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -205,7 +206,7 @@ public static class Helper {
     // UI Automation wants a thread without windows of its own; windows want a single-threaded one.
     Thread t = new Thread(delegate () {
       Dpi();
-      try { if (mode == "--badge") Badge(); else if (mode == "--monitor") code = Monitor(); else if (mode == "--ask") code = Ask(); else Serve(); }
+      try { if (mode == "--badge") Badge(); else if (mode == "--monitor") code = Monitor(); else if (mode == "--record") code = Recording.Start(args.Length > 1 ? args[1] : ""); else if (mode == "--ask") code = Ask(); else Serve(); }
       catch (Exception e) { Send(D("evt", "error", "code", "crash", "error", e.Message)); code = 1; }
     });
     t.SetApartmentState(mode == "" ? ApartmentState.MTA : ApartmentState.STA);
@@ -2458,6 +2459,179 @@ public static class Helper {
     return 0;
   }
   static void EndWithParent(Action last) { Thread t = new Thread(delegate () { StreamReader i = Input(); try { while (i.ReadLine() != null) { } } catch (Exception) { } if (last != null) last(); Environment.Exit(0); }); t.IsBackground = true; t.Start(); }
+
+  // ---------------------------------------------------------------- --record <pid,pid>
+  // The person shows a job once by hand. This only listens, sends nothing itself, and says what was done, one line each, in the same words as the Mac's helper (Record.swift):
+  // start and app (which program is in front), click (with the name of what was clicked), drag, scroll, key, text (what was typed into one field, once it is over), secret (something was typed
+  // into a field for a password: what, is not read), page (the address the browser went to), end. The programs whose numbers are given, SwoopDive's own, are left out.
+  static class Recording {
+    static readonly HashSet<uint> hides = new HashSet<uint>(); static readonly Queue<Action> works = new Queue<Action>(); static volatile bool closing = false;
+    static void Do(Action a) { lock (works) { if (works.Count < 2000) works.Enqueue(a); System.Threading.Monitor.Pulse(works); } }
+    class Seen { public string Role = "", Name = "", Of = "", File = "", App = "", Title = ""; public List<string> Way = new List<string>(); public bool Secure; public object On; public uint Pid; public System.Windows.Rect Box = System.Windows.Rect.Empty; public AutomationElement El; public IntPtr Root; }
+    class Typing { public Seen S = new Seen(); public string Before, Now, Keys = "", After = ""; public bool Loose, Typed, Secret; }
+    static Typing field; static IntPtr frontWas; static uint frontPid; static Seen overWhat; static int overX, overY; static long overAt; static Seen downOn; static int downX, downY, clicks; static long downAt = -10000; static int wheelY, wheelX, turns; static string fileWas = ""; static long fileAt = -10000; static int stirred;
+    static readonly System.Text.RegularExpressions.Regex HOLDS = new System.Text.RegularExpressions.Regex("^(Button|SplitButton|Hyperlink|MenuItem|ComboBox|CheckBox|RadioButton|Edit|Document|TabItem|ListItem|TreeItem|Slider|Spinner)$"), SPACES = new System.Text.RegularExpressions.Regex("\\s+");
+    static string Line(string s, int n) { return Clip(SPACES.Replace(s ?? "", " ").Trim(), n); }
+    /// The words of this helper for a control, as the Mac says them, so that one reader understands both.
+    static string Said(string role, AutomationElement e) {
+      if (role == "Edit") { object n = Cached(e, AutomationElement.NativeWindowHandleProperty); int h = 0; try { h = n is int ? (int)n : e.Current.NativeWindowHandle; } catch (Exception) { } if (h != 0 && ClassOf(new IntPtr(h)).StartsWith("Edit", StringComparison.OrdinalIgnoreCase) && (Native.GetWindowLong(new IntPtr(h), -16) & 0x4) != 0) return "AXTextArea"; return "AXTextField"; } // 0x4: several lines
+      switch (role) { case "Document": return "AXTextArea"; case "Button": case "SplitButton": return "AXButton"; case "Hyperlink": return "AXLink"; case "ComboBox": return "AXPopUpButton"; case "CheckBox": return "AXCheckBox"; case "RadioButton": return "AXRadioButton"; case "TabItem": return "AXTab"; case "MenuItem": return "AXMenuItem"; case "Slider": return "AXSlider"; case "Text": return "AXStaticText"; case "Image": return "AXImage"; case "Window": return "AXWindow"; default: return "AX" + role; }
+    }
+    static string NameFor(AutomationElement e, string role) {
+      string n = ""; try { n = Line(e.Current.Name, 120); } catch (Exception) { }
+      if (n.Length == 0 && (role == "Edit" || role == "ComboBox")) try { AutomationElement l = e.Current.LabeledBy; if (l != null) n = Line(l.Current.Name, 120); if (n.Length == 0) n = Line(e.Current.HelpText, 120); } catch (Exception) { }
+      return role == "Document" || role == "Pane" || role == "Window" || role == "Group" ? "" : n;
+    }
+    static Seen Look(AutomationElement leaf, IntPtr root) {
+      Seen s = new Seen(); s.Root = root; if (root != IntPtr.Zero) { Dictionary<string, object> a = AppOf(root); s.App = Str(a, "name"); s.Title = Str(a, "title"); s.Pid = RealPid(root); }
+      if (leaf == null) return s; AutomationElement e = leaf, hold = null; string role = "";
+      for (int i = 0; i < 6 && e != null; i++) { e = e.GetUpdatedCache(Ask(TreeScope.Element)); role = RoleOf(e); if (HOLDS.IsMatch(role)) { hold = e; break; } if (role == "Window") break; e = TreeWalker.ControlViewWalker.GetParent(e); }
+      AutomationElement t = hold ?? leaf.GetUpdatedCache(Ask(TreeScope.Element)); role = RoleOf(t); s.El = t; s.Role = Said(role, t); s.Name = NameFor(t, role); object b = Cached(t, AutomationElement.BoundingRectangleProperty); if (b is System.Windows.Rect) s.Box = (System.Windows.Rect)b;
+      s.Secure = Is(Cached(t, AutomationElement.IsPasswordProperty)); if (role == "CheckBox") { object g = Cached(t, TogglePattern.ToggleStateProperty); if (g is ToggleState && (ToggleState)g != ToggleState.Indeterminate) s.On = (ToggleState)g == ToggleState.On; }
+      string kind = ClassOf(root); if (kind == "Shell_TrayWnd" || kind == "Shell_SecondaryTrayWnd") { s.Role = "taskbar"; int cut = s.Name.LastIndexOf(" - ", StringComparison.Ordinal); if (cut > 0) s.Name = s.Name.Substring(0, cut); }
+      else if (role == "MenuItem") { // the way to it: File > Save as
+        s.Way.Add(s.Name); try { AutomationElement q = TreeWalker.ControlViewWalker.GetParent(t); bool bar = false; for (int i = 0; i < 10 && q != null; i++) { string r = RoleOf(q.GetUpdatedCache(Ask(TreeScope.Element))); if (r == "MenuItem") s.Way.Insert(0, NameFor(q, r)); else if (r == "MenuBar") { bar = true; break; } else if (r == "Window") break; q = TreeWalker.ControlViewWalker.GetParent(q); } if (bar && s.Way.Count == 1) s.Role = "AXMenuBarItem"; } catch (Exception) { }
+        if (s.Role == "AXMenuBarItem") menuAt = s.Name; else if (s.Way.Count == 1 && menuAt.Length > 0) { s.Way.Insert(0, menuAt); } // the open menu of an old program is a window of its own and does not know whose it is
+      }
+      else if (role == "ListItem") { // an entry of an open list: the field it belongs to
+        try { AutomationElement q = TreeWalker.ControlViewWalker.GetParent(t); for (int i = 0; i < 4 && q != null; i++) { string r = RoleOf(q.GetUpdatedCache(Ask(TreeScope.Element))); if (r == "ComboBox") { s.Of = NameFor(q, r); break; } if (r == "Window") break; q = TreeWalker.ControlViewWalker.GetParent(q); } } catch (Exception) { }
+        if (s.Of.Length == 0 && kind == "ComboLBox" && field != null) s.Of = field.S.Name; s.Role = s.Of.Length > 0 ? "AXMenuItem" : "AXStaticText"; if (s.Of.Length > 0) s.Way.Add(s.Name);
+      }
+      if (s.Role != "AXMenuItem" && s.Role != "AXMenuBarItem") menuAt = ""; return s;
+    }
+    static string menuAt = "";
+    static Seen LookAt(int x, int y) {
+      IntPtr root = Native.GetAncestor(RootAt(x, y), 2); uint pid = root == IntPtr.Zero ? 0 : RealPid(root); if (hides.Contains(pid) || Mute(root)) { Seen o = new Seen(); o.Pid = pid; o.Root = root; return o; }
+      AutomationElement e = null; try { e = At(x, y); } catch (Exception) { } try { return Look(e, root); } catch (Exception) { return Look(null, root); }
+    }
+    static bool Ours(Seen s) { return s != null && hides.Contains(s.Pid); }
+    /// Which one of several with the same name, counted as one reads; 0: there is only one, or it takes too long to know.
+    static int Nth(Seen s) {
+      if (s.Name.Length == 0 || s.Box.IsEmpty || s.Root == IntPtr.Zero || s.Role.StartsWith("AXMenu", StringComparison.Ordinal) || s.Role == "taskbar") return 0; int found = 0; AutoResetEvent ready = new AutoResetEvent(false);
+      Thread t = new Thread(delegate () { try { Dpi(); AutomationElementCollection all; using (Ask(TreeScope.Element).Activate()) all = AutomationElement.FromHandle(s.Root).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, s.El.Current.Name)); List<System.Windows.Rect> l = new List<System.Windows.Rect>();
+        foreach (AutomationElement e in all) { object v = Cached(e, AutomationElement.BoundingRectangleProperty); if (!(v is System.Windows.Rect) || Is(Cached(e, AutomationElement.IsOffscreenProperty))) continue; System.Windows.Rect b = (System.Windows.Rect)v; if (b.IsEmpty || b.Width <= 0 || b.Height <= 0) continue; double mx = b.X + b.Width / 2, my = b.Y + b.Height / 2; bool same = false; foreach (System.Windows.Rect o in l) if (Math.Abs(o.X + o.Width / 2 - mx) < 20 && Math.Abs(o.Y + o.Height / 2 - my) < 20) same = true; if (!same) l.Add(b); }
+        if (l.Count > 1) { l.Sort(delegate (System.Windows.Rect a, System.Windows.Rect c) { double over = Math.Min(a.Bottom, c.Bottom) - Math.Max(a.Top, c.Top); return over >= Math.Min(a.Height, c.Height) * 0.5 ? a.X.CompareTo(c.X) : a.Y.CompareTo(c.Y); }); for (int i = 0; i < l.Count; i++) if (l[i].IntersectsWith(s.Box)) { found = i + 1; break; } } } catch (Exception) { } ready.Set(); });
+      t.IsBackground = true; t.Start(); return ready.WaitOne(350) ? found : 0;
+    }
+    /// The file under a click in the Explorer: the folder of that window and what is chosen in it.
+    static string FileIn(IntPtr root, string name) {
+      string kind = ClassOf(root); if (name.Length == 0) return ""; if (kind == "Progman" || kind == "WorkerW") return OnDisk(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), name); if (kind != "CabinetWClass") return "";
+      try {
+        Type t = Type.GetTypeFromProgID("Shell.Application"); object shell = Activator.CreateInstance(t), all = t.InvokeMember("Windows", BindingFlags.InvokeMethod, null, shell, null); int n = Convert.ToInt32(Of(all, "Count"));
+        for (int i = 0; i < n; i++) { object w = all.GetType().InvokeMember("Item", BindingFlags.InvokeMethod, null, all, new object[] { i }); if (w == null || Convert.ToInt64(Of(w, "HWND")) != root.ToInt64()) continue; object folder = Of(Of(Of(w, "Document"), "Folder"), "Self"); string at = OnDisk(Convert.ToString(Of(folder, "Path")), name); if (at.Length > 0) return at; } // several tabs of one window have one number: the one with that file in it
+      } catch (Exception) { }
+      return "";
+    }
+    static object Of(object o, string name) { return o.GetType().InvokeMember(name, BindingFlags.GetProperty, null, o, null); }
+    static string OnDisk(string dir, string name) {
+      try { string p = Path.Combine(dir, name); if (Directory.Exists(p)) return p + "/"; if (File.Exists(p)) return p; string[] l = Directory.GetFiles(dir, name + ".*"); return l.Length == 1 ? l[0] : ""; } catch (Exception) { return ""; } // the Explorer hides the ending of a file
+    }
+    static string Address(IntPtr root) { // the address of the page in a browser
+      try { if (!System.Text.RegularExpressions.Regex.IsMatch(ProcOf(RealPid(root))[1], "^(chrome|msedge|brave|vivaldi|opera|firefox)\\.exe$")) return ""; AutomationElement e = AutomationElement.FromHandle(root).FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)); if (e == null) return ""; string v = (ValueOf(e) ?? "").Trim(); return v.Length == 0 || v.IndexOf(' ') >= 0 ? "" : v.IndexOf("://", StringComparison.Ordinal) > 0 ? v : "https://" + v; } catch (Exception) { return ""; }
+    }
+    static string ValueOf(AutomationElement e) { object p; try { return e.TryGetCurrentPattern(ValuePattern.Pattern, out p) ? Clip(((ValuePattern)p).Current.Value ?? "", 200000) : null; } catch (Exception) { return null; } }
+    static void Came(IntPtr h, string evt) {
+      if (h == IntPtr.Zero) return; uint pid = RealPid(h); if (hides.Contains(pid) || (pid == frontPid && evt == "app")) { frontWas = h; return; } string kind = ClassOf(h); if (kind == "Shell_TrayWnd" || kind == "ForegroundStaging" || kind == "XamlExplorerHostIslandWindow" || kind == "MultitaskingViewFrame" || kind == "TaskSwitcherWnd") return;
+      string file = ProcOf(pid)[1]; if (file == "searchhost.exe" || file == "searchapp.exe" || file == "startmenuexperiencehost.exe" || file == "shellexperiencehost.exe") return; // the Start menu is the way to a program, and no program
+      EndText("left"); frontWas = h; frontPid = pid; Dictionary<string, object> a = AppOf(h); Send(D("evt", evt, "app", Str(a, "name"), "bundle", Str(a, "bundleId"), "title", Line(Str(a, "title"), 120), "url", Address(h)));
+    }
+    static void Pressed(int x, int y, string button) {
+      EndWheel(); EndText("click"); Seen s = LookAt(x, y); Seen o = overWhat; if (o != null && Math.Abs(overX - x) < 6 && Math.Abs(overY - y) < 6) { if (s.Name.Length == 0 || (o.Role == "AXMenuItem" && s.Role != "AXMenuItem")) s = o; else if (s.Role == o.Role && s.Name == o.Name && s.On != null && o.On != null) s.On = o.On; } // as it stood before the click
+      long now = clock.ElapsedMilliseconds; clicks = button == "left" && now - downAt < SystemInformation.DoubleClickTime && Math.Abs(downX - x) < 5 && Math.Abs(downY - y) < 5 ? clicks + 1 : 1; downAt = now; downX = x; downY = y; downOn = s; if (Ours(s)) return;
+      Clicked(s, x, y, button);
+    }
+    static void Clicked(Seen s, int x, int y, string button) {
+      if (s.Root != IntPtr.Zero && s.Role != "taskbar") { IntPtr owner = Native.GetWindow(s.Root, 4); Came(owner == IntPtr.Zero ? s.Root : Native.GetAncestor(owner, 2), "app"); }
+      Dictionary<string, object> e = D("evt", "click", "button", button, "count", clicks, "app", s.App, "title", Line(s.Title, 120), "role", s.Role, "name", s.Name); if (s.Way.Count > 0 && s.Role.StartsWith("AXMenu", StringComparison.Ordinal)) e["path"] = s.Way; if (s.Of.Length > 0) e["of"] = s.Of; if (s.On != null) e["on"] = s.On; if (s.Secure) e["secure"] = true;
+      if (clicks == 1) { fileWas = s.Role == "taskbar" ? "" : FileIn(s.Root, s.Name); fileAt = clock.ElapsedMilliseconds; int n = Nth(s); if (n > 0) e["nth"] = n; } else if (fileWas.Length > 0 && clock.ElapsedMilliseconds - fileAt < 1500) e["file"] = fileWas;
+      if (s.Root != IntPtr.Zero) { Native.RECT w = RectOf(s.Root); e["x"] = x - w.L; e["y"] = y - w.T; } Send(e);
+    }
+    static void Lifted(int x, int y) {
+      Seen s = downOn; downOn = null; if (s == null || Ours(s)) return; if (Math.Abs(downX - x) + Math.Abs(downY - y) > 14) { Seen to = LookAt(x, y); Send(D("evt", "drag", "from", s.Name, "role", s.Role, "to", to.Name, "toRole", to.Role, "app", s.App)); }
+      Thread.Sleep(60); Watch();
+    }
+    static void EndWheel() { if (Math.Abs(wheelY) + Math.Abs(wheelX) > 0 && !hides.Contains(frontPid)) Send(D("evt", "scroll", "dy", wheelY, "dx", wheelX)); wheelY = wheelX = 0; }
+    /// Which field has the keyboard. What stands in it is read before the first key, never in a field for a password.
+    static void Watch() {
+      IntPtr f = Native.GetForegroundWindow(); if (f != frontWas && f != IntPtr.Zero) Came(f, "app"); if (f == IntPtr.Zero || hides.Contains(RealPid(f)) || Mute(f)) return; AutomationElement e = null; try { e = AutomationElement.FocusedElement; } catch (Exception) { } if (e == null) return;
+      try {
+        if (field != null && field.S.El != null && Automation.Compare(field.S.El, e)) { if (field.Typed && !field.Secret) ReadNow(field); return; }
+        if (hides.Contains((uint)e.Current.ProcessId)) return; EndText("left"); Typing t = new Typing(); e = e.GetUpdatedCache(Ask(TreeScope.Element)); string role = RoleOf(e); t.S.El = e; t.S.Role = Said(role, e); t.S.Secure = e.Current.IsPassword; t.Secret = t.S.Secure; t.S.Name = NameFor(e, role); Dictionary<string, object> a = AppOf(f); t.S.App = Str(a, "name"); t.S.Title = Str(a, "title"); if (!t.Secret && t.S.Role == "AXTextField") t.Before = ValueOf(e); t.Now = t.Before; field = t;
+      } catch (Exception) { }
+    }
+    static void ReadNow(Typing t) { if (t.Before == null) return; string v = ValueOf(t.S.El); if (v != null) { t.Now = v; t.After = ""; } }
+    static string Letters(uint vk, uint scan) {
+      byte[] st = new byte[256]; foreach (int k in new int[] { 0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 }) if ((GetAsyncKeyState(k) & 0x8000) != 0) st[k] = 0x80; if ((Native.GetKeyState(0x14) & 1) != 0) st[0x14] = 1; uint pid; IntPtr lay = Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid));
+      StringBuilder b = new StringBuilder(8); int n = Native.ToUnicodeEx(vk, scan, st, b, 8, 4, lay); return n > 0 ? b.ToString(0, n) : ""; // 4: the state of the keyboard stays as it is, or an accent that waits for its letter would be lost
+    }
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+    static string KeyName(uint vk, string letters) {
+      foreach (KeyValuePair<string, int> k in VK) if (k.Value == (int)vk && k.Key != "enter" && k.Key != "esc" && k.Key != "del" && k.Key != "forwarddelete" && k.Key != "apps") return k.Key;
+      if ((vk >= 0x41 && vk <= 0x5A) || (vk >= 0x30 && vk <= 0x39)) return ((char)vk).ToString().ToLowerInvariant(); if (vk >= 0x70 && vk <= 0x7B) return "f" + (vk - 0x6F); return letters.Trim().ToLowerInvariant();
+    }
+    static bool Named(uint vk) { return vk < 0x30 && vk != 0x20 || vk == 0x5D || (vk >= 0x70 && vk <= 0x87); }
+    static void Pressed(uint vk, string letters, bool ctrl, bool alt, bool shift, bool win) {
+      EndWheel(); if (hides.Contains(RealPid(Native.GetForegroundWindow()))) return; if (field == null) Watch(); if (field == null) field = new Typing(); Typing f = field; bool graph = ctrl && alt && letters.Length > 0 && letters[0] >= 32, hard = (ctrl || alt || win) && !graph; string name = KeyName(vk, letters);
+      if (f.Secret) { if (name == "return" || name == "tab") { EndText("key"); Send(D("evt", "key", "combo", name)); } else if (!hard) f.Typed = true; return; }
+      if (!hard && !Named(vk) && letters.Length > 0 && letters[0] >= 32) { f.Typed = true; f.Keys += letters; f.After += letters; Later(f); return; }
+      if (vk == 0x08 && f.Typed && !hard && f.Keys.Length > 0) { f.Keys = f.Keys.Substring(0, f.Keys.Length - 1); if (f.After.Length > 0) f.After = f.After.Substring(0, f.After.Length - 1); Later(f); return; }
+      if (f.Typed && !hard && vk >= 0x23 && vk <= 0x2E) { f.Loose = true; Later(f); return; } // the arrows, Home, End and Delete, inside of what is typed
+      if (name.Length == 0) return; string combo = (win ? "win+" : "") + (ctrl ? "ctrl+" : "") + (alt ? "alt+" : "") + (shift ? "shift+" : "") + name;
+      if (f.Typed && f.Before != null && (combo == "ctrl+v" || combo == "ctrl+z" || combo == "ctrl+y")) { f.Loose = true; Later(f); return; }
+      if (combo == "ctrl+v" && f.Before != null) { Thread.Sleep(220); string v = ValueOf(f.S.El), put = ""; if (v != null && v != f.Before) { put = Differs(f.Before, v); f.Before = f.Now = v; } Send(D("evt", "key", "combo", combo, "put", Clip(put, 4000), "name", f.S.Name, "role", f.S.Role)); return; }
+      EndText("key"); Send(D("evt", "key", "combo", combo)); if (vk == 0x0D && f.S.Role == "AXTextField") { IntPtr h = Native.GetForegroundWindow(); After(1200, delegate { if (Native.GetForegroundWindow() != h) return; string u = Address(h); if (u.Length > 0) Send(D("evt", "page", "url", u)); }); } After(150, Watch);
+    }
+    static void After(int ms, Action a) { Thread t = new Thread(delegate () { Thread.Sleep(ms); Do(a); }); t.IsBackground = true; t.Start(); }
+    static void Later(Typing f) { int me = ++stirred; After(70, delegate { if (me == stirred && field == f) ReadNow(f); }); }
+    static string Differs(string a, string b) { int i = 0; while (i < a.Length && i < b.Length && a[i] == b[i]) i++; int j = 0; while (j < a.Length - i && j < b.Length - i && a[a.Length - 1 - j] == b[b.Length - 1 - j]) j++; return b.Substring(i, b.Length - j - i); }
+    static void EndText(string how) {
+      Typing f = field; if (f == null) return; field = null; if (!f.Typed) return; if (f.Secret) { Send(D("evt", "secret", "name", f.S.Name, "app", f.S.App, "by", how, "title", Line(f.S.Title, 120))); return; }
+      Dictionary<string, object> e = D("evt", "text", "name", f.S.Name, "role", f.S.Role, "app", f.S.App, "title", Line(f.S.Title, 120), "by", how, "keys", Clip(f.Keys, 20000)); if (f.Before != null && f.Now != null) { string put = Differs(f.Before, f.Now); e["put"] = Clip(put + f.After, 20000); e["cut"] = f.Before.Length - (f.Now.Length - put.Length); if (f.Now.Length <= 400) e["whole"] = f.Now + f.After; e["empty"] = f.Before.Length == 0; } if (f.Loose) e["loose"] = true; Send(e);
+    }
+    public static int Start(string own) {
+      foreach (string p in own.Split(',')) { uint n; if (uint.TryParse(p, out n)) hides.Add(n); } bool winAlone = false;
+      keyProc = delegate (int code, IntPtr w, IntPtr l) {
+        if (code >= 0) {
+          Native.KBDLLHOOKSTRUCT k = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(l, typeof(Native.KBDLLHOOKSTRUCT)); int m = w.ToInt32(); uint vk = (uint)k.vkCode;
+          if (k.dwExtraInfo != MARK) {
+            if (vk == 0x5B || vk == 0x5C) { if (m == 0x100 || m == 0x104) winAlone = true; else if (winAlone) { winAlone = false; Do(delegate { EndText("key"); Send(D("evt", "key", "combo", "win")); }); } }
+            else if ((m == 0x100 || m == 0x104) && !(vk >= 0xA0 && vk <= 0xA5) && vk != 0x10 && vk != 0x11 && vk != 0x12 && vk != 0x14) {
+              winAlone = false; string s = Letters(vk, (uint)k.scanCode); bool ctrl = (GetAsyncKeyState(0x11) & 0x8000) != 0, alt = (GetAsyncKeyState(0x12) & 0x8000) != 0, shift = (GetAsyncKeyState(0x10) & 0x8000) != 0, win = ((GetAsyncKeyState(0x5B) | GetAsyncKeyState(0x5C)) & 0x8000) != 0; Do(delegate { Pressed(vk, s, ctrl, alt, shift, win); });
+            }
+          }
+        }
+        return Native.CallNextHookEx(IntPtr.Zero, code, w, l);
+      };
+      mouseProc = delegate (int code, IntPtr w, IntPtr l) {
+        if (code >= 0) {
+          Native.MSLLHOOKSTRUCT k = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(l, typeof(Native.MSLLHOOKSTRUCT)); int m = w.ToInt32(); int x = k.pt.X, y = k.pt.Y;
+          if (k.dwExtraInfo != MARK) {
+            if (m == 0x200) { long now = clock.ElapsedMilliseconds; overAt = now; int[] at = new int[] { x, y }; restAt = at; }
+            else if (m == 0x201) Do(delegate { Pressed(x, y, "left"); }); else if (m == 0x204) Do(delegate { Pressed(x, y, "right"); }); else if (m == 0x202) Do(delegate { Lifted(x, y); });
+            else if (m == 0x20A || m == 0x20E) { int d = (short)((uint)k.mouseData >> 16); bool across = m == 0x20E; Do(delegate { if (across) wheelX -= d; else wheelY += d; }); }
+          }
+        }
+        return Native.CallNextHookEx(IntPtr.Zero, code, w, l);
+      };
+      IntPtr mod = Native.GetModuleHandle(null);
+      if (Native.SetWindowsHookEx(13, keyProc, mod, 0) == IntPtr.Zero || Native.SetWindowsHookEx(14, mouseProc, mod, 0) == IntPtr.Zero) { Send(D("evt", "error", "code", "no_hook", "error", "Windows did not allow watching the input")); return 2; }
+      // The hooks only note. Everything that asks a program happens here, one after the other, in the order it was done, so that nothing slows the person's mouse.
+      Thread work = new Thread(delegate () {
+        Dpi(); int[] looked = null; long next = 0; Send(D("evt", "ready", "version", VERSION, "pid", Process.GetCurrentProcess().Id, "browser", Browser())); try { Came(Native.GetForegroundWindow(), "start"); Watch(); } catch (Exception) { }
+        while (true) {
+          Action a = null; lock (works) { if (works.Count == 0 && !closing) System.Threading.Monitor.Wait(works, 60); if (works.Count > 0) a = works.Dequeue(); }
+          try {
+            if (a != null) a(); else if (closing) { EndWheel(); EndText("stop"); Send(D("evt", "end")); Environment.Exit(0); }
+            else { int[] at = restAt; long now = clock.ElapsedMilliseconds; if (at != null && at != looked && now - overAt > 90 && downOn == null) { looked = at; Seen s = LookAt(at[0], at[1]); if (!Ours(s)) { overWhat = s; overX = at[0]; overY = at[1]; } } else if (now > next) { next = now + 250; Watch(); } } // while the pointer rests on something its name is read, because a click can make it go away at once
+          } catch (Exception) { }
+        }
+      });
+      work.IsBackground = true; work.SetApartmentState(ApartmentState.MTA); work.Start();
+      Thread till = new Thread(delegate () { StreamReader i = Input(); try { while (i.ReadLine() != null) { } } catch (Exception) { } closing = true; lock (works) System.Threading.Monitor.Pulse(works); Thread.Sleep(1200); Environment.Exit(0); }); till.IsBackground = true; till.Start();
+      Application.Run(); return 0;
+    }
+    static volatile int[] restAt;
+  }
 
   // ---------------------------------------------------------------- --ask
   // A program that was started hidden (no console window) has its first window hidden too, whatever it asks for: it is shown a second time.
