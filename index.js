@@ -288,6 +288,7 @@ module.exports = {
   pays: require('./src/live-loop').pays, // do these words of the user want something bought or paid for?
   sending: require('./src/sending'), // "ask before sending" or "auto"
   wipes: require('./src/wipes'), // what is taken away, for "Ask me before you delete"
+  alike: require('./src/alike'), // a name that was spoken and heard almost right
   outgoing: require('./src/outgoing'), // to whom, with which subject, how it begins: what a yes is held to
   fence: require('./src/fence'), // what may be done while the user is away
   schedule: require('./src/schedule'), // when something is due: from the words of the user to a rule, and the next time of it

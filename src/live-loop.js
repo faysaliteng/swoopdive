@@ -48,7 +48,7 @@ const { chunksOf } = require('./loop'); const userFiles = require('./files');
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
 const { signsIn, padOf, isCalculator } = require('./keypad'); const typing = require('./typing');
 const { floorCategory, mentions, neverWords, words, onCheck, anyCheck, isBrowser } = require('./gate'); const sending = require('./sending'); const outgoing = require('./outgoing'); const wipes = require('./wipes'); const { cardOf } = require('./ask-card'); const stray = require('./stray'); const { BY_HAND } = require('./marks'); const { LEFT, checksFor } = require('./human-check'); const { colorOf } = require('./colors'); const { createSteer } = require('./steer'); const rows = require('./rows');
-const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt } = require('./icons'); const { wantsShorter } = require('./language');
+const { speaks, holds, hide, covered } = require('./secrets'); const { curve } = require('./curve'); const { careAt, maySend } = require('./icons'); const { alike } = require('./alike'); const FILLED = /field|combo|text ?(?:area|view)/i; const SEEKS = /search|find|address|url|suche|buscar|recherch|cerca|szukaj|поиск|搜|検索|검색|बحث|खोज|খুঁজ/i; /** Is something written that could go out: a field with text in it that is none to search with? */ const ready = (v) => ((v && v.elements) || []).some((e) => e && !e.secure && FILLED.test(e.kind || '') && String(e.value || '').trim() && !SEEKS.test(`${e.kind} ${e.label || ''} ${e.placeholder || ''}`)); const { wantsShorter } = require('./language');
 const { forPlatform, deep } = require('./words');
 const { createTempMail } = require('./tempmail'); const { placeIn, ours } = require('./guides'); const exact = require('./named');
 const { createWalletHand } = require('./wallet-hand'); const walletRules = require('./wallet-rules'); const { amountOf } = require('./amounts'); const { SAID, PARTS } = require('./card-fields'); const { siteOf } = require('./vault');
@@ -1045,7 +1045,7 @@ function createLiveLoop(deps = {}) {
           }
         }
         const w = name.toLowerCase().split(/\s+/).filter((x) => x.length > 2);
-        near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop|text area/i.test(e.kind) && w.some((x) => String(e.label).toLowerCase().includes(x))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
+        near = [...new Set(all.filter((e) => /button|link|menu|radio|check|tab|row|cell|field|pop|text area/i.test(e.kind) && (w.some((x) => String(e.label).toLowerCase().includes(x)) || alike(name, e.label))).map((e) => String(e.label).slice(0, 60)))].slice(0, 6);
         // A browser tells what is in a page only after the first question for it, and a slow computer takes a while: a page that
         // is still empty for us, or still growing, gets longer than a name that is simply not there.
         if (all.length > count) { count = all.length; grewAt = now(); }
@@ -1493,6 +1493,9 @@ function createLiveLoop(deps = {}) {
       // "Ask before sending": what is ready stays open until the user says yes. The host knows whether they have.
       const shown = care && !(el && el.label) ? { ...(el || {}), kind: 'button', label: care.word } : wordless(el) && typeof a.target === 'string' ? { ...(el || {}), kind: 'button', label: a.target.replace(/\b(?:the|button)\b|["“”]/gi, ' ').trim() } : el; // a page that draws itself: then the AI's own words for it count, for more care and never for less
       let goes = !a.hover && !own1 ? sending.goesOut({ command: cmd, element: shown, app: appInfo, focused, verdict, view: seen, line: r.shell }) : '';
+      // "Ask first", and a button that no word names: it is asked about where something is written that could go out with it, unless its sign is known to be harmless (icons.js).
+      const mute = !goes && !a.hover && !own1 && verdict.verdict !== 'deny' && asksFirst && asksFirst.reads && asksFirst.reads('send') ? (['click', 'double'].includes(cmd.cmd) && pt ? { el, pt } : cmd.cmd === 'key' && /^(space|return|enter)$/i.test(cmd.combo || '') && focused && focused.frame && /button|link|image/.test(focused.kind || '') && wordless(focused) ? { el: focused, pt: { x: focused.frame.x + focused.frame.w / 2, y: focused.frame.y + focused.frame.h / 2 } } : null) : null;
+      if (mute && (r.wrote || ready((await appSnapshot()) || view)) && (await maySend(native, mute.el, mute.pt).catch(() => ({})))) { if (a.inAdvance) return finish({ ok: false, refused: true, reason: 'this is not done in advance', under }); goes = 'send'; log({ kind: 'may_send', cmd: safe }); }
       // Where the sign would say "About to pay", it is a payment for the setting as well, whatever the button is called ("Subscribe"). But a newsletter costs nothing: there has to be a price on the page, or the user speaks of money.
       if (!goes && !a.hover && !own1 && free() && verdict.verdict === 'confirm' && verdict.category === 'pay' && needs(verdict, cmd, r.words, { el: el || focused, before: saidBefore ? saidBefore() : [], after: saidNow ? saidNow() : [], app: appInfo }) === 'pause') {
         const v0 = (await appSnapshot()) || view; const on = String((shown && shown.label) || (focused && focused.label) || ''); if (money([...(saidBefore ? saidBefore() : []), r.words, ...(saidNow ? saidNow() : [])]) || amountOf(v0, on) || (await readAmount(v0, on, appInfo))) goes = 'pay';
