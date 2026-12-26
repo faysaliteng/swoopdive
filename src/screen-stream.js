@@ -12,7 +12,7 @@
  *   - "Cancel" button                   it is gone
  */
 const HOW = `The screen comes as a text that goes on. "Screen 1, all of it" is the whole view. After that you are told only what is different from the screen before: + is new, ~ says something else now ("before" is what the same thing said until then), > is at another place now, - is gone. The place after "was at" or "at" is the one told before: it says which one is meant when there are several of a name. Everything that is not mentioned is still there, exactly where it was told last. A new "all of it" replaces everything before it. "(covered)": something lies over it, a notice or a question; deal with that first. "(looks like ...?)" after a thing without a name is SwoopDive's own guess from its picture, not its name: click it at its x,y and see whether it did what you expected. "Meanwhile at x,y" tells what stood at a place in between and has left again; "from its beginning" repeats what was told of that place before, with the rest of it. So what shows itself only for a moment does not need an answer of its own each time: do several such looks in one answer, with a wait in between as long as each of them stays, and read afterwards what each showed.`;
-const ROUNDS = 12; const NEAR = 6;
+const { createCovered } = require('./covered'); const ROUNDS = 12; const NEAR = 6;
 
 /** A way is worked out from the picture each time: a few points more or less are the same way. */
 const same = (o, i) => { if (o.line === i.line && o.end === i.end) return true; if (!/^w:/.test(i.id)) return false; const [a, b] = [o, i].map((x) => `${x.line}${x.end}`); const n = (t) => (t.match(/-?\d+/g) || []).map(Number); const [p, q] = [n(a), n(b)]; return a.replace(/-?\d+/g, '') === b.replace(/-?\d+/g, '') && p.every((v, k) => Math.abs(v - q[k]) <= NEAR); };
@@ -20,8 +20,8 @@ const far = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 const fresh = (i, kind) => ({ id: i.id, kind, line: i.line, end: i.end || '', p: i.p, left: i.left, knows: i.knows });
 
 function createScreenStream() {
-  let n = 0; let known = []; let away = []; let front = ''; let bar = ''; let notes = {}; let since = 0; let told = 0; let whole = 0;
-  const reset = () => { n = 0; known = []; away = []; front = ''; bar = ''; notes = {}; since = 0; told = 0; whole = 0; };
+  let n = 0; let known = []; let away = []; let front = ''; let bar = ''; let notes = {}; let since = 0; let told = 0; let whole = 0; const covered = createCovered();
+  const reset = () => { covered.reset(); n = 0; known = []; away = []; front = ''; bar = ''; notes = {}; since = 0; told = 0; whole = 0; };
   /** Which of the known is which of now: of one name the nearest pair first, so that what stayed where it was is not mentioned. */
   const paired = (olds, news) => {
     const by = new Map(); for (const o of olds) { if (!by.has(o.id)) by.set(o.id, []); by.get(o.id).push(o); }
@@ -67,10 +67,16 @@ function createScreenStream() {
     const now = firm(things.flatMap((p) => (p.full || p.items).map((i) => ({ ...fresh(i, p.kind), told: p.items.includes(i) })))); const { was, used } = paired(olds, now);
     return olds.every((o) => used.has(o)) && now.every((i) => { const o = was.get(i); return o ? (words(i) || far(o.p, i.p) <= NEAR) && o.line === i.line && o.end === i.end : !i.told; });
   }
+  /** What stood at a place that is covered again is added to what is told, when something is different. */
+  function recalled(view, out, opts) {
+    if (!out || !view || !view.text || opts.try) return out; if (next.of !== next.app) { covered.reset(); next.of = next.app; }
+    const line = covered.next(view.parts.filter((p) => p.items).flatMap((p) => (p.full || p.items).map((i) => ({ kind: p.kind, line: i.line, p: i.p }))), view.meanwhile); const { leapt: gap } = out;
+    return line && !/: nothing is different from screen \d+\.$/.test(out.text) ? { ...out, leapt: gap, text: `${out.text}\n\n${line}` } : out;
+  }
   function next(view, opts = {}) {
-    if (!view || !view.text || !n) { const out = said(view, opts); return out && { ...out, calm: false }; }
+    if (!view || !view.text || !n) { const out = recalled(view, said(view, opts), opts); return out && { ...out, calm: false }; }
     const things = view.parts.filter((p) => p.items); const f = view.parts.find((p) => p.kind === 'front') || { line: '', app: '' }; const t = view.parts.find((p) => p.kind === 'tabs');
-    const calm = next.app === (f.app || '') && calmed(view, things, f.line, { tabs: t && t.n > 1 ? t.line : '' }); const out = said(view, opts); return out && { ...out, calm };
+    const calm = next.app === (f.app || '') && calmed(view, things, f.line, { tabs: t && t.n > 1 ? t.line : '' }); const out = recalled(view, said(view, opts), opts); return out && { ...out, calm };
   }
   function said(view, { only = false, try: just = false } = {}) {
     if (!view || !view.text) return only ? null : { text: '', whole: false };
