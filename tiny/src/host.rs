@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, LogicalSize, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 pub fn set(app: &AppHandle) { let _ = APP.set(app.clone()); }
@@ -48,7 +48,7 @@ fn make(a: Value) -> Answer {
 fn state(w: &WebviewWindow) -> Answer {
     #[cfg(target_os = "macos")] { let w = w.clone(); let v = on_main(move |_| sys::state(&w))?; return ok(v); }
     #[cfg(target_os = "linux")] { let w = w.clone(); let v = on_main(move |_| sys::state(&w))??; return ok(v); }
-    #[cfg(windows)] { let k = w.scale_factor().map_err(bad)?; let p = w.outer_position().map_err(bad)?.to_logical::<f64>(k); let s = w.outer_size().map_err(bad)?.to_logical::<f64>(k); ok(json!({ "x": p.x.round(), "y": p.y.round(), "width": s.width.round(), "height": s.height.round(), "visible": w.is_visible().unwrap_or(false), "minimized": w.is_minimized().unwrap_or(false), "focused": w.is_focused().unwrap_or(false) })) }
+    #[cfg(windows)] { ok(sys::state(w)?) }
 }
 fn act(a: &Value) -> Answer {
     let w = window(a)?; let on = yes(a, "on"); let what = text(a, "do");
@@ -66,8 +66,9 @@ fn act(a: &Value) -> Answer {
 /// A script for a page of ours; what comes of it is sent back through the page's own line.
 fn run(a: &Value) -> Answer { window(a)?.eval(format!("(async()=>{{let v=null,e=null;try{{v=await ({}\n)}}catch(x){{e=String(x&&x.message||x)}}window.__swoop.ran({},v,e)}})()", text(a, "code"), int(a, "id"))).map_err(bad)?; none() }
 
-pub fn displays() -> Value {
-    let app = app(); let first = app.primary_monitor().ok().flatten().map(|m| *m.position()); Value::Array(app.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| { let k = m.scale_factor(); let r = |p: LogicalPosition<f64>, s: LogicalSize<f64>| json!({ "x": p.x.round(), "y": p.y.round(), "width": s.width.round(), "height": s.height.round() }); let (p, s) = (m.position().to_logical(k), m.size().to_logical::<f64>(k)); let wa = m.work_area(); json!({ "id": i + 1, "label": m.name(), "primary": Some(*m.position()) == first, "scaleFactor": k, "internal": sys::built_in(p.x, p.y), "bounds": r(p, s), "workArea": r(wa.position.to_logical(k), wa.size.to_logical(k)), "size": { "width": s.width.round(), "height": s.height.round() } }) }).collect())
+#[cfg(not(target_os = "macos"))] pub fn displays() -> Value { sys::displays() }
+#[cfg(target_os = "macos")] pub fn displays() -> Value {
+    use tauri::LogicalPosition; let app = app(); let first = app.primary_monitor().ok().flatten().map(|m| *m.position()); Value::Array(app.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| { let k = m.scale_factor(); let r = |p: LogicalPosition<f64>, s: LogicalSize<f64>| json!({ "x": p.x.round(), "y": p.y.round(), "width": s.width.round(), "height": s.height.round() }); let (p, s) = (m.position().to_logical(k), m.size().to_logical::<f64>(k)); let wa = m.work_area(); json!({ "id": i + 1, "label": m.name(), "primary": Some(*m.position()) == first, "scaleFactor": k, "internal": sys::built_in(p.x, p.y), "bounds": r(p, s), "workArea": r(wa.position.to_logical(k), wa.size.to_logical(k)), "size": { "width": s.width.round(), "height": s.height.round() } }) }).collect())
 }
 
 // Menus.

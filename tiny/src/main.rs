@@ -7,6 +7,7 @@ mod host;
 mod hub;
 mod net;
 mod procs;
+#[cfg(not(target_os = "macos"))] mod screens;
 mod seal;
 mod sound;
 mod speech;
