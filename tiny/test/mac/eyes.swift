@@ -76,7 +76,7 @@ func sign(_ pid: pid_t, _ choose: String?) {
   let r = at(item); click(CGPoint(x: r.midX, y: r.midY)); var menu: [String: Any]?; for _ in 0..<50 { rest(100); menu = high().first { !before.contains($0["id"] as? Int ?? 0) }; if menu != nil { break } }; rest(500); guard let menu, let m = menu["at"] as? [Double] else { key("escape"); say(["failed": "no menu came", "sign": [r.minX, r.minY, r.width, r.height], "windows": windows(Int(pid))]); exit(1) }
   var lines: [(String, CGRect)] = []; var y = m[1] + 6; while y < m[1] + m[3] { var e: AXUIElement?; if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(m[0] + m[2] / 2), Float(y), &e) == .success, let e, of(e, kAXRoleAttribute) as? String == kAXMenuItemRole, lines.last?.1 != at(e) { lines.append((name(e), at(e))) }; y += 6 }
   let names = lines.map(\.0); if let choose { guard let l = lines.first(where: { $0.0.hasPrefix(choose) }) else { key("escape"); say(["failed": "no line \(choose)", "lines": names]); exit(1) }; click(CGPoint(x: l.1.midX, y: l.1.midY)) } else { key("escape") }
-  say(["lines": names, "sign": [r.minX, r.minY, r.width, r.height]])
+  say(["lines": names, "sign": [r.minX, r.minY, r.width, r.height], "beside": before.count])
 }
 
 /// The window with this title, and all that stands in it with words: what kind, which words, where.
