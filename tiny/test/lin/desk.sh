@@ -1,6 +1,6 @@
 #!/bin/bash
 # A Linux desktop of its own for the tests of the Rust app: an X server in memory, a window manager, a keyring that is open, and a compositor when COMPOSE=1.
-#   WM=openbox|xfwm4|metacity|…  COMPOSE=1  SCREEN=1440x900  KEYRING=open|new|none  bash tiny/test/lin/desk.sh <command> [arguments]
+#   WM=openbox|xfwm4|metacity|…  COMPOSE=1  SCREEN=1440x900  KEYRING=open|new|none  PERSON=1 (a keyboard and a mouse of a person's: person.js speaks through $PERSON_AT)  bash tiny/test/lin/desk.sh <command> [arguments]
 # Unlike scripts/linux-desk.sh nothing that is said is lost: what the services say lies in $DESK_LOG.
 set -u
 if [ "${1:-}" = --inside ]; then
@@ -15,6 +15,9 @@ if [ "${1:-}" = --inside ]; then
   xsetroot -solid '#3a6ea5' 2>/dev/null; code=0; "$@" || code=$?; kill $wm $co $ring 2>/dev/null; exit $code
 fi
 dir=$(mktemp -d); export DESK_DIR="$dir" DESK_LOG="${DESK_LOG:-$dir}"; mkdir -p "$DESK_LOG"; : > "$dir/number"
-Xvfb -displayfd 3 -screen 0 "${SCREEN:-1440x900}x24" -nolisten tcp 3>"$dir/number" 2>"$DESK_LOG/x.txt" & server=$!; trap 'kill $server 2>/dev/null; rm -rf "$dir"' EXIT
+if [ "${PERSON:-0}" = 1 ]; then
+  export PERSON_AT="$dir/person"; vnc=$(command -v Xtigervnc || command -v Xvnc) || { echo 'no Xvnc here'; exit 1; }
+  "$vnc" -displayfd 3 -geometry "${SCREEN:-1440x900}" -depth 24 -SecurityTypes None -rfbport -1 -rfbunixpath "$PERSON_AT" -AcceptSetDesktopSize=0 -nolisten tcp 3>"$dir/number" 2>"$DESK_LOG/x.txt" & server=$!
+else Xvfb -displayfd 3 -screen 0 "${SCREEN:-1440x900}x24" -nolisten tcp 3>"$dir/number" 2>"$DESK_LOG/x.txt" & server=$!; fi; trap 'kill $server 2>/dev/null; rm -rf "$dir"' EXIT
 for _ in $(seq 100); do [ -s "$dir/number" ] && break; sleep 0.1; done; [ -s "$dir/number" ] || { echo 'the X server did not start'; cat "$DESK_LOG/x.txt"; exit 1; }
 unset WAYLAND_DISPLAY; code=0; DISPLAY=":$(cat "$dir/number")" XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP="${DESKTOP:-openbox}" dbus-run-session -- bash "$0" --inside "$@" || code=$?; exit $code

@@ -4,9 +4,9 @@
  * LINES: what the AI says, one command each; WAIT: how long it rests before each of them, in ms; LIMIT: after that it is ended.
  */
 const { spawn } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
-const LINES = (process.env.LINES || 'done Hello | I looked at the screen.').split('\\n'); const WAIT = Number(process.env.WAIT || 0); let asked = 0; let first = ''; const rest = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const LINES = (process.env.LINES || 'done Hello | I looked at the screen.').split('\\n'); const WAIT = Number(process.env.WAIT || 0); const SEND = (process.env.LINES_SEND || '').split('\\n'); let sent = 0; let asked = 0; let first = ''; const rest = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const server = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', async () => {
-  if (req.method !== 'POST') { res.writeHead(404); res.end(); return; } if (!asked) first = b; const l = asked++ ? LINES.slice(-1) : LINES; const part = (x) => `data: ${JSON.stringify(x)}\n\n`; res.writeHead(200, { 'content-type': 'text/event-stream' });
+  if (req.method !== 'POST') { res.writeHead(404); res.end(); return; } if (!asked) first = b; const l = /Send the message/.test(b) ? (sent++ ? SEND.slice(-1) : SEND) : asked++ && !process.env.WAIT ? LINES.slice(-1) : LINES; const part = (x) => `data: ${JSON.stringify(x)}\n\n`; res.writeHead(200, { 'content-type': 'text/event-stream' });
   for (const x of l) { if (WAIT) await rest(WAIT); if (res.destroyed) return; res.write(part({ choices: [{ index: 0, delta: { content: `${x}\n` }, finish_reason: null }] })); } res.write(part({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })); res.end('data: [DONE]\n\n'); }); });
 server.listen(0, '127.0.0.1', () => {
   const out = path.resolve(process.argv[3]); fs.mkdirSync(out, { recursive: true }); const data = process.env.DATA || fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-lin-'));

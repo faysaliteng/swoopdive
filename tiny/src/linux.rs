@@ -1,6 +1,6 @@
 //! Linux' own part of other.rs: GTK on X11 (on Wayland through the X11 layer every desktop has, as the version with Electron does it: only there a program may say where its window lies).
 use super::quiet;
-use crate::host::bad;
+use crate::host::{bad, on_main};
 use crate::hub;
 use crate::wire::{num, yes, Fault};
 use gtk::gio::{self, prelude::*};
@@ -40,7 +40,11 @@ pub fn float(w: &WebviewWindow) {
 }
 
 /// The microphone is a switch of the web view, and it is off until somebody turns it on. Whether a page may use it is answered in host.rs.
-pub fn made(w: &WebviewWindow) { let _ = w.with_webview(|v| { use webkit2gtk::{SettingsExt, WebViewExt}; if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); } }); }
+pub fn made(w: &WebviewWindow) {
+    // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
+    let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
+    let _ = w.with_webview(|v| { use webkit2gtk::{SettingsExt, WebViewExt}; if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+}
 pub fn gone(w: &WebviewWindow) { ASKED.with(|a| a.borrow_mut().remove(w.label())); }
 /// Done here and not by the window library: that one shows a window later, and until then it takes no wish for the keyboard.
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; g.set_focus_on_map(front); g.show_all(); if front { focus(w)?; } Ok(()) }
