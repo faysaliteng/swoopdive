@@ -14,6 +14,6 @@ function show(c) {
 function stands({ still, left }) { if (!card || !card.ms) return; card.still = !!still; card.left = left; card.until = Date.now() + left; $('top').classList.toggle('still', !!still); words(); }
 /** The microphone listens for the answer. What it understood stands there for a moment, so that it is seen when it was no answer. */
 function hears({ on, text = '' }) { ear = !!on; $('top-ear').hidden = !ear; if (!ear) wave.rest(); const all = card && card.all ? `, “${card.all}”` : ''; $('top-say').textContent = text ? `“${text}”` : `or say “Allow”${all} or “Don’t”`; }
-const fit = () => { if (card) api.call('cardFit', { id: card.id, height: Math.ceil(($('top').offsetHeight + 20) * ($('top').currentCSSZoom || 1)) }); };
+const fit = () => { if (card) api.call('cardFit', { id: card.id, height: Math.ceil(($('top').offsetHeight + 20) * zoomOf($('top'))) }); };
 for (const k of ['no', 'all', 'yes']) $(`top-${k}`).addEventListener('click', () => { if (card) api.call('card', { id: card.id, answer: k }); });
 new ResizeObserver(fit).observe($('top')); api.on((e) => { if (e.kind === 'card') show(e.card); else if (e.kind === 'look') { wear(e.look); fit(); } else if (e.kind === 'still') stands(e); else if (e.kind === 'ear') hears(e); else if (e.kind === 'level' && ear) wave.level(e.level); }); api.call('cardReady');

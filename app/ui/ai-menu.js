@@ -45,7 +45,7 @@ const aiMenu = (() => {
   function toggle(x, on = !wide.has(x.id)) { if (!x || !x.more || x.off) return; touched = true; if (on) wide.add(x.id); else wide.delete(x.id); draw(); if (on) load(x); }
 
   /** The list takes the room that there is, above the bar or below it, and never more; the bar itself stays where it is. */
-  let room = 640; function size() { if (!isOpen()) return; const zoom = root.currentCSSZoom || 1; const rest = root.offsetHeight - list.offsetHeight; list.style.maxHeight = `${Math.round(Math.max(96, Math.min(330, room / zoom - rest - 24)))}px`; const r = rows[at]; if (r) r.node.scrollIntoView({ block: 'nearest' }); }
+  let room = 640; function size() { if (!isOpen()) return; const zoom = zoomOf(root); const rest = root.offsetHeight - list.offsetHeight; list.style.maxHeight = `${Math.round(Math.max(96, Math.min(330, room / zoom - rest - 24)))}px`; const r = rows[at]; if (r) r.node.scrollIntoView({ block: 'nearest' }); }
   async function open({ keys = true, look: seek = '', from = null } = {}) {
     if (isOpen()) { if (seek && !find.hidden) { find.value = seek; draw(false); } return; } if (trying) return; await look(); if (!data) return; if (!data.all.length) { add(); return; } had = from || document.activeElement; voice = root.classList.contains('voice') || voice;
     const r = await api.call('near', { list: true }); if (r && r.room) room = r.room; above = !!(r && r.up); document.body.classList.toggle('up', above); (above ? by('f') : null) ? by('f').before(menu) : by('f').after(menu); turn++; got.clear(); wide.clear(); find.value = ''; at = -1; rows = []; touched = false; const x = data.all.find((y) => y.on); if (x && x.more && !x.off) wide.add(x.id);
