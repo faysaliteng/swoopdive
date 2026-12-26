@@ -279,9 +279,9 @@ function createService(o) {
       r = s.action === 'click' ? await t.call('swoopdive_steps', { steps: [s] }) : await t.call('swoopdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
       await through();
       // Heard almost right ("count op", and there is a "Count up"): that one is meant. What sends, pays, deletes or quits has to be heard exactly.
-      if (spoken && s.action === 'click' && s.name && r.isError && !ended() && !mine.stopped && core.alike) { const there = /; there is: (.+)$/m.exec(words(r)); const m = there ? core.alike.meantOf(s.name, [...there[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]), (x) => !!core.gate.floorCategory(x)) : ''; if (m) { at = s; s.name = m; r = await t.call('swoopdive_steps', { steps: [s] }); await through(); } }
+      if (spoken && s.action === 'click' && s.name && r.isError && !ended() && !mine.stopped && core.alike) { const there = /; there is: (.+)$/m.exec(words(r)); const m = there ? core.alike.meantOf(s.name, [...there[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]), (x) => !!core.gate.floorCategory(x)) : ''; if (m) { at = { ...s, name: m }; r = await t.call('swoopdive_steps', { steps: [at] }); await through(); } }
       if (r.isError || ended() || mine.stopped) break;
-      n++; send({ kind: 'action', command: did(s), ms: null, ok: true });
+      n++; send({ kind: 'action', command: did(at), ms: null, ok: true });
     }
     if (mine.stopped) { await t.call('swoopdive_stop'); return end('stopped', 'You stopped it.'); }
     if (mine.held && r.isError) { await t.call('swoopdive_stop'); return end('done', heldWords(mine.held)); }
