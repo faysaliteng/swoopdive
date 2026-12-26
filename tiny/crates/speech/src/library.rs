@@ -16,10 +16,11 @@ pub struct Archive { pub system: &'static str, pub file: &'static str, pub bytes
 impl Archive { /// Its name without the way to it.
     pub fn name(&self) -> &'static str { self.file.rsplit('/').next().unwrap_or(self.file) } }
 /// The checksums are the ones in app/package-lock.json, and tests/lock.rs sees to it that they stay so. Only the one for Macs with Apple silicon was unpacked and tried so far.
-pub const ARCHIVES: [Archive; 5] = [
+pub const ARCHIVES: [Archive; 6] = [
     Archive { system: "macos-aarch64", file: "sherpa-onnx-darwin-arm64/-/sherpa-onnx-darwin-arm64-2.0.4.tgz", bytes: 10822267, sum: "sha512-s4NckU2HXB+cdWVELMnSGcTEzPUXB4lHGipESIuCWnUdsLWE68YmGuxczykgaWqci5uHFp2Szd19YRcjsSAv4Q==" },
     Archive { system: "macos-x86_64", file: "sherpa-onnx-darwin-x64/-/sherpa-onnx-darwin-x64-2.0.4.tgz", bytes: 12045255, sum: "sha512-5xy7EAeHETMxumpvH9XVNCu6ObK9SuSdqgYUoU73Ov3POAh7VM0axUGjPrfenRrdfkoomcs2jaTg48NvHama1Q==" },
     Archive { system: "windows-x86_64", file: "sherpa-onnx-win-x64/-/sherpa-onnx-win-x64-2.0.4.tgz", bytes: 9321134, sum: "sha512-Lf1A2KpglbuiGpGDZYmZmsCmo52VzpKJD/3UU2ZGbva1vx2SdrOy6regSTJEJ5+qLS+eyJTYZ6O78gwWNFPR3g==" },
+    Archive { system: "windows-aarch64", file: "sherpa-onnx-win-arm64/-/sherpa-onnx-win-arm64-2.0.4.tgz", bytes: 8901508, sum: "sha512-kYLuNMj2Gl+smZhqwrxeVa1t+TyM4Q/flcQ05aAWgt9xZp82augzRZCOozrROZ+Ez/z4teI1d92KmNp5tB/lww==" },
     Archive { system: "linux-x86_64", file: "sherpa-onnx-linux-x64/-/sherpa-onnx-linux-x64-2.0.4.tgz", bytes: 11957555, sum: "sha512-jN2ZD8zg7WNLJtE9+qBytyQ6okyppEEfnjOZYE2dRQL1fLlfCwpA94y2W1RoF99dI6KxYHanvWILIqs0jsRSBQ==" },
     Archive { system: "linux-aarch64", file: "sherpa-onnx-linux-arm64/-/sherpa-onnx-linux-arm64-2.0.4.tgz", bytes: 14753238, sum: "sha512-iou2bxfwlEhQ+mx5D44dBL3RtpkZGdPmpFUrNEy2wORZRVJHZKSI4o+GyafWw/IkCpRF9eCGGZtFM0K1Nx6eMA==" },
 ];
@@ -149,15 +150,15 @@ fn free(dir: &Path) -> Option<u64> { use std::os::unix::ffi::OsStrExt; let p = s
 #[cfg(windows)]
 fn free(dir: &Path) -> Option<u64> { use std::os::windows::ffi::OsStrExt; #[link(name = "kernel32")] extern "system" { fn GetDiskFreeSpaceExW(p: *const u16, mine: *mut u64, all: *mut u64, free: *mut u64) -> i32; } let p: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect(); let mut n = 0u64; (unsafe { GetDiskFreeSpaceExW(p.as_ptr(), &mut n, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(n) }
 
-/// The folder of the library in the folder of the voice.
-pub fn home(dir: &Path) -> PathBuf { dir.join(format!("engine-{VERSION}")) }
+/// The folder of the library in the folder of the voice. The processor stands in its name: a Windows on ARM begins with the app for Intel and goes on with its own, and a library for the other one cannot be opened.
+pub fn home(dir: &Path) -> PathBuf { dir.join(format!("engine-{VERSION}-{}", std::env::consts::ARCH)) }
 const LIST: &str = "files.txt";
 /// Is it there, and whole? `files.txt` is written last and names every file with its size.
 pub fn there(dir: &Path) -> bool { let h = home(dir); fs::read_to_string(h.join(LIST)).is_ok_and(|t| { let mut l = t.lines().filter_map(|l| l.split_once(' ')).peekable(); l.peek().is_some() && l.all(|(n, f)| fs::metadata(h.join(f)).is_ok_and(|m| n.parse() == Ok(m.len()))) }) }
 /// Fetches, checks and unpacks it. `step` hears a number from 0 to 1.
 pub fn get(dir: &Path, address: &str, stop: &AtomicBool, step: &mut dyn FnMut(f64)) -> Result<(), Miss> {
     if there(dir) { return Ok(()); } let a = archive().ok_or_else(|| Miss::Other("There is no speech library for this computer.".into()))?;
-    let file = dir.join(a.name()); let fresh = dir.join(format!("engine-{VERSION}.new")); let clear = |d: &Path| if d.exists() { fs::remove_dir_all(d) } else { Ok(()) };
+    let file = dir.join(a.name()); let fresh = dir.join(format!("engine-{VERSION}-{}.new", std::env::consts::ARCH)); let clear = |d: &Path| if d.exists() { fs::remove_dir_all(d) } else { Ok(()) };
     if file.exists() { fs::rename(&file, dir.join(format!("{}.part", a.name())))?; } // the app ended while it was unpacked: it is checked again
     Fetch::new(format!("{address}{}", a.file), a.bytes, a.sum).to(&file, stop, &mut |n| step(n as f64 / a.bytes as f64 * 0.9))?;
     let r: Result<(), Miss> = (|| { clear(&fresh)?; fs::create_dir_all(&fresh)?; let f = unpack(&file, &fresh, &Want::Libraries, stop, &mut |n| step(0.9 + 0.1 * (n as f64 / 40e6).min(1.0)))?; fs::write(fresh.join(LIST), f.iter().map(|(f, n)| format!("{n} {f}\n")).collect::<String>())?; clear(&home(dir))?; fs::rename(&fresh, home(dir))?; Ok(()) })();
