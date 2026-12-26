@@ -45,6 +45,31 @@ jobs:
         run: |
           for v in 9.0.0 9.9.9; do node tiny/pack/pack.js mac --arch arm64 --trial --version $v --program tiny/built/arm64/stand-in --out trial-$v; done
           node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --broken trial-9.9.9 --broken-to 9.9.9
+  open:
+    # the real app, packed, opened as a user does it, and measured. It is the build for tests, which keeps to a folder of its own; nothing of this job goes out
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - run: bash tiny/pack/build.sh apart arm64
+      - run: node tiny/pack/pack.js mac --arch arm64 --apart --program tiny/built/arm64/SwoopDive-apart --beside tiny/built/arm64/swoopdive-speech --out apart
+      - name: Opened three times, what all of its processes hold after a minute, and the same for 0.12.4 with Electron
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        shell: bash # with it a failure in front of the tee counts
+        run: node tiny/pack/test/open.js apart/SwoopDive-trial-*.dmg --seen --electron --out opened --most-s 15 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-mac-opened
+          path: opened/
+          retention-days: 14
   app:
     # the branch tiny-pack is for the parts and the packages without the app itself
     if: ${{ github.ref_name != 'tiny-pack' }}

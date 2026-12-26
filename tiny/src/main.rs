@@ -53,8 +53,17 @@ fn script() -> Option<&'static (String, Vec<String>)> {
 /// The folder of this version. The one of the version with Electron stays as it was, beside it, so that everybody can go back (crates/seal).
 fn data() -> PathBuf {
     if !place().packaged { if let Some(d) = std::env::args().find_map(|a| a.strip_prefix("--user-data-dir=").map(PathBuf::from)).or_else(|| std::env::var_os("SWOOPDIVE_APP_DATA").map(PathBuf::from)) { return d; } }
-    swoopdive_seal::take::electron_folder().map(|d| d.with_file_name("SwoopDive App")).unwrap_or_else(|| std::env::temp_dir().join("SwoopDive App"))
+    if cfg!(feature = "trial") { return std::env::temp_dir().join("SwoopDive Trial"); } swoopdive_seal::take::electron_folder().map(|d| d.with_file_name("SwoopDive App")).unwrap_or_else(|| std::env::temp_dir().join("SwoopDive App"))
 }
+/// A build for tests (feature `trial`) can lie in a package like the real one (tiny/pack/build.sh apart). However it is started, it must not reach what belongs to the user: what it writes goes below SWOOPDIVE_APP_DATA, and without that into a folder for tests.
+/// By the words in MARK tiny/pack knows such a program, and never makes a package of it that goes out: it seals no keys.
+#[cfg(feature = "trial")]
+fn apart() {
+    #[used] static MARK: [u8; 41] = *b"swoopdive: a build for tests, not to ship"; let d = data();
+    for (k, v) in [("SWOOPDIVE_APP_DATA", d.clone()), ("AUTOBOT_HOME", d.join("autobot")), ("SWOOPDIVE_CLAUDE_CONFIG", d.join("claude.json"))] { if std::env::var_os(k).is_none() { std::env::set_var(k, v); } }
+}
+#[cfg(not(feature = "trial"))]
+fn apart() {}
 static TOOK: OnceLock<Value> = OnceLock::new();
 /// Has the engine come up, so far that it asks who it is?
 static UP: AtomicBool = AtomicBool::new(false);
@@ -153,9 +162,9 @@ fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    speech::begins(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); }
+    apart(); speech::begins(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
-    if !tools && std::env::var_os("SWOOPDIVE_APP_DATA").is_none() { b = b.plugin(tauri_plugin_single_instance::init(|_, args, _| { if !args.iter().any(|a| a == "--hidden") { hub::engine(json!({ "k": "app", "e": "second-instance" })); } })); }
+    if !tools && (place().packaged || std::env::var_os("SWOOPDIVE_APP_DATA").is_none()) { b = b.plugin(tauri_plugin_single_instance::init(|_, args, _| { if !args.iter().any(|a| a == "--hidden") { hub::engine(json!({ "k": "app", "e": "second-instance" })); } })); }
     // the app comes to the front when it wants to show something, not because it was started: at the start of the computer, for Claude and in a test nobody is to lose the keyboard
     #[cfg(target_os = "macos")] { b = b.activate_ignoring_other_apps(false); }
     let app = b.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_global_shortcut::Builder::new().build())

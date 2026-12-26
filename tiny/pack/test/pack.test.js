@@ -36,6 +36,12 @@ test('nothing goes out with a part missing, for another processor, or with a pat
   said(() => pack('linux', { arch: 'x64', program: p, version: '1.0.0' }), /only for --trial/); said(() => options(['--what']), /unknown: --what/); said(() => options(['--arch']), /needs a value/); assert.deepStrictEqual(options(['--arch', 'x64', '--trial']), { beside: [], arch: 'x64', trial: true });
 });
 
+test('a build for tests, which seals no keys, never lies in a package that goes out, and no other build is taken for one', () => {
+  const d = folder(); const real = program(path.join(d, 'real'), 'mac-arm64'); const tests = program(path.join(d, 'tests'), 'mac-arm64'); fs.appendFileSync(tests, 'swoopdive: a build for tests, not to ship'); const beside = [program(path.join(d, 'swoopdive-speech'), 'mac-arm64')]; const o = { arch: 'arm64', beside, out: path.join(d, 'out') };
+  for (const what of ['mac', 'windows', 'store', 'linux']) for (const trial of [false, true]) said(() => pack(what, { ...o, trial, program: tests }), /is a build for tests: it seals no keys/); said(() => pack('mac', { ...o, program: real, apart: true }), /no build for tests: it would work with the data of the user/); said(() => pack('linux', { ...o, program: tests, apart: true }), /for the Mac/); assert.strictEqual(fs.existsSync(o.out), false);
+  assert.strictEqual(options(['--apart']).apart, true); assert.ok(text('tiny', 'src', 'main.rs').includes('*b"swoopdive: a build for tests, not to ship"'), 'the words by which it is known stand in the program');
+});
+
 test('the parts are those of the version with Electron, and they are in the repository', () => {
   for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); const was = JSON.parse(text('app', 'package.json')).build; const froms = JSON.stringify(was).match(/"from":"[^"]+"/g).map((s) => s.slice(8, -1).replace(/^\.\.\//, '')); assert.ok(froms.some((f) => f.startsWith('build/computer-helper')), froms.join()); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'windows']);
 });
@@ -49,17 +55,17 @@ test('Windows: the installer finds, replaces and removes what the one with Elect
 /** How electron-builder makes the number out of the id of the app: a UUID of version 5. */
 function guid(id) { const h = require('crypto').createHash('sha1').update(Buffer.from('50e065bc313411e69bab38c9862bdaf3', 'hex')).update(id).digest(); h[6] = (h[6] & 15) | 80; h[8] = (h[8] & 63) | 128; const x = h.toString('hex'); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`; }
 
+test('Windows: the installer never takes the error of an earlier line for one of the line before', () => {
+  const lines = text('tiny', 'pack', 'windows', 'installer.nsi').split('\n').map((l) => l.replace(/\s;.*$/, '').trim()); const sets = /^(?:ReadRegStr|ReadRegDWORD|ExecWait|ExecShell|Exec|File|Delete|RMDir|Rename|CreateShortCut|WriteReg\w+|WriteUninstaller|DeleteReg\w+|CopyFiles|\$\{GetOptions\})\b|^\$\{GetOptions\}/; let asked = 0;
+  lines.forEach((l, i) => { if (!/^\$\{(?:If|IfNot|AndIf|OrIf)\} \$\{Errors\}/.test(l)) return; asked++; let j = i - 1; while (j >= 0 && lines[j] !== 'ClearErrors') { assert.ok(!/^(?:Section|Function|!macro|SectionEnd|FunctionEnd|!macroend)\b/.test(lines[j]), `line ${i + 1} of installer.nsi asks for an error without ClearErrors before it`); j--; } assert.ok(lines.slice(j, i).some((x) => sets.test(x)), `line ${i + 1}: nothing there can fail`); }); assert.ok(asked >= 4, String(asked));
+});
+
 test('the Store: the next version of the same package, and "I am not a robot" is the user’s part', () => {
   assert.deepStrictEqual(['0.12.4', '0.13.0', '1.0.0'].map(store.number), ['1.12.4.0', '1.13.0.0', '2.0.0.0']); const env = { SWOOPDIVE_STORE_IDENTITY: '1.Swoop', SWOOPDIVE_STORE_PUBLISHER: 'CN=1-2', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A & "B"' }; const m = store.manifest({ version: '0.13.0', arch: 'arm64', env });
   assert.match(m, /<Identity Name="1\.Swoop" ProcessorArchitecture="arm64" Publisher="CN=1-2" Version="1\.13\.0\.0" \/>/); assert.match(m, /<PublisherDisplayName>A &amp; &quot;B&quot;<\/PublisherDisplayName>/); assert.doesNotMatch(m, /@[A-Z]+@/); assert.match(m, /Application Id="SwoopDive" Executable="app\\SwoopDive\.exe" EntryPoint="Windows\.FullTrustApplication"/); said(() => store.identity({ SWOOPDIVE_STORE_IDENTITY: 'x' }), /not complete/); said(() => store.identity({ ...env, SWOOPDIVE_STORE_PUBLISHER: 'x' }), /begins with CN=/); assert.match(store.identity({})[0], /Test$/);
   for (const f of m.match(/assets\\[\w]+\.png/g)) assert.ok(fs.readdirSync(path.join(ROOT, 'app', 'icons', 'appx')).some((n) => n.startsWith(f.slice(7, -4))), f); const cap = (s) => [...s.matchAll(/<(?:rescap:|Device)?Capability Name="([^"]+)"/g)].map((x) => x[1]); assert.deepStrictEqual(cap(m), ['runFullTrust', 'microphone']);
   const f = path.join(folder(), 'engine.js'); const put = (t) => { fs.writeFileSync(f, t); store.usersPart(f); return fs.readFileSync(f, 'utf8'); }; assert.strictEqual(put('a=process.argv.includes("--allow-captcha")&&b'), 'a=false&&b'); said(() => put('a'), /not found exactly once/); said(() => put("process.argv.includes('--allow-captcha')||process.argv.includes('--allow-captcha')"), /not found exactly once/);
   const real = path.join(ROOT, 'tiny', 'dist', 'engine.js'); if (fs.existsSync(real)) { put(fs.readFileSync(real, 'utf8')); assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /includes\(["']--allow-captcha/); }
-test('Windows: the installer never takes the error of an earlier line for one of the line before', () => {
-  const lines = text('tiny', 'pack', 'windows', 'installer.nsi').split('\n').map((l) => l.replace(/\s;.*$/, '').trim()); const sets = /^(?:ReadRegStr|ReadRegDWORD|ExecWait|ExecShell|Exec|File|Delete|RMDir|Rename|CreateShortCut|WriteReg\w+|WriteUninstaller|DeleteReg\w+|CopyFiles|\$\{GetOptions\})\b|^\$\{GetOptions\}/; let asked = 0;
-  lines.forEach((l, i) => { if (!/^\$\{(?:If|IfNot|AndIf|OrIf)\} \$\{Errors\}/.test(l)) return; asked++; let j = i - 1; while (j >= 0 && lines[j] !== 'ClearErrors') { assert.ok(!/^(?:Section|Function|!macro|SectionEnd|FunctionEnd|!macroend)\b/.test(lines[j]), `line ${i + 1} of installer.nsi asks for an error without ClearErrors before it`); j--; } assert.ok(lines.slice(j, i).some((x) => sets.test(x)), `line ${i + 1}: nothing there can fail`); }); assert.ok(asked >= 4, String(asked));
-});
-
 });
 
 const trial = (arch) => { const d = folder(); return { program: program(path.join(d, 'p'), `linux-${arch}`), arch, version: V, out: path.join(d, 'out'), trial: true }; };

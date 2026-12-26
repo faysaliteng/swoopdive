@@ -30,4 +30,6 @@ function kindOf(file) {
 }
 /** A path of the computer that built it has no place in a program that goes out. */
 function traces(file, places = [require('os').homedir(), ROOT]) { const b = fs.readFileSync(file); return places.filter((p) => p.length > 5 && (b.includes(p) || b.includes(p.replace(/\\/g, '/')))); }
-module.exports = { ROOT, ID, NAME, said, run, walk, sizeOf, copy, fresh, sha256, version, kindOf, traces };
+/** A build for tests (tiny/src/main.rs, `apart`): it seals no keys, and can be told to work in another folder. */
+const forTests = (file) => fs.readFileSync(file).includes('swoopdive: a build for tests, not to ship');
+module.exports = { forTests, ROOT, ID, NAME, said, run, walk, sizeOf, copy, fresh, sha256, version, kindOf, traces };
