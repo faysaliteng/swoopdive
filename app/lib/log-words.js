@@ -30,6 +30,7 @@ const SETTINGS = { approvals: 'Before a risky step', sends: 'Sending and buying'
 const setting = (p) => Object.entries(p || {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${SETTINGS[k] || k}: ${v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a} ${b || 'the usual one'}`).join(', ') : v === true ? 'on' : v === false ? 'off' : v === '' ? 'none' : v}`).join(', ');
 const SKILLS = { put: 'A skill was written or changed', accept: 'A skill from a file was looked at and added', refuse: 'A skill from a file was not added', turn: 'A skill was turned on or off', mails: 'What a skill from a file may write to was changed', drop: 'A skill was deleted', clear: 'All skills were deleted' };
 const WALLET = { saveCard: 'A card was put into the wallet or changed', saveAddress: 'An address was put into the wallet or changed', remove: 'Something was deleted from the wallet', first: 'Another card is the first one now', clear: 'Everything in the wallet was deleted' };
+const OWN = { save: 'A job of the user was written or changed', copy: 'A job of the user was copied', remove: 'A job of the user was deleted', back: 'Files were put back where they were', unpractise: 'The folder of the examples went to the bin', record: 'Recording a job began', recordStop: 'Recording a job ended', accept: 'Jobs from a file were taken in', refuse: 'Jobs from a file were not taken in', export: 'Jobs were written into a file', plan: 'A job of the user was planned', keep: 'The steps of a job were kept, to be done without an AI', repair: 'An AI proposed other steps for a job', password: 'The password for job files was set, changed or removed' };
 /** What the user did in the window: [kind, data], or null when it says nothing. A key is never among it. */
 const CALLS = {
   set: (p) => ['settings', { text: setting(p) }], saveKey: (p, r) => ['settings', { text: `A key was saved, and its AI is in use: ${r.backend || p.backend || ''}`, model: r.model }], removeKey: (p) => ['settings', { text: `A key was removed: ${p.backend || ''}` }],
@@ -38,12 +39,14 @@ const CALLS = {
   forget: () => ['settings', { text: 'The history was cleared' }], unpast: () => ['settings', { text: 'A job was taken out of the history' }], reset: (p) => (p.all ? null : ['settings', { text: 'All settings are as on the first day' }]), save: () => ['settings', { text: 'A job was saved' }], unsave: () => ['settings', { text: 'A saved job was removed' }],
   memory: (p) => (p.action ? ['memory', { text: p.action === 'add' ? 'Something was remembered' : p.action === 'drop' ? 'Something was forgotten' : 'The memory was cleared' }] : null), unnote: () => ['memory', { text: 'What was noted from the correction was forgotten' }],
   wallet: (p) => (Object.hasOwn(WALLET, p.action || '') ? ['settings', { text: WALLET[p.action] }] : null), // never what is in it
+  own: (p, r) => (Object.hasOwn(OWN, p.action || '') && !r.needs ? ['settings', { text: OWN[p.action] }] : null), // which steps stand in it is not said here
   skills: (p) => (Object.hasOwn(SKILLS, p.action || '') ? ['skill', { text: SKILLS[p.action] }] : null),
 };
 /** Asked by the page itself all the time: these say nothing about what was done. */
 const SILENT = new Set(['log', 'logCuts', 'state', 'whose', 'serviceModels', 'planModels', 'findLocal']);
 function fromCall(op, p, r) {
   if (SILENT.has(op)) return []; if (op === 'check' && Array.isArray(r)) return r.map((x) => ['check', { text: x.name, ok: !!x.ok || !!x.soft, why: x.note, ms: x.ms }]);
+  if (op === 'own' && r && r.ok === false && ['read', 'tryStep', 'run', 'tryAll', 'example', 'goOn'].includes((p || {}).action)) return []; // the job itself says it
   if (r && r.ok === false) return r.error ? [['error', { text: r.error, step: op }]] : []; const f = Object.hasOwn(CALLS, op) ? CALLS[op](p || {}, r || {}) : null; return f ? [f] : [];
 }
 

@@ -108,13 +108,15 @@ function createStore({ dir, cipher = null, shop = false }) {
     skills: { read: () => readSealed('skills.bin', null), write: (all) => { if (all.skills.length) writeSealed('skills.bin', all); else { unread.delete('skills.bin'); fs.rmSync(at('skills.bin'), { force: true }); } } },
     /** What the user has set up for the time when they cannot answer, with names, addresses and the words that are ready to be said: encrypted, or not kept at all. */
     /** The plans of the user (schedule.js), sealed like the memory: whom they write to, what, and when. */
+    /** The jobs without an AI. When they cannot be written the user hears it at once: nothing of theirs is lost quietly. */
+    own: { read: () => readSealed('own.bin', null), write: (all) => { if (all) { writeSealed('own.bin', all, true); if (refused && fs.existsSync(at('own.bin'))) throw new Error('The keychain did not let it be saved.'); } else { unread.delete('own.bin'); fs.rmSync(at('own.bin'), { force: true }); } } },
     schedule: { lost: () => [['schedule.bin', 'your planned jobs'], ['watch.bin', 'the emergency mode'], ['standby.bin', 'standby']].filter(([f]) => unread.has(f)).map(([, name]) => name), read: () => readSealed('schedule.bin', null), write: (all) => { if (all) { writeSealed('schedule.bin', all, true); if (refused && fs.existsSync(at('schedule.bin'))) throw new Error('the keychain did not let it'); } else { unread.delete('schedule.bin'); fs.rmSync(at('schedule.bin'), { force: true }); } } },
     absent: { read: (k) => (away[k] === undefined ? (away[k] = readSealed(AWAY[k], null)) : away[k]), write: (k, v) => { away[k] = v; if (v) writeSealed(AWAY[k], v); else { unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } }, clear: () => { for (const k of Object.keys(AWAY)) { away[k] = null; unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } } },
     /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory and the skills. */
     reset({ all = false } = {}) {
       const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed'].map((k) => [k, settings[k]]));
       const next = clean({ ...DEFAULTS, ...ai }); write('settings.json', `${JSON.stringify(next, null, 2)}\n`, true); settings = next;
-      if (all) { keys = {}; jobs = { saved: [], past: [] }; print = null; for (const f of ['keys.bin', 'jobs.bin', 'voice.bin']) { unread.delete(f); fs.rmSync(at(f), { force: true }); } for (const f of fs.readdirSync(dir)) if (/^[a-z]+\.(?:bin|json)\.(?:unread|new)$/.test(f)) fs.rmSync(at(f), { force: true }); lost = false; } // what was put aside because nobody could read it goes too
+      if (all) { keys = {}; jobs = { saved: [], past: [] }; print = null; for (const f of ['keys.bin', 'jobs.bin', 'voice.bin', 'own.bin']) { unread.delete(f); fs.rmSync(at(f), { force: true }); } for (const f of fs.readdirSync(dir)) if (/^[a-z]+\.(?:bin|json)\.(?:unread|new)$/.test(f)) fs.rmSync(at(f), { force: true }); lost = false; } // what was put aside because nobody could read it goes too
       return this.settings();
     },
   };

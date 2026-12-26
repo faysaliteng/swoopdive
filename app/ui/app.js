@@ -49,7 +49,7 @@ const WORDS = { done: 'Done', stopped: 'Stopped', failed: 'Not done', denied: 'N
 
 /** What the button starts takes a while: it says so, and cannot be pressed again before the answer is there. */
 async function trial(b, op, payload, name) { b.disabled = true; b.textContent = 'Testing…'; const r = await api.call(op, payload); b.disabled = false; b.textContent = 'Test'; note(r.ok ? `${name} answered in ${took(r.ms)}.` : r.error, !r.ok); }
-async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); look.draw(S); }
+async function refresh() { S = await api.call('state'); draw(); absent.refresh(); skills.draw(S); schedule.refresh(); wallet.draw(S); updates.refresh(); look.draw(S); own.draw(); }
 async function act(op, payload, good) { const r = await api.call(op, payload); if (r && r.ok === false && r.error) note(r.error, true); else if (good) note(good); await refresh(); return r; }
 
 // Every model of a service, to choose from. A list is asked for when it is opened, and kept while the window is open.
@@ -121,8 +121,6 @@ function draw() {
   $('job-ai').hidden = !S.who; // which AI does the job is said here and chosen under AI
   gifts.show(S.files || {}); $('run').disabled = !!S.busy; $('live').hidden = !S.busy && !$('log').children.length;
   $('stop').hidden = !S.busy; $('steer-form').hidden = !S.busy;
-  $('saved-title').hidden = !S.jobs.saved.length;
-  fresh($('saved'), S.jobs.saved.map((j) => el('li', {}, el('div', {}, asWritten(j.name), j.app ? el('small', { textContent: `in ${j.app}` }) : ''), does(button('Start', () => start(j.task, j.app)), button('Edit', () => fill(j)), button('Remove', () => act('unsave', { id: j.id }))))));
 
   $('key-safe').textContent = S.sealed ? 'A key is kept encrypted on this computer and sent only to its own service.' : S.unsafe || 'This copy of SwoopDive cannot keep a key encrypted, so it forgets it when it quits.';
   const local = S.who === 'service' && S.service && S.service.own === 'here'; $('ai-who').textContent = !has ? 'No AI is in use yet.' : `${planned ? planned.name : S.who === 'claude' ? 'Claude Code' : S.who === 'service' ? `${S.service.name}, ${S.service.model},` : NAMES[S.who]} does your jobs`;
@@ -137,7 +135,7 @@ function draw() {
   fresh($('access-list'), S.access.map((a) => el('li', {}, el('div', {}, a.name, el('small', { textContent: a.why }), mends(a)), a.on ? el('span', { className: 'good', textContent: a.needed ? 'On' : 'Ready' }) : a.how === 'none' ? '' : a.how === 'line' ? does(el('code', { textContent: a.line }), button('Copy', () => act('access', { id: a.id }, 'Copied. Paste it in a terminal.'))) : button('Turn on', () => act('access', { id: a.id }), 'main'))));
 
   $('history-note').textContent = !s.history ? 'No history is kept.' : S.sealed ? 'Your jobs, kept encrypted on this computer.' : 'Your jobs until SwoopDive quits.';
-  fresh($('past'), S.jobs.past.map((j) => el('li', {}, el('div', {}, asWritten(j.task), el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)}${j.files ? ` · with ${j.files.map((f) => apart(f.name)).join(', ')}` : ''}`), j.message ? asWritten(j.message, 'small') : ''), does(...(j.away ? [] : [button('Again', () => start(j.task, j.app, j.files ? j.at : 0))]), ...(j.facts && j.facts.length ? [button('Save the list', () => act('saveFacts', { at: j.at }, 'Saved.'))] : []), ...(j.away ? [] : [button('Save', () => act('save', j, 'Saved under Job.'))]), button('Delete', () => act('unpast', { at: j.at }))))));
+  fresh($('past'), S.jobs.past.map((j) => el('li', {}, el('div', {}, asWritten(j.task), el('small', {}, el('span', { className: j.status === 'done' ? 'good' : 'bad', textContent: WORDS[j.status] || j.status }), ` · ${new Date(j.at).toLocaleString()} · ${took(j.ms)}${j.files ? ` · with ${j.files.map((f) => apart(f.name)).join(', ')}` : ''}`), j.message ? asWritten(j.message, 'small') : ''), does(...(j.away ? [] : [button('Again', () => start(j.task, j.app, j.files ? j.at : 0))]), ...(j.facts && j.facts.length ? [button('Save the list', () => act('saveFacts', { at: j.at }, 'Saved.'))] : []), ...(j.away ? [] : [button('Save', () => act('save', j, 'Saved under Your jobs.'))]), ...(j.keep ? [button('Keep it, without an AI', () => own.keep({ at: j.at }))] : []), button('Delete', () => act('unpast', { at: j.at }))))));
   $('forget').hidden = !S.jobs.past.length; if (document.activeElement !== $('historyDays')) $('historyDays').value = s.history ? String(s.historyDays) : 'off';
   const { facts, ways } = S.memory; $('memory-on').checked = s.memory; $('known-on').checked = s.knownStart !== false; $('seek-on').checked = s.findSkills !== false; $('known-row').hidden = !s.memory; $('remember-form').hidden = !s.memory; $('memory-note').textContent = `${S.sealed ? 'It is kept encrypted on this computer' : 'This copy cannot keep it encrypted, so it is gone when SwoopDive quits'}. What fits a job goes to the AI that does it. Passwords are never kept here.${s.memory ? '' : ' It is off now: nothing is added and nothing is used.'}`;
   const known = (title, list) => (list.length ? [el('h2', { textContent: title }), el('ul', { className: 'list' }, ...list.map(([text, small, id]) => el('li', {}, el('div', {}, asWritten(text), small ? el('small', { textContent: small }) : ''), button('Forget', () => act('memory', { action: 'drop', id })))))] : []);
@@ -219,11 +217,11 @@ async function start(task, app = '', from = 0) {
 }
 function line(text, cls = '') { const n = el('li', { className: cls }, el('time', { textContent: t0 ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : '' }), asWritten(text)); $('log').append(n); $('log').scrollTop = 1e6; }
 function event(e) {
-  if (['standby', 'watch', 'watch_practice'].includes(e.kind)) { absent.event(e); return undefined; }
+  if (['standby', 'watch', 'watch_practice'].includes(e.kind)) { absent.event(e); return undefined; } if (/^own_/.test(e.kind)) { own.event(e); return undefined; }
   if (e.kind === 'schedule') { schedule.event(e); return undefined; }
   if (e.kind === 'updates') return updates.event(e);
   if (e.kind === 'note') return note(e.text, true);
-  if (e.kind === 'goto') { page(e.page); return refresh(); }
+  if (e.kind === 'goto') { page(e.page); if (e.record) own.record(); return refresh(); }
   if (e.kind === 'mic') return mic(e.on);
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
@@ -237,7 +235,7 @@ function event(e) {
   if (e.kind === 'switched') { if (e.text) line(e.text, 'say'); return undefined; }
   if (e.kind === 'voice_did' && e.from === 'win' && (e.error || e.why)) { $('talk-note').hidden = false; $('talk-note').className = e.error ? 'bad' : 'soft'; $('talk-note').textContent = `I heard: “${e.text}”. ${e.error || e.why}`; }
   if (e.kind === 'voice_did') { if (e.did === 'steer' && e.ok) line(`You: ${e.text}`); if (e.error) { note(e.error, true); if (e.needsKey) page('ai'); if (e.needsAccess) page('access'); if (e.needsYes) page('job'); } return undefined; }
-  if (e.kind === 'started') { t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.files ? `${e.task} (${e.files.join(', ')})` : e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: ${e.held ? e.why : `not done${e.why ? `, ${e.why}` : ''}`}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'system_asks') line(e.reason, 'say'); else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(e.dark ? `Paused: ${e.reason}. It goes on when ${e.until}.` : `Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'rests') { line(e.on ? 'You paused it' : 'Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); }
+  if (e.kind === 'started') { $('live-keep').hidden = true; t0 = Date.now(); $('log').replaceChildren(); $('live-title').textContent = e.files ? `${e.task} (${e.files.join(', ')})` : e.task; line('Started'); } else if (e.kind === 'action') { const t = e.text || e.command; line(e.ok === false ? `${t}: ${e.held ? e.why : `not done${e.why ? `, ${e.why}` : ''}`}` : t); } else if (e.kind === 'say') { line(e.text, 'say'); } else if (e.kind === 'system_asks') line(e.reason, 'say'); else if (e.kind === 'confirm') line(`Asks you: ${e.reason || e.command}`, 'say'); else if (e.kind === 'confirm_pill') line(`In 3 seconds: ${e.reason}. Esc twice stops it.`, 'say'); else if (e.kind === 'paused') { if (!e.still) line(e.dark ? `Paused: ${e.reason}. It goes on when ${e.until}.` : `Paused: ${e.reason}. Let go, and it goes on.`); } else if (e.kind === 'resumed') { line('Goes on'); } else if (e.kind === 'rests') { line(e.on ? 'You paused it' : 'Goes on'); } else if (e.kind === 'live' && e.ok === false) line(e.error, 'bad'); else if (e.kind === 'ended') { line(`${WORDS[e.status] || e.status}: ${e.message || ''}`, e.status === 'done' ? 'good' : 'bad'); $('live-keep').hidden = !e.keep; }
   if (['started', 'ended', 'idle'].includes(e.kind)) refresh();
   return undefined;
 }
@@ -370,13 +368,17 @@ $('reset-row').append(sure('Reset all settings', 'Really reset?', () => act('res
 for (const k of ['approvals', 'mode', 'speed', 'sends', 'awake']) $(k).addEventListener('change', () => act('set', { [k]: $(k).value }, 'Saved.'));
 $('say-yes').addEventListener('click', () => act('set', { agreed: true }, 'Thank you. You can take it back under Permissions.')); $('may-all').addEventListener('click', async () => { if (reach.on()) await reach.off(); act('set', MAY.all, 'Everything is allowed now.'); }); $('may-ask').addEventListener('click', () => act('set', { ...MAY.ask, approvals: 'task' }, 'It asks you first now.')); $('unyes').addEventListener('click', () => act('set', { agreed: false }, 'Taken back. No AI sees your screen until you say yes again.'));
 $('openAtLogin').addEventListener('change', () => act('set', { openAtLogin: $('openAtLogin').checked })); $('captcha').addEventListener('change', () => act('set', { captcha: $('captcha').checked }));
+/** The keys that were pressed, as a shortcut; '' as long as it is none. */
+function comboOf(e) {
+  const k = e.code === 'Space' ? 'Space' : /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : '';
+  const mac = S.platform === 'darwin'; const mods = [(mac ? e.metaKey : e.ctrlKey) && 'CommandOrControl', mac && e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+  if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) { if (!['Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) note(`A shortcut is a letter, a digit or Space together with ${mac ? 'Command, Control or Option' : 'Ctrl'}. F1 to F12 work alone.`, true); return ''; }
+  return [...mods, k].join('+');
+}
 for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   if (e.key === 'Tab') return; e.preventDefault();
   if (e.key === 'Backspace') { act('set', { [field]: '' }, 'The shortcut is off.'); return; }
-  const k = e.code === 'Space' ? 'Space' : /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code : '';
-  const mac = S.platform === 'darwin'; const mods = [(mac ? e.metaKey : e.ctrlKey) && 'CommandOrControl', mac && e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
-  if (!k || (!mods.some((m) => m !== 'Shift') && !/^F/.test(k))) { if (!['Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) note(`A shortcut is a letter, a digit or Space together with ${mac ? 'Command, Control or Option' : 'Ctrl'}. F1 to F12 work alone.`, true); return; }
-  act('set', { [field]: [...mods, k].join('+') }, 'Saved.');
+  const k = comboOf(e); if (k) act('set', { [field]: k }, 'Saved.');
 });
 // A new voice, speed or way of talking is heard at once.
 for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
