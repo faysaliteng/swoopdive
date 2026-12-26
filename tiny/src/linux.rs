@@ -87,5 +87,7 @@ pub fn begin(_: &AppHandle) {
 /// Version of the system, languages.
 pub fn about() -> Value {
     let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default(); let langs: Vec<String> = glib::language_names().iter().filter(|l| !l.contains('.') && !l.contains('@') && l.as_str() != "C" && l.as_str() != "POSIX").map(|l| l.replace('_', "-")).collect();
-    json!({ "system": kernel.trim(), "languages": if langs.is_empty() { vec!["en-US".to_string()] } else { langs } })
+    let mut v = json!({ "system": kernel.trim(), "languages": if langs.is_empty() { vec!["en-US".to_string()] } else { langs } });
+    // On Wayland app/lib/linux.js starts the app once more with this word, so that it goes through the X11 layer. `early` has seen to that already, so the word is there from the start.
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland"); if wayland && crate::script().is_none() { v["argv"] = json!(std::env::args_os().map(|a| a.to_string_lossy().into_owned()).filter(|a| !a.starts_with("--ozone-platform")).chain(["--ozone-platform=x11".into()]).collect::<Vec<_>>()); } v
 }

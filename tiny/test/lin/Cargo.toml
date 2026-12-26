@@ -1,0 +1,14 @@
+[package]
+name = "swooptest"
+version = "0.0.1"
+edition = "2021"
+publish = false
+description = "A small window for the tests on Linux: it says itself what was pressed and typed in it"
+
+[workspace]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "=0.19.0"
+
+[profile.dev]
+debug = 0

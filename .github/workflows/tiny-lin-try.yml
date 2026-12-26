@@ -1,0 +1,56 @@
+name: The Rust app on Linux, tried
+# Only for the branch tiny-lin: the app from its source on a desktop of its own, everything written down, pictures. The words of the last commit say what more is done: "Round: pack" makes the packages and
+# starts from them, "Round: arm" does it on ARM too, "Round: wayland" on a desktop with Wayland.
+on:
+  push:
+    branches: [tiny-lin]
+permissions:
+  contents: read
+concurrency:
+  group: tiny-lin-try
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  NEEDS: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev libxtst-dev libasound2-dev libdbus-1-dev pkg-config build-essential
+  DESK: xvfb openbox picom dbus dbus-x11 at-spi2-core x11-utils x11-xserver-utils x11-apps xdotool wmctrl xclip imagemagick gnome-keyring libsecret-tools zenity libnotify-bin xdg-utils
+jobs:
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(contains(github.event.head_commit.message, 'Round:') && contains(github.event.head_commit.message, 'arm') && '["ubuntu-24.04","ubuntu-24.04-arm"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      A: ${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/computer-helper-linux/helper/go.mod
+          cache-dependency-path: native/computer-helper-linux/helper/go.sum
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq $NEEDS $DESK >/dev/null && dpkg -s libwebkit2gtk-4.1-0 | grep Version
+      - run: rustup update stable --no-self-update 2>&1 | tail -1 && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            tiny/target
+          key: tiny-lin-${{ matrix.os }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/lin/Cargo.lock') }}
+          restore-keys: tiny-lin-${{ matrix.os }}-
+      - run: npm ci --no-audit --no-fund 2>&1 | tail -2 && npm run build:helper:linux -- $A
+      - name: Build
+        run: |
+          node tiny/build.js; export CARGO_TARGET_DIR=$PWD/tiny/target; (cd tiny && cargo build --features trial); (cd tiny/test/lin && cargo build); ls -l tiny/target/debug/swoopdive tiny/target/debug/swooptest
+      - name: Try
+        run: mkdir -p out && bash tiny/test/lin/all.sh "$PWD/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-${{ endsWith(matrix.os, 'arm') && 'arm64' || 'x64' }}
+          path: out
+          retention-days: 3

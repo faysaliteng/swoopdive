@@ -3,7 +3,7 @@ name: SwoopDive without Electron, Linux
 # the new one: the AppImage with its own updater, the .deb with apt. Nothing is published.
 on:
   push:
-    branches: [tiny, 'tiny-**']
+    branches: [tiny, 'tiny-**', '!tiny-lin']
   workflow_dispatch:
 permissions:
   contents: read
