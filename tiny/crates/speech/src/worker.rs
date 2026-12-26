@@ -12,7 +12,7 @@ pub const FILES: &[(&str, &str)] = &[
     ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/near.js", include_str!("../../../../app/lib/near.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
     ("/app/lib/names.js", include_str!("../../../../app/lib/names.js")), ("/app/lib/quick.js", include_str!("../../../../app/lib/quick.js")), ("/app/lib/wording.js", include_str!("../../../../app/lib/wording.js")),
     ("/app/lib/hear.js", include_str!("../../../../app/lib/hear.js")), ("/app/lib/one-ear.js", include_str!("../../../../app/lib/one-ear.js")), ("/app/lib/sounds.js", include_str!("../../../../app/lib/sounds.js")),
-    ("/app/lib/spotter.js", include_str!("../../../../app/lib/spotter.js")),
+    ("/app/lib/spotter.js", include_str!("../../../../app/lib/spotter.js")), ("/src/language.js", include_str!("../../../../src/language.js")),
 ];
 
 /// What a file gets behind its last line: the arithmetic of sounds.js is Rust here (src/sounds.rs). A name that is gone there would be told at once, when the file is loaded.
