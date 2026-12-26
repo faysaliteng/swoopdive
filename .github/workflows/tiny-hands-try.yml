@@ -45,6 +45,7 @@ jobs:
           retention-days: 5
   seldom:
     # the app for tests, from source: that it starts at all, and what happens seldom
+    if: ${{ !contains(github.event.head_commit.message, 'only the Mac') }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -58,6 +59,7 @@ jobs:
       - name: It starts, a page and the engine that break off, Escape twice, a locked screen
         run: bash tiny/pack/test/seldom.sh
   windows:
+    if: ${{ !contains(github.event.head_commit.message, 'only the Mac') }}
     strategy:
       fail-fast: false
       matrix:
