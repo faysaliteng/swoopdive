@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tiny-win-try${{ contains(github.event.head_commit.message, '[eyes]') && '-eyes' || '' }}
-  cancel-in-progress: true
+  group: tiny-win-try-${{ github.sha }} # a new push leaves the one before to its end
+  cancel-in-progress: false
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
@@ -103,7 +103,7 @@ jobs:
           ls -l dist-tiny/*.exe
       - name: Used on the desktop
         run: |
-          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed 2>&1 | tee packed.txt; e=$?; node tiny/pack/together.js told packed.txt 'Packed, Windows ${{ matrix.arch }}'; exit $e
+          set +e -o pipefail; export WIN_MORE=1; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed 2>&1 | tee packed.txt; e=$?; node tiny/pack/together.js told packed.txt 'Packed, Windows ${{ matrix.arch }}'; exit $e
       - uses: actions/upload-artifact@v4
         if: always()
         with:

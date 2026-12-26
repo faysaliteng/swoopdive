@@ -8,6 +8,7 @@ on:
   workflow_call: # tiny-release.yml has it done for the branch tiny-app
 permissions:
   contents: read
+  actions: read # the Store's part takes the programs of this very run
 concurrency:
   group: tiny-windows-${{ github.ref }}
   cancel-in-progress: true
@@ -118,9 +119,17 @@ jobs:
       - name: What they weigh
         run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
       - name: The package for the Store, signed on the spot, installed, opened and removed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.ref_name != 'tiny-app' }} # there store.yml does it with the real names, in the same run
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/pack/test/store.ps1 -Arch ${{ matrix.arch }}
+  store:
+    # the packages to upload, with the names of Partner Center: as soon as the programs are there
+    needs: app
+    if: ${{ !cancelled() && github.ref_name == 'tiny-app' }}
+    uses: ./.github/workflows/store.yml
+    with:
+      run: ${{ github.run_id }}
+    secrets: inherit
   live:
     # 0.12.4 takes the installer for x64 on ARM too, so both installers are on both machines
     needs: app

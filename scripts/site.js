@@ -3,6 +3,7 @@
 /**
  * The website, swoopdive.com: `site/` put together into `site/dist/`. Every release changes the version, so the page is built again with it: `npm run site`. No library is needed.
  *   {{version}}      the version of package.json
+ *   {{linux}}        the newest version for Linux: "linux" in site/site.json, or the same
  *   {{top}} {{foot}} the head line and the foot line that all pages share
  *   {{film id}}      a film of site/films.json, {{talk id}} the words of that run, {{scene id}} both; without a recording the words stand alone
  *   {{table id}}     a table of site/tables.json
@@ -129,7 +130,7 @@ function build(to = path.join(from, 'dist'), { next = json('site.json').next, wi
     p = p.replace(/<!--next-->([\s\S]*?)<!--\/next-->\n?/g, (_, x) => (next ? x : '')).replace(/<!--now-->([\s\S]*?)<!--\/now-->\n?/g, (_, x) => (next ? '' : x)).replace(/<!--jobs-->([\s\S]*?)<!--\/jobs-->\n?/g, (_, x) => (jobs ? x : ''));
     p = p.replace(/\{\{jobs ([a-z]+)\}\}/g, (_, what) => JOBS[what](jobs));
     p = p.replace(/\{\{scene ([a-z0-9-]+)\}\}([\s\S]*?)\{\{\/scene\}\}/g, (_, id, inner) => scene(need(id), inner)).replace(/\{\{film ([a-z0-9-]+)( first)?\}\}/g, (_, id, first) => film(need(id), { eager: !!first })).replace(/\{\{talk ([a-z0-9-]+)\}\}/g, (_, id) => talk(need(id)));
-    p = p.replace(/\{\{table ([a-z0-9-]+)\}\}/g, (_, id) => { if (!T[id]) throw new Error(`site/tables.json has no table "${id}"`); return table(T[id]); }).replaceAll('{{version}}', version);
+    p = p.replace(/\{\{table ([a-z0-9-]+)\}\}/g, (_, id) => { if (!T[id]) throw new Error(`site/tables.json has no table "${id}"`); return table(T[id]); }).replaceAll('{{version}}', version).replaceAll('{{linux}}', json('site.json').linux || version);
     // A link to a page's own start needs no name of the page.
     p = p.replace(/(src|href|content|data-webm|data-vtt)="((?:https:\/\/swoopdive\.com\/)?)([\w./-]+\.(?:css|js|mp4|webm|webp|vtt|jpg|m4a|svg|png|pdf))"/g, (all, a, h, u) => (fs.existsSync(path.join(to, u)) ? `${a}="${h}${mark(u)}"` : all));
     put(f, p);

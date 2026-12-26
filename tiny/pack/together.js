@@ -6,7 +6,9 @@
  * holds in memory, what the files weigh. It ends with 1 when a file is missing or a job is not green, and says which; the summary is written before that.
  */
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
-const FILES = (v) => ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64.exe', 'win-arm64.exe', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage'].map((f) => `SwoopDive-${v}-${f}`); const STORE = (v) => ['x64', 'arm64'].map((a) => `SwoopDive-${v}-store-${a}.msix`);
+/** The systems of this release: a system that is not in the list has no file in it, and its jobs do not run. */
+const SYSTEMS = JSON.parse(fs.readFileSync(path.join(__dirname, 'systems.json'), 'utf8'));
+const FILES = (v, of = SYSTEMS) => ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64.exe', 'win-arm64.exe', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage'].filter((f) => of.includes(f.split('-')[0])).map((f) => `SwoopDive-${v}-${f}`); const STORE = (v) => ['x64', 'arm64'].map((a) => `SwoopDive-${v}-store-${a}.msix`);
 /** Lines of a log that are results. GitHub puts the time before each. */
 const TOLD = /^(?:test \S+ \.\.\. FAILED|thread '|✖ |NOT OK|NOT SHOWN|FAIL|WRONG|not ok|window there|until it can be read|first: |again: |[\d.]+ MB in \d+ processes|\d+ (?:WRONG|things? (?:is|are) not right)|all (?:of it is right|as it should be)|::(?:warning|error)|##\[error\])|^ok .*(?:"from Return to the first click"|"ms":|its window is there)/;
 /** A test in Rust that fails, and the line after its place, where it says why. */
@@ -26,12 +28,12 @@ function together(came, out, jobs, version) {
   }
   fs.writeFileSync(path.join(out, 'SHA256SUMS.txt'), sums.join('')); const rows = []; const told = [];
   for (const j of jobs) {
-    if (j.status !== 'completed') continue; if (j.conclusion !== 'success') wrong.push(`${j.name}: ${j.conclusion}${j.failed && j.failed.length ? ` (${j.failed.join('; ')})` : ''}`); rows.push(`| ${j.name} | ${j.conclusion} | ${Math.round((new Date(j.completed_at) - new Date(j.started_at)) / 1000)} s |`);
+    if (j.status !== 'completed' || (j.conclusion === 'skipped' && !SYSTEMS.includes('linux') && /^linux\b/.test(j.name))) continue; if (j.conclusion !== 'success') wrong.push(`${j.name}: ${j.conclusion}${j.failed && j.failed.length ? ` (${j.failed.join('; ')})` : ''}`); rows.push(`| ${j.name} | ${j.conclusion} | ${Math.round((new Date(j.completed_at) - new Date(j.started_at)) / 1000)} s |`);
     const f = path.join(out, 'logs', file(j.name)); const l = fs.existsSync(f) ? lines(fs.readFileSync(f, 'utf8')) : ['no log']; if (l.length) told.push(`### ${j.name}\n\n\`\`\`\n${l.slice(0, 60).join('\n')}\n\`\`\`\n`);
   }
   const text = `# SwoopDive ${version}\n\n${wrong.length ? `**Not ready:**\n\n${wrong.map((w) => `- ${w}`).join('\n')}` : '**Every job is green, and every file is there.**'}\n\n| File | Size |\n|---|---|\n${weigh.join('\n')}\n\nMemory (MB in so many processes) is the footprint of the app, of what it started, and of the processes the system runs for its pages, one minute after the start, in the build for tests.\n\n| Job | Result | Time |\n|---|---|---|\n${rows.join('\n')}\n\n${told.join('\n')}`; fs.writeFileSync(path.join(out, 'summary.md'), text); return { wrong, text };
 }
-module.exports = { together, lines, FILES, STORE, file };
+module.exports = { together, lines, FILES, STORE, SYSTEMS, file };
 /** `told <file> <name>`: what a job wrote, as one note on the page of its run, where it can be read without asking GitHub's interface. Red when something in it is not right. */
 const note = (text, name) => { const l = lines(text); const bad = l.filter((x) => /^(?:test |thread |✖|NOT OK|NOT SHOWN|FAIL|WRONG|not ok|\d+ )/.test(x) && !/ MB in /.test(x)); let s = [...bad, ...l.filter((x) => !bad.includes(x) && !/^(?:::|##)/.test(x))].join('\n'); if (s.length > 12000) s = `${s.slice(0, 12000)} …`; return s && `::${bad.length ? 'error' : 'notice'} title=${name}::${s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`; };
 module.exports.note = note;

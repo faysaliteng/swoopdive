@@ -28,9 +28,9 @@ module.exports = (M) => ({
       } finally { next(); }
     }
     const file = (x, to) => ({ url: (x.host || host) + x.file, bytes: x.bytes, sha256: x.sha256, to }); const engine = () => (has() ? [] : [{ what: 'library', bytes: size, ...(library ? { address: library } : {}) }]);
-    const more = (m) => (has() ? m : { ...m, has: false, bytes: (m.has ? 0 : m.bytes) + size });
+    const more = (m, there = has()) => (there ? m : { ...m, has: false, bytes: (m.has ? 0 : m.bytes) + size });
     return {
-      ...own, has: (id) => own.has(id) && has(), hasWho: () => own.hasWho() && has(), list: () => own.list().map(more), talk: () => more(own.talk()),
+      ...own, has: (id) => own.has(id) && has(), hasWho: () => own.hasWho() && has(), list: () => { const h = has(); return own.list().map((m) => more(m, h)); }, talk: () => more(own.talk()),
       busy: () => job && { id: job.id, part: job.part }, waits: () => queue.map((w) => w.id),
       stop: (id) => { for (const w of queue.filter((x) => !id || x.id === id)) { queue = queue.filter((x) => x !== w); w.no(stopped()); } if (job && (!id || job.id === id)) { job.stopped = true; quit(job); } },
       async get(id, step = () => {}) {

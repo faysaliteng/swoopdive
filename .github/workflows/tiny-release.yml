@@ -13,21 +13,27 @@ concurrency:
   group: tiny-release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  which:
+    # tiny/pack/systems.json names the systems of this release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      linux: ${{ steps.of.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: of
+        run: jq -e 'index("mac") != null and index("win") != null' tiny/pack/systems.json; echo "linux=$(jq 'index("linux") != null' tiny/pack/systems.json)" | tee -a "$GITHUB_OUTPUT"
   mac:
     uses: ./.github/workflows/tiny-mac.yml
   windows:
     uses: ./.github/workflows/tiny-windows.yml
-  linux:
-    uses: ./.github/workflows/tiny-linux.yml
-  store:
-    needs: windows
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/store.yml
-    with:
-      run: ${{ github.run_id }}
     secrets: inherit
+  linux:
+    needs: which
+    if: ${{ needs.which.outputs.linux == 'true' }}
+    uses: ./.github/workflows/tiny-linux.yml
   all:
-    needs: [mac, windows, linux, store]
+    needs: [mac, windows, linux]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -38,7 +44,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          pattern: '{tiny-mac,tiny-windows-x64,tiny-windows-arm64,tiny-linux-app-x64,tiny-linux-app-arm64,store-package-x64,store-package-arm64}'
+          pattern: '{tiny-mac-arm64,tiny-mac-x64,tiny-windows-x64,tiny-windows-arm64,tiny-linux-app-x64,tiny-linux-app-arm64,store-package-x64,store-package-arm64}'
           path: came
       - name: What every job said
         env:
