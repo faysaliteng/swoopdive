@@ -229,3 +229,19 @@ test('an answer that goes on with nothing but blank space is broken off, and its
 test('lines: a line for a tune names its number, its tones or the next one', () => {
   for (const [t, tune, left] of [['when tune 1 always: key a', { nr: 1 }, 1000], ['when tune no. 12: key a', { nr: 12 }, 1], ['when tune 2 again x3: click Next', { nr: 2 }, 3], ['when tune again always: key a', 'again', 1000], ['when tune 0 4 7: key a', 3, 1]]) { const { when } = readLine(t); assert.deepStrictEqual(typeof tune === 'number' ? when.tune.length : when.tune, tune, t); assert.strictEqual(when.left, left, t); } assert.strictEqual(readLine('when tune 1 2: key a'), null);
 });
+
+test('lines: a tag that a model puts around its lines is no part of them', () => {
+  const { readLine } = require('../src/hand-lines'); const plain = (s) => JSON.stringify(readLine(s)).replace(/"fill":\d+/g, '"fill":0');
+  assert.strictEqual(plain('<target>click 275 194'), plain('click 275 194')); assert.strictEqual(plain('look</target>'), plain('look')); assert.strictEqual(plain('<actions>'), plain('')); assert.strictEqual(plain('</actions>'), plain('')); assert.strictEqual(plain('<action>wait 250</action>'), plain('wait 250'));
+  assert.strictEqual(plain('<x>type hello'), plain('type hello')); assert.strictEqual(readLine('type <b>bold</b>').steps[0].text, '<b>bold</b>'); assert.match(JSON.stringify(readLine('fill Code = <i>x</i>')), /<i>x<\/i>/);
+  for (const talk of ['<think>click the red one', '<thinking>look', '<target>the board is new']) assert.strictEqual(readLine(talk), null, talk);
+});
+
+test('lines: clicks that went on with the first answer while something new stood there are said, with the line that reads it anew', async () => {
+  const { createChatDriver } = require('../src/chat-driver'); const told = (s) => ({ ok: true, status: 200, headers: { get: () => 'text/event-stream' }, body: (async function* () { yield Buffer.from(`data: ${JSON.stringify({ choices: [{ delta: { content: s } }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`); })() });
+  const said = async (line, note, screen) => { const asked = []; let n = 0; const tools = { news: () => ({ done: Promise.resolve(null), quiet: async () => null }), call: async (name) => ({ content: [{ type: 'text', text: name === 'swoopdive_finish' ? 'Job ended (done): ok [1 actions, 1.0 s]' : 'Done.' }], screen: 'Screen 1, all of it:\n"North" text 200,300', whole: true, rich: true }), begin: () => ({ push() {}, end: async () => ({ content: [{ type: 'text', text: note }], screen: `Screen ${++n + 1}, only what is different from screen ${n}:\n${screen}`, whole: false, rich: true }) }) };
+    const d = createChatDriver({ baseUrl: 'https://ai.example.org/v1', apiKey: 'svc_0123456789', model: 'm', tools: () => tools, hands: 'lines', retryMs: 1, fetchFn: async (u, q) => { asked.push(JSON.stringify(JSON.parse(q.body).messages.slice(-1))); return told(asked.length === 1 ? `${line}\n` : 'stop x\n'); } }); await d.run({ task: 'go' }); return asked[1]; };
+  const four = Array(4).fill('click Left\nwait 300').join('\n'); const none = 'Done. Nothing visible changed on the screen after that.'; const now = '~ "South" text 200,300 (before: "North")';
+  assert.match(await said(four, none, now), /The same click 4 times: the last did nothing, but something else stands at 200 300 since\..*each 200 300 xN: click \{text\}/);
+  for (const [l, a, s, why] of [[four, 'Done.', now, 'the last one did something'], ['click Left\nclick Left', none, now, 'twice may be meant'], ['click Left\nclick Right\nclick Left', none, now, 'not the same click'], [four, none, '~ "Round 5" text 200,300 (before: "Round 4")', 'only a number counted on'], [four, none, '+ "New" button 90,40', 'no text changed']]) assert.doesNotMatch(await said(l, a, s), /The same click/, why);
+});

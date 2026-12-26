@@ -158,6 +158,9 @@ function readLine(line) {
   const set = /^(`{1,2}|\*\*)([a-z{].*)\1\s*$/i.exec(s); if (set && !set[2].includes(set[1])) s = set[2]; // the whole line as code, or in bold type
   // Some services end a line with the sign of a web page for it. In what is to be typed, <br> may be meant; </br> is never.
   s = s.replace(/\s*<\/br\s*>\s*$/i, ''); if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/\s*<br\s*\/?\s*>\s*$/i, '');
+  // Some models put a tag of their own around their lines ("<target>click 275 194" ... "look</target>"). What they think aloud in one stays talk.
+  const tag = /^<\/?([a-z][\w-]{0,20})>\s*(.*)$/i.exec(s); if (tag && !/^(?:think|thinking|thought|reason|reasoning|analysis)$/i.test(tag[1])) return readLine(tag[2]);
+  if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/^([^<]*[^<\s])\s*<\/[a-z][\w-]*>\s*$/i, '$1');
   if (!s.trim() || /^```/.test(s)) return { steps: [] };
   if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s) || (/"action"\s*:\s*"(?:follow|when)"/i.test(s) ? parts(s.replace(/([,{]\s*)"(hold|press|click|rest|always|change|sound)"(?=\s*[,}])/gi, (_, c, w) => `${c}"${w.toLowerCase()}":true`)) : null); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
   if (/^when\s/i.test(s)) return readWhen(s);
