@@ -278,8 +278,8 @@ test('over and over: in the helper, a thing is pressed again as soon as it is re
 });
 test('ready: one line for a row of places, and one that notes what is shown to repeat it', () => {
   const { readLine } = require('../src/hand-lines'); const row = readLine('when light blue 262 578 > 920 578 always: key a s d f g h j k l ;').steps;
-  assert.deepStrictEqual(row.map((a) => [a.combo, a.x2, a.y2]).filter((_, i) => i % 3 === 0), [['a', 262, 578], ['f', 481, 578], ['j', 701, 578], [';', 920, 578]]); assert.ok(row.every((a) => a.when === 'armed' && a.times === 1000 && a.color === 'light blue' && !a.note)); assert.strictEqual(new Set(row.map((a) => a.arm)).size, 10);
-  const n = readLine('when orange 200 300 > 400 500 always: note a, s, d').steps; assert.deepStrictEqual(n.map((a) => [a.combo, a.x2, a.y2, a.note]), [['a', 200, 300, true], ['s', 300, 400, true], ['d', 400, 500, true]]); assert.deepStrictEqual(readLine('when orange 200 300: note a').steps.map((a) => [a.combo, a.note, a.times]), [['a', true, 1]]);
+  assert.deepStrictEqual(row.map((a) => [a.combo, a.x2, a.y2]).filter((_, i) => i % 3 === 0), [['a', 262, 578], ['f', 481, 578], ['j', 701, 578], [';', 920, 578]]); assert.ok(row.every((a) => a.when === 'armed' && a.times === 1000 && a.color === 'light blue' && !a.jot && !a.note)); assert.strictEqual(new Set(row.map((a) => a.arm)).size, 10);
+  const n = readLine('when orange 200 300 > 400 500 always: note a, s, d').steps; assert.deepStrictEqual(n.map((a) => [a.combo, a.x2, a.y2, a.jot]), [['a', 200, 300, true], ['s', 300, 400, true], ['d', 400, 500, true]]); assert.deepStrictEqual(readLine('when orange 200 300: note a').steps.map((a) => [a.combo, a.jot, a.times]), [['a', true, 1]]);
   for (const l of ['key noted', 'key the next noted', 'press noted key']) { const [a] = readLine(`when #aa66ff 350 480 always: ${l}`).steps; assert.deepStrictEqual([a.noted, a.color, a.times, a.x2], [true, '#aa66ff', 1000, 350], l); }
   for (const l of ['when blue 1 2 > 5 6 always: key a return', 'when blue 1 2 > 5 6: click 3 4', 'when blue 1 2 > 5 6: key a', 'when blue 1 2: note a b', 'when blue 1 2 always: note return', 'when blue 1 2 > 5 6: note cmd+w a']) assert.strictEqual(readLine(l), null, l);
 });
@@ -294,8 +294,16 @@ test('ready: in the helper, a light that trembles counts once, and what was note
 });
 test('ready: what is noted is told, and pressed only when its turn comes', async () => {
   const x = lookouts(); const pc = computer({ native: { spots: x.spots } }); await pc.begin('Repeat what lights up');
-  assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', combo: 'g', note: true, x2: 100, y2: 100, times: 9 })).ok); assert.ok((await pc.do('react', { when: 'armed', arm: 'a2', combo: 'space', noted: true, x2: 200, y2: 100, times: 9 })).ok);
+  assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', combo: 'g', jot: true, x2: 100, y2: 100, times: 9 })).ok); assert.ok((await pc.do('react', { when: 'armed', arm: 'a2', combo: 'space', noted: true, x2: 200, y2: 100, times: 9 })).ok);
   assert.deepStrictEqual([x.rules.get('a1').note, x.rules.get('a1').combo, x.rules.get('a2').noted, x.rules.get('a1').noted], [true, 'g', true, undefined]); x.tell('a1'); x.tell('a2', true, '', { key: 'g' }); x.tell('a2', true, '', { key: '' }); let all = []; await until(() => { all.push(...pc.loop.wentOff().map((n) => n.what)); return all.length === 3; }); assert.deepStrictEqual(all, ['noted g', 'key g, as noted', 'nothing: no more was noted']); await pc.end();
+});
+test('ready: the first line of an answer is pressed like the others, whatever the program marks its first step with', async () => {
+  const x = lookouts(); const pc = computer({ native: { spots: x.spots } }); await pc.begin('Press the keys as the lights come on'); assert.ok((await pc.do('react', { when: 'armed', arm: 'a1', combo: 'a', note: true, x2: 100, y2: 100, times: 9 })).ok); assert.strictEqual(x.rules.get('a1').note, undefined); x.tell('a1'); let all = []; await until(() => { all.push(...pc.loop.wentOff().map((n) => n.what)); return all.length === 1; }); assert.deepStrictEqual(all, ['key a']); await pc.end();
+  const { readLine } = require('../src/hand-lines'); assert.ok(readLine('when red 5 5 > 90 5 always: note a s').steps.every((s) => s.jot === true && s.note === undefined)); assert.ok(readLine('when red 5 5 > 90 5 always: key a s').steps.every((s) => s.jot === undefined));
+});
+test('ready: a watched place on the picture from before still holds when only prepared keys went off since', async () => {
+  const x = lookouts(); const pc = computer({ controls: [button('Go', 100, 100)], native: { spots: x.spots } }); await pc.begin('Press the keys as the lights come on'); const arm = (id, more) => pc.do('react', { when: 'armed', arm: id, x2: 50, y2: 60, times: 9, ...more }); assert.ok((await arm('a1', { combo: 'a' })).ok); const old = pc.frames[pc.frames.length - 1].frameId;
+  x.tell('a1'); await until(() => pc.loop.wentOff().length === 1); const go = async (id, more) => pc.do('react', { when: 'armed', arm: id, x2: 90, y2: 60, times: 9, ...more, frame_id: old }); assert.ok((await go('a2', { combo: 'b' })).ok); assert.ok((await go('a3', { name: 'Go' })).ok); await pc.end();
 });
 test('ready: a watched place that presses one key after the other, each time the next', () => {
   const { readLine } = require('../src/hand-lines'); const a = readLine('when change 300 200: in turn key b h m').steps[0]; assert.deepStrictEqual([a.combo, a.turn, a.times, a.x2, a.y2], ['b', ['b', 'h', 'm'], 3, 300, 200]);

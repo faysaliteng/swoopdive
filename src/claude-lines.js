@@ -49,7 +49,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
       if (e && e.type === 'message_stop' && text.trim() && done) { done.yes(text); done = null; } if (m.type !== 'result') return;
       if (done) { if (m.is_error) done.no(new Error(plain(String(m.result || m.subtype || '')))); else done.yes(text || String(m.result || '')); done = null; } let1();
     } };
-    return { rest: () => free, close: () => { me.turn = null; if (done) lost(new Error('closed')); end(me); }, ask: (jpeg) => new Promise((yes, no) => { if (me.gone) { no(new Error(plain(me.err) || me.why || 'it has ended')); return; } text = ''; done = { yes, no }; free = new Promise((r) => { let1 = r; }); say(me, { type: 'user', message: { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } }] } }); }) };
+    return { rest: () => free, close: () => { me.turn = null; if (done) lost(new Error('closed')); end(me); }, ask: (jpeg, words = '') => new Promise((yes, no) => { if (me.gone) { no(new Error(plain(me.err) || me.why || 'it has ended')); return; } text = ''; done = { yes, no }; free = new Promise((r) => { let1 = r; }); say(me, { type: 'user', message: { role: 'user', content: [...(words ? [{ type: 'text', text: words }] : []), { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } }] } }); }) };
   }
   const taken = () => { const me = ready && !ready.gone ? ready : start(); if (me === ready) ready = null; clearTimeout(me.timer); return me; };
 
