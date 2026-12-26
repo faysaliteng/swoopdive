@@ -55,12 +55,16 @@ function readKeep(verb, t) {
   const i = s.indexOf('|'); if (verb === 'lesson') { const lesson = i > 0 ? cut(s.slice(0, i), 80) : ''; const text = i > 0 ? cut(s.slice(i + 1), 500) : ''; return lesson && text ? { lesson, text } : null; } const app = i > 0 ? cut(s.slice(0, i), 60) : ''; const text = i > 0 ? cut(s.slice(i + 1), 600) : ''; return app && text ? { app, text } : null;
 }
 
+/** Instructions keep their lines; 4,000 letters are enough for a page of them. */
+const ownOf = (t) => String(t || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 4000).trim();
+
 /** @param {object} [o] `{ read, write }`; without them it is gone with the process. */
 function createMemory({ read = null, write = null, now = Date.now, version = require('../package.json').version } = {}) {
   let all = null;
   const tidy = (x) => ({
     facts: (x && Array.isArray(x.facts) ? x.facts : []).filter((f) => f && typeof f.text === 'string' && f.text && (!f.until || f.until === version)).slice(0, FACTS).map((f) => ({ id: String(f.id || idOf()), text: cut(f.text, LONG), app: cut(f.app, 60), by: f.by === 'user' ? 'user' : 'job', at: Number(f.at) || now(), ...(f.until ? { until: version } : {}), ...(f.lesson ? { lesson: cut(f.lesson, 80) } : {}) })),
     ways: (x && Array.isArray(x.ways) ? x.ways : []).filter((w) => w && w.task && Array.isArray(w.way) && w.way.length).slice(0, WAYS).map((w) => ({ id: String(w.id || idOf()), task: cut(w.task, 600), app: cut(w.app, 60), way: w.way, at: Number(w.at) || now(), ms: Number(w.ms) || 0, times: Number(w.times) || 1, missed: Number(w.missed) || 0, sure: Number(w.sure) || 1, slips: Number(w.slips) || 0 })),
+    ...(ownOf(x && x.own) ? { own: ownOf(x.own) } : {}),
   });
   const load = () => all || (all = tidy(read ? read() : null)); const save = () => { if (write) write(all); };
   /** One sentence. The same again is only made new; one that says all of an old one and more takes its place. */
@@ -113,9 +117,12 @@ When the user asks you to remember or to forget something, only these lines do i
   return {
     add, keep, learn, missed, like, starts, slipped, told, PER_JOB,
     /** For the window: without the steps themselves. */
-    list: () => { const m = load(); return { facts: m.facts.map((f) => ({ ...f })), ways: m.ways.map(({ way, ...w }) => ({ ...w, steps: way.length })) }; },
+    list: () => { const m = load(); return { facts: m.facts.map((f) => ({ ...f })), ways: m.ways.map(({ way, ...w }) => ({ ...w, steps: way.length })), ...(m.own ? { own: m.own } : {}) }; },
     find, drop,
-    clear() { all = { facts: [], ways: [] }; save(); },
+    /** The user's own instructions for every job, written by them in the window. Clearing what was learned leaves them; `all` takes them too. */
+    own: () => load().own || '',
+    setOwn(text) { const t = ownOf(text); if (tells(t) || covered(t)) return { ok: false, why: 'Passwords and codes are not kept in the instructions.' }; if (t) load().own = t; else delete load().own; save(); return { ok: true }; },
+    clear({ all: every = false } = {}) { const { own } = load(); all = { facts: [], ways: [], ...(own && !every ? { own } : {}) }; save(); },
   };
   /** The one that is meant by these words: most of its own words have to be in them, or theirs in it. */
   function find(text) { const w = wordsOf(text); let best = null; let most = 0; if (!w.size) return null; for (const f of load().facts) { const x = wordsOf(f.text); const n = shared(w, x) / Math.max(1, Math.min(w.size, x.size)); if (n >= 0.6 && n > most) { most = n; best = f; } } return best && { ...best }; }

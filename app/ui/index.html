@@ -256,6 +256,10 @@
       <div class="row"><button id="skill-clear" hidden>Delete all skills</button></div>
     </div>
     <div id="memory" role="tabpanel" aria-labelledby="tab-memory" hidden>
+      <form id="own-form" class="card" data-words="custom instructions, rules, always, prefer, every job">
+        <label>Your own instructions <span class="soft">(for every job)</span><textarea id="own" rows="4" maxlength="4000" dir="auto" placeholder="Save files in Documents, in the folder SwoopDive. Write mails in a friendly tone. Use Safari."></textarea></label>
+        <div class="row"><button class="main">Save</button></div>
+      </form>
       <p class="soft">What helps in later jobs: what you told it, your corrections, your apps, and the way of jobs that went well.</p>
       <div class="card sets">
         <div class="set" data-words="learn, remember, forget"><label class="tick"><input type="checkbox" id="memory-on"> Remember what I tell it, and learn from my jobs</label><p class="more" id="memory-note" hidden></p></div>
@@ -411,6 +415,7 @@
     <div id="general-basics" role="tabpanel" aria-labelledby="tab-general-basics" hidden>
       <div class="card sets">
         <div class="set" data-words="fast, slow, speed, quick, model"><label><span>Pace</span><select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p class="more" hidden>“Careful” takes smaller steps. With Claude Code the pace also chooses the model: “Fast” takes Haiku, the quickest; “Balanced” takes Sonnet, quick and good; “Careful” takes Opus, for hard jobs.</p></div>
+        <div class="set" data-words="mouse speed, pointer, cursor, fast, slow, follow"><label><span>Mouse speed</span><select id="pointer"><option value="calm">Easy to follow</option><option value="normal">Normal</option><option value="quick">Fastest</option></select></label><p class="more" hidden>How long its pointer takes to the next place. “Easy to follow” is slower, so that you can watch every step. “Fastest” is hard to follow with the eye. It counts from the next step on, also in the middle of a job.</p></div>
         <div class="set" data-words="pointer, cursor, background"><label><span>Mouse</span><select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label><p class="more" hidden>With its own pointer your mouse stays free. In the background is only for an AI with live video: it works in its app behind your window. Not every app takes that, and a page in Safari does not: what is typed or clicked there does not arrive. Every other AI, Claude Code too, works with its own pointer, and so do simple commands like “click Send” and other programs that use SwoopDive.</p></div>
         <div class="set" data-words="sleep, screen, display, energy, battery"><label><span>Keep this computer awake</span><select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label><p class="more" id="awake-how" hidden></p></div>
         <div class="set" id="login-row" data-words="start, login, autostart, startup, boot"><label class="tick"><input type="checkbox" id="openAtLogin"> Open SwoopDive when I sign in</label><p class="more" hidden>It waits quietly in the menu bar or beside the clock. Your plans need it: they are only carried out while SwoopDive is open.</p></div>
