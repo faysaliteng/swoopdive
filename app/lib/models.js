@@ -56,7 +56,7 @@ const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1;
 function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot = SPOT, talk = TALK, host = HOST, waits = [1000, 3000, 8000, 20000], silent = 45000 }) {
   const all = { ...models, spot, talk };
   const home = (id) => path.join(dir, id); const vadFile = path.join(dir, vad.file); const whoFile = path.join(dir, who.file); let job = null; let queue = []; // `queue`: who waits for the download that is running
-  const has = (id) => !!all[id] && (all[id].alone || size(vadFile) === vad.bytes) && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
+  const heard = () => size(vadFile) === vad.bytes; const has = (id, vadIs = heard) => !!all[id] && (all[id].alone || vadIs()) && Object.entries(all[id].files).every(([f, n]) => size(path.join(home(id), ...f.split('/').slice(1))) === n);
 
   const BROKEN = 'The download broke off. Try again.';
   const soon = (ms, signal) => new Promise((res) => { const off = () => { clearTimeout(t); signal.removeEventListener('abort', off); res(); }; const t = setTimeout(off, ms); signal.addEventListener('abort', off, { once: true }); });
@@ -103,9 +103,9 @@ function createModels({ dir, fetch, models = MODELS, vad = VAD, who = WHO, spot 
   };
   const next = () => { const w = queue.shift(); if (w) { job = { id: w.id, part: 0, stop: new AbortController() }; w.res(); } else job = null; };
   return {
-    home, vadFile, whoFile, has,
+    home, vadFile, whoFile, has: (id) => has(id),
     hasWho: () => size(whoFile) === who.bytes,
-    list: () => Object.entries(models).map(([id, m]) => ({ id, name: m.name, about: m.about, languages: m.languages, credit: m.credit, bytes: m.bytes + (size(vadFile) === vad.bytes ? 0 : vad.bytes), disk: Object.values(m.files).reduce((a, b) => a + b, 0), has: has(id) })),
+    list: () => { const v = heard(); return Object.entries(models).map(([id, m]) => ({ id, name: m.name, about: m.about, languages: m.languages, credit: m.credit, bytes: m.bytes + (v ? 0 : vad.bytes), disk: Object.values(m.files).reduce((a, b) => a + b, 0), has: has(id, () => v) })); }, // one look at the file all of them need, not one for each: in the app in Rust each look is a question to another process
     busy: () => job && { id: job.id, part: job.part },
     waits: () => queue.map((w) => w.id),
     /** Download, check, unpack. `step` gets a number from 0 to 1. */
