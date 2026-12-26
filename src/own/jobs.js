@@ -127,7 +127,7 @@ function createOwnJobs(o) {
     ...ops, match, begin, by, called, parse: read, open: (j) => missing(read(j.lines)),
     /** The answers that belong to a plan, by its number. */
     fix(n, values) { all().fixed = { ...(st.fixed || {}), [n]: Object.fromEntries(Object.entries(values).map(([k, v]) => [String(k).slice(0, 60), String(v).slice(0, 20000)])) }; save(); }, fixed: (n) => (all().fixed || {})[n] || {},
-    all: () => all().jobs, running: () => running, files, practice: E.HOME, asksOf: (id) => { const j = by(id); return j ? asksOf(read(j.lines), j.last) : []; }, walk, missing, onScreen: (lines) => onScreen(read(lines)), stands, listed,
+    all: () => all().jobs, running: () => running, files, practice: E.HOME, asksOf: (id) => { const j = by(id); return j ? asksOf(read(j.lines), j.last) : []; }, walk, missing, /** Where it got stuck, and what stood on the screen then: for an AI, if the user asks one. */ stuckAt: (id) => { const h = stands.get(id); return h && h.why ? { line: h.line, why: h.why, seen: h.seen || '' } : null; }, onScreen: (lines) => onScreen(read(lines)), stands, listed,
     /** Those that begin after the computer has started, once for each start of it. `up`: how long it is on, in ms. */
     boot(up) { const at = Math.round((now() - up) / 1000); const s = all(); if (up > 900000 || Math.abs((s.boot || 0) - at) < 90) return []; const l = s.jobs.filter((j) => j.start); if (!l.length) return []; s.boot = at; save(); return l; },
     keys: () => all().jobs.filter((j) => j.key).map((j) => ({ id: j.id, name: j.name, key: j.key })), forget() { stands.clear(); backs.clear(); st = { v: 1, jobs: [] }; o.keep.write(null); },

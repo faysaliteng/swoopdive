@@ -299,6 +299,7 @@ module.exports = {
   createFinder: require('./src/skill-finder').createFinder, // looks for a missing skill in the public directory skills.sh; only on `findskill`, only words
   skills: require('./src/skills'), // how the user wants a kind of job done, in their own words: a wish, never a permission
   ...(({ createRecorder, ear, asLines, recordHelper }) => ({ createRecorder, recordEar: ear, recordedLines: asLines, recordHelper }))(require('./src/own/record')), // "Show me once": what the user does by hand, as steps
+  ownHelp: require('./src/own/help'), // an AI proposes other steps, when the user asks one
   keptWay: require('./src/own/keep'), // "Keep it, without an AI": what an AI did becomes steps
   ...(({ createOwnJobs, plain }) => ({ createOwnJobs, ownPlain: plain }))(require('./src/own/jobs')), // the jobs a user makes themselves and that run without an AI
   memory: require('./src/memory'), // what stays for later jobs: facts, tricks, ways that worked
