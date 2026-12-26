@@ -2390,7 +2390,9 @@ function bears(el, target) {
   if (!name) return false;
   // What kind of control it is may be said with more words in the target ("Article drop-down list"), never left out of the control's own name.
   const kindless = words(raw(target).replace(/(\s+(key|button|link|icon|item|tab|text|input|entry|number|field|combo|box|check|checkbox|sign|drop-?down|down|drop|select|list|menu|spinner))+$/, '').trim());
-  return name === plain(target) || words(raw(el.label)) === kindless;
+  if (name === plain(target) || words(raw(el.label)) === kindless) return true;
+  // "Click a word" loses its article on the way here, but the field may be called "A word": the article of its own name may be missing.
+  const bare = raw(el.label).replace(/^an?\s+/, ''); return bare !== raw(el.label) && bare.length > 1 && (words(bare) === plain(target) || words(bare) === kindless);
 }
 
 /** A box of several lines ("Message"), as `bears` knows a field of one line. The whole text of a program is one too, so it has its name only where nothing else has it. */
