@@ -50,7 +50,7 @@ jobs:
           node-version: 22
       - run: rustup update stable --no-self-update && rustup default stable
       - run: bash tiny/pack/build.sh trial
-      - run: node --test --test-timeout 240000 tiny/pack/test/pack.test.js tiny/pack/test/mac-from-electron.test.js
+      - run: node --test --test-timeout 240000 tiny/pack/test/pack.test.js tiny/pack/test/told.test.js tiny/pack/test/mac-from-electron.test.js
         env:
           STAND_IN: ${{ github.workspace }}/tiny/built/arm64/stand-in
       - name: 0.12.4 in Applications brings itself to the made-up new one, and back
