@@ -39,7 +39,7 @@ async function main(argv) {
     unpack(from, path.join(tmp, 'disk'), app);
     const id = run('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', path.join(app, 'Contents', 'Info.plist')]).trim(); if (id !== `${ID}.trial` || !forTests(path.join(app, 'Contents', 'MacOS', NAME))) throw said('This is not the build for tests, and would work with the data of the user of this Mac. Make it with tiny/pack/build.sh apart and pack.js mac --apart.');
     for (let n = 1; n <= o.starts; n++) { const last = n === o.starts; const r = await once(app, { seen: !!o.seen, after: last ? o.after : 0, tmp, n, shot: last && o.seen ? path.join(out, 'open.png') : '' }); runs.push(r); bad.push(...r.bad.map((b) => `start ${n}: ${b}`)); if (r.words) console.log(`start ${n} said:\n${r.words}`); if (r.bad.length) break; }
-    const seen = [...new Set(runs.map((r) => kinds(r.all)))]; if (seen.length > 1 && !bad.length) bad.push(`not every start had the same processes: ${seen.join(' | ')}`);
+    const fleeting = /^(?:MTLCompilerService|com\.apple\.SiriTTSService\.TrialProxy)$/; /* macOS starts these when it needs them; they are counted, but no two starts have the same ones */ const seen = [...new Set(runs.map((r) => kinds(r.all.filter((p) => !fleeting.test(p.name)))))]; if (seen.length > 1 && !bad.length) bad.push(`not every start had the same processes: ${seen.join(' | ')}`);
   } finally {
     spawnSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-u', app]); fs.rmSync(tmp, { recursive: true, force: true }); await sleep(500); for (const p of mine) fs.rmSync(p, { recursive: true, force: true });
   }

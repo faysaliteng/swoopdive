@@ -1,6 +1,6 @@
 [package]
 name = "swoopdive-sound"
-version = "0.12.4"
+version = "0.13.0"
 description = "The sound of the computer for SwoopDive, 16 000 samples a second, and a computer that stays awake"
 authors = ["AkronLogic"]
 license = "MIT"

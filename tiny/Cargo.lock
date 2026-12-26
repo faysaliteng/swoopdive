@@ -3620,7 +3620,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "block2",
  "flate2",
@@ -3654,7 +3654,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-core"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "indexmap 2.15.0",
  "regress",
@@ -3664,7 +3664,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-seal"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -3684,7 +3684,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-sound"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "block2",
  "dispatch2",
@@ -3703,7 +3703,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-speech"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "bzip2",
  "flate2",
@@ -3717,7 +3717,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-update"
-version = "0.1.0"
+version = "0.13.0"
 dependencies = [
  "libc",
  "reqwest",

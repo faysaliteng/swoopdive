@@ -179,7 +179,7 @@ fn see_through(css: &str, solid: bool) -> String { let is = |on: bool| if on { "
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    stage::begin(data); keeps_the_clipboard(); speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
+    stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
     // a build for tests on its stage is another app than the user's: with the same name the second one started would hand over to the first
     let mut context = tauri::generate_context!(); if stage::on() { context.config_mut().identifier.push_str(".trial"); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
@@ -197,7 +197,7 @@ fn main() {
         } })
         .setup(move |app| {
             host::set(app.handle()); #[cfg(target_os = "macos")] if tools || unseen() { app.set_activation_policy(tauri::ActivationPolicy::Accessory); } sys::begin(app.handle()); let say = || std::sync::Arc::new(|v: Value, b: Vec<u8>| hub::emit("engine", &v, &b)); speech::start(say()); sound::start(std::sync::Arc::new(|mut v: Value, b: Vec<u8>| { v["k"] = json!("sound"); hub::emit("engine", &v, &b) }));
-            let u = if cfg!(windows) { "http://engine.localhost/" } else { "engine://localhost/" }; let b = WebviewWindowBuilder::new(app, "engine", WebviewUrl::CustomProtocol(u.parse()?)).title("SwoopDive engine").decorations(false).visible(false).focused(false).skip_taskbar(true).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).devtools(cfg!(debug_assertions)); #[cfg(windows)] let b = b.additional_browser_args(host::BROWSER); let w = b.build()?; sys::never_rests(&w); Ok(())
+            let u = if cfg!(windows) { "http://engine.localhost/" } else { "engine://localhost/" }; let b = WebviewWindowBuilder::new(app, "engine", WebviewUrl::CustomProtocol(u.parse()?)).title("SwoopDive engine").decorations(false).visible(false).focused(false).skip_taskbar(true).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).devtools(cfg!(debug_assertions)); #[cfg(windows)] let b = b.additional_browser_args(&host::browser()); let w = b.build()?; sys::never_rests(&w); Ok(())
         }).build(context).expect("SwoopDive could not start: the system's web view is missing");
     app.run(|app, e| match e {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => { api.prevent_exit(); hub::engine(json!({ "k": "app", "e": "quit" })); }

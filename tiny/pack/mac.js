@@ -1,13 +1,13 @@
 'use strict';
 /** The Mac app and its disk image. No tool is needed but those of macOS. */
 const fs = require('fs'); const os = require('os'); const path = require('path'); const { ROOT, ID, NAME, said, run, copy, fresh, kindOf, traces } = require('./lib'); const { lay } = require('./parts');
-const OLDEST = 13.3; // the engine's patterns look behind themselves, and WebKit can read that from Safari 16.4 on. 0.12.4 on an older macOS does not put this version in and says why
+const OLDEST = '13.3'; // the engine's patterns look behind themselves, and WebKit can read that from Safari 16.4 on. On one of those 0.12.4 reads this number in the new app, says it, and stays as it is (tiny/pack/test/mac-from-electron.test.js)
 
 const plist = (app, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', path.join(app, 'Contents', 'Info.plist')]).trim();
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The oldest macOS that a program begins on. For macOS 10.13 and before (x64) the linker writes it in another form than for the later ones. */
-const oldest = (said) => Number((/\bminos (\d+(?:\.\d+)?)/.exec(said) || /LC_VERSION_MIN_MACOSX[^]*?\bversion (\d+(?:\.\d+)?)/.exec(said) || [])[1]); const needs = (p) => oldest(run('/usr/bin/vtool', ['-show-build', p]));
+const oldest = (said) => (/\bminos ([\d.]+)/.exec(said) || /LC_VERSION_MIN_MACOSX[^]*?\bversion ([\d.]+)/.exec(said) || [])[1] || ''; /** Is a program for `needs` content with OLDEST? */ const fits = (needs) => { const [a, b = 0] = needs.split('.').map(Number); const [x, y] = OLDEST.split('.').map(Number); return !!needs && (a < x || (a === x && b <= y)); }; const needs = (p) => oldest(run('/usr/bin/vtool', ['-show-build', p]));
 
 /** icon.icns out of the one large picture. */
 function icon(png, to) {
@@ -17,9 +17,9 @@ function icon(png, to) {
 
 /** SwoopDive.app in the folder `out`, signed ad hoc with hardened runtime. `beside`: more programs that lie next to the main one. */
 function make({ program, arch, version, out, beside = [], trial = false, apart = false }) {
-  for (const p of [program, ...beside]) { const is = kindOf(p); if (is !== `mac-${arch}`) throw said(`${p} is ${is || 'no program'}, and mac-${arch} is needed.`); if (!trial && traces(p).length) throw said(`${p}: a path of this computer stands in it (${traces(p)[0]}). Build it with --remap-path-prefix.`); const min = needs(p); if (!(min <= OLDEST)) throw said(`${p} needs macOS ${min || 'of no known version'}, not ${OLDEST}: build it with MACOSX_DEPLOYMENT_TARGET=${OLDEST}`); }
+  for (const p of [program, ...beside]) { const is = kindOf(p); if (is !== `mac-${arch}`) throw said(`${p} is ${is || 'no program'}, and mac-${arch} is needed.`); if (!trial && traces(p).length) throw said(`${p}: a path of this computer stands in it (${traces(p)[0]}). Build it with --remap-path-prefix.`); const min = needs(p); if (!fits(min)) throw said(`${p} needs macOS ${min || 'of no known version'}, not ${OLDEST}: build it with MACOSX_DEPLOYMENT_TARGET=${OLDEST}`); }
   const app = path.join(out, `${NAME}.app`); fresh(app); const c = path.join(app, 'Contents'); const res = path.join(c, 'Resources'); fs.mkdirSync(path.join(c, 'MacOS'), { recursive: true });
-  const said1 = require('../../app/package.json').build.mac.extendInfo; const text = fs.readFileSync(path.join(__dirname, 'mac', 'Info.plist'), 'utf8').replace(/@(\w+)@/g, (_, k) => xml(k === 'VERSION' ? version : said1[k])); fs.writeFileSync(path.join(c, 'Info.plist'), apart ? text.replace(`<string>${ID}</string>`, `<string>${ID}.trial</string>\n  <key>LSUIElement</key><true/>`) : text); // with an id of its own macOS keeps web data, permissions and settings apart from those of the real one fs.writeFileSync(path.join(c, 'PkgInfo'), 'APPL????');
+  const text = fs.readFileSync(path.join(__dirname, 'mac', 'Info.plist'), 'utf8').replace(/@VERSION@/g, () => xml(version)); fs.writeFileSync(path.join(c, 'Info.plist'), apart ? text.replace(`<string>${ID}</string>`, `<string>${ID}.trial</string>\n  <key>LSUIElement</key><true/>`) : text); // with an id of its own macOS keeps web data, permissions and settings apart from those of the real one fs.writeFileSync(path.join(c, 'PkgInfo'), 'APPL????');
   copy(program, path.join(c, 'MacOS', NAME), { program: true }); const files = [{ part: 'program', file: `Contents/MacOS/${NAME}` }]; for (const b of beside) { copy(b, path.join(c, 'MacOS', path.basename(b)), { program: true }); files.push({ part: 'speech', file: `Contents/MacOS/${path.basename(b)}` }); }
   for (const f of lay({ to: res, platform: 'darwin', arch, version, trial })) files.push({ ...f, file: `Contents/Resources/${f.file}` }); icon(path.join(ROOT, 'app', 'icons', 'icon.png'), path.join(res, 'icon.icns')); files.push({ part: 'pictures', file: 'Contents/Resources/icon.icns' });
   require('../../scripts/mac-sign').sign(app, '-', { log: () => {}, rules: require('./mac/sign.config').entitlements, root: ROOT, usage: null, alone: true }); return { app, files };
@@ -43,7 +43,7 @@ function faults(dmg, { version, arch, apart = false }) {
   try {
     const apps = fs.readdirSync(at).filter((f) => f.endsWith('.app')); if (apps.length !== 1 || !fs.lstatSync(path.join(at, apps[0])).isDirectory()) return [...bad, `there has to be exactly one app at its top: ${apps.join(', ') || 'none'}`]; const app = path.join(at, apps[0]);
     for (const [k, v] of [['CFBundleIdentifier', apart ? `${ID}.trial` : ID], ['CFBundleShortVersionString', version], ['CFBundleExecutable', NAME]]) if (plist(app, k) !== v) bad.push(`${k} is ${plist(app, k)}, not ${v}`);
-    if (Number.parseFloat(plist(app, 'LSMinimumSystemVersion')) > OLDEST) bad.push(`it needs macOS ${plist(app, 'LSMinimumSystemVersion')}`); if (kindOf(path.join(app, 'Contents', 'MacOS', NAME)) !== `mac-${arch}`) bad.push(`its program is not for ${arch}`);
+    if (plist(app, 'LSMinimumSystemVersion') !== OLDEST) bad.push(`it needs macOS ${plist(app, 'LSMinimumSystemVersion')}`); if (kindOf(path.join(app, 'Contents', 'MacOS', NAME)) !== `mac-${arch}`) bad.push(`its program is not for ${arch}`);
     try { run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]); } catch (e) { bad.push(`its signature: ${e.message}`); }
   } finally { run('/usr/bin/hdiutil', ['detach', at]); fs.rmdirSync(at); } return bad;
 }

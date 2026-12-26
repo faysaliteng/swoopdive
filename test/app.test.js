@@ -217,25 +217,14 @@ test('app: the CAPTCHA tick is off until the user sets it; then every way of wor
   assert.match(page.match(/id="captcha">([^<]*)/)[1], /CAPTCHA/, 'with this word in it SwoopDive hands the tick to the user instead of setting it itself');
 });
 
-test('the Store copy: its command line has no switch for "I am not a robot", and nothing else is changed', () => {
-  const { usersPart } = require('../app/store-package'); const os = require('os'); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shop-')); const bin = path.join(root, 'app', 'core', 'bin'); fs.mkdirSync(bin, { recursive: true });
-  const was = fs.readFileSync(path.join(__dirname, '..', 'bin', 'swoopdive.js'), 'utf8'); fs.writeFileSync(path.join(bin, 'swoopdive.js'), was); usersPart(root);
-  const now = fs.readFileSync(path.join(bin, 'swoopdive.js'), 'utf8'); assert.ok(!/argv\.includes\('--allow-captcha'\)|^ \* --allow-captcha/m.test(now)); // what is left of it passes on the constant, which is false
-  assert.ok(now.includes('const CAPTCHA = false;')); assert.strictEqual(now.split('\n').length, was.split('\n').length - 1);
-  assert.throws(() => usersPart(root), /has changed/); fs.rmSync(root, { recursive: true, force: true });
+test('the Store copy: the engine has no switch for "I am not a robot", and nothing else is changed', () => {
+  const { usersPart } = require('../tiny/pack/store'); const os = require('os'); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shop-')); const f = path.join(root, 'engine.js'); const was = fs.readFileSync(path.join(__dirname, '..', 'bin', 'swoopdive.js'), 'utf8'); fs.writeFileSync(f, was); usersPart(f);
+  const now = fs.readFileSync(f, 'utf8'); assert.ok(!/argv\.includes\('--allow-captcha'\)/.test(now)); assert.strictEqual(now.split('\n').length, was.split('\n').length); assert.throws(() => usersPart(f), /has changed/); fs.rmSync(root, { recursive: true, force: true });
 });
-test('the Store copy: its number never begins with 0 and goes up with the app\'s', () => {
-  const { numberFor, storeConfig } = require('../app/store-package'); const os = require('os'); const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'number-')), 'AppxManifest.xml'); assert.strictEqual(storeConfig({}).appxManifestCreated, numberFor);
-  const of = (v) => { fs.writeFileSync(f, `<?xml version="1.0"?>\n<Package>\n  <Identity Name="A.B"\n    ProcessorArchitecture="arm64"\n    Publisher='CN=1'\n    Version="${v}" />\n  <TargetDeviceFamily MinVersion="10.0.19041.0"/></Package>`); numberFor(f); return fs.readFileSync(f, 'utf8'); };
-  for (const [v, want] of [['0.10.1.0', '1.10.1.0'], ['0.11.0.0', '1.11.0.0'], ['1.0.0.0', '2.0.0.0']]) { const t = of(v); assert.ok(t.includes(` Version="${want}"`)); assert.ok(t.includes('version="1.0"') && t.includes('MinVersion="10.0.19041.0"')); }
-  assert.throws(() => of('0.10.1.7'), /no version/); fs.rmSync(path.dirname(f), { recursive: true, force: true });
-});
-test('the package for the Microsoft Store: the same files, its own identity, all three names or none', () => {
-  const { storeConfig } = require('../app/store-package'); const { build } = require('../app/package.json'); const c = storeConfig({});
-  assert.deepStrictEqual(c.files, build.files); assert.strictEqual(typeof c.afterPack, 'function'); assert.deepStrictEqual(c.win.target, [{ target: 'appx', arch: ['x64', 'arm64'] }]); assert.match(c.appx.identityName, /Test$/); assert.deepStrictEqual(c.appx.capabilities, ['runFullTrust', 'microphone']);
-  const all = { SWOOPDIVE_STORE_IDENTITY: 'A.B', SWOOPDIVE_STORE_PUBLISHER: 'CN=1', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A' }; assert.deepStrictEqual([storeConfig(all).appx.identityName, storeConfig(all).appx.publisher], ['A.B', 'CN=1']);
-  assert.throws(() => storeConfig({ ...all, SWOOPDIVE_STORE_PUBLISHER: '' }), /not complete/); assert.throws(() => storeConfig({ ...all, SWOOPDIVE_STORE_PUBLISHER: '1' }), /CN=/);
-  for (const f of ['StoreLogo', 'Square150x150Logo', 'Square44x44Logo', 'Wide310x150Logo', 'SplashScreen']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'app', 'icons', 'appx', `${f}.png`)), f);
+test('the Store copy: its number never begins with 0 and goes up with the app\'s; its own identity, all three names or none', () => {
+  const { number, identity, manifest } = require('../tiny/pack/store'); for (const [v, want] of [['0.10.1', '1.10.1.0'], ['0.13.0', '1.13.0.0'], ['1.0.0', '2.0.0.0']]) assert.strictEqual(number(v), want);
+  const all = { SWOOPDIVE_STORE_IDENTITY: 'A.B', SWOOPDIVE_STORE_PUBLISHER: 'CN=1', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A' }; assert.match(identity({})[0], /Test$/); assert.deepStrictEqual(identity(all), ['A.B', 'CN=1', 'A']); assert.throws(() => identity({ ...all, SWOOPDIVE_STORE_PUBLISHER: '' }), /not complete/); assert.throws(() => identity({ ...all, SWOOPDIVE_STORE_PUBLISHER: '1' }), /CN=/);
+  const m = manifest({ version: '0.13.0', arch: 'arm64', env: all }); assert.match(m, /Version="1\.13\.0\.0"/); assert.match(m, /ProcessorArchitecture="arm64"/); for (const c of ['runFullTrust', 'microphone']) assert.ok(m.includes(`"${c}"`), c); for (const f of ['StoreLogo', 'Square150x150Logo', 'Square44x44Logo', 'Wide310x150Logo', 'SplashScreen']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'app', 'icons', 'appx', `${f}.png`)), f);
 });
 
 test('app: the plan of another program on this computer does the jobs: tried first, chosen with its model, and the one before stays when it does not answer', async () => {

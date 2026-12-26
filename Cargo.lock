@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-core"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "indexmap",
  "regress",
@@ -148,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "swoopdive-core-node"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "napi-sys",
  "serde_json",

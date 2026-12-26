@@ -1,6 +1,6 @@
 [package]
 name = "swoopdive-seal"
-version = "0.12.4"
+version = "0.13.0"
 description = "SwoopDive's sealed data without Electron: the format of Electron's safeStorage, both ways, and the taking over of what a user already has"
 authors = ["AkronLogic"]
 license = "MIT"

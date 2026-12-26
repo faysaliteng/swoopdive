@@ -1,9 +1,8 @@
 name: App
-# Builds the app for macOS, Windows and Linux (Intel and ARM); on Windows and Linux it also runs a real job from the app's window first.
+# All tests of the engine and of what is behind the windows, on a Mac and on Linux (Intel and ARM). The app itself is built, packed and tried by tiny-mac.yml, tiny-windows.yml and tiny-linux.yml.
 on:
   push:
     branches: [main, windows]
-    tags: ['app-v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15, ubuntu-24.04, ubuntu-24.04-arm]
+        os: [macos-15, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ startsWith(matrix.os, 'ubuntu') && 40 || 25 }}
     steps:
@@ -31,11 +30,6 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils gnome-calculator fuse3 zenity binutils xdotool desktop-file-utils libgtk-3-0t64 libnss3 libsecret-1-0 fonts-ubuntu fonts-noto-core
       - run: npm ci --no-audit --no-fund
-      - run: npm ci --prefix app --no-audit --no-fund
-      - run: node app/node_modules/electron/install.js
-      - name: Electron gets its sandbox, which on Linux only a package or root can set up
-        if: runner.os == 'Linux'
-        run: sudo chown root:root app/node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 app/node_modules/electron/dist/chrome-sandbox
       - if: runner.os == 'macOS'
         run: npm run build:helper && npm test
       - name: The Linux helper, and all tests on that desktop
@@ -47,86 +41,3 @@ jobs:
           npm run build:helper:linux -- ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           (cd native/computer-helper-linux/helper && go vet . && sh ../../../scripts/linux-desk.sh go test .)
           sh scripts/linux-desk.sh npm test
-      - name: A real job from the app's window, on Linux
-        if: runner.os == 'Linux'
-        env:
-          SWOOPDIVE_APP_TEST: test/app-live.js
-          SWOOPDIVE_APP_DATA: ${{ runner.temp }}/swoopdive-app
-          SHOTS: ${{ github.workspace }}/shots
-        run: |
-          code=0; timeout 240 sh scripts/linux-desk.sh app/node_modules/electron/dist/electron app --ozone-platform=x11 || code=$?
-          cat shots/result.txt; exit $code
-      - name: A real job from the app's window
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          SWOOPDIVE_APP_TEST: test/app-live.js
-          SWOOPDIVE_APP_DATA: ${{ runner.temp }}\swoopdive-app
-          SHOTS: ${{ github.workspace }}\shots
-        run: |
-          $p = Start-Process app\node_modules\electron\dist\electron.exe -ArgumentList app -PassThru -NoNewWindow
-          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'the app did not finish' }
-          Get-Content shots\result.txt
-          if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
-      - name: Spoken orders, heard and done
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          SWOOPDIVE_APP_TEST: test/app-voice-live.js
-          SWOOPDIVE_APP_DATA: ${{ runner.temp }}\swoopdive-voice
-          SHOTS: ${{ github.workspace }}\shots
-        run: |
-          $p = Start-Process app\node_modules\electron\dist\electron.exe -ArgumentList app -PassThru -NoNewWindow
-          if (-not $p.WaitForExit(420000)) { $p.Kill(); throw 'the app did not finish' }
-          Get-Content shots\voice.txt
-          if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
-      - run: npm run dist --prefix app${{ runner.os == 'Linux' && format(' -- --linux AppImage deb --{0}', runner.arch == 'ARM64' && 'arm64' || 'x64') || '' }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: The built app starts
-        if: runner.os != 'Linux'
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then exe=dist-app/win-unpacked/SwoopDive.exe; core=dist-app/win-unpacked/resources/app/core
-          else exe=$(ls -d dist-app/mac*/SwoopDive.app | head -1)/Contents/MacOS/SwoopDive; core=$(dirname "$exe")/../Resources/app/core; codesign --verify --deep --strict "$(dirname "$exe")/../.."; test -x "$core/build/computer-helper/akron-computer-helper"; fi
-          # As Claude starts it: the app's own program runs the MCP server.
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | ELECTRON_RUN_AS_NODE=1 "$exe" "$core/bin/swoopdive.js" mcp | tee mcp.txt | cut -c1-300
-          grep -q swoopdive_start mcp.txt
-          ELECTRON_RUN_AS_NODE=1 "$exe" -e "const s = require(require('path').resolve(process.argv[1])); if (typeof s.OfflineRecognizer !== 'function') process.exit(1); console.log('the speech engine loads')" "$core/../node_modules/sherpa-onnx-node"
-          "$exe" & pid=$!; sleep 12; kill -0 $pid; kill $pid || true
-      - name: Installed, it does a job the way Claude calls it
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Start-Process (Get-ChildItem dist-app\*.exe | Select-Object -First 1).FullName -ArgumentList '/S' -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", $env:ProgramFiles -Recurse -Depth 2 -Filter SwoopDive.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { throw 'not installed' }
-          Get-Process SwoopDive, CalculatorApp, Calculator, win32calc -ErrorAction SilentlyContinue | Stop-Process -Force
-          $env:SWOOPDIVE_EXE = $exe.FullName; node test/mcp-live.js
-      - name: The AppImage starts, and its program for Claude answers
-        if: runner.os == 'Linux'
-        run: |
-          image=$(ls "$PWD"/dist-app/*.AppImage); file "$image" | grep -q '${{ runner.arch == 'ARM64' && 'aarch64' || 'x86-64' }}'
-          sh scripts/linux-desk.sh sh test/linux-starts.sh "$image"
-          SWOOPDIVE_EXE="$image" sh scripts/linux-desk.sh node test/mcp-live.js
-      - name: The .deb installs, starts with its sandbox, and does a job the way Claude calls it
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get install -yq ./dist-app/*.deb; test "$(command -v swoopdive)" = /usr/bin/swoopdive; desktop-file-validate /usr/share/applications/swoopdive.desktop
-          sh scripts/linux-desk.sh sh test/linux-starts.sh /opt/SwoopDive/swoopdive
-          KEYRING=new sh scripts/linux-desk.sh sh test/linux-starts.sh /opt/SwoopDive/swoopdive
-          SWOOPDIVE_EXE=/opt/SwoopDive/swoopdive sh scripts/linux-desk.sh node test/mcp-live.js
-          sudo apt-get remove -yq swoopdive-app; test ! -e /opt/SwoopDive/swoopdive
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: swoopdive-app-${{ runner.os }}${{ runner.os == 'Linux' && format('-{0}', runner.arch) || '' }}
-          path: |
-            dist-app/*.dmg
-            dist-app/*.zip
-            dist-app/*.exe
-            dist-app/*.AppImage
-            dist-app/*.deb
-            shots
-          if-no-files-found: warn
-          retention-days: 14

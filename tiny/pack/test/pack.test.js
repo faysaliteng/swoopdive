@@ -23,6 +23,12 @@ test('the version stands in one place, and the others have to agree', () => {
   put('tiny/Cargo.toml', '[package]\nversion = "1.2.2"\n'); said(() => lib.version(d), /tiny\/Cargo\.toml is version 1\.2\.2/); put('app/package.json', '{"version":"1.2.3-beta"}'); said(() => lib.version(d), /is no version/); assert.match(lib.version(), /^\d+\.\d+\.\d+$/);
 });
 
+test('one command writes the number of the version into every file that says it', () => {
+  const v = require('../../../scripts/version'); assert.deepStrictEqual(v.wrong(), []); const d = folder(); for (const [f] of v.FILES) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(d, f)); }
+  v.write('97.98.99', d); assert.deepStrictEqual(v.wrong(d), []); assert.strictEqual(lib.version(d), '97.98.99'); for (const [f] of v.FILES) { const [a, b] = [ROOT, d].map((r) => fs.readFileSync(path.join(r, f), 'utf8').split('\n')); const other = b.filter((l, i) => l !== a[i]); assert.strictEqual(a.length, b.length); assert.ok(other.length && other.every((l) => l.includes('97.98.99')), f); if (f.endsWith('.json')) JSON.parse(b.join('\n')); }
+  said(() => v.write('97.98.98', d), /lower/); said(() => v.write('1.2', d), /no version/); fs.writeFileSync(path.join(d, 'tiny/Cargo.toml'), '[package]\n'); said(() => v.read(d), /tiny\/Cargo\.toml: the number/);
+});
+
 test('what kind of program a file is', () => {
   const d = folder(); for (const k of ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'mac-x64', 'mac-arm64']) assert.strictEqual(lib.kindOf(program(path.join(d, k), k)), k); fs.writeFileSync(path.join(d, 't'), 'x'.repeat(100)); assert.strictEqual(lib.kindOf(path.join(d, 't')), ''); fs.writeFileSync(path.join(d, 'e'), ''); assert.strictEqual(lib.kindOf(path.join(d, 'e')), '');
   const other = lib.kindOf(process.execPath); assert.ok(other.startsWith({ darwin: 'mac-', win32: 'win-', linux: 'linux-' }[process.platform]), other); fs.writeFileSync(path.join(d, 'p'), Buffer.concat([Buffer.alloc(50), Buffer.from(path.join(os.homedir(), 'x'))])); assert.ok(lib.traces(path.join(d, 'p'))[0].startsWith(`${os.homedir()}: "`));
@@ -42,8 +48,8 @@ test('a build for tests, which seals no keys, never lies in a package that goes 
   assert.strictEqual(options(['--apart']).apart, true); assert.ok(text('tiny', 'src', 'stage.rs').includes('*b"swoopdive: a build for tests, not to ship"'), 'the words by which it is known stand in the program');
 });
 
-test('the parts are those of the version with Electron, and they are in the repository', () => {
-  for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); const was = JSON.parse(text('app', 'package.json')).build; const froms = JSON.stringify(was).match(/"from":"[^"]+"/g).map((s) => s.slice(8, -1).replace(/^\.\.\//, '')); assert.ok(froms.some((f) => f.startsWith('build/computer-helper')), froms.join()); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'windows']);
+test('the parts are in the repository', () => {
+  for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'windows']);
 });
 
 test('Windows: the installer finds, replaces and removes what the one with Electron has laid', () => {
@@ -92,8 +98,8 @@ test('the licences of other people’s parts: each text once, and everybody’s 
 });
 
 test('Mac: the oldest macOS of a program is read in both forms that the linker has for it', () => {
-  assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 12.0\n      sdk 27.2\n   ntools 1\n     tool LD\n  version 27106.1\n'), 12); assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.13\n      sdk 27.2\n'), 10.13); assert.ok(Number.isNaN(mac.oldest('x:\n')));
-  assert.strictEqual(JSON.parse(text('tiny/tauri.conf.json')).bundle.macOS.minimumSystemVersion, `${mac.OLDEST}`, 'Tauri tells it to the linker, whatever build.sh says');
+  assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 12.0\n      sdk 27.2\n   ntools 1\n     tool LD\n  version 27106.1\n'), '12.0'); assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.13\n      sdk 27.2\n'), '10.13'); assert.strictEqual(mac.oldest('x:\n'), '');
+  assert.strictEqual(JSON.parse(text('tiny/tauri.conf.json')).bundle.macOS.minimumSystemVersion, mac.OLDEST, 'Tauri tells it to the linker, whatever build.sh says');
 });
 test('a path of the computer that built it is found in a program, with what stands around it', () => {
   const f = path.join(folder(), 'p'); fs.writeFileSync(f, Buffer.concat([Buffer.alloc(9), Buffer.from('/home/somebody/.cargo/registry/src/x/part.c'), Buffer.alloc(3)])); const { traces } = require('../lib'); assert.deepStrictEqual(traces(f, ['/home/somebody']), ['/home/somebody: "/home/somebody/.cargo/registry/src/x/part.c"']); assert.deepStrictEqual(traces(f, ['/home/nobody']), []);
