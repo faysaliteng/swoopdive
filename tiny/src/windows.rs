@@ -99,11 +99,12 @@ const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
 /// Now and then Windows lays another window over one that is on top of everything. The app said it anew three times a second, each time a request through three processes; now it is seen to here.
 static TOPS: Mutex<Vec<usize>> = Mutex::new(vec![]);
 fn keep_top(h: HWND, on: bool) {
-    let me = h as usize; let mut t = TOPS.lock().unwrap(); let runs = !t.is_empty(); t.retain(|x| *x != me); if !on { return; } t.push(me); drop(t); if runs { return; }
-    let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
-        std::thread::sleep(std::time::Duration::from_millis(300)); let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); if t.is_empty() { return; }
-        for x in t.iter() { let h = *x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); } } }
-    });
+    let me = h as usize; { let mut t = TOPS.lock().unwrap(); t.retain(|x| *x != me); if on { t.push(me); } }
+    static RUNS: std::sync::Once = std::sync::Once::new(); RUNS.call_once(|| { let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
+        std::thread::sleep(std::time::Duration::from_millis(300)); let all = { let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); t.clone() }; // not held meanwhile: the window's own thread may be waiting for it
+        // And when the program in front ends, Windows gives the keyboard to the bar, although nobody writes there: every key would be lost. So it goes on to the window below.
+        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_NOACTIVATE as isize != 0 { give_back(h, false); } } } }
+    }); });
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);
