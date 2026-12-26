@@ -486,3 +486,11 @@ test('screen readers: VoiceOver, Narrator and the others are known by the progra
   for (const [exe, name] of [['Narrator.exe', 'Narrator'], ['nvda.exe', 'NVDA'], ['jfw.exe', 'JAWS'], ['notepad.exe', '']]) assert.strictEqual(await r('win32', { v: `"System","4","Services"\r\n"${exe}","812","Console","1","20 K"\r\n` }).look(), name);
   assert.strictEqual(await r('linux', { v: 'x' }).look(), '');
 });
+
+test('voice: a name heard almost right finds its button; what sends, deletes or could be two of them does not, and a typed order is taken as it stands', async () => {
+  const at = (there) => (n, a) => { if (n !== 'swoopdive_steps') return null; const name = a.steps[0].name; return there.includes(name) ? null : { isError: true, content: [{ type: 'text', text: `Step 1 of 1 (click): Not done: no control named "${name}" can be clicked in the front window; there is: ${there.map((x) => `"${x}"`).join(', ')}. Picture 1, 10×10 pixels.` }] }; };
+  const told = async (text, there, how = { spoken: true }) => { const x = jobs({ answer: at(there) }); await x.service.say(text, how); await x.idle(); return [x.store.jobs().past[0].status, ...x.calls.filter((c) => c[0] === 'steps').map((c) => c[1].steps[0].name)]; };
+  assert.deepStrictEqual(await told('click count op', ['Count up', 'Keep it']), ['done', 'count op', 'Count up']);
+  assert.deepStrictEqual(await told('click sent', ['Send']), ['failed', 'sent'], 'sending has to be heard exactly'); assert.deepStrictEqual(await told('click delate', ['Delete']), ['failed', 'delate']); assert.deepStrictEqual(await told('click save', ['Safe', 'Same']), ['failed', 'save'], 'it could be either');
+  assert.deepStrictEqual(await told('click count op', ['Count up'], {}), ['failed', 'count op'], 'typed: as it stands');
+});
