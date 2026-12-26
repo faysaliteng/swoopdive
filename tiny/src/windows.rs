@@ -48,19 +48,25 @@ fn to_front(h: HWND) {
         SetFocus(null_mut()); SetFocus(h); // the web view takes the keyboard when its window gets it, also when that was in front already
     }
 }
-/// The keyboard goes back to the window below that a person can type in.
-fn give_back(h: HWND) { unsafe { if GetForegroundWindow() != h { return; } let mut n = h; for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { return; } if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 { SetForegroundWindow(n); return; } } } }
+/// The keyboard goes back to the window below that a person can type in. `any`: also when another window of ours has it, and to none of ours (before a job); otherwise only this window gives it away, so that nobody who has just gone from the bar to our own window is sent out of it.
+fn give_back(h: HWND, any: bool) {
+    unsafe {
+        let ours = |n: HWND| { let mut p = 0u32; GetWindowThreadProcessId(n, &mut p); p == std::process::id() }; let now = GetForegroundWindow(); if now != h && !(any && !now.is_null() && ours(now)) { return; } let mut n = now;
+        for _ in 0..500 { n = GetWindow(n, GW_HWNDNEXT); if n.is_null() { SetForegroundWindow(GetShellWindow()); return; } /* nothing is open: the desktop, as Windows does it */ if IsWindowVisible(n) != 0 && IsWindowEnabled(n) != 0 && IsIconic(n) == 0 && !cloaked(n) && GetWindowLongPtrW(n, GWL_EXSTYLE) & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize == 0 && !(any && ours(n)) { SetForegroundWindow(n); return; } }
+    }
+}
 /// Windows keeps windows that nobody sees among the others: those of sleeping apps, and those of another desktop.
 fn cloaked(h: HWND) -> bool { let mut on = 0u32; unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED as u32, (&mut on as *mut u32).cast(), 4) == 0 && on != 0 } }
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
-    let h = hwnd(w)?; let on = yes(a, "on"); const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    let h = hwnd(w)?; let on = yes(a, "on");
     match what {
-        "front" => unsafe { SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, STAY); }, "blur" => give_back(h), "everywhere" => {}
+        "front" => unsafe { SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, STAY); }, "blur" => give_back(h, true), "everywhere" => {}
         "minimize" => unsafe { ShowWindow(h, SW_MINIMIZE); }, "maximize" => unsafe { ShowWindow(h, SW_MAXIMIZE); }, "restore" => unsafe { ShowWindow(h, SW_RESTORE); to_front(h); }, "zoom" => unsafe { ShowWindow(h, if IsZoomed(h) != 0 { SW_RESTORE } else { SW_MAXIMIZE }); },
         // Said again and again by the app: now and then Windows lays another window over one that is on top of everything.
         "top" => unsafe { SetWindowPos(h, if on { HWND_TOPMOST } else { HWND_NOTOPMOST }, 0, 0, 0, 0, STAY); },
+        "keep-top" => keep_top(h, on),
         "bounds" => bounds(w, h, a), "opacity" => fade(h, (num(a, "n").unwrap_or(1.0).clamp(0.0, 1.0) * 255.0).round() as u8),
-        "focusable" => { if on { ways(h, 0, WS_EX_NOACTIVATE); } else { ways(h, WS_EX_NOACTIVATE, 0); give_back(h); } }
+        "focusable" => { if on { ways(h, 0, WS_EX_NOACTIVATE); } else { ways(h, WS_EX_NOACTIVATE, 0); give_back(h, false); } }
         "through" => { if on { ways(h, WS_EX_TRANSPARENT | WS_EX_LAYERED, 0); } else { ways(h, 0, WS_EX_TRANSPARENT); } feel(w, on && yes(a, "forward")); }
         "handle" => return Ok(json!(h as usize as u32)), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
@@ -70,7 +76,8 @@ fn at(w: &WebviewWindow, h: HWND) -> (f64, f64, f64, f64) {
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k = w.scale_factor().unwrap_or(1.0); let (l, t, wide, tall) = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
     let (x, y) = screen_of_pixel(l + wide / 2.0, t + tall / 2.0).map(|s| s.points(l, t)).unwrap_or((l / k, t / k)); (x, y, wide / k, tall / k)
 }
-pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { let (x, y, wide, tall) = at(w, hwnd(w)?); Ok(json!({ "x": x.round(), "y": y.round(), "width": wide.round(), "height": tall.round(), "visible": w.is_visible().unwrap_or(false), "minimized": w.is_minimized().unwrap_or(false), "focused": w.is_focused().unwrap_or(false) })) }
+/// `focused` is said by Windows: Tauri says no as soon as the web view in the window has the keyboard, because the frame has lost it then.
+pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { let (x, y, wide, tall) = at(w, hwnd(w)?); Ok(json!({ "x": x.round(), "y": y.round(), "width": wide.round(), "height": tall.round(), "visible": w.is_visible().unwrap_or(false), "minimized": w.is_minimized().unwrap_or(false), "focused": unsafe { GetForegroundWindow() } == hwnd(w)? })) }
 /// Points of the screen on which the middle of the window will be. When it goes to a screen with other points, Windows changes its size on the way, so it is said once more.
 fn bounds(w: &WebviewWindow, h: HWND, a: &Value) {
     let now = at(w, h); let n = |k: &str, was: f64| num(a, k).unwrap_or(was); let (x, y, wide, tall) = (n("x", now.0), n("y", now.1), n("width", now.2), n("height", now.3)); let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -88,6 +95,21 @@ pub fn thumb(p: &str, most: f64) -> Answer {
         if rows == 0 || px.is_empty() { return Err(Fault::new("EIO", "the preview could not be read")); } let clear = px.chunks_exact(4).any(|p| p[3] != 0); for p in px.chunks_exact_mut(4) { p.swap(0, 2); if !clear { p[3] = 255; } } Ok((json!({ "width": wide, "height": tall }), px))
     }
 }
+const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+/// The window has the keyboard although it takes none. Looked at once more in the thread in which the app also says that somebody writes: otherwise the front could be taken from a bar in which they have just begun to.
+fn stuck(h: HWND) -> bool { unsafe { GetForegroundWindow() == h && GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_NOACTIVATE as isize != 0 } }
+/// Now and then Windows lays another window over one that is on top of everything. The app said it anew three times a second, each time a request through three processes; now it is seen to here.
+static TOPS: Mutex<Vec<usize>> = Mutex::new(vec![]);
+fn keep_top(h: HWND, on: bool) {
+    let me = h as usize; { let mut t = TOPS.lock().unwrap(); t.retain(|x| *x != me); if on { t.push(me); } }
+    static RUNS: std::sync::Once = std::sync::Once::new(); RUNS.call_once(|| { let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
+        std::thread::sleep(std::time::Duration::from_millis(300)); let all = { let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); t.clone() }; // not held meanwhile: the window's own thread may be waiting for it
+        // And when the program in front ends, Windows gives the keyboard to the bar, although nobody writes there: every key would be lost. So it goes on to the window below.
+        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
+    }); });
+}
+/// The mouse in pixels, asked for directly: cheap enough for every look.
+pub fn pointer() -> Option<(i32, i32)> { let mut p = POINT { x: 0, y: 0 }; unsafe { GetCursorPos(&mut p) != 0 }.then_some((p.x, p.y)) }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);
 fn feel(w: &WebviewWindow, on: bool) {

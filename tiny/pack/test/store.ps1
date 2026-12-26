@@ -24,6 +24,19 @@ do { Start-Sleep 2; $w = @(Windows-Of | Where-Object { $_.Current.Name -eq 'Swoo
 Start-Sleep 5; Say-Windows; if (-not $w) { $failed += 'no window came within a minute' } elseif ($w | Where-Object { $_.Current.Name -like '*could not start*' }) { $failed += 'it could not start' }
 if (-not @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { $failed += 'its window did not stay open' }
 
+'--- it knows that it is the copy from the Store: it asks for the yes first, that yes can be taken back, and the robot checks and the start at login are not offered'
+# Read and pressed through the tree for screen readers, in which nothing hidden stands. Each page is known by a row that every copy has, so that an empty page is not taken for a right one.
+function Row([string]$like, [int]$seconds = 30) { $to = (Get-Date).AddSeconds($seconds); do { foreach ($x in @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { foreach ($d in $x.FindAll('Descendants', $any)) { if ($d.Current.Name -like $like) { return $d } } }; Start-Sleep 1 } until ((Get-Date) -gt $to) }
+function Press([string]$like) { $r = Row $like; if (-not $r) { return "`"$like`" is not there" }; $o = $null; foreach ($k in [System.Windows.Automation.InvokePattern]::Pattern, [System.Windows.Automation.SelectionItemPattern]::Pattern) { if ($r.TryGetCurrentPattern($k, [ref]$o)) { if ($o -is [System.Windows.Automation.InvokePattern]) { $o.Invoke() } else { $o.Select() }; Start-Sleep 2; return } }; "`"$like`" cannot be pressed" }
+foreach ($step in @(
+  @{ press = 'Yes, my AI may see my screen*' },
+  @{ press = 'Permissions'; there = 'Let SwoopDive answer what the computer itself asks*', 'Take it back*'; gone = '*CAPTCHA*' },
+  @{ press = 'General'; there = 'Keep this computer awake*', 'Factory settings*'; gone = '*when I sign in*' })) {
+  $e = Press $step.press; if ($e) { $failed += "the Store copy: $e"; Say-Windows; break }
+  foreach ($x in $step.there) { if (Row $x) { "right  $($step.press): $x is there" } else { $failed += "the Store copy, after $($step.press): `"$x`" is not there" } }
+  foreach ($x in $step.gone) { if (Row $x 1) { $failed += "the Store copy, after $($step.press): `"$x`" is there, and it must not be" } else { "right  $($step.press): $x is not there" } }
+}
+
 '--- asked as Claude asks it: with the program and the words that a version with Electron has written into its settings'
 Set-Content in.txt '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}' -Encoding ascii
 Set-Content try.cmd "@set ELECTRON_RUN_AS_NODE=1`r`n@`"$exe`" `"$app\resources\app\core\bin\swoopdive.js`" mcp < `"$PWD\in.txt`" > `"$PWD\out.txt`" 2>&1" -Encoding ascii

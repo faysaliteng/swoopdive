@@ -54,19 +54,19 @@ function floating(size, title) {
 function makeBox() {
   box = floating({ width: looks.width('bar', worn), height: tall }, 'SwoopDive bar'); box.loadFile(path.join(__dirname, 'ui', 'box.html'), { query: { ...(linux && !seeThrough ? { glass: 'solid' } : {}), ...worn } }); keysFor(false); if (linux) box.setOpacity = (n) => toBoxWindow({ kind: 'fade', to: n }); // on Linux Electron has no such thing: the page does it
   box.webContents.on('did-finish-load', () => sayShape()); box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400 && !ROUND.includes(shape)) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
-  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref(); setInterval(() => { if (shape === 'small' && called()) grow(); idle.look(); }, 300).unref();
+  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); const beat = () => { if (box.isDestroyed()) return; if (!mac) stayOnTop(); if (shape === 'small' && called()) grow(); idle.look(); setTimeout(beat, shape === 'small' || !box.isVisible() ? 2000 : 300).unref(); }; setTimeout(beat, 300).unref(); // the small button, and a bar that is away, have nothing to wait for: what is told or called opens it at once (toBox)
   for (const n of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(n, () => { if (paper) paper.settle(); if (ROUND.includes(shape) && !box.isDestroyed() && box.isVisible() && !held) { set(spotFor(shape)); sayShape(); } }); // the button goes back to the screen it was put on as soon as that is there again
 }
 /** May the floating window have the keyboard? Only while the user writes in it. On Linux Electron cannot change that for a window that is there; the helper tells the window manager. */
 function keysFor(on, then = () => {}) { if (!linux) { box.setFocusable(on); then(); return null; } return linux.windowHint(CORE, linux.idOf(box.getNativeWindowHandle()), on ? 'keys' : 'nokeys').then(() => { if (!box.isDestroyed()) then(); }); }
 /** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
-function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
+function stayOnTop() { if (!box || box.isDestroyed()) return; if (box.keepOnTop) box.keepOnTop(!writes); else if (box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
 let worn = looks.lookOf(); const putAt = { bar: null, box: null }; let shape = 'bar'; // worn: how the user wants it to look; shape: what it is now: 'bar', 'box', 'voice', 'small' or 'ask'
 const ROUND = ['voice', 'small']; let dot = null; let came = ''; let left = null; // the small button: where it stands, what it is the trace of, and where that was
 let spot = null; let quick = false; let full = ''; // where the voice button stands; the job is a simple command; something is there that has to be seen whole (floats.js)
 let stepped = 0; let writes = false; let wroteAt = 0; let tall = 132; let gliding = 0; let turning = null; let loose = 0; // until then the box may get smaller, too: the user has just changed its size
 const GAP = 56; // half an inch to the edge
-const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); };
+const set = (b) => { stepped = Date.now(); box.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) }); if (ROUND.includes(shape) && !held) clocks(box.isVisible()); };
 const mute = new Set();
 /** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
 function voiceless(lang) {
@@ -119,15 +119,22 @@ let over = false; let opened = false; let aired = false; let since = 0; let pass
 function pass() {
   if (!box || box.isDestroyed()) return; const is = ROUND.includes(shape) && box.isVisible(); if (!is || shape === 'small') opens(false); if (!is) over = false;
   const on = passes || (is && !over && !held); const how = `${on} ${on && !passes && !linux}`; if (how !== passing) { passing = how; if (on && !passes && !linux) box.setIgnoreMouseEvents(true, { forward: true }); else box.setIgnoreMouseEvents(on); }
-  if (is && !nearby) { nearby = setInterval(reach, 50); if (nearby.unref) nearby.unref(); } else if (!is && nearby) { clearInterval(nearby); nearby = null; }
+  clocks(is);
+}
+/** The clock of the round buttons. Where the system's side can say that the mouse is near one (screen.near), it runs only then, and as long as something is open there: while nothing happens nothing is asked and nothing ticks. */
+function clocks(is) {
+  const at = shape === 'small' ? dot : spot; const wakes = is && at && screen.near && !mouse; const runs = is && (!wakes || over || opened || !!screen.near(at.window, reach)); if (!is && screen.near) screen.near(null);
+  if (runs && !nearby) { nearby = setInterval(reach, 50); if (nearby.unref) nearby.unref(); } else if (!runs && nearby) { clearInterval(nearby); nearby = null; }
 }
 const opens = (on) => { if (on === opened) return; opened = on; since = Date.now(); toBoxWindow({ kind: 'over', on }); };
+/** Where the mouse is, if it is near `r`: the system's side looks and says it when it is new. Asked for twenty times a second it took a fifth of a processor core on Windows while nothing happened. */
+const beside = (r) => (screen.near && !mouse ? screen.near(r, reach) : pointer());
 /** The small buttons come when the mouse rests on the button, and go a moment after it has left. */
 function reach() {
-  if (box.isDestroyed() || !ROUND.includes(shape) || !box.isVisible()) { pass(); return; } if (held || gliding) return; const p = pointer(); const t = Date.now();
-  if (shape === 'small') { if (!dot) return; const here = !!p && looks.onSmall(dot, p); if (here !== over) { over = here; pass(); } if (!passes) idle.hover(here ? p : null); return; }
-  if (!spot) return; const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
-  if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false);
+  if (box.isDestroyed() || !ROUND.includes(shape) || !box.isVisible()) { pass(); return; } if (held || gliding) return; const at = shape === 'small' ? dot : spot; if (!at) return; const p = beside(at.window); const t = Date.now();
+  if (shape === 'small') { const here = !!p && looks.onSmall(dot, p); if (here !== over) { over = here; pass(); } if (!passes) idle.hover(here ? p : null); clocks(true); return; }
+  const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
+  if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false); clocks(true);
 }
 /** The wave on the voice button shows how loud the microphone is, while it listens. */
 const said = (samples) => { voice.hear(samples); wave(samples); }; // the microphone
@@ -333,6 +340,10 @@ async function away() {
   // Only a window of ours that was in front has to be waited for; called by name there is none.
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (wasVisible) await wait(front || !mac ? 350 : 120); else if (wrote || front) { for (let i = 0; i < 10 && BrowserWindow.getFocusedWindow(); i++) await wait(20); await wait(120); }
+  // The field in the bar has given the keyboard back before the order comes here, but the system may take a moment to bring another window to the front. A job that begins before that looks at SwoopDive itself and finds nothing to click.
+  const ours = () => (mac && app.isActive()) || BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.isFocused()); const since = Date.now(); let pushed = false;
+  while (ours() && Date.now() - since < 600) { if (!pushed && Date.now() - since > 200) { pushed = true; if (mac) await handBack(); else if (box && !box.isDestroyed()) box.blur(); } await wait(20); }
+  if (Date.now() - since > 200) service.log('helper', { text: ours() ? 'SwoopDive itself is still in front, no other window came there' : 'It took a moment until another window was in front', ok: !ours(), why: `${Date.now() - since} ms` });
 }
 /** The window comes back when the job was started there; otherwise the bar tells what came of it. */
 function back() { if (wasVisible && asker === 'win') { if (win.isMinimized()) win.restore(); win.showInactive(); } }

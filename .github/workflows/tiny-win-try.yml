@@ -25,8 +25,40 @@ jobs:
           name: eyes
           path: tiny/test/win/target/aarch64-pc-windows-msvc/release/wintry.exe
           retention-days: 3
+  who:
+    # who starts the window of wsl.exe on the ARM machine? First the bare machine, then a console that has nothing to do with SwoopDive, then SwoopDive and its test, with an installer that is there already
+    if: contains(github.event.head_commit.message, '[who]')
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 on
+      - name: 1. The bare machine
+        run: |
+          "phase 1 from $(Get-Date -Format HH:mm:ss)"; Start-Sleep 40; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
+      - name: 2. A console window that is not ours
+        run: |
+          "phase 2 from $(Get-Date -Format HH:mm:ss)"; Start-Process cmd -ArgumentList '/c', 'ping -n 5 127.0.0.1'; Start-Sleep 30; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 say; exit 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-windows-arm64
+          run-id: 51972585672
+          github-token: ${{ github.token }}
+          path: ready
+      - run: cargo build --locked --manifest-path tiny/test/win/Cargo.toml; Get-ChildItem -Recurse ready | ForEach-Object FullName
+      - name: 3. SwoopDive and its test
+        run: |
+          "phase 3 from $(Get-Date -Format HH:mm:ss)"; $env:WIN_MORE = '1'; $env:INSTALLER = (Get-ChildItem -Recurse ready -Filter '*win-arm64.exe' | Select-Object -First 1).FullName; "installer $env:INSTALLER"; node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed; exit 0
+      - if: always()
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 say
   try:
-    if: "!contains(github.event.head_commit.message, '[eyes]')"
+    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]')"
     strategy:
       fail-fast: false
       matrix:
@@ -67,7 +99,7 @@ jobs:
           path: seen
           retention-days: 3
   packed:
-    if: "!contains(github.event.head_commit.message, '[eyes]')"
+    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]')"
     # the app as a user gets it: built like a release, put in by its installer, used from outside
     strategy:
       fail-fast: false
@@ -101,6 +133,12 @@ jobs:
           bash tiny/pack/build.sh app ${{ matrix.arch }}; b=tiny/built/${{ matrix.arch }}
           node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
           ls -l dist-tiny/*.exe
+      - name: What stands on the desktop before SwoopDive has ever been started here
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(wsl|wslhost|wslservice|SwoopDive|WindowsTerminal|SystemPropertiesPerformance)' } | ForEach-Object { "before: $($_.Name) $($_.ProcessId) from $($_.ParentProcessId) since $($_.CreationDate) $($_.CommandLine)" }
+          "before: now $(Get-Date)"
+          exit 0
       - name: Used on the desktop
         run: |
           set +e -o pipefail; export WIN_MORE=1; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe seen packed 2>&1 | tee packed.txt; e=$?; node tiny/pack/together.js told packed.txt 'Packed, Windows ${{ matrix.arch }}'; exit $e

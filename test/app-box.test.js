@@ -18,9 +18,10 @@ test('box: it goes to the right when a job begins and back when it is over; it s
 });
 
 test('box: on Windows another window that comes to lie over it does not stay there; while the user writes, their letters are left alone', () => {
-  const main = app('main.js'); assert.match(part('function makeBox()', 'function stayOnTop()'), /if \(!mac\) setInterval\(stayOnTop, 300\)/); const code = main.slice(main.indexOf('function stayOnTop()'), main.indexOf('\n', main.indexOf('function stayOnTop()'))); assert.ok(code.length > 60);
-  const run = (o = {}) => { const did = []; const x = { gone: false, seen: true, writes: false, ...o }; const box = x.none ? null : { isDestroyed: () => x.gone, isVisible: () => x.seen, setAlwaysOnTop: (on, level) => did.push([on, level]) }; new Function('box', 'writes', `${code} stayOnTop();`)(box, x.writes); return did; };
+  const main = app('main.js'); assert.match(part('function makeBox()', 'function stayOnTop()'), /const beat = \(\) => \{ if \(box\.isDestroyed\(\)\) return; if \(!mac\) stayOnTop\(\);.*setTimeout\(beat, shape === 'small' \|\| !box\.isVisible\(\) \? 2000 : 300\)/); const code = main.slice(main.indexOf('function stayOnTop()'), main.indexOf('\n', main.indexOf('function stayOnTop()'))); assert.ok(code.length > 60);
+  const run = (o = {}) => { const did = []; const x = { gone: false, seen: true, writes: false, ...o }; const box = x.none ? null : { isDestroyed: () => x.gone, isVisible: () => x.seen, setAlwaysOnTop: (on, level) => did.push([on, level]), ...(x.keeps ? { keepOnTop: (on) => did.push(on) } : {}) }; new Function('box', 'writes', `${code} stayOnTop();`)(box, x.writes); return did; };
   assert.deepStrictEqual(run(), [[true, 'pop-up-menu']]); for (const o of [{ writes: true }, { seen: false }, { gone: true }, { none: true }]) assert.deepStrictEqual(run(o), [], JSON.stringify(o));
+  assert.deepStrictEqual([run({ keeps: true }), run({ keeps: true, writes: true }), run({ keeps: true, gone: true })], [[true], [false], []], 'where the system\'s side sees to it itself it is told only whether');
 });
 
 test('box: it can be taken hold of anywhere but on a button, goes with the mouse, and stays where it was let go, whole on the screen', async () => {

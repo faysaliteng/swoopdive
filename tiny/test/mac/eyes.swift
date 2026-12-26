@@ -50,7 +50,7 @@ func windows(_ pid: Int?) -> [[String: Any]] {
   let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
   return all.compactMap { w in
     let p = w[kCGWindowOwnerPID as String] as? Int ?? 0; if let pid, pid != p { return nil }; let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]
-    return ["pid": p, "app": w[kCGWindowOwnerName as String] as? String ?? "", "title": w[kCGWindowName as String] as? String ?? "", "layer": w[kCGWindowLayer as String] as? Int ?? 0, "seen": (w[kCGWindowIsOnscreen as String] as? Bool ?? false) && (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, "at": [b["X"] ?? 0, b["Y"] ?? 0, b["Width"] ?? 0, b["Height"] ?? 0]]
+    return ["id": w[kCGWindowNumber as String] as? Int ?? 0, "pid": p, "app": w[kCGWindowOwnerName as String] as? String ?? "", "title": w[kCGWindowName as String] as? String ?? "", "layer": w[kCGWindowLayer as String] as? Int ?? 0, "seen": (w[kCGWindowIsOnscreen as String] as? Bool ?? false) && (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, "at": [b["X"] ?? 0, b["Y"] ?? 0, b["Width"] ?? 0, b["Height"] ?? 0]]
   }
 }
 func mouse(_ t: CGEventType, _ p: CGPoint) { CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap) }
@@ -71,10 +71,12 @@ func click(_ p: CGPoint) { mouse(.mouseMoved, p); rest(80); mouse(.leftMouseDown
 /// The sign in the menu bar: it is clicked with the mouse, the lines of the menu below it are read off the screen from top to bottom, and one of them is clicked or the menu is closed again.
 func sign(_ pid: pid_t, _ choose: String?) {
   let app = AXUIElementCreateApplication(pid); guard let bar = of(app, "AXExtrasMenuBar"), let item = kids(bar as! AXUIElement).first else { say(["failed": "no sign in the menu bar", "trusted": AXIsProcessTrusted()]); exit(1) }
-  let r = at(item); click(CGPoint(x: r.midX, y: r.midY)); var menu: [String: Any]?; for _ in 0..<50 { rest(100); menu = windows(Int(pid)).first { ($0["layer"] as? Int ?? 0) >= 101 && ($0["seen"] as? Bool ?? false) }; if menu != nil { break } }; rest(500); guard let menu, let m = menu["at"] as? [Double] else { key("escape"); say(["failed": "no menu came", "sign": [r.minX, r.minY, r.width, r.height], "windows": windows(Int(pid))]); exit(1) }
+  // the bar and the note at the top lie as high as a menu does, so the menu is the one that was not there before the click
+  let high = { windows(Int(pid)).filter { ($0["layer"] as? Int ?? 0) >= 101 && ($0["seen"] as? Bool ?? false) } }; let before = Set(high().compactMap { $0["id"] as? Int })
+  let r = at(item); click(CGPoint(x: r.midX, y: r.midY)); var menu: [String: Any]?; for _ in 0..<50 { rest(100); menu = high().first { !before.contains($0["id"] as? Int ?? 0) }; if menu != nil { break } }; rest(500); guard let menu, let m = menu["at"] as? [Double] else { key("escape"); say(["failed": "no menu came", "sign": [r.minX, r.minY, r.width, r.height], "windows": windows(Int(pid))]); exit(1) }
   var lines: [(String, CGRect)] = []; var y = m[1] + 6; while y < m[1] + m[3] { var e: AXUIElement?; if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(m[0] + m[2] / 2), Float(y), &e) == .success, let e, of(e, kAXRoleAttribute) as? String == kAXMenuItemRole, lines.last?.1 != at(e) { lines.append((name(e), at(e))) }; y += 6 }
   let names = lines.map(\.0); if let choose { guard let l = lines.first(where: { $0.0.hasPrefix(choose) }) else { key("escape"); say(["failed": "no line \(choose)", "lines": names]); exit(1) }; click(CGPoint(x: l.1.midX, y: l.1.midY)) } else { key("escape") }
-  say(["lines": names, "sign": [r.minX, r.minY, r.width, r.height]])
+  say(["lines": names, "sign": [r.minX, r.minY, r.width, r.height], "beside": before.count])
 }
 
 /// The window with this title, and all that stands in it with words: what kind, which words, where.
