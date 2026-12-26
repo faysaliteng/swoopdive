@@ -1,5 +1,5 @@
-name: SwoopDive without Electron, hands on a Mac
-# For work on tiny/test/mac-hands.js alone: it takes the .dmg of the newest run of tiny-mac.yml on the branch tiny-app that has one. The job "hands" there is the one that counts.
+name: SwoopDive without Electron, hands
+# For work on tiny/test/mac-hands.js and win-try.js alone: it takes the packed app out of the newest runs on the branch tiny-app that have one. The jobs "hands" of tiny-mac.yml and tiny-windows.yml are the ones that count.
 on:
   push:
     branches: [tiny-hands]
@@ -33,4 +33,33 @@ jobs:
         with:
           name: tiny-mac-hands
           path: hands/
+          retention-days: 5
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -w tiny-windows.yml -L 10 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-windows-${{ matrix.arch }} -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
+      - run: rustup update stable --no-self-update && rustup default stable && cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+      - name: Put in, opened, asked, and looked at from outside
+        run: INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-windows-hands-${{ matrix.arch }}
+          path: hands
           retention-days: 5

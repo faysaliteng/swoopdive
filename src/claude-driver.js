@@ -9,6 +9,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const firstFile = require('./first-file');
 
 const { LEFT, checksFor } = require('./human-check'); const { MANY, BY_HAND } = require('./marks'); const { partSaid } = require('./wallet-rules');
 const RULES = `You are SwoopDive. You use the user's own computer for them: you see its screen and work with the real mouse and keyboard, in any app and any browser, through the swoopdive tools. Those are your only tools.
@@ -58,12 +59,11 @@ function outcome(said) {
 const goesOn = (said) => /^(?:Step \d+ of .*)?Still going: /.test(said);
 
 /** Where the command line of Claude Code usually is: an app started from the Dock or the Start menu has no shell PATH. */
-function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } } } = {}) {
+function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists } = {}) {
   const p = platform === 'win32' ? path.win32 : path.posix;
   const names = platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];
   const dirs = [p.join(home, '.local', 'bin'), ...(platform === 'win32' ? [p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'npm')] : ['/opt/homebrew/bin', '/usr/local/bin', p.join(home, '.claude', 'local'), p.join(home, '.volta', 'bin'), p.join(home, '.npm-global', 'bin'), p.join(home, '.bun', 'bin')]), ...String(env.PATH || env.Path || '').split(p.delimiter)];
-  for (const d of dirs) if (d && p.isAbsolute(d)) for (const n of names) if (exists(p.join(d, n))) return p.join(d, n);
-  return '';
+  const all = [...new Set(dirs)].filter((d) => d && p.isAbsolute(d)).flatMap((d) => names.map((n) => p.join(d, n))); return exists ? all.find(exists) || '' : firstFile(all);
 }
 
 /** Its environment: ours, less what a Claude session around us left there (a nested one would report to that). */
