@@ -6,10 +6,10 @@ use rquickjs::{function::Opt, CatchResultExt, Context, Ctx, Exception, Function,
 use serde_json::{json, Value};
 use std::{cell::{Cell, OnceCell, RefCell}, io::Write, path::PathBuf, rc::Rc, sync::mpsc, thread};
 
-/// The lines that are the same in Electron. The ones that depend on each other find each other by these names.
-const FILES: &[(&str, &str)] = &[
+/// The lines that are the same in Electron. The ones that depend on each other find each other by these names; tests/files.rs sees to it that none is missing when one of them asks for a new one.
+pub const FILES: &[(&str, &str)] = &[
     ("/app/lib/voice-worker.js", include_str!("../../../../app/lib/voice-worker.js")), ("/app/lib/talk-worker.js", include_str!("../../../../app/lib/talk-worker.js")),
-    ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
+    ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/near.js", include_str!("../../../../app/lib/near.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
     ("/app/lib/names.js", include_str!("../../../../app/lib/names.js")), ("/app/lib/quick.js", include_str!("../../../../app/lib/quick.js")), ("/app/lib/wording.js", include_str!("../../../../app/lib/wording.js")),
     ("/app/lib/hear.js", include_str!("../../../../app/lib/hear.js")), ("/app/lib/one-ear.js", include_str!("../../../../app/lib/one-ear.js")), ("/app/lib/sounds.js", include_str!("../../../../app/lib/sounds.js")),
     ("/app/lib/spotter.js", include_str!("../../../../app/lib/spotter.js")), ("/src/language.js", include_str!("../../../../src/language.js")),
@@ -17,6 +17,9 @@ const FILES: &[(&str, &str)] = &[
 
 /// What a file gets behind its last line: the arithmetic of sounds.js is Rust here (src/sounds.rs). A name that is gone there would be told at once, when the file is loaded.
 const MORE: &[(&str, &str)] = &[("/app/lib/sounds.js", "createSpectrum = (n = SIZE) => require('rust').spectrum(n); toneOf = (x) => require('rust').toneOf(x) ?? null; Object.assign(module.exports, { createSpectrum, toneOf });")];
+
+/// JavaScript that is run before everything else. Only examples/steady.rs has any; in the app it is empty.
+pub static BEFORE: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
 enum Job { Recogniser(Value), Decode(Value, Vec<f32>), Tts(Value), Say(Value) }
 /// What a job leaves: words, or sound and its rate.
@@ -83,7 +86,10 @@ fn native<'js>(ctx: &Ctx<'js>, lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c
 pub struct Script { host: rquickjs::Persistent<Object<'static>>, ctx: Context }
 impl Script {
     fn new(lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c_api::Sherpa, Job)>, out: Rc<dyn Fn(&str, &[u8])>) -> Result<Script, String> {
-        let rt = Runtime::new().map_err(|e| e.to_string())?; rt.set_max_stack_size(4 << 20); rt.set_gc_threshold(8 << 20); let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
+        let rt = Runtime::new().map_err(|e| e.to_string())?; rt.set_max_stack_size(4 << 20); rt.set_gc_threshold(8 << 20);
+        // A promise that breaks and nobody looks: a line for whoever looks into it. Should the script hang by that, the app notices (voice.js asks every few seconds).
+        rt.set_host_promise_rejection_tracker(Some(Box::new(|_, _, why, looked| if !looked { note(&format!("nobody looked at this mistake: {}", why.as_exception().map_or_else(|| format!("{why:?}"), |e| e.to_string()))) })));
+        let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
         let host = ctx.with(|c| -> Result<_, String> {
             (|| -> Js<_> {
                 let files = Object::new(c.clone())?; for (n, _) in FILES { files.set(*n, true)?; }
@@ -91,7 +97,7 @@ impl Script {
                     let src = FILES.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let more = MORE.iter().find(|(n, _)| *n == name).map_or("", |(_, s)| s); let mut o = rquickjs::context::EvalOptions::default(); o.strict = false; o.filename = Some(name);
                     let f: Function = c.eval_with_options(format!("(function(exports,require,module,__filename,__dirname,process){{{src}\n{more}}})"), o)?; Ok(rquickjs::Persistent::save(&c, f))
                 })?;
-                let make: Function = c.eval(include_str!("../js/host.js"))?; let host: Object = make.call((native(&c, lib, jobs, out)?, files, compile))?; Ok(rquickjs::Persistent::save(&c, host))
+                if let Some(line) = BEFORE.get() { c.eval::<(), _>(*line)?; } let make: Function = c.eval(include_str!("../js/host.js"))?; let host: Object = make.call((native(&c, lib, jobs, out)?, files, compile))?; Ok(rquickjs::Persistent::save(&c, host))
             })().catch(&c).map_err(|e| e.to_string())
         })?;
         Ok(Script { host, ctx })
@@ -112,11 +118,11 @@ impl Script {
 pub struct Rules(Script);
 impl Rules {
     pub fn new() -> Result<Rules, String> { let (jobs, _) = mpsc::channel(); Script::new(PathBuf::new(), jobs, Rc::new(|_, _| ())).map(Rules) }
-    /// Every sound that sounds.js finds in these samples, given to it in blocks as from the microphone.
-    pub fn sounds(&self, x: Vec<f32>) -> Result<String, String> {
+    /// What a line of a test, `(module, samples) => …`, makes of one of the files and a piece of sound.
+    pub fn run(&self, file: &str, line: &str, x: Vec<f32>) -> Result<String, String> {
         self.0.ctx.with(|c| (|| -> Js<String> {
-            let h = self.0.host.clone().restore(&c)?; let load: Function = h.get("load")?; let m: Object = load.call(("/app/lib/sounds.js",))?;
-            let ask: Function = c.eval("(m, x) => { const out = []; const s = m.createSounds({ emit: (e) => out.push(e) }); for (let i = 0; i + 512 <= x.length; i += 512) s.hear(x.slice(i, i + 512)); return JSON.stringify(out); }")?; ask.call((m, TypedArray::<f32>::new(c.clone(), x)?))
+            let h = self.0.host.clone().restore(&c)?; let load: Function = h.get("load")?; let m: Object = load.call((file,))?;
+            let ask: Function = c.eval(format!("(m, x) => JSON.stringify(({line})(m, x))"))?; ask.call((m, TypedArray::<f32>::new(c.clone(), x)?))
         })().catch(&c).map_err(|e| e.to_string()))
     }
     pub fn ask(&self, file: &str, name: &str, args: &str) -> Result<String, String> {
@@ -152,6 +158,8 @@ pub fn run(which: &str, lib: PathBuf) -> i32 {
     let n = news.clone(); if thread::Builder::new().name("writes".into()).stack_size(8 << 20).spawn(move || { let _guard = Guard; work(todo, n) }).is_err() { return 1; }
     // The end of the pipe is the end of everything, also in the middle of a sentence that is being written down.
     if thread::Builder::new().name("pipe".into()).spawn(move || { let mut i = std::io::stdin().lock(); loop { match pipe::read(&mut i) { Ok(Some((m, b))) => if news.send(News::In(m, b)).is_err() { return; }, Ok(None) => end(0), Err(e) => { note(&e.to_string()); end(1) } } } }).is_err() { return 1; }
+    // The same once more in case somebody else has got hold of the pipe's other end: a process whose app is gone belongs to another.
+    #[cfg(unix)] { let app = unsafe { libc::getppid() }; let _ = thread::Builder::new().name("app".into()).spawn(move || loop { thread::sleep(std::time::Duration::from_secs(3)); if unsafe { libc::getppid() } != app { end(0) } }); }
     let main = thread::Builder::new().name("hears".into()).stack_size(16 << 20).spawn(move || -> i32 {
         let out = Rc::new(RefCell::new(move |m: &str, b: &[u8]| if pipe::write(&mut pipe_out, m, b).is_err() { end(0) }));
         let r = (|| -> Result<(), String> {

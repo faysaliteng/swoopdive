@@ -1,12 +1,16 @@
 //! tiny/src/speech.rs, the few lines by which the app reaches this crate, with the app's own tiny/src/wire.rs.
 #![cfg(all(feature = "app", feature = "worker"))]
-#![allow(dead_code)]
+#![allow(dead_code, unexpected_cfgs)]
 #[path = "../../../src/speech.rs"]
 mod speech;
 #[path = "../../../src/wire.rs"]
 mod wire;
+/// tiny/src/main.rs has this one.
+pub fn packaged() -> bool { false }
 use serde_json::json;
 use std::sync::{mpsc, Arc, Mutex};
+/// tiny/src/main.rs has it: is this a built app? No.
+fn packaged() -> bool { false }
 
 #[test]
 fn the_app_reaches_it() {

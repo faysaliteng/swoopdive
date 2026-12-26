@@ -53,15 +53,16 @@ function floating(size, title) {
 }
 function makeBox() {
   box = floating({ width: looks.width('bar', worn), height: tall }, 'SwoopDive bar'); box.loadFile(path.join(__dirname, 'ui', 'box.html'), { query: { ...(linux && !seeThrough ? { glass: 'solid' } : {}), ...worn } }); keysFor(false); if (linux) box.setOpacity = (n) => toBoxWindow({ kind: 'fade', to: n }); // on Linux Electron has no such thing: the page does it
-  box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400 && shape !== 'voice') putAt[shape] = box.getPosition(); }); // where the user put it, it stays
-  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref(); setInterval(() => fade.look(), 300).unref();
-  for (const n of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(n, () => { if (shape === 'voice' && !box.isDestroyed() && box.isVisible() && !held) { set(spotFor('voice')); sayShape(); } }); // the button goes back to the screen it was put on as soon as that is there again
+  box.webContents.on('did-finish-load', () => sayShape()); box.on('close', (e) => { if (!quitting) { e.preventDefault(); hideBar(); } }); box.on('moved', () => { if (Date.now() - stepped > 400 && !ROUND.includes(shape)) putAt[shape] = box.getPosition(); }); // where the user put it, it stays
+  box.on('blur', () => { if (writes && Date.now() - wroteAt > 300) write(false, true); }); if (!mac) setInterval(stayOnTop, 300).unref(); setInterval(() => { if (shape === 'small' && called()) grow(); idle.look(); }, 300).unref();
+  for (const n of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(n, () => { if (paper) paper.settle(); if (ROUND.includes(shape) && !box.isDestroyed() && box.isVisible() && !held) { set(spotFor(shape)); sayShape(); } }); // the button goes back to the screen it was put on as soon as that is there again
 }
 /** May the floating window have the keyboard? Only while the user writes in it. On Linux Electron cannot change that for a window that is there; the helper tells the window manager. */
 function keysFor(on, then = () => {}) { if (!linux) { box.setFocusable(on); then(); return null; } return linux.windowHint(CORE, linux.idOf(box.getNativeWindowHandle()), on ? 'keys' : 'nokeys').then(() => { if (!box.isDestroyed()) then(); }); }
 /** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
 function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
-let worn = looks.lookOf(); const putAt = { bar: null, box: null }; let shape = 'bar'; // worn: how the user wants it to look; shape: what it is now: 'bar', 'box', 'voice' or 'ask'
+let worn = looks.lookOf(); const putAt = { bar: null, box: null }; let shape = 'bar'; // worn: how the user wants it to look; shape: what it is now: 'bar', 'box', 'voice', 'small' or 'ask'
+const ROUND = ['voice', 'small']; let dot = null; let came = ''; let left = null; // the small button: where it stands, what it is the trace of, and where that was
 let spot = null; let quick = false; let full = ''; // where the voice button stands; the job is a simple command; something is there that has to be seen whole (floats.js)
 let stepped = 0; let writes = false; let wroteAt = 0; let tall = 132; let gliding = 0; let turning = null; let loose = 0; // until then the box may get smaller, too: the user has just changed its size
 const GAP = 56; // half an inch to the edge
@@ -70,52 +71,63 @@ const mute = new Set();
 /** The user waits for a voice that never comes: said once for each language, in the bar and in the window. */
 function voiceless(lang) {
   if (mute.has(lang) || !/^[a-z]{2,3}$/.test(lang)) return; mute.add(lang); const e = { kind: 'voiceless', text: require('./lib/mouth').noVoice(lang) }; service.heard(e); toBoxWindow(e); if (win && !win.isDestroyed()) win.webContents.send('event', e);
-  fade.use(READS.voiceless);
+  if (shape === 'small' && !service.busy()) grow(); idle.use(READS.voiceless);
 }
 const toBoxWindow = (e) => { if (box && !box.isDestroyed()) box.webContents.send('event', e); };
-/** The bar turns invisible when nobody uses it (fade.js). Under Wayland no program is told where the mouse is, so nothing could bring it back: there it stays; and where a Linux desktop shows no window see-through it stays, too. */
+/** When nobody uses the bar or the voice button it shrinks to a small one, and is there again when the mouse comes to that (shrink.js). Under Wayland no program is told where the mouse is, nor may it say where a window stands: there the bar stays; and where a Linux desktop shows no window see-through it stays, too. */
 const mouse = linux && { from: linux.createPointer({ core: CORE }), at() { const p = this.from.at(); return p && screen.screenToDipPoint(p); } }; // Electron on X11 does not know where the mouse is over other windows
 const free = () => !process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE !== 'wayland' && (!linux || (seeThrough && mouse.from.works()));
-const fade = require('./lib/fade').makeFade({
-  on: () => store.settings().barFades && free(), seen: () => !!box && !box.isDestroyed() && box.isVisible(),
-  used: () => !['bar', 'voice'].includes(shape) || !!listed || opened || writes || asked || !!held || picking || service.busy() || service.holds() || !!service.facts() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
-  at: () => { const p = mouse ? mouse.at() : screen.getCursorScreenPoint(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10 ? p : null; },
-  show: (away) => { if (box.isDestroyed()) return; solid(); toBoxWindow({ kind: 'away', on: away }); pass(); },
-  first: () => { if (store.settings().fadeTold) return 0; store.set({ fadeTold: true }); toBoxWindow({ kind: 'voiceless', text: 'I turn invisible when you do not need me. Rest the mouse here, or use the shortcut, and I am back.' }); return 9000; },
+const pointer = () => (mouse ? mouse.at() : screen.getCursorScreenPoint()); let choosing = false; let typed = false; // the menu of the bar is open; words stand in its field that are not sent
+const idle = require('./lib/shrink').makeShrink({
+  after: () => (floats.trace(worn, free()) ? store.settings().shrinkAfter * 1000 || (due() === 'small' ? 10000 : 0) : 0), seen: () => !!box && !box.isDestroyed() && box.isVisible(), small: () => shape === 'small', go: (small) => { if (!small) { grow(); return; } full = ''; Promise.resolve(writes ? write(false) : null).then(() => { if (!writes && !asked) become('small'); }); }, // an empty field in which nobody writes gives the keyboard back
+  used: () => !(['bar', 'voice'].includes(shape) || (shape === 'box' && due() === 'small')) || !!listed || choosing || opened || (writes && typed) || asked || !!held || picking || ['job', 'end'].includes(full) || ((service.busy() || !!service.facts()) && due() !== 'small') || service.holds() || !!(voice && voice.status().listening) || !!(service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service.schedule && service.schedule.show()),
+  at: () => { const p = pointer(); const b = box.getBounds(); if (!p) return null; if (shape === 'voice') return spot && looks.onVoice(spot, p, opened) ? p : null; return p.x > b.x + 10 && p.x < b.x + b.width - 10 && p.y > b.y + 10 && p.y < b.y + b.height - 10 ? p : null; },
 });
+/** They talk to it. While the card or the window listens, that is where they look. */
+const called = () => { const v = voice && voice.status(); return !!(v && v.listening && !['card', 'win'].includes(v.from)); };
 /** How long there is something to read in the bar after these. */
 const READS = { noted: 12000, voiceless: 12000, voice_text: 12000, ended: 12000, schedule: 20000, standby: 60000, watch: 20000 };
 const reads = (e) => (['schedule', 'standby', 'watch'].includes(e.kind) && !e.text && !e.report ? 0 : READS[e.kind] || (/^voice(?:_did)?$/.test(e.kind) && (e.error || e.why || e.nothing) ? 10000 : 0));
 /** Where it stands: the box at the right in the middle, the bar at the lower edge, where it covers least; or where the user put it. */
 function spotFor(kind) {
-  if (kind === 'voice') { spot = voiceAt(); return spot.window; }
+  if (kind === 'voice') { spot = voiceAt(); return spot.window; } if (kind === 'small') { dot = smallAt(); return dot.window; }
   const a = (box.isVisible() ? screen.getDisplayMatching(box.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea; const w = Math.min(looks.width(kind, worn), a.width - 24);
   const [x, y] = putAt[kind] || (kind === 'ask' ? [a.x + (a.width - w) / 2, a.y + (a.height - tall) / 2] : kind === 'box' ? [worn.boxSide === 'left' ? a.x + GAP - 10 : a.x + a.width - w - GAP + 10, a.y + Math.max(0, (a.height - looks.middle(worn)) / 2)] : [a.x + (a.width - w) / 2, a.y + a.height - tall - 12]);
   return { x: Math.round(Math.max(a.x, Math.min(a.x + a.width - w, x))), y: Math.round(Math.max(a.y, Math.min(a.y + a.height - tall, y))), width: w, height: tall };
 }
+const kept1 = (k) => { const m = /^(-?\d+),(-?\d+)$/.exec(store.settings()[k]); return m && { x: Number(m[1]), y: Number(m[2]) }; };
+/** The small button stands at the edge nearest to where that was which it is the trace of, or where the user put it; when that screen is gone, on the nearest one. */
+function smallAt() { const at = kept1('smallAt'); const was = left || spotFor(rest()); return looks.smallSpot(worn, (at ? screen.getDisplayNearestPoint(at) : screen.getDisplayMatching(was)).workArea, was, at); }
+/** The user has put the small button there: that is kept, for the next start too, and what comes out of it comes there. */
+function putSmall(x, y) { store.set({ smallAt: `${x},${y}`, ...(came === 'voice' ? { voiceAt: `${x},${y}` } : {}) }); barTo({ x, y }); if (came === 'box') putAt.box = [x - looks.width('box', worn) / 2, y - tall / 2]; }
+const barTo = (p) => { if (p) putAt.bar = [Math.round(p.x - looks.width('bar', worn) / 2), Math.round(p.y - 66)]; };
+/** What is seen of it now, without the room round it. */
+const round = (s) => ({ x: s.x - s.r, y: s.y - s.r, width: 2 * s.r, height: 2 * s.r }); const seenPart = () => (shape === 'small' && dot ? round(dot) : shape === 'voice' && spot && !aired && !opened ? round(spot) : box.getBounds());
 /** The voice button stands where the user put it, on any screen; when that screen is gone, on the nearest one. */
 function voiceAt() {
-  const m = /^(-?\d+),(-?\d+)$/.exec(store.settings().voiceAt); const at = m && { x: Number(m[1]), y: Number(m[2]) }; const a = (at ? screen.getDisplayNearestPoint(at) : box.isVisible() ? screen.getDisplayMatching(box.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea;
+  const at = kept1('voiceAt'); const a = (at ? screen.getDisplayNearestPoint(at) : box.isVisible() ? screen.getDisplayMatching(box.getBounds()) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea;
   return looks.voiceSpot(worn, a, at);
 }
 const sayShape = () => toBoxWindow({ kind: 'shape', shape, ...(shape === 'voice' && spot ? { left: spot.left, up: spot.up } : {}) });
 /** What there is while nothing goes on, and what is due now, by the user's choice (floats.js). */
-const rest = () => floats.rests(worn, free()); const due = () => floats.due({ look: worn, free: free(), facts: !!service.facts(), busy: !!service.busy(), quick });
+const rest = () => floats.rests(worn, free()); /* what comes out of the small button: what is due, or, where beside a job nothing else is wanted, the box for as long as the mouse is there */ const large = () => { const d = due(); return d !== 'small' && d !== 'none' ? d : service.busy() || service.facts() ? 'box' : rest(); }; const grow = () => become(large(), true); const due = () => floats.due({ look: worn, free: free(), facts: !!service.facts(), busy: !!service.busy(), quick });
 /**
  * Where the mouse goes: through the window while it is away or makes way for a click of SwoopDive, and through everything of the voice button but the button itself, so the text beside it is never in
  * anybody's way. Whether the mouse is on the button is decided here, from where both are. The page hears of the mouse while it passes (forward) and says so at once; the clock finds it all the same.
  */
 let over = false; let opened = false; let aired = false; let since = 0; let passing = ''; let nearby = null; // the mouse is on the button; the small buttons are there; so is a text beside it
 function pass() {
-  if (!box || box.isDestroyed()) return; const voices = shape === 'voice' && box.isVisible(); if (!voices) { over = false; opens(false); }
-  const away = passes || fade.away(); const on = away || (voices && !over && !held); const how = `${on} ${on && !away && !linux}`; if (how !== passing) { passing = how; if (on && !away && !linux) box.setIgnoreMouseEvents(true, { forward: true }); else box.setIgnoreMouseEvents(on); }
-  if (voices && !nearby) { nearby = setInterval(reach, 100); if (nearby.unref) nearby.unref(); } else if (!voices && nearby) { clearInterval(nearby); nearby = null; }
+  if (!box || box.isDestroyed()) return; const is = ROUND.includes(shape) && box.isVisible(); if (!is || shape === 'small') opens(false); if (!is) over = false;
+  const on = passes || (is && !over && !held); const how = `${on} ${on && !passes && !linux}`; if (how !== passing) { passing = how; if (on && !passes && !linux) box.setIgnoreMouseEvents(true, { forward: true }); else box.setIgnoreMouseEvents(on); }
+  if (is && !nearby) { nearby = setInterval(reach, 50); if (nearby.unref) nearby.unref(); } else if (!is && nearby) { clearInterval(nearby); nearby = null; }
 }
 const opens = (on) => { if (on === opened) return; opened = on; since = Date.now(); toBoxWindow({ kind: 'over', on }); };
 /** The small buttons come when the mouse rests on the button, and go a moment after it has left. */
 function reach() {
-  if (box.isDestroyed() || shape !== 'voice' || !box.isVisible()) { pass(); return; } if (held || !spot || gliding) return; const p = mouse ? mouse.at() : screen.getCursorScreenPoint(); const t = Date.now(); const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
-  if (passes || fade.away()) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false);
+  if (box.isDestroyed() || !ROUND.includes(shape) || !box.isVisible()) { pass(); return; } if (held || gliding) return; const p = pointer(); const t = Date.now();
+  if (shape === 'small') { if (!dot) return; const here = !!p && looks.onSmall(dot, p); if (here !== over) { over = here; pass(); } if (!passes) idle.hover(here ? p : null); return; }
+  if (!spot) return; const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
+  if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false);
 }
 /** The wave on the voice button shows how loud the microphone is, while it listens. */
 function wave(samples) { if (!(samples instanceof Float32Array) || !samples.length || samples.length > 16000) return; const level = loudness.hear(samples); if (level === null) return; if (cards && cards.id()) paper.send({ kind: 'level', level }); if (shape !== 'voice' || !box.isVisible()) return; const v = voice.status(); if (v.listening && v.from !== 'win') toBoxWindow({ kind: 'level', level }); }
@@ -126,8 +138,8 @@ function wave(samples) { if (!(samples instanceof Float32Array) || !samples.leng
 function dress(s) {
   const was = worn; worn = looks.lookOf(s); nativeTheme.themeSource = worn.theme === 'light' ? 'light' : 'dark'; if (looks.KEYS.every((k) => was[k] === worn[k])) return;
   if (win && !win.isDestroyed()) { if (!CLEAR) win.setBackgroundColor(looks.GROUND[worn.theme]); cornerButtons(); }
-  if (paper) paper.dress(worn); if (!box || box.isDestroyed()) return; toBoxWindow({ kind: 'look', look: worn }); fade.use(4000); if (asked) return;
-  if (['barSize', 'boxWide', 'boxShows', 'boxSide'].some((k) => was[k] !== worn[k])) { if (was.boxSide !== worn.boxSide) putAt.box = null; if (was.barSize !== worn.barSize) tall = Math.max(56, Math.round((tall * worn.barSize) / was.barSize)); loose = Date.now() + 800; if (box.isVisible() && !gliding && !(held && held.moves)) { set(spotFor(shape)); if (shape === 'voice') sayShape(); } }
+  if (paper) paper.dress(worn); if (!box || box.isDestroyed()) return; toBoxWindow({ kind: 'look', look: worn }); if (asked) return; idle.use(4000); if (shape === 'small' && !floats.trace(worn, free())) become('none'); else if (shape === 'small' && !service.busy() && !service.facts()) grow(); // what is changed is seen on it
+  if (['barSize', 'boxWide', 'boxShows', 'boxSide'].some((k) => was[k] !== worn[k])) { if (was.boxSide !== worn.boxSide) putAt.box = null; if (was.barSize !== worn.barSize) tall = Math.max(56, Math.round((tall * worn.barSize) / was.barSize)); loose = Date.now() + 800; if (box.isVisible() && !gliding && !(held && held.moves)) { set(spotFor(shape)); if (ROUND.includes(shape)) sayShape(); } }
 }
 /** The user has taken hold of it: it goes with the mouse, everywhere, until they let go; there it stays. */
 let held = null;
@@ -137,32 +149,35 @@ function grab({ on, moves } = {}) {
   const follow = () => { if (!held || box.isDestroyed()) return; if (Date.now() - held.at > 60000) { letDrop(); return; } const c = screen.getCursorScreenPoint(); const b = box.getBounds(); const x = c.x - held.dx; const y = c.y - held.dy; if (x !== b.x || y !== b.y) set({ ...b, x, y }); }; follow(); held.timer = setInterval(follow, 8);
 }
 function letDrop() {
-  if (!held) return; const h = held; held = null; clearInterval(h.timer); if (!h.moves || box.isDestroyed()) return; if (shape === 'voice') { gliding = 0; stays(); return; } putAt[shape] = box.getPosition(); const to = spotFor(shape); putAt[shape] = [to.x, to.y]; const b = box.getBounds();
+  if (!held) return; const h = held; held = null; clearInterval(h.timer); if (!h.moves || box.isDestroyed()) return; if (shape === 'voice') { gliding = 0; stays(); return; } if (shape === 'small') { gliding = 0; const w = box.getBounds(); putSmall(Math.round(w.x + w.width / 2), Math.round(w.y + w.height / 2)); const to = spotFor('small'); if (w.x !== to.x || w.y !== to.y) glide('small', 120); pass(); idle.shrunk(pointer()); /* the hand that let it go there does not open it */ return; } if (shape === 'bar') follows(); putAt[shape] = box.getPosition(); const to = spotFor(shape); putAt[shape] = [to.x, to.y]; const b = box.getBounds();
   if (b.x !== to.x || b.y !== to.y || b.width !== to.width || b.height !== to.height) glide(shape, 120); // never left half outside the screen
 }
+/** The bar or the voice button was moved: from now on its trace is where that is again. */
+const follows = () => { if (store.settings().smallAt) store.set({ smallAt: '' }); };
 /** The voice button was put there: that is kept, for the next start too. Its text and its small buttons go to the side that has room for them now, and the button stays where it is. */
 function stays() {
-  const b = box.getBounds(); const was = spot; if (!was) return; store.set({ voiceAt: `${b.x + was.x - was.window.x},${b.y + was.y - was.window.y}` }); const to = spotFor('voice'); since = Date.now();
+  const b = box.getBounds(); const was = spot; if (!was) return; follows(); store.set({ voiceAt: `${b.x + was.x - was.window.x},${b.y + was.y - was.window.y}` }); const to = spotFor('voice'); since = Date.now();
   if (was.left !== spot.left || was.up !== spot.up) swap('voice'); else if (b.x !== to.x || b.y !== to.y) glide('voice', 120); pass();
 }
-/** Between the voice button and the bar or the box nothing glides: the window is clear for a moment, and there it is as the other. */
-function swap(kind) { letDrop(); const me = ++gliding; if (kind !== 'voice') tall = 132; /* not as tall as the last box was: it only grows, and what is too much would take the clicks unseen */ box.setOpacity(0); set(spotFor(kind)); sayShape(); setTimeout(() => { if (box.isDestroyed()) return; if (me === gliding) { gliding = 0; set(spotFor(kind)); } if (!gliding) box.setOpacity(clear ? 0.3 : 1); }, 90); }
+/** Between a round button and the bar or the box nothing glides: the window is clear for a moment, and there it is as the other. */
+let swaps = 0; function swap(kind) { letDrop(); const me = ++gliding; const last = ++swaps; if (!ROUND.includes(kind)) tall = 132; /* not as tall as the last box was: it only grows, and what is too much would take the clicks unseen */ box.setOpacity(0); set(spotFor(kind)); sayShape(); setTimeout(() => { if (box.isDestroyed()) return; if (me === gliding) { gliding = 0; set(spotFor(kind)); } if (last === swaps) box.setOpacity(clear ? 0.3 : 1); /* also when it is on its way to somewhere else by now: or it would stay unseen */ }, 90); }
 /** One swift way from here to there; it can be turned round in the middle. */
 function glide(kind, ms = 260) {
   const from = box.getBounds(); const t0 = Date.now(); const me = ++gliding; let calm = false; try { calm = require('electron').systemPreferences.getAnimationSettings().prefersReducedMotion; } catch (_) {}
   const step = () => {
     if (me !== gliding || box.isDestroyed()) return; const to = spotFor(kind); if (held && held.moves) { set({ ...box.getBounds(), width: to.width, height: tall }); gliding = 0; return; } const p = calm ? 1 : Math.min(1, (Date.now() - t0) / ms); const k = 1 - (1 - p) ** 3; const mix = (n) => from[n] + (to[n] - from[n]) * k;
-    set({ x: mix('x'), y: mix('y'), width: mix('width'), height: kind === 'voice' ? to.height : Math.max(tall, p < 1 ? mix('height') : tall) }); if (p < 1) setTimeout(step, 8); else gliding = 0;
+    set({ x: mix('x'), y: mix('y'), width: mix('width'), height: ROUND.includes(kind) ? to.height : Math.max(tall, p < 1 ? mix('height') : tall) }); if (p < 1) setTimeout(step, 8); else gliding = 0;
   }; step();
 }
 /** From the bar to the box when a job begins, and back when the work is over; or whatever the user has chosen for the one and the other. `must`: there is something to be seen, also when nothing is to float. */
 function become(kind, must = false) {
-  if ((asked && kind !== 'ask') || (writes && ['voice', 'none'].includes(kind))) return; fade.use(); clearTimeout(turning); clearTimeout(hiding); const was = shape; const none = kind === 'none'; shape = none ? 'box' : kind; if (shape === 'box' && was !== shape) putAt.box = null; if (kind === 'voice') spotFor(kind); sayShape(); // where it was dragged to counts for that job
+  if ((asked && kind !== 'ask') || (writes && ['voice', 'small', 'none'].includes(kind))) return; idle.use(); clearTimeout(turning); clearTimeout(hiding); const was = shape; const none = kind === 'none'; if (kind === 'small' && was !== 'small') { came = box.isVisible() ? was : rest(); left = !box.isVisible() ? null : was === 'voice' && spot ? round(spot) : box.getBounds(); }
+  shape = none ? 'box' : kind; if (shape === 'box' && was !== shape && !(was === 'small' && came === 'box')) putAt.box = null; if (ROUND.includes(kind)) spotFor(kind); sayShape(); // where it was dragged to counts for that job
   if (none) { box.hide(); pass(); return; }
-  if (!box.isVisible()) { if (kind === 'bar' && !must && !lasts()) return; appear(); } else if (was !== kind) { if (was === 'voice' || kind === 'voice') swap(kind); else glide(kind); } pass();
+  if (!box.isVisible()) { if (kind === 'bar' && !must && !lasts()) return; appear(); } else if (was !== kind) { if (ROUND.includes(was) || ROUND.includes(kind)) swap(kind); else glide(kind); } pass(); if (kind === 'small' && was !== kind) { const p = pointer(); over = false; idle.shrunk(p && looks.onSmall(dot, p) ? p : null); }
 }
 /** It is there again, whole, in its place. */
-function appear() { gliding = 0; set(spotFor(shape)); solid(); if (shape === 'voice') sayShape(); box.showInactive(); pass(); }
+function appear() { gliding = 0; set(spotFor(shape)); solid(); if (ROUND.includes(shape)) sayShape(); box.showInactive(); pass(); }
 /** "Are you OK?" takes the middle of the screen, large enough to be read from across the room, and the keyboard, so that any key is an answer. Then everything is as before. */
 let asked = false; let stood = false;
 function askLoud(on) {
@@ -173,16 +188,16 @@ function askLoud(on) {
 /** The user wants to write: first SwoopDive's hands rest, then the keyboard goes there, so nothing it types can land in it. Afterwards the app they were in has the keyboard again. `gone`: they went to another window themselves. */
 async function write(on, gone = false) {
   if (on === writes || (on && asked)) return; writes = on;
-  if (on) { clearTimeout(hiding); if (shape === 'voice') become('bar'); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); const may = keysFor(true, () => box.focus()); if (may) await may; toBoxWindow({ kind: 'bar', write: true }); return; }
+  if (on) { clearTimeout(hiding); if (shape === 'voice') become('bar'); else if (shape === 'small') become(service.busy() ? 'box' : 'bar'); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); const may = keysFor(true, () => box.focus()); if (may) await may; toBoxWindow({ kind: 'bar', write: true }); return; }
   if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !gone && box.isVisible(); if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
   await service.writing(false); hideSoon(service.busy() ? 3000 : 8000);
 }
 function toBox(e) {
-  const ms = reads(e); if (ms) fade.use(ms);
+  const ms = reads(e); if (shape === 'small' && (called() || (ms && e.kind !== 'ended' && !service.busy() && !service.facts()))) grow(); if (ms) idle.use(ms); // something is told there, or they talk to it
   if (awake) { if (e.kind === 'started') awake.work('job', true); else if (e.kind === 'ended') awake.work('job', false); else if (e.kind === 'facts' && (e.starts || e.over || e.failed)) awake.work('facts', !!e.starts); }
   if (e.kind === 'facts') { if (e.starts) become(due()); toBoxWindow(e.ready && voice && voice.on() && store.settings().voiceWake ? { ...e, name: store.settings().callName } : e); if (e.starts || e.over || e.failed) menus(); return; }
   if (e.kind === 'started' || e.kind === 'switched') quick = e.kind === 'started' && !!e.quick; const was = full; const now = floats.whole(e); if (now || ['started', 'ended'].includes(e.kind) || (was === 'job' && floats.goesOn(e)) || (was !== 'job' && (['schedule', 'watch', 'standby'].includes(e.kind) || (e.kind === 'voice_did' && !e.error)))) full = now;
-  if ((e.kind === 'started' && !e.quick) || e.kind === 'switched') become(service.facts() ? due() : floats.works(worn, free())); else if (now === 'job') { if (shape === 'voice' || !box.isVisible()) become('box'); } else if (now && e.kind !== 'ended') { if (shape === 'voice') become('bar'); } else if (was && !full && e.kind !== 'ended') { if (was === 'job') { if (shape !== due()) become(due()); } else hideSoon(6000); } toBoxWindow(e); if (e.kind === 'files' && !service.busy()) hideSoon(8000); if (e.kind === 'listens' && !e.text) menus(); if (e.kind === 'noted' && !service.busy()) hideSoon(12000);
+  if ((e.kind === 'started' && !e.quick) || e.kind === 'switched') become(service.facts() ? due() : floats.works(worn, free())); else if (now === 'job') { if (ROUND.includes(shape) || !box.isVisible()) become('box'); } else if (now && e.kind !== 'ended') { if (ROUND.includes(shape)) become('bar'); } else if (was && !full && e.kind !== 'ended') { if (was === 'job') { if (shape !== due()) become(due()); } else hideSoon(6000); } toBoxWindow(e); if (e.kind === 'files' && !service.busy()) hideSoon(8000); if (e.kind === 'listens' && !e.text) menus(); if (e.kind === 'noted' && !service.busy()) hideSoon(12000);
   if (e.kind === 'ended') { clearTimeout(turning); turning = setTimeout(() => { if (service.facts()) return; become(full || shape === 'bar' ? 'bar' : shape === 'voice' && worn.floats === 'none' ? 'voice' : rest(), !!full); hideSoon(e.passed ? 1500 : e.status === 'done' ? 8000 : 15000); }, shape === 'box' ? 500 : 0); } // "Done" is seen where one was looking
 }
 /**
@@ -190,25 +205,25 @@ function toBox(e) {
  * the user watches the real click, and let the mouse pass, where the click comes from the system's own mouse. A moment later they are as before.
  */
 async function makeWay(points) {
-  const at = points.map(onScreen); worked = at[at.length - 1] || worked; if (paper && paper.makeWay(at) && !mac) await new Promise((r) => setTimeout(r, 40)); if (!box || box.isDestroyed() || !box.isVisible() || fade.away()) return;
-  const b = shape === 'voice' && spot && !aired && !opened ? { x: spot.x - spot.r, y: spot.y - spot.r, width: 2 * spot.r, height: 2 * spot.r } : box.getBounds(); if (!at.some((p) => p.x > b.x - 14 && p.x < b.x + b.width + 14 && p.y > b.y - 14 && p.y < b.y + b.height + 14)) return;
+  const at = points.map(onScreen); worked = at[at.length - 1] || worked; if (paper && paper.makeWay(at) && !mac) await new Promise((r) => setTimeout(r, 40)); if (!box || box.isDestroyed() || !box.isVisible()) return;
+  const b = seenPart(); if (!at.some((p) => p.x > b.x - 14 && p.x < b.x + b.width + 14 && p.y > b.y - 14 && p.y < b.y + b.height + 14)) return;
   if (held) return; const drags = points.length > 1; clearTimeout(clearing); clearing = setTimeout(solid, drags ? 5000 : 900);
   if (!clear) { clear = true; box.setOpacity(0.3); } if ((!mac || drags) && !passes) { passes = true; pass(); await new Promise((r) => setTimeout(r, 40)); }
 }
 let clear = false; let passes = false; let clearing = null; // see-through; the mouse goes through it; until when
 function solid() { clearTimeout(clearing); clear = false; if (box.isDestroyed()) return; box.setOpacity(1); if (passes) { passes = false; pass(); } }
 function showWindow() { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-function hideBar() { if (asked) return; clearTimeout(hiding); full = ''; if (writes) write(false, true); if (shape !== 'voice' && box.isVisible() && due() === 'voice') { become('voice'); return; } box.hide(); pass(); if (voice && ['bar', 'next'].includes(voice.status().from)) voice.cancel(); }
+function hideBar() { if (asked) return; clearTimeout(hiding); full = ''; if (writes) write(false, true); if (shape !== 'voice' && box.isVisible() && due() === 'voice') { become('voice'); return; } if (floats.trace(worn, free())) become('small'); else { box.hide(); pass(); } if (voice && ['bar', 'next'].includes(voice.status().from)) voice.cancel(); }
 /** `quietly`: without taking the keyboard from the app in front, which a running job may be typing into. */
 function showBar(quietly = false) {
   if (asked) return;
-  clearTimeout(hiding); fade.use(); asker = 'bar'; const was = shape; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else if (!quietly && shape === 'voice') shape = 'bar';
-  if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].includes('voice')) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
+  clearTimeout(hiding); idle.use(); asker = 'bar'; const was = shape; if (!service.busy() && !service.facts()) { clearTimeout(turning); shape = quietly && !full && !writes && !service.holds() ? rest() : 'bar'; } else { if (shape === 'small') { shape = large(); if (shape === 'box' && came !== 'box') putAt.box = null; } if (!quietly && shape === 'voice') shape = 'bar'; }
+  if (!box.isVisible()) appear(); else if (was !== shape && [was, shape].some((x) => ROUND.includes(x))) swap(shape); sayShape(); pass(); toBoxWindow({ kind: 'bar' }); if (!quietly && !testFile) write(true);
 }
 /** The list of the AIs in the bar (ui/ai-menu.js): it opens where there is room, above the bar or below it, and as long as it is there nothing hides the bar. The voice button has no room for it: there the bar comes for as long (`soon`: and goes again at once). */
 let listed = ''; let cameFrom = null;
 function listAis(on, soon = false) {
-  if (!on) { const b = box.getBounds(); if (cameFrom && listed && cameFrom.shape === shape && cameFrom.x === b.x) set({ ...b, y: listed === 'up' ? cameFrom.y + cameFrom.height - b.height : cameFrom.y }); cameFrom = null; listed = ''; hideSoon(soon ? 300 : 4000); return { ok: true }; } clearTimeout(hiding); fade.use(); if (shape === 'voice' || !box.isVisible()) { full = 'read'; become('bar', true); }
+  if (!on) { const b = box.getBounds(); if (cameFrom && listed && cameFrom.shape === shape && cameFrom.x === b.x) set({ ...b, y: listed === 'up' ? cameFrom.y + cameFrom.height - b.height : cameFrom.y }); cameFrom = null; listed = ''; hideSoon(soon ? 300 : 4000); return { ok: true }; } clearTimeout(hiding); idle.use(); if (ROUND.includes(shape) || !box.isVisible()) { full = 'read'; become('bar', true); }
   const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const over = b.y + b.height - a.y; const under = a.y + a.height - b.y; listed = shape === 'bar' && (!putAt.bar || over > under) ? 'up' : 'down'; cameFrom = { ...b, shape }; const room = Math.max(listed === 'up' ? over : under, Math.min(a.height, looks.list(shape, worn))); return { ok: true, up: listed === 'up', room: Math.min(looks.most(shape, worn), room) };
 }
 /** The + button: the system's own dialog. A running job rests meanwhile, so that nothing it types can land there. */
@@ -217,9 +232,15 @@ async function pick(inWindow) {
   if (picking) return { ok: true, none: true }; picking = true; const o = { title: 'Files for SwoopDive', message: 'Photos, videos, documents or any other file, up to 300 MB each', buttonLabel: 'Add', properties: ['openFile', 'multiSelections'] };
   try { await service.writing(true); if (mac && !inWindow) app.focus({ steal: true }); const r = await (inWindow ? dialog.showOpenDialog(win, o) : dialog.showOpenDialog(o)); return r.canceled || !r.filePaths.length ? { ok: true, none: true } : await service.call('addFiles', { paths: r.filePaths }); } finally { picking = false; if (!writes) await service.writing(false); if (!inWindow && !writes && !win.isVisible()) await handBack(); }
 }
-function toggleBar() { if (box.isVisible() && (writes || testFile)) hideBar(); else showBar(); }
+/** A right click on the bar, the box or a round button. */
+function barMenu() {
+  if (asked) return; choosing = true; const to = (page, set1) => { if (writes) write(false, true); showWindow(); win.webContents.send('event', { kind: 'goto', page, ...(set1 ? { set: set1 } : {}) }); };
+  Menu.buildFromTemplate([...(shape === 'small' ? [{ label: 'Open the bar', click: () => showBar() }] : floats.trace(worn, free()) ? [{ label: 'Shrink to the small button', click: () => { full = ''; if (writes) write(false, true); become('small'); } }] : []), ...(floats.trace(worn, free()) ? [{ label: 'When it shrinks…', click: () => to('look-bar', 'shrinkAfter') }] : []), { type: 'separator' }, { label: 'Settings and history…', click: () => to('settings') }]).popup({ window: box, callback: () => { choosing = false; idle.use(); } });
+}
+const hid = () => !box.isVisible() || shape === 'small';
+function toggleBar() { if (!hid() && (writes || testFile)) hideBar(); else showBar(); }
 /** What opening the app shows: the bar; the window as long as something is missing for the first job, or when the bar is there already. */
-function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (box.isVisible() && !fade.away() && !service.busy())) showWindow(); else showBar(rest() === 'voice'); }).catch(showWindow); }
+function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (!hid() && !service.busy())) showWindow(); else showBar(rest() === 'voice'); }).catch(showWindow); }
 /** Between jobs the bar stays, to write or talk to, unless the user wants it gone. In a talk it stays until they close it. */
 /**
  * The card at the top of the screen (lib/card.js, its window in lib/card-host.js): what is about to happen, "Don't" and "Allow". What it shows, the box and the bar need not show whole. Where the user wants the questions
@@ -229,7 +250,7 @@ let paper = null; let cards = null; let worked = null; let open1 = null; const a
 function makeCard(fake) {
   const { createCards } = require('./lib/card'); let esc = false; const file = path.join(__dirname, 'ui', 'card.html'); const keys = { on(f) { if (esc) return; try { esc = globalShortcut.register('Escape', f); } catch (_) {} }, off() { if (esc) { esc = false; globalShortcut.unregister('Escape'); } } };
   cards = createCards({ sending: require(CORE).sending, show: (c, where) => { if (c) toBoxWindow({ kind: 'carded' }); return paper.show(c, where); }, /* a list that is open in the bar closes: the question goes first */ ear: (on) => { if (voice) voice.asks(on); if (!on) paper.send({ kind: 'ear', on: false }); } });
-  paper = require('./lib/card-host').createCardHost({ pane: (size) => { const w = floating(size, 'SwoopDive asks'); if (linux) linux.windowHint(CORE, linux.idOf(w.getNativeWindowHandle()), 'nokeys').catch(() => {}); return w; }, page: file, screen, look: () => worn, box: () => (box && !box.isDestroyed() && box.isVisible() ? (shape === 'voice' && spot && !aired ? { x: spot.x - spot.r, y: spot.y - spot.r, width: 2 * spot.r, height: 2 * spot.r } : listed && cameFrom ? cameFrom : box.getBounds()) : null), cursor: () => (mouse ? mouse.at() : screen.getCursorScreenPoint()), near: () => worked, esc: keys, press: (id, what) => cards.press(id, what), seen: (id) => cards.seen(id), unseen: !!(fake && fake.unseen), linux: !!linux });
+  paper = require('./lib/card-host').createCardHost({ pane: (size) => { const w = floating(size, 'SwoopDive asks'); if (linux) linux.windowHint(CORE, linux.idOf(w.getNativeWindowHandle()), 'nokeys').catch(() => {}); return w; }, page: file, screen, look: () => worn, box: () => (box && !box.isDestroyed() && box.isVisible() ? (listed && cameFrom ? cameFrom : shape === 'voice' && spot && !aired ? round(spot) : seenPart()) : null), cursor: () => (mouse ? mouse.at() : screen.getCursorScreenPoint()), near: () => worked, esc: keys, press: (id, what) => cards.press(id, what), seen: (id) => cards.seen(id), unseen: !!(fake && fake.unseen), linux: !!linux });
 }
 /** Does the card show this? Then the event says so, and the box does not become a question. */
 function toCard(e) {
@@ -260,9 +281,9 @@ function hearsCard(e) {
 const lasts = () => store.settings().floats !== 'none' || !!(service && service.absent && (service.absent.standby.on() || service.absent.watch.on())) || !!(service && service.schedule && service.schedule.show()) || !!(voice && voice.on() && store.settings().voiceStay);
 /** Something was to be read, or the user was writing: soon it is as they have chosen, the voice button, the box, or nothing. A question stays until it is answered. */
 function hideSoon(ms) {
-  clearTimeout(hiding); if (lasts() && !full && !service.busy() && shape === rest()) return;
+  clearTimeout(hiding); if (lasts() && !full && !service.busy() && [rest(), 'small'].includes(shape)) return;
   hiding = setTimeout(() => {
-    if (!box.isVisible() || writes || picking || listed || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && fade.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
+    if (hid() || writes || picking || listed || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && idle.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
     if (service.busy() || service.facts()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
   }, ms);
 } // a file that lies there waits for its words
@@ -291,7 +312,7 @@ const tell = (e) => {
   if (e.kind === 'ended' && upkeep) upkeep.ended(e);
   if (absent && ['sound', 'speak', 'hush'].includes(e.kind)) hears.own(absent.speaks(e)); // what SwoopDive says itself is no part of a call or a talk
   if (e.kind === 'sound') { if (win && !win.isDestroyed()) win.webContents.send('event', e); toBoxWindow({ kind: 'talks', on: true }); return; } // our own voice: the main window plays it, the ring on the bar shows it
-  if (hearsCard(e)) return; e = toCard(e); if (!e) return; told(e); if (e.kind === 'voice_passed') return; toBox(e); { const seen = liveLog(e); if (seen && win && !win.isDestroyed()) win.webContents.send('event', seen); } if (e.kind === 'step') return; if (voice && !e.away) voice.aloud(e); if (e.kind === 'watch') { askLoud(!!e.on && ['asks', 'loud'].includes(e.phase)); if (e.on && ['calls', 'over'].includes(e.phase) && !box.isVisible()) showBar(true); } if (e.kind === 'standby' && (e.on ? !box.isVisible() : e.report)) showBar(true); if (e.kind === 'schedule') { if (e.text && !box.isVisible()) showBar(true); if (e.text && e.show && e.show.type === 'remind') shell.beep(); if (!e.show && !service.busy() && !writes) hideSoon(e.text ? 20000 : 4000); return; } if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
+  if (hearsCard(e)) return; e = toCard(e); if (!e) return; told(e); if (e.kind === 'voice_passed') return; toBox(e); { const seen = liveLog(e); if (seen && win && !win.isDestroyed()) win.webContents.send('event', seen); } if (e.kind === 'step') return; if (voice && !e.away) voice.aloud(e); if (e.kind === 'watch') { askLoud(!!e.on && ['asks', 'loud'].includes(e.phase)); if (e.on && ['calls', 'over'].includes(e.phase) && hid()) showBar(true); } if (e.kind === 'standby' && (e.on ? hid() : e.report)) showBar(true); if (e.kind === 'schedule') { if (e.text && hid()) showBar(true); if (e.text && e.show && e.show.type === 'remind') shell.beep(); if (!e.show && !service.busy() && !writes) hideSoon(e.text ? 20000 : 4000); return; } if (['started', 'idle', 'rests'].includes(e.kind)) { rests = e.kind === 'rests' && e.on; menus(); setKeys(); }
   if (e.kind === 'voice_text' && e.from !== 'win') { showBar(); return; } if (writes) return; if (service.busy()) { if (/^voice/.test(e.kind) && voice && !voice.status().listening && box.isVisible() && shape !== due()) hideSoon(e.error ? 12000 : 4000); return; }
   if (e.kind === 'voice_did' && e.did === 'bye') hideSoon(300); else if (e.kind === 'voice_did' && !(e.did === 'run' && e.ok)) hideSoon(e.error ? 12000 : e.why ? 4000 : 1500); if (e.kind === 'voice' && (e.nothing || e.error)) hideSoon(e.error ? 8000 : 3000);
 };
@@ -359,7 +380,7 @@ function onSettings(s, before) {
   if (awake) awake.choose(s.awake);
   if (s.openAtLogin !== before.openAtLogin && app.isPackaged && linux) { try { linux.openAtLogin(s.openAtLogin); } catch (e) { return { error: `It could not be set: ${String((e && e.message) || e).slice(0, 160)}` }; } } else if (s.openAtLogin !== before.openAtLogin && app.isPackaged) app.setLoginItemSettings({ openAtLogin: s.openAtLogin, args: ['--hidden'] });
   if (voice && ['voice', 'voiceModel', 'voiceLanguage', 'voiceWake', 'voiceOnly', 'callName'].some((k) => s[k] !== before[k])) voice.apply();
-  dress(s); if (s.beside !== before.beside && (service.busy() || service.facts()) && full !== 'job') become(due()); if (s.floats !== before.floats && !service.busy()) { if (s.floats !== 'none') showBar(true); else hideBar(); }
+  dress(s); if (s.beside !== before.beside && (service.busy() || service.facts()) && full !== 'job') become(due()); if (s.floats !== before.floats && service.busy() && hid() && full !== 'job') become(due()); if (s.floats !== before.floats && !service.busy()) { if (s.floats !== 'none') showBar(true); else hideBar(); }
   menus(); for (const [w, kind] of [[win, 'settings'], [box, 'bar']]) if (w && !w.isDestroyed()) w.webContents.send('event', { kind }); return null; // changed in the menu bar, the floating bar or the window: all of them show it at once
 }
 /** A skill from a file: the page Skills shows it whole, and only the button there adds it. */
@@ -454,7 +475,7 @@ else {
     ipcMain.handle('swoopdive', (e, op, payload) => {
       if (paper && paper.is(e.sender)) return Object.prototype.hasOwnProperty.call(paper.ops, op) ? paper.ops[op](payload || {}) : { ok: false, error: 'not allowed' }; // the card answers its question, and nothing else
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
-      if (float && !['fit', 'near', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'schedule', 'facts', 'saveFacts', 'unnote', 'ai'].includes(op)) return { ok: false, error: 'not allowed' };
+      if (float && !['fit', 'near', 'stop', 'rest', 'hide', 'write', 'tell', 'state', 'window', 'settings', 'listen', 'held', 'release', 'done', 'unlisten', 'grab', 'sends', 'yes', 'addFiles', 'pasteFile', 'dropFile', 'pickFiles', 'watch', 'standby', 'schedule', 'facts', 'saveFacts', 'unnote', 'ai', 'menu'].includes(op)) return { ok: false, error: 'not allowed' };
       if (float && ['watch', 'standby'].includes(op) && !['ok', 'help', 'stop', 'state'].includes(payload && payload.action)) return { ok: false, error: 'not allowed' }; // it answers and ends, the setting up is in the window
       if (float && op === 'schedule') { const { action, n } = payload || {}; if (action === 'state') return service.call('schedule', { action }).then((r) => ({ ok: r.ok, show: r.show })); return ['cancel', 'later', 'now', 'leave'].includes(action) ? service.call('schedule', { action, n }) : { ok: false, error: 'not allowed' }; }
       if (['run', 'tell', 'yes', 'listen'].includes(op)) asker = theirs ? 'win' : 'bar'; if (float && ['tell', 'yes'].includes(op) && full !== 'job') { full = ''; hideSoon(15000); }
@@ -464,10 +485,12 @@ else {
         if (op === 'sends') return service.call('set', { sends: payload && payload.how === 'auto' ? 'auto' : 'ask' }); // the one setting it may change
         if (op === 'hide') { hideBar(); if (service.facts()) service.call('facts', { on: false }); return { ok: true }; } // it never listens on unseen; the list is in the history
         if (op === 'near' && payload && 'list' in payload) return listAis(!!payload.list, !!payload.soon);
-        if (op === 'near') { if (payload && 'text' in payload) aired = !!payload.text; else if (payload && payload.open && shape === 'voice') opens(true); else if (payload && payload.read && shape === 'voice') { full = 'read'; become('bar', true); hideSoon(20000); } else reach(); return { ok: true }; } // the mouse moves over the voice button's window; a text is there beside it; the button was clicked while it works; the whole answer is wanted
+        if (op === 'near' && payload && 'typed' in payload) { typed = !!payload.typed; idle.use(); return { ok: true }; }
+        if (op === 'near') { if (payload && 'text' in payload) aired = !!payload.text; else if (payload && payload.open && shape === 'small') grow(); else if (payload && payload.open && shape === 'voice') opens(true); else if (payload && payload.read && shape === 'voice') { full = 'read'; become('bar', true); hideSoon(20000); } else reach(); return { ok: true }; } // the mouse moves over the voice button's window; a text is there beside it; the button was clicked while it works; the whole answer is wanted
+        if (op === 'menu') { barMenu(); return { ok: true }; }
         if (op === 'grab') { if (float) grab(payload || {}); return { ok: true }; }
         if (op === 'write') return write(!!(payload && payload.on)).then(() => ({ ok: true }));
-        if (op === 'fit' && shape === 'voice') return { ok: true }; // always the same size
+        if (op === 'fit' && ROUND.includes(shape)) return { ok: true }; // always the same size
         if (op === 'fit') { const wants = Math.round(Number(payload && payload.height)) || 132; const only = shape === 'box' && Date.now() > loose && Math.abs(box.getBounds().width - spotFor('box').width) < 2 && !(worn.boxShows === 'step' && wants < tall - 24); /* beside a job it only grows: a window that changes its height at every step is drawn a moment out of place; the small box with one step gets small again when a question or the field is gone */ const h = Math.max(56, Math.min(looks.most(shape, worn), screen.getDisplayMatching(box.getBounds()).workArea.height, wants), only ? tall : 0); if (tall !== h) { const b = box.getBounds(); const a = screen.getDisplayMatching(b).workArea; const low = shape === 'bar' && (!putAt.bar || listed === 'up'); tall = h; if (!gliding) set({ ...b, height: h, y: Math.max(a.y, Math.min(low ? b.y + b.height - h : b.y, a.y + a.height - h)) }); } return { ok: true }; } // the whole answer is seen, with the question at its end; the bar grows upwards from the lower edge
       }
       if (op === 'showCard') return showCard();
@@ -485,7 +508,7 @@ else {
     if (!icon.isEmpty()) { icons = { plain: icon, dot: mac ? icon : dotted(icon) }; tray = new Tray(icon); if (!mac) tray.on('click', () => open()); }
     const error = setKeys(); menus();
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
-    if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); }
+    barTo(kept1('smallAt')); if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); } else if (floats.trace(worn, free())) become('small'); // started with the computer: it is there to be found
     voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
     absent.begin(); upkeep.begin(); if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });

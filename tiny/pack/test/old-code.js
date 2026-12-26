@@ -3,9 +3,10 @@
  * The update as a version with Electron does it: its own app/lib/updates.js and swap.js, given a made-up GitHub that has the new packages. Started as a program of its own, because the update
  * waits until the program that asked for it has ended:
  *   node old-code.js '{"lib": …/app/lib, "dir": …/SwoopDive/update, "version": "0.12.4", "packages": <folder>, "to": "0.13.0", …}'
- * With ELECTRON_RUN_AS_NODE=1 the old SwoopDive itself can be that "node". More: exec, id, opener, wait, image, args, pid (all as createSwap takes them), log (a file for what it said).
+ * More: exec, id, opener, wait, image, args, pid (all as createSwap takes them), log (a file for what it said).
  */
 const fs = require('fs'); const path = require('path'); const crypto = require('crypto'); const { spawn } = require('child_process');
+delete process.env.ELECTRON_RUN_AS_NODE; // with it the published 0.12.4 runs this file; what the update starts must not find it
 const o = JSON.parse(process.argv[2]); const { createUpdates, FILES, LATEST, fileFor } = require(path.join(o.lib, 'updates.js')); const { createSwap } = require(path.join(o.lib, 'swap.js'));
 const log = []; const say = (x) => { log.push(x); if (o.log) fs.writeFileSync(o.log, JSON.stringify(log, null, 1)); };
 const tag = `v${o.to}`; const names = fs.readdirSync(o.packages).filter((f) => f.startsWith(`SwoopDive-${o.to}-`)); const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(o.packages, f))).digest('hex'); const sums = `${names.map((n) => `${sha(n)}  ${n}`).join('\n')}\n`;

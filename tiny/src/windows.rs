@@ -31,6 +31,7 @@ pub fn early() {}
 pub fn never_rests(_: &WebviewWindow) {}
 /// A floating window is a tool of its app: not in the list of windows that Alt and Tab go through, and a click in it does not bring it to the front. It can be see-through from the beginning, so nothing flickers when it becomes so.
 pub fn float(w: &WebviewWindow) { if let Ok(h) = hwnd(w) { ways(h, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, WS_EX_APPWINDOW); fade(h, 255); } }
+pub fn made(_: &WebviewWindow) {}
 pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); }
 
 // Tauri keeps a list of its own of how a window is, and with every change it lays all of it on the window again. It does not know of a window that is shown without taking the keyboard, and would hide it at the

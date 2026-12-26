@@ -83,6 +83,7 @@ take "$IN" "$WORK/app"; APP="$TAKEN"
 if [[ -d "$APP/Contents/Frameworks/Electron Framework.framework" ]]; then
   [[ -e "$ROOT/app/node_modules/electron-builder/cli.js" ]] || echo "Note: electron-builder is not there, so no .dmg and no .zip can be packed at the end. Better stop, and run npm ci in $ROOT/app first."
 elif [[ -z "${MAC_SIGN_CONFIG:-}" && -f "$APP/Contents/Resources/app/engine.js" ]]; then export MAC_SIGN_CONFIG="$ROOT/tiny/pack/mac/sign.config.js"; fi
+[[ $REHEARSE -eq 1 || "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Contents/Info.plist")" != *.trial ]] || end "This is the build for tests (tiny/pack/build.sh apart). It seals no keys and is not for anybody else, so nothing was signed."
 node "$SIGN" sign "$APP" "$ID"
 node "$SIGN" check "$APP" $ADHOC || end "The app is not in order, so nothing was sent to Apple."
 if [[ $REHEARSE -eq 0 ]]; then

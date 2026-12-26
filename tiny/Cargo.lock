@@ -3648,6 +3648,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tokio",
  "tokio-tungstenite",
+ "webkit2gtk",
  "windows-sys 0.61.2",
 ]
 
@@ -3705,6 +3706,7 @@ name = "swoopdive-speech"
 version = "0.12.4"
 dependencies = [
  "bzip2",
+ "flate2",
  "libc",
  "libloading",
  "reqwest",

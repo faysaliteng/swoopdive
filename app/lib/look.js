@@ -12,11 +12,13 @@ const GROUND = { ocean: '#061a3a', night: '#131417', light: '#e8eff6', forest: '
 const BAR = 440; const BOX = { narrow: 256, normal: 312, wide: 400 }; const ASK = 860;
 /** The voice button: how large it is, the room round it, the room for the text beside it, and how tall the window is with the small buttons above or below it. The same numbers stand in style.css (#box.voice). */
 const VOICE = { button: 52, room: 10, text: 300, tall: 168 };
+/** The small button that stays when the bar goes: as large as the sign on the bar, the room round it, and by how much it may shrink with the bar, so that it can always be hit. The same numbers stand in style.css (#box.tiny). */
+const SMALL = { button: 30, room: 8, least: 0.8 };
 
 const lookOf = (s) => Object.fromEntries(KEYS.map((k) => [k, s && s[k] !== undefined ? s[k] : LOOK[k]]));
 /** How large the page of that shape is drawn. */
-const scale = (shape, s) => (shape === 'ask' ? 1 : lookOf(s).barSize / 100);
-const width = (shape, s) => (shape === 'ask' ? ASK : Math.round((shape === 'box' ? BOX[lookOf(s).boxWide] : shape === 'voice' ? VOICE.button + 2 * VOICE.room + VOICE.text : BAR) * scale(shape, s)));
+const scale = (shape, s) => (shape === 'ask' ? 1 : Math.max(shape === 'small' ? SMALL.least : 0, lookOf(s).barSize / 100));
+const width = (shape, s) => (shape === 'ask' ? ASK : shape === 'small' ? 2 * Math.round((SMALL.button / 2 + SMALL.room) * scale(shape, s)) /* even: its middle is a whole point */ : Math.round((shape === 'box' ? BOX[lookOf(s).boxWide] : shape === 'voice' ? VOICE.button + 2 * VOICE.room + VOICE.text : BAR) * scale(shape, s)));
 /** The tallest it may become; the screen counts besides. */
 /** The least height for the bar with the list of the AIs open: where neither side has that much, the bar gives way for as long as the list is there. */
 const list = (shape, s) => Math.round(430 * scale(shape, s));
@@ -34,4 +36,15 @@ function voiceSpot(s, a, at = null) {
 }
 /** Is the mouse on the button, or, while the small buttons are there, on their column? */
 const onVoice = (spot, p, open = false) => (open ? Math.abs(p.x - spot.x) <= spot.r && p.y >= spot.window.y && p.y <= spot.window.y + spot.window.height : Math.hypot(p.x - spot.x, p.y - spot.y) <= (spot.r * VOICE.button) / (VOICE.button + 2 * VOICE.room) + 2);
-module.exports = { LOOK, KEYS, CHOICES, RANGE, GROUND, lookOf, scale, width, most, list, middle, VOICE, voiceSpot, onVoice };
+/**
+ * Where the small button stands on a screen (`a`: the part of it that is free): where that was which it is the trace of (`was`, a rectangle), pulled to the nearest edge, so that it covers little; or where the user put it
+ * (`at`, its middle).
+ */
+function smallSpot(s, a, was, at = null) {
+  const r = Math.round(width('small', s) / 2); const within = (v, from, size) => Math.round(Math.max(from + r, Math.min(from + size - r, v))); let x = at ? at.x : was.x + was.width / 2; let y = at ? at.y : was.y + was.height / 2;
+  if (!at) { const ways = [[a.y + a.height - was.y - was.height, () => { y = a.y + a.height; }], [a.x + a.width - was.x - was.width, () => { x = a.x + a.width; }], [was.x - a.x, () => { x = a.x; }], [was.y - a.y, () => { y = a.y; }]]; ways.sort((p, q) => p[0] - q[0])[0][1](); }
+  x = within(x, a.x, a.width); y = within(y, a.y, a.height); return { x, y, r, window: { x: x - r, y: y - r, width: 2 * r, height: 2 * r } };
+}
+/** Is the mouse on the small button? */
+const onSmall = (spot, p) => Math.hypot(p.x - spot.x, p.y - spot.y) <= (spot.r * SMALL.button) / (SMALL.button + 2 * SMALL.room) + 2;
+module.exports = { LOOK, KEYS, CHOICES, RANGE, GROUND, lookOf, scale, width, most, list, middle, VOICE, voiceSpot, onVoice, SMALL, smallSpot, onSmall };

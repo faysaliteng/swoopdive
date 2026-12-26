@@ -37,10 +37,6 @@ secret-service = { version = "=5.2.0", features = ["rt-async-io-crypto-rust"] }
 debug = 0
 strip = "none" # macOS 27 does not load a library that was stripped this way ("mis-aligned LINKEDIT string pool")
 
-# Only for the tests: `probe` is a program of its own, `inside` is loaded into Electron.
+# Only for the tests: a program of its own, as the app is one.
 [[example]]
 name = "probe"
-
-[[example]]
-name = "inside"
-crate-type = ["cdylib"]

@@ -37,7 +37,7 @@ fn make(a: Value) -> Answer {
     if a["focusable"] == json!(false) && !cfg!(target_os = "macos") { b = b.focusable(false); }
     if let (Some(w), Some(h)) = (num(&a, "minWidth"), num(&a, "minHeight")) { b = b.min_inner_size(w, h); }
     if !clear { if let Some(c) = colour(text(&a, "backgroundColor")) { b = b.background_color(c); } }
-    if text(&a, "preload").ends_with("app/preload.js") { b = b.initialization_script(PAGE); }
+    b = if text(&a, "preload").ends_with("app/preload.js") { b.initialization_script(PAGE) } else { b.initialization_script(format!("window.__alone = true;{PAGE}")) };
     #[cfg(target_os = "macos")] { if text(&a, "titleBarStyle").starts_with("hidden") { b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true); } if text(&a, "vibrancy") == "under-window" { use tauri::window::{Effect, EffectState, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::UnderWindowBackground).state(EffectState::Active).build()); } }
     #[cfg(windows)] { if text(&a, "titleBarStyle") == "hidden" { b = b.decorations(false); } if text(&a, "backgroundMaterial") == "acrylic" { use tauri::window::{Effect, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::Acrylic).build()); } }
     let (l1, l2) = (label.clone(), label.clone()); b = b.on_navigation(|u| u.scheme() == "ui" || u.scheme() == "about" || u.host_str() == Some("ui.localhost")).on_new_window(move |u, _| { hub::engine(json!({ "k": "win", "w": l1, "e": "opens", "url": u.as_str() })); tauri::webview::NewWindowResponse::Deny }).on_page_load(move |_, p| { if p.event() == tauri::webview::PageLoadEvent::Finished && p.url().path() != "/blank" { hub::engine(json!({ "k": "win", "w": l2, "e": "loaded" })); } });
@@ -55,7 +55,7 @@ fn act(a: &Value) -> Answer {
         "load" => { let u = text(a, "url"); let u = if u.contains("://") { u.to_string() } else { address(u) }; w.navigate(u.parse().map_err(bad)?).map_err(bad)? }
         "reload" => w.reload().map_err(bad)?, "minimize" => w.minimize().map_err(bad)?, "maximize" => w.maximize().map_err(bad)?, "restore" => { w.unminimize().map_err(bad)?; w.show().map_err(bad)? } "title" => w.set_title(text(a, "t")).map_err(bad)?,
         "destroy" => { let w2 = w.clone(); on_main(move |_| sys::gone(&w2))?; w.destroy().map_err(bad)?; hub::forget(text(a, "w")); } "protect" => w.set_content_protected(on).map_err(bad)?, "taskbar" => w.set_skip_taskbar(!on).map_err(bad)?, "ground" => w.set_background_color(colour(text(a, "c"))).map_err(bad)?, "blur" | "corner" if cfg!(target_os = "macos") => {}
-        "content" => w.set_size(LogicalSize::new(num(a, "width").unwrap_or(800.0), num(a, "height").unwrap_or(600.0))).map_err(bad)?, "zoom-to" => w.set_zoom(num(a, "n").unwrap_or(1.0)).map_err(bad)?, "devtools" => { #[cfg(debug_assertions)] w.open_devtools(); } "drag" => w.start_dragging().map_err(bad)?, "zoom" => { if w.is_maximized().unwrap_or(false) { w.unmaximize().map_err(bad)? } else { w.maximize().map_err(bad)? } }
+        "least" => w.set_min_size(Some(LogicalSize::new(num(a, "width").unwrap_or(1.0), num(a, "height").unwrap_or(1.0)))).map_err(bad)?, "content" => w.set_size(LogicalSize::new(num(a, "width").unwrap_or(800.0), num(a, "height").unwrap_or(600.0))).map_err(bad)?, "zoom-to" => w.set_zoom(num(a, "n").unwrap_or(1.0)).map_err(bad)?, "devtools" => { #[cfg(debug_assertions)] w.open_devtools(); } "drag" => w.start_dragging().map_err(bad)?, "zoom" => { if w.is_maximized().unwrap_or(false) { w.unmaximize().map_err(bad)? } else { w.maximize().map_err(bad)? } }
         _ => { let (w, a, what) = (w.clone(), a.clone(), what.to_string()); return on_main(move |_| sys::act(&w, &what, &a))?.map(|v| (v, vec![])); }
     }
     none()
@@ -64,7 +64,7 @@ fn act(a: &Value) -> Answer {
 fn run(a: &Value) -> Answer { window(a)?.eval(format!("(async()=>{{let v=null,e=null;try{{v=await ({}\n)}}catch(x){{e=String(x&&x.message||x)}}window.__swoop.ran({},v,e)}})()", text(a, "code"), int(a, "id"))).map_err(bad)?; none() }
 
 pub fn displays() -> Value {
-    let app = app(); let first = app.primary_monitor().ok().flatten().map(|m| *m.position()); Value::Array(app.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| { let k = m.scale_factor(); let r = |p: LogicalPosition<f64>, s: LogicalSize<f64>| json!({ "x": p.x.round(), "y": p.y.round(), "width": s.width.round(), "height": s.height.round() }); let (p, s) = (m.position().to_logical(k), m.size().to_logical::<f64>(k)); let wa = m.work_area(); json!({ "id": i + 1, "label": m.name(), "primary": Some(*m.position()) == first, "scaleFactor": k, "bounds": r(p, s), "workArea": r(wa.position.to_logical(k), wa.size.to_logical(k)), "size": { "width": s.width.round(), "height": s.height.round() } }) }).collect())
+    let app = app(); let first = app.primary_monitor().ok().flatten().map(|m| *m.position()); Value::Array(app.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| { let k = m.scale_factor(); let r = |p: LogicalPosition<f64>, s: LogicalSize<f64>| json!({ "x": p.x.round(), "y": p.y.round(), "width": s.width.round(), "height": s.height.round() }); let (p, s) = (m.position().to_logical(k), m.size().to_logical::<f64>(k)); let wa = m.work_area(); json!({ "id": i + 1, "label": m.name(), "primary": Some(*m.position()) == first, "scaleFactor": k, "internal": sys::built_in(p.x, p.y), "bounds": r(p, s), "workArea": r(wa.position.to_logical(k), wa.size.to_logical(k)), "size": { "width": s.width.round(), "height": s.height.round() } }) }).collect())
 }
 
 // Menus.
@@ -83,10 +83,11 @@ fn build(items: &Value) -> tauri::Result<Vec<Item>> {
         }
     } Ok(out)
 }
+thread_local! { /** The menu that was open last: what was chosen in it may be told after it is closed. */ static POPPED: std::cell::RefCell<Option<tauri::menu::Menu<tauri::Wry>>> = const { std::cell::RefCell::new(None) }; }
 fn menu(items: &Value) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> { let m = tauri::menu::Menu::new(app())?; for i in build(items)? { m.append(&*i)?; } Ok(m) }
 
 fn tray(op: &str, a: &Value, body: &[u8]) -> Answer {
-    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}; let picture = || tauri::image::Image::new_owned(body.to_vec(), int(a, "width") as u32, int(a, "height") as u32); let it = || app().tray_by_id("swoopdive").ok_or_else(|| Fault::new("ENOENT", "no tray")); let shape = yes(a, "template");
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}; let picture = || tauri::image::Image::new_owned(body.to_vec(), int(a, "width") as u32, int(a, "height") as u32); let it = || app().tray_by_id("swoopdive").ok_or_else(|| Fault::new("ENOENT", "no tray")); let shape = yes(a, "template"); if crate::unseen() { return none(); } // no sign in the menu bar either
     match op {
         "new" => { let mut b = TrayIconBuilder::with_id("swoopdive").show_menu_on_left_click(cfg!(target_os = "macos")); if !body.is_empty() { b = if shape { b.icon_templated(picture()) } else { b.icon(picture()) }; } b.on_tray_icon_event(|_, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { hub::engine(json!({ "k": "tray", "e": "click" })); }).build(app()).map_err(bad)?; }
         "image" => { if shape { it()?.set_icon_templated(Some(picture())) } else { it()?.set_icon(Some(picture())) }.map_err(bad)?; } "tip" => it()?.set_tooltip(Some(text(a, "t"))).map_err(bad)?, "title" => it()?.set_title(Some(text(a, "t"))).map_err(bad)?,
@@ -94,6 +95,7 @@ fn tray(op: &str, a: &Value, body: &[u8]) -> Answer {
     } none()
 }
 fn keys(op: &str, a: &Value) -> Answer {
+    if crate::unseen() { return ok(json!(true)); } // whoever sits there keeps his keys
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState}; let k = text(a, "k").to_string(); let g = app().global_shortcut();
     match op { "on" => { let named = k.clone(); ok(json!(g.on_shortcut(k.as_str(), move |_, _, e| if e.state == ShortcutState::Pressed { hub::engine(json!({ "k": "key", "key": named })); }).is_ok())) } "off" => { let _ = g.unregister(k.as_str()); none() } _ => Err(Fault::new("ENOSYS", format!("keys.{op}"))) }
 }
@@ -119,6 +121,8 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("win", "new") => make(a.clone()), ("win", "do") => act(a), ("win", "run") => run(a), ("win", "picture") => sys::picture(&window(a)?),
         ("win", "send") => { let v = json!({ "ch": text(a, "channel"), "args": a["args"] }); hub::emit(text(a, "w"), &v, body); none() }
         ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
+        // The menu under the mouse. The call that shows it comes back when it is closed, so nobody waits for it here; what was chosen comes the way of every menu.
+        ("menu", "pop") => { let (w, items, id) = (window(a)?, a["items"].clone(), a["id"].clone()); let over = move || hub::engine(json!({ "k": "popped", "id": id })); if crate::unseen() { eprintln!("a menu in a run nobody sees: {items}"); over(); return none(); } app().run_on_main_thread(move || { if let Ok(m) = menu(&items) { let _ = w.as_ref().window().popup_menu(&m); POPPED.with(|p| *p.borrow_mut() = Some(m)); } over(); }).map_err(bad)?; none() }
         ("menu", "app") => { let items = a["items"].clone(); on_main(move |a| -> tauri::Result<()> { if items.is_null() { a.remove_menu()?; } else { a.set_menu(menu(&items)?)?; } Ok(()) })?.map_err(bad)?; none() }
         ("app", "theme") => { let t = match text(a, "t") { "light" => Some(Theme::Light), "dark" => Some(Theme::Dark), _ => None }; on_main(move |a| a.set_theme(t))?; none() }
         ("app", "open") => { let u = text(a, "url"); if !u.is_empty() { if !["https://", "http://", "mailto:", "x-apple.systempreferences:", "ms-settings:"].iter().any(|s| u.starts_with(s)) { return Err(Fault::new("EACCES", "this kind of address is not opened")); } sys::open(u) } else { sys::open(text(a, "path")) } } ("app", "reveal") => sys::reveal(text(a, "p")),

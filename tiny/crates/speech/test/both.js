@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The same recordings through today's worker and the one in Rust, at the speed of a microphone: what was written, when, and what differs.
- *   node test/both.js <what> [js|rust|both] …recordings      what: turns, name, own, talk, long, voices, precise
+ *   node test/both.js <what> [js|rust|both] …recordings      what: turns, near, name, own, talk, long, voices, precise
  * `both` runs one after the other. Needs SPEECH_BIN, SPEECH_LIB and SPEECH_MODELS (test/worker.js, test/sounds.js); the loudspeaker and the microphone are never used.
  */
 const path = require('path'); const { execFileSync } = require('child_process'); const { open } = require('./worker'); const { wav, room, models, load } = require('./sounds'); const [what, which = 'both', ...files] = process.argv.slice(2); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -9,15 +9,26 @@ const usage = (pid) => { const [rss, cpu] = execFileSync('ps', ['-o', 'rss=,time
 
 /** Sound as it comes from the microphone: `block` samples at a time. Gives the moment at which sample `i` was there. */
 async function play(w, s, { block = 512, before = 0 } = {}) { const t0 = performance.now() - before; for (let i = 0; i + block <= s.length; i += block) { const due = t0 + ((i + block) / 16); const wait = due - performance.now(); if (wait > 1) await sleep(wait); w.post(s.slice(i, i + block)); } return (i) => t0 + i / 16; }
+/** Nothing is being written down any more: on a busy computer that takes longer, and what comes late would count for the next recording. */
+async function idle(w) { for (let still = 0; still < 3;) { const m = w.until((x) => x.kind === 'alive', 60000); w.post({ op: 'alive', sent: 0 }); still = (await m).busy ? 0 : still + 1; await sleep(100); } }
 /** A recording in a room: `head` and `tail` ms of silence around it. */
 function inRoom(s, head, tail) { const all = room(Math.round((head + tail) * 16) + s.length); s.forEach((v, i) => { all[head * 16 + i] += v; }); let end = s.length; while (end && Math.abs(s[end - 1]) < 0.01) end--; return { all, end: head * 16 + end }; }
 
 const RUNS = {
   /** The key is tapped, a sentence said. */
   async turns(w, log) { w.post(load('quick')); await w.until((m) => m.kind === 'ready', 90000); const u0 = usage(w.pid); const t = performance.now(); for (const f of files) { const { all, end } = inRoom(wav(f), 400, 1800); const id = path.basename(f); w.post({ op: 'begin', args: ['tap', id] }); const over = w.until((m) => m.kind === 'final' && m.id === id, 40000); const from = log.length; const at = await play(w, all); const last = await over; log.push({ id, text: last.text, why: last.why, quiet: last.quiet, late: Math.round(last.at - at(end)), seen: log.slice(from).filter((m) => m.kind === 'partial').map((m) => [m.text, Math.round(m.at - at(end))]) }); } const u = usage(w.pid); return { mb: u.mb, cpu: Math.round(((u.cpu - u0.cpu) / (performance.now() - t)) * 1e5) }; },
+  /** The same beside a television (FILM: a recording that is long enough), DOWN dB softer than it was recorded and duller, which was on before and goes on afterwards (app/lib/near.js). */
+  async near(w, log) {
+    w.post(load('quick')); await w.until((m) => m.kind === 'ready', 90000); const film = wav(process.env.FILM); const down = 10 ** (-(Number(process.env.DOWN) || 14) / 20); let low = 0; for (let i = 0; i < film.length; i++) { low += 0.45 * (film[i] - low); film[i] = low * down; }
+    for (const f of files) {
+      const { all, end } = inRoom(wav(f), 3800, 7000); for (let i = 0; i < all.length; i++) all[i] += film[i % film.length]; const id = path.basename(f); const cut = 3000 * 16; const head = all.slice(0, cut - (cut % 512)); w.post({ op: 'wake', args: [true] }); await play(w, head); const from = log.length; w.post({ op: 'begin', args: ['tap', id] });
+      const over = w.until((m) => m.kind === 'final' && m.id === id, 60000); const at = await play(w, all.slice(head.length)); const last = await over; w.post({ op: 'wake', args: [false] }); await idle(w); log.push({ id, text: last.text, why: last.why, late: Math.round(last.at - at(end - head.length)), seen: log.slice(from).filter((m) => m.kind === 'near').map((m) => ['near', Math.round(m.at - at(end - head.length))]) });
+    }
+    return usage(w.pid);
+  },
   /** It waits for its name; what was said without it is only told as "passed". */
   async name(w, log) { return RUNS.own(w, log, 'SwoopDive'); },
-  async own(w, log, name = process.env.NAME || 'Diva') { w.post(load('quick')); await w.until((m) => m.kind === 'ready', 90000); w.post({ op: 'wake', args: [true] }); w.post({ op: 'name', args: [name, []] }); if (name !== 'SwoopDive') w.post({ op: 'spot', dir: models.home('spot'), name, tmp: require('os').tmpdir() }); for (const f of files) { const { all, end } = inRoom(wav(f), 600, 2600); const from = log.length; const at = await play(w, all); await sleep(700); w.post({ op: 'cancel', args: [] }); log.push({ id: path.basename(f), seen: log.slice(from).filter((m) => ['wake', 'final', 'passed', 'stop', 'stranger', 'error'].includes(m.kind)).map((m) => [m.kind, m.text, Math.round(m.at - at(end))]) }); } return usage(w.pid); },
+  async own(w, log, name = process.env.NAME || 'Diva') { w.post(load('quick')); await w.until((m) => m.kind === 'ready', 90000); w.post({ op: 'wake', args: [true] }); w.post({ op: 'name', args: [name, []] }); if (name !== 'SwoopDive') w.post({ op: 'spot', dir: models.home('spot'), name, tmp: require('os').tmpdir() }); for (const f of files) { const { all, end } = inRoom(wav(f), 600, 2600); const from = log.length; const at = await play(w, all); const told = () => log.slice(from).some((m) => ['wake', 'passed', 'stop', 'stranger'].includes(m.kind)); for (let k = 0; k < 100 && !told(); k++) await sleep(100); await idle(w); w.post({ op: 'cancel', args: [] }); await idle(w); log.push({ id: path.basename(f), seen: log.slice(from).filter((m) => ['wake', 'final', 'passed', 'stop', 'stranger', 'error'].includes(m.kind)).map((m) => [m.kind, m.text, Math.round(m.at - at(end))]) }); } return usage(w.pid); },
   /** What the computer plays, in pieces, and for a job that listens along. */
   async long(w, log) { w.post(load('quick', { pieces: true, quick: process.env.QUICK === '1' })); await w.until((m) => m.kind === 'ready', 90000); const u0 = usage(w.pid); const t = performance.now(); for (const f of files) { const s = wav(f); const at = await play(w, s, { block: 1600 }); const last = w.until((m) => m.kind === 'finished', 40000); w.post({ op: 'finish' }); await last; for (const m of log.filter((x) => x.kind === 'piece' && !x.id)) { m.id = path.basename(f); m.seen = [[m.text, m.from, m.to, Math.round(m.at - at(m.to * 16000))]]; } } const u = usage(w.pid); return { mb: u.mb, cpu: Math.round(((u.cpu - u0.cpu) / (performance.now() - t)) * 1e5), sounds: log.filter((m) => m.kind === 'sound').length, partials: log.filter((m) => m.kind === 'partial').length }; },
   /** Voices told apart: the row of numbers that a sentence read out comes back with. */

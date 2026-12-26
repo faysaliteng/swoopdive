@@ -6,7 +6,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."; ROOT="$PWD"; export CARGO_TARGET_D
 for c in ${@:-$(ls tiny/crates)}; do
   [ -f "tiny/crates/$c/Cargo.toml" ] || { echo "$c is no part" >&2; bad="$bad $c"; continue; }
   echo; echo "==== $c"; n=$((n + 1)); lock=--locked; [ -f "tiny/crates/$c/Cargo.lock" ] || { lock=; echo "NOTE: it has no Cargo.lock, so the newest versions are taken"; }
-  (cd "tiny/crates/$c" && cargo test $lock --no-fail-fast) || bad="$bad $c"
+  # the examples are built first and by name: some tests start them, and leave themselves out where they are not
+  (cd "tiny/crates/$c" && { [ ! -d examples ] || cargo build $lock --examples; } && cargo test $lock --no-fail-fast) || bad="$bad $c"
 done
 echo; [ $n -gt 0 ] || { echo 'there is no part'; exit 1; }
 if [ -n "$bad" ]; then echo "NOT OK:$bad"; exit 1; fi; echo "all $n parts are in order"

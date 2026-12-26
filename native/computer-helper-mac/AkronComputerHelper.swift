@@ -352,7 +352,7 @@ func pressModifiers(_ flags: CGEventFlags) {
 final class Stay {
     typealias Kind = (role: String, secret: Bool, box: CGRect)
     struct Place { var pid: pid_t = 0, win = 0, field: CFTypeRef? = nil, kind: Kind? = nil, turned = Date.distantPast, ended = false, flow = Flow() } // win 0: not known, -1: none; turned: when a Tab or a Return went there, which move on by themselves; ended: it was the last one
-    struct Flow { var on = false, base = 0, out = 0, seen = 0, moved = Date(), sure = false; var under: Int { on ? out - seen : 0 } } // base: where the caret stood before the first letter; out: sent since; seen: arrived; sure: the two were equal once, which is seen to after the first letters
+    struct Flow { var on = false, base = 0, out = 0, seen = 0, moved = Date(), sure = false, tired = false; var under: Int { on ? out - seen : 0 } } // base: where the caret stood before the first letter; out: sent since; seen: arrived; sure: the two were equal once, which is seen to after the first letters; tired: the caret stopped going along, so nobody waits for it any more, unless it catches up
     static let BUSY = Int.min // the program did not answer in time
     /// How it looks outside. The tests with made-up windows (`--play`) put their own here.
     struct Eyes {
@@ -361,7 +361,7 @@ final class Stay {
         var called: () -> Bool = calledOff, hushed: () -> Bool = IsSecureEventInputEnabled, kind: (CFTypeRef) -> Kind = Stay.kind
         var caret: (CFTypeRef) -> Int? = Stay.caret // nil: this field does not say it
     }
-    static var last: (into: String, place: Place)? = nil, eyes: Eyes? = nil
+    static var last: (into: String, place: Place, at: Date, front: [UInt8])? = nil, eyes: Eyes? = nil
     static let WRITES: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
     static let ENTRIES: Set<String> = ["", "AXMenu", "AXMenuItem", "AXList", "AXRow", "AXCell", "AXStaticText", "AXOutline", "AXTable", "AXBrowser", "AXColumn"] // of the list that a field opens under itself
     private(set) var left = "", sent = 0
@@ -370,7 +370,7 @@ final class Stay {
 
     init(_ req: [String: Any]) {
         secret = req["secret"] as? Bool == true; careful = secret || req["careful"] as? Bool == true || (beside && targetPid == nil)
-        path = ["/", "~"].contains(text(req["text"]).prefix(1)); see = Stay.eyes ?? Stay.real(); most = careful ? 0 : req["chunks"] as? Bool == true ? 34 : 16
+        path = ["/", "~"].contains(text(req["text"]).prefix(1)); see = Stay.eyes ?? Stay.real(); most = careful ? 0 : req["chunks"] as? Bool == true ? 1 : 20 // measured: a letter takes some milliseconds to arrive, so with fewer than 20 under way the fast way would get slower; of a long text it is one piece
     }
     private var into: String { "\(place.pid):\(place.win)" }
     private func locked<T>(_ f: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return f() }
@@ -415,15 +415,16 @@ final class Stay {
     @discardableResult private func measure() -> Bool {
         guard let f = locked({ place.flow.on ? place.field : nil }) else { return true }; let c = see.caret(f); if c == Stay.BUSY { return false }
         locked { guard place.flow.on, let now = place.field, CFEqual(now, f) else { return }; guard let c = c, c - place.flow.base >= place.flow.seen else { place.flow.on = false; return } // back: the field was emptied, or somebody else writes in it
-            if c - place.flow.base > place.flow.seen { place.flow.seen = c - place.flow.base; place.flow.moved = Date() }; if place.flow.out > 2, place.flow.under == 0 { place.flow.sure = true } }
+            if c - place.flow.base > place.flow.seen { place.flow.seen = c - place.flow.base; place.flow.moved = Date() }; if place.flow.under == 0 { place.flow.tired = false; if place.flow.out > 2 { place.flow.sure = true } } }
         return true
     }
-    /// Waits until the program has taken most of what was sent, so it costs no time: it writes no faster than that. A caret that does not go along tells nothing.
+    /// Waits until the program has taken most of what was sent, so it costs no time: it writes no faster than that. A caret that did go along and now stands still is given a little longer: a page
+    /// may have put the keyboard somewhere else and say so only later.
     private func pace(_ most: Int) {
         let began = Date(); var idle = locked { max(place.flow.moved, Date().addingTimeInterval(-0.02)) }
-        while locked({ place.flow.under > most }) {
+        while locked({ place.flow.under > most && !place.flow.tired }) {
             if !measure() { idle = Date() } else { idle = max(idle, locked { place.flow.moved }) }; if locked({ place.flow.under <= most }) || see.called() { return }
-            judge(see.look()); if locked({ !doubt.isEmpty }) { return }; if -idle.timeIntervalSinceNow > 0.1 || -began.timeIntervalSinceNow > 1.5 { locked { place.flow.on = false }; return }; sleepMs(1)
+            judge(see.look()); if locked({ !doubt.isEmpty }) { return }; if locked({ -idle.timeIntervalSinceNow > (place.flow.sure ? 0.3 : 0.1) }) || -began.timeIntervalSinceNow > 1.5 { locked { place.flow.tired = true; if !place.flow.sure { place.flow.on = false } }; return }; sleepMs(1)
         }
     }
     /// A program that always said at once where the keyboard is, and now says nothing: a window is just opening in it, or it is busy and would take no letter anyway.
@@ -453,8 +454,10 @@ final class Stay {
 
     /// Before the first letter; `back` has been done by then. False: nothing may be typed, and `left` says why.
     func begin(_ req: [String: Any]) -> Bool {
-        let want = text(req["into"]), a = want.split(separator: ":").compactMap { Int($0) }, now = see.look(); place = now ?? Place(pid: targetPid ?? 0)
-        if a.count == 2 { place = Stay.last.flatMap { $0.into == want ? $0.place : nil } ?? Place(pid: pid_t(a[0]), win: a[1], field: now?.field); if now == nil, targetPid == nil, !isRealFront(place.pid) { left = "window"; return false } }
+        let want = text(req["into"]), a = want.split(separator: ":").compactMap { Int($0) }
+        let on = !careful && Stay.eyes == nil && a.count == 2 && req["back"] == nil && !text(req["text"]).isEmpty && Stay.last.map { $0.into == want && -$0.at.timeIntervalSinceNow < 0.3 && $0.front == frontOne() } ?? false // the next part of a text that is going on: the thread looks at once, and nobody waits for it
+        let now = on ? nil : see.look(); place = now ?? Place(pid: targetPid ?? 0)
+        if a.count == 2 { place = Stay.last.flatMap { $0.into == want ? $0.place : nil } ?? Place(pid: pid_t(a[0]), win: a[1], field: now?.field); if now == nil, !on, targetPid == nil, !isRealFront(place.pid) { left = "window"; return false } }
         if a.count != 2 || !place.flow.on { place.flow = fresh(place.field) }
         if a.count == 2, place.ended { place.turned = Date() } // the part before ended with a Tab: where it led counts, however long ago that was
         if secret { // a password goes into a field for passwords and nowhere else
@@ -464,8 +467,8 @@ final class Stay {
         }
         if a.count == 2 { judge(now); if text(req["text"]).isEmpty { pace(0) }; if !goesOn() { return false } }
         if !careful, Stay.eyes == nil {
-            if now != nil { heard = Date() }
-            DispatchQueue.global(qos: .userInitiated).async { [self] in while true { usleep(6000); if locked({ over }) || Stay.eyes != nil { return }; let t = Date(), n = see.look(); locked { if n != nil { usual = usual * 0.8 - t.timeIntervalSinceNow * 0.2; if heard != .distantFuture { heard = Date() } } }; judge(n); measure() } }
+            if now != nil || on { heard = Date() }
+            DispatchQueue.global(qos: .userInitiated).async { [self] in while true { if locked({ over }) || Stay.eyes != nil { return }; let t = Date(), n = see.look(); locked { if n != nil { usual = usual * 0.8 - t.timeIntervalSinceNow * 0.2; if heard != .distantFuture { heard = Date() } } }; judge(n); measure(); usleep(6000) } }
         }
         return true
     }
@@ -486,7 +489,7 @@ final class Stay {
             for _ in 0..<20 { let was = locked { place.flow.seen }; measure(); if locked({ place.flow.under <= 0 || !place.flow.on }) { break }; sleepMs(10); if Stay.eyes == nil, locked({ place.flow.seen == was && -place.flow.moved.timeIntervalSinceNow > 0.08 }) { break } }
             locked { if place.flow.on, place.flow.sure || secret { stray = max(0, place.flow.under); place.flow.out = place.flow.seen } else { place.flow.on = false } }; if stray >= 0 { out["stray"] = stray }
         }
-        if place.pid > 0 { Stay.last = (into, place); out["into"] = into }
+        if place.pid > 0 { Stay.last = (into, place, Date(), Stay.eyes == nil ? frontOne() : []); out["into"] = into }
         if !left.isEmpty { out["left"] = left; out["typed"] = sent }
         if left == "window", Stay.eyes == nil { let p = Stay.typist(), f = beside && targetPid != nil ? ownApp : targetPid ?? (p > 0 ? p : realFront()?.processIdentifier ?? 0); out["by"] = [NSRunningApplication(processIdentifier: f)?.localizedName ?? "", frontTitle(f)].filter { !$0.isEmpty }.joined(separator: ": ") }
         return out
@@ -630,7 +633,10 @@ func keptClipboard(_ pb: NSPasteboard) -> [NSPasteboardItem]? {
     }
     return out
 }
+/// For tests on a computer that somebody uses: the clipboard is left alone, and a long text is typed.
+let leavesClipboard = ProcessInfo.processInfo.environment["SWOOPDIVE_LEAVES_CLIPBOARD"] != nil
 func pasteText(_ s: String, wait: Double, rest: Double) throws -> [String: Any] {
+    if leavesClipboard { return ["ok": true, "pasted": false, "why": "clipboard"] }
     let pb = NSPasteboard.general, began = Date(), stay = Stay(["careful": true]); if !stay.begin([:]) { return ["ok": true, "pasted": false, "why": "window"] }
     guard let kept = keptClipboard(pb) else { return ["ok": true, "pasted": false, "why": "clipboard"] }
     let hand = Handover(s), item = NSPasteboardItem()
@@ -2649,7 +2655,8 @@ func shapesNow(_ all: Bool = false, marks: Bool = false) throws -> [String: Any]
     }
     let s = Swift.max(1, w / 1100), gw = w / s, gh = h / s, kx = pw / Double(w), ky = ph / Double(h)
     var c = [Int32](repeating: 0, count: gw * gh), out: [(n: Int, line: [String: Any])] = []
-    var sizes: [Int32] = [], alone: [[String: Any]] = [] // how large each area is; what was seen carries the number of its area, below zero
+    let unit = 1 / (Double(s) * kx) // how many points of this grid make one point of the screen
+    var sizes: [Int32] = [], alone: [[String: Any]] = [], bent: [(area: Int32, n: Int, x0: Int, y0: Int, x1: Int, y1: Int, color: [Int])] = [], bands: [[String: Any]] = [] // how large each area is; what was seen carries the number of its area, below zero
     bytes.withUnsafeBufferPointer { b in for y in 0..<gh { for x in 0..<gw { let i = (y * s * w + x * s) * 4; c[y * gw + x] = Int32(b[i + 2]) << 16 | Int32(b[i + 1]) << 8 | Int32(b[i]) } } }
     c.withUnsafeMutableBufferPointer { m in
         var todo: [Int] = []; todo.reserveCapacity(4096)
@@ -2662,12 +2669,20 @@ func shapesNow(_ all: Bool = false, marks: Bool = false) throws -> [String: Any]
             }
             sizes.append(Int32(n))
             let bw = Double((x1 - x0 + 1) * s) * kx, bh = Double((y1 - y0 + 1) * s) * ky, fill = Double(n) / Double((x1 - x0 + 1) * (y1 - y0 + 1))
+            if marks, fill < 0.72, Double(n) >= 1200 * unit * unit, n <= gw * gh / 5, Double(Swift.max(x1 - x0, y1 - y0)) >= 90 * unit { bent.append((area, n, x0, y0, x1, y1, [Int(r), Int(g), Int(bl)])) }
             if n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > gw * gh / 5) { continue } // all: also the ground that things stand on
             out.append((n, ["x": Int(ox + Double(x0 * s) * kx), "y": Int(oy + Double(y0 * s) * ky), "w": Int(bw), "h": Int(bh), "fill": (fill * 100).rounded() / 100, "color": [Int(r), Int(g), Int(bl)]]))
         }
-        if marks { alone = marksOn(m, sizes, gw, gh, 1 / (Double(s) * kx)).map { ["x": Int(ox + Double($0.x0 * s) * kx), "y": Int(oy + Double($0.y0 * s) * ky), "w": Int((Double($0.w * s) * kx).rounded(.up)), "h": Int((Double($0.h * s) * ky).rounded(.up))] } }
+        // A long area that bends says nothing with its box, so it comes as rows, one for every few points: from, to, from, to. What it is, a way
+        // between walls or only the frame of a window, is worked out in ways.js, the same for every computer.
+        for a in bent.sorted(by: { $0.n > $1.n }).prefix(6) {
+            let step = Swift.max(1, Int((3 * unit).rounded())); var rows: [[Int]] = [], cuts = 0
+            for y in stride(from: a.y0, through: a.y1, by: step) { var row: [Int] = [], on = false; for x in a.x0...(a.x1 + 1) { let here = x <= a.x1 && m[y * gw + x] == a.area; if here != on { row.append(Int(ox + Double(x * s) * kx)); on = here } }; cuts += row.count; rows.append(row) }
+            if cuts <= rows.count * 12 { bands.append(["x": Int(ox + Double(a.x0 * s) * kx), "y": Int(oy + Double(a.y0 * s) * ky), "w": Int(Double((a.x1 - a.x0 + 1) * s) * kx), "h": Int(Double((a.y1 - a.y0 + 1) * s) * ky), "color": a.color, "step": Double(step * s) * ky, "rows": rows]) }
+        }
+        if marks { alone = marksOn(m, sizes, gw, gh, unit).map { ["x": Int(ox + Double($0.x0 * s) * kx), "y": Int(oy + Double($0.y0 * s) * ky), "w": Int((Double($0.w * s) * kx).rounded(.up)), "h": Int((Double($0.h * s) * ky).rounded(.up))] } }
     }
-    var res: [String: Any] = ["ok": true, "frameId": id, "shapes": out.filter { !secret($0.line) }.sorted { $0.n > $1.n }.prefix(700).map { $0.line }]; if marks { res["marks"] = alone.filter { !secret($0) } }; return res
+    var res: [String: Any] = ["ok": true, "frameId": id, "shapes": out.filter { !secret($0.line) }.sorted { $0.n > $1.n }.prefix(700).map { $0.line }]; if marks { res["marks"] = alone.filter { !secret($0) }; let open = bands.filter { !secret($0) }; if !open.isEmpty { res["bands"] = open } }; return res
 }
 /// `marks` of `shapes`: small drawings that stand alone, an icon of thin lines for example. Whatever is no large even ground is drawn
 /// on it, and what lies close together is one drawing. A word is none: its letters follow each other closely.

@@ -29,5 +29,7 @@ function kindOf(file) {
   if (b.readUInt32BE(0) === 0x7f454c46) return `linux-${{ 183: 'arm64', 62: 'x64' }[b.readUInt16LE(18)] || '?'}`; if (b.toString('latin1', 0, 2) === 'MZ') { const at = b.readUInt32LE(60); return at + 6 <= n && b.toString('latin1', at, at + 4) === 'PE\0\0' ? `win-${{ 0xaa64: 'arm64', 0x8664: 'x64', 0x014c: 'x86' }[b.readUInt16LE(at + 4)] || '?'}` : ''; } return '';
 }
 /** A path of the computer that built it has no place in a program that goes out. */
-function traces(file, places = [require('os').homedir(), ROOT]) { const b = fs.readFileSync(file); return places.filter((p) => p.length > 5 && (b.includes(p) || b.includes(p.replace(/\\/g, '/')))); }
-module.exports = { ROOT, ID, NAME, said, run, walk, sizeOf, copy, fresh, sha256, version, kindOf, traces };
+function traces(file, places = [require('os').homedir(), ROOT]) { const b = fs.readFileSync(file); /* with what stands around it, so that one sees where it is from */ const near = (i) => b.subarray(Math.max(0, i - 40), i + 160).toString('latin1').split(/[^\x20-\x7e]+/).find((s) => s.length > 12) || ''; return places.filter((p) => p.length > 5).flatMap((p) => { const i = Math.max(b.indexOf(p), b.indexOf(p.replace(/\\/g, '/'))); return i < 0 ? [] : [`${p}: "${near(i)}"`]; }); }
+/** A build for tests (tiny/src/main.rs, `apart`): it seals no keys, and can be told to work in another folder. */
+const forTests = (file) => fs.readFileSync(file).includes('swoopdive: a build for tests, not to ship');
+module.exports = { forTests, ROOT, ID, NAME, said, run, walk, sizeOf, copy, fresh, sha256, version, kindOf, traces };

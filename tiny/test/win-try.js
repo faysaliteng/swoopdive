@@ -40,9 +40,21 @@ function talk(name, args, env, first) {
     p.on('close', (c, s) => { clearTimeout(late); if (first ? step < 2 : !t.trim()) bad++; line(`${first && step < 2 ? 'FAIL ' : ''}${name}: over ${c} ${s || ''} after ${Date.now() - t0} ms${first ? '' : `\n${t.slice(0, 700)}`}${e.trim() ? `\n  err: ${e.trim().slice(0, 700)}` : ''}`); done(); }); if (first) say({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'try', version: '1' } } }); else p.stdin.end();
   });
 }
+/** From the start of the program until its window can be read: the first time ever, with an empty folder, and six more times. What the app itself says tells where the time goes. */
+async function times() {
+  console.log('\n===== times'); const dir = path.join(OUT, 'times'); fs.mkdirSync(dir, { recursive: true }); const data = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-win-')); const all = [];
+  const MARKS = [['the program begins', /begins at/], ['the engine asks for its page', /0 requests of the engine/], ['the engine is awake', /app\.hello/], ['the window is made', /win\.new .*"w":"w1"|win\.new/], ['its page is asked for', /w1 asks for app\/ui\/index\.html/], ['the window is to be shown', /win\.do \{"w":"w1","do":"show/], ['a helper is started', /proc\.spawn .*powershell/]];
+  for (let i = 0; i < 7; i++) {
+    const log = path.join(dir, `start-${i}.txt`); let r; try { r = JSON.parse(execFileSync(EYES, ['start', EXE], { encoding: 'utf8', timeout: 60000, env: { ...process.env, WINTRY_LOG: log, SWOOPDIVE_TRACE: '1', SWOOPDIVE_APP_DATA: data, AUTOBOT_HOME: path.join(data, 'autobot'), SWOOPDIVE_CLAUDE_CONFIG: path.join(data, 'claude.json') } }).trim()); } catch (e) { r = { failed: String(e.message).slice(0, 300) }; }
+    see('shot', path.join(dir, `start-${i}.png`)); const u = r.pid ? see('used', r.pid) : {}; if (r.pid) try { execFileSync('taskkill', ['/PID', String(r.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) { /* gone */ } await sleep(1500);
+    let l = []; try { l = fs.readFileSync(log, 'utf8').split(/\r?\n/); } catch (_) { /* nothing said */ } const begin = Number((/begins at (\d+)/.exec(l.find((x) => /begins at/.test(x)) || '') || [])[1]) - r.at; const marks = MARKS.map(([n, re]) => { const x = l.find((y) => re.test(y)); return `${n} ${x ? Math.round(begin + parseFloat(x)) : '-'}`; });
+    all.push(r.letters); line(`${i ? 'again' : 'first'}: window ${r.window}, letters ${r.letters}, still ${r.still} ms (dots ${r['bright dots']}); ${marks.join(', ')}; ${u.MB} MB${r.failed ? ` ${r.failed}` : ''}`); if (!r.letters) bad++;
+  }
+  const again = all.slice(1).sort((a, b) => a - b); line(`until it can be read: first ${all[0]} ms, then ${again[again.length >> 1]} ms in the middle, ${again.at(-1)} at worst`); try { fs.rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { line(`the data folder is still held: ${e.message}`); }
+}
 const JOB = ['click Count up', 'click Count up', 'click A word', 'type Pelican', 'click Keep it', 'done Kept: Pelican | It is kept.'];
 const ALL = {
-  start: () => run('start'), job: () => run('job', { lines: JOB }), hands: () => run('hands', { limit: 240000 }), floats: () => run('floats', { limit: 300000 }),
+  times, start: () => run('start'), job: () => run('job', { lines: JOB }), hands: () => run('hands', { limit: 240000 }), floats: () => run('floats', { limit: 300000 }),
   tools: async () => { console.log('\n===== tools'); const js = path.join(ROOT, 'bin', 'swoopdive.js'); await talk('the program for Claude, as its settings have it', [js, 'mcp'], { ELECTRON_RUN_AS_NODE: '1' }, true); await talk('with --mcp', ['--mcp'], {}, true); await talk('help', [js, '--help'], { ELECTRON_RUN_AS_NODE: '1' }); await talk('see', [js, 'see'], { ELECTRON_RUN_AS_NODE: '1' }); },
 };
 (async () => { console.log(`Windows ${os.release()} ${process.arch}, screens ${JSON.stringify(see('screens'))}`); for (const p of parts.length ? parts : Object.keys(ALL)) try { await ALL[p](); } catch (e) { bad++; line(`FAIL ${p}: ${e.stack}`); } console.log(`\n${bad ? `${bad} WRONG` : 'all as it should be'}`); process.exit(bad ? 1 : 0); })();

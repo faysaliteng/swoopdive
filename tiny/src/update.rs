@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::Duration;
-use swoopdive_update::{net::Net, setup, swap, Came, Options, Swap, Updates};
+use swoopdive_update::{net::Net, setup, swap, updates::Ask, Came, Options, Swap, Updates};
 
 struct Parts { dir: PathBuf, version: String, swap: Arc<Swap>, came: Option<Came>, updates: Option<Arc<Updates>> }
 static PARTS: Mutex<Option<Parts>> = Mutex::new(None);
@@ -31,12 +31,14 @@ pub fn call(op: &str, a: &Value, _body: &[u8]) -> Answer {
         // the first of all: tells whoever put this version in that it runs. `packed` false, or a copy from the Store: nothing was put in, and nothing is looked at
         "settle" => {
             let (dir, version, downloads) = (PathBuf::from(text(a, "dir")), text(a, "version").to_string(), PathBuf::from(text(a, "downloads")));
-            let s = Arc::new(Swap::new(swap::Setup::new(&dir, &version, || tell("quit", Value::Null), move || downloads.clone(), |f: &Path| tell("show", json!(f.to_string_lossy())))));
+            let mut o = swap::Setup::new(&dir, &version, || tell("quit", Value::Null), move || downloads.clone(), |f: &Path| tell("show", json!(f.to_string_lossy()))); if crate::stage::on() { o.id.push_str(".trial"); } let s = Arc::new(Swap::new(o));
             let came = if yes(a, "packed") && !setup::from_store() { s.settle(|f| { std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(60)); f(); }); }) } else { None }; let v = came.as_ref().map(Came::json).unwrap_or(Value::Null);
+            // the version with Electron, when it was that one that put this in, looks in its own folder. Said only now: the web view, the engine and the app in it have come up
+            if yes(a, "packed") { if let Some(old) = swoopdive_seal::take::electron_folder() { swap::say(&old.join("update"), &version); } }
             *PARTS.lock().unwrap() = Some(Parts { dir, version, swap: s, came, updates: None }); fine(v)
         }
         "make" => {
-            let mut g = PARTS.lock().unwrap(); let p = g.as_mut().ok_or_else(|| Fault::new("EINVAL", "settle comes first"))?; let net = Net::new().map_err(|e| Fault::new("EIO", e))?; let mut o = Options::new(&p.dir, &p.version, Arc::new(net), p.swap.clone());
+            let mut g = PARTS.lock().unwrap(); let p = g.as_mut().ok_or_else(|| Fault::new("EINVAL", "settle comes first"))?; let net: Arc<dyn Ask> = match crate::stage::releases() { Some(f) => f, None => Arc::new(Net::new().map_err(|e| Fault::new("EIO", e))?) }; let mut o = Options::new(&p.dir, &p.version, net, p.swap.clone());
             o.packed = yes(a, "packed"); o.shop = setup::from_store(); o.came = p.came.clone(); o.on = Box::new(|| ON.load(Ordering::Relaxed)); o.holds = Box::new(holds); o.emit = Box::new(|v| tell("state", v)); o.note = Box::new(|v| tell("note", v)); let u = Updates::new(o); let v = u.state(); p.updates = Some(u); fine(v)
         }
         "holds" => { if let Some(s) = waits().lock().unwrap().remove(&int(a, "id")) { let _ = s.send(text(a, "why").to_string()); } fine(Value::Null) }

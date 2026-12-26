@@ -148,7 +148,7 @@ pub fn take_over(from: &Path, to: &Path) -> io::Result<Report> {
     let done = collect(from, &stage, &mut r).and_then(|()| {
         if !used(&stage) { return Err(io::Error::other(format!("nothing in the old folder can be read ({})", r.problems.join("; ")))); }
         if from == older && cfg!(target_os = "macos") && !there(&stage.join(SEALED_AS)) { write(&stage.join(SEALED_AS), b"Deepdive")?; }
-        let n = json!({ "from": real(from).to_string_lossy(), "at": now(), "stand": stand(from), "pasted": there(&stage.join(PASTED)) && there(&stage.join(JOBS)), "taken": r.taken, "left": r.left, "problems": r.problems, "aside": r.aside.as_ref().map(|p| p.to_string_lossy()) });
+        let n = json!({ "from": real(from).to_string_lossy(), "named": from.to_string_lossy(), "at": now(), "stand": stand(from), "pasted": there(&stage.join(PASTED)) && there(&stage.join(JOBS)), "taken": r.taken, "left": r.left, "problems": r.problems, "aside": r.aside.as_ref().map(|p| p.to_string_lossy()) });
         write(&stage.join(NOTE), n.to_string().as_bytes()).map(|()| n)
     });
     match done { Ok(n) => place(&stage, to, &n), Err(e) => { let _ = fs::remove_dir_all(&stage); if let Some(a) = r.aside { if !there(to) { rename(&a, to)?; } } Err(e) } }
@@ -191,9 +191,10 @@ fn repointed(file: &Path, old: &[PathBuf], new: &Path, seal: &Seal) -> Result<Op
 /// After `take_over` and before the app reads its jobs: the pasted pictures are now found here. Needs the key, so the system may ask the user. Says how many places it changed.
 /// Without the key it stays open and is done the next time; the pictures in the old folder are there until then.
 pub fn settle(to: &Path, seal: &Seal) -> Result<usize, Fault> {
-    let Some(mut n) = note(to).filter(|n| n["pasted"] == true) else { return Ok(0) }; let from = PathBuf::from(n["from"].as_str().unwrap_or_default()); let to = &real(to); let file = to.join(JOBS);
+    // The old version wrote the places as the system named the folder, which may lead over a link.
+    let Some(mut n) = note(to).filter(|n| n["pasted"] == true) else { return Ok(0) }; let place = |k: &str| n[k].as_str().filter(|s| !s.is_empty()).map(PathBuf::from); let mut olds: Vec<PathBuf> = ["from", "named"].into_iter().filter_map(place).collect(); olds.extend(place("from").map(|p| real(&p))); let to = &real(to); let file = to.join(JOBS);
     let io = |e: io::Error| Fault::new(if e.kind() == ErrorKind::StorageFull { "ENOSPC" } else { "EIO" }, e.to_string());
-    let done = match repointed(&file, &[from.clone(), real(&from)], to, seal) { Ok(Some((b, n))) => { write(&file, &b).map_err(io)?; n } Ok(None) => 0, Err(f) if matches!(f.code, "broken" | "not_sealed") => 0, Err(f) => return Err(f) }; // broken: the app puts it aside and says so
+    let done = match repointed(&file, &olds, to, seal) { Ok(Some((b, n))) => { write(&file, &b).map_err(io)?; n } Ok(None) => 0, Err(f) if matches!(f.code, "broken" | "not_sealed") => 0, Err(f) => return Err(f) }; // broken: the app puts it aside and says so
     n["pasted"] = json!(false); write(&to.join(NOTE), n.to_string().as_bytes()).map_err(io)?; Ok(done)
 }
 
