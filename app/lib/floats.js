@@ -13,6 +13,7 @@ const due = ({ look, free = true, facts = false, busy = false, quick = false }) 
 const ASKS = new Set(['confirm', 'confirm_pill', 'your_turn', 'system_asks']);
 /** Has this to be seen whole? 'job': a question in the middle of the work, until the work goes on. 'end': a question at its end, until it is answered. 'read': an error, for as long as it takes to read it. */
 function whole(e) {
+  if (e.card) return ''; // the card at the top of the screen shows it
   if (ASKS.has(e.kind)) return 'job';
   if (e.kind === 'ended') return e.waits || e.question ? 'end' : ['done', 'stopped'].includes(e.status) ? '' : 'read';
   if (e.kind === 'schedule') return e.show ? 'end' : ''; if (e.kind === 'watch') return e.on && ['calls', 'over'].includes(e.phase) ? 'end' : ''; if (e.kind === 'standby') return e.on || e.report ? 'end' : '';

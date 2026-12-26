@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>SwoopDive</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="brands.css">
 <script src="wear.js"></script>
 </head>
 <body>
@@ -123,10 +124,20 @@
     <h2>When it asks you</h2>
       <div class="card sets">
         <div class="set" data-words="ask, confirm, permission, approve, stop asking, allow"><label><span>When it asks</span><select id="approvals"><option value="task">Your job is the permission</option><option value="ask">Every app and every risky step</option></select></label><p class="more" id="approvals-how" hidden></p></div>
-        <div class="set" id="sends-row" data-words="message, mail, e-mail, post, order, send, ask first, auto, confirm"><label><span>Before it sends, posts or orders</span><select id="sends"><option value="ask">Ask first</option><option value="auto">Auto</option></select></label><p class="more" id="sends-how" hidden></p></div>
-        <div class="set" data-words="money, buy, purchase, card, pay, shop, checkout"><label><span>Ask me before paying</span><select id="payAsk"><option value="always">Every time</option><option value="above">Above an amount</option><option value="never">Never, only the 3 seconds</option></select></label><p class="more" id="payAsk-how" hidden></p></div>
-        <div class="set" id="payLimit-row" data-words="money, limit, price, pay"><label><span>Ask above this amount</span><input id="payLimit" type="number" min="0" step="1" inputmode="decimal"></label></div>
-        <p class="soft" id="payAsk-first">Now every purchase waits for your yes, because “Ask first” is chosen above. With “Auto” this choice decides.</p>
+      </div>
+    <h2 id="ask-title">Ask me first</h2>
+      <div class="card sets" id="ask-first">
+        <div class="set" id="sends-row" data-words="message, mail, e-mail, post, order, send, ask first, auto, confirm"><label><span>Sending, posting, ordering</span><select id="sends"><option value="auto">Go on by itself</option><option value="ask">Wait for my click</option></select></label><p class="more" id="sends-how" hidden></p></div>
+        <div class="set" id="payAsk-row" data-words="money, buy, purchase, card, pay, shop, checkout"><label><span>Paying</span><select id="payAsk"><option value="never">Go on by itself</option><option value="above">Wait above an amount</option><option value="always">Wait for my click</option></select></label><p class="more" id="payAsk-how" hidden></p></div>
+        <div class="set" id="payLimit-row" data-words="money, limit, price, pay"><label><span>Wait above this amount</span><input id="payLimit" type="number" min="0" step="1" inputmode="decimal"></label></div>
+        <p class="soft" id="payAsk-first">Every purchase waits for your click now, because sending waits. When sending goes on by itself, this choice decides.</p>
+        <div class="set" id="deleteAsk-row" data-words="delete, remove, trash, erase, files"><label><span>Deleting</span><select id="deleteAsk"><option value="never">Go on by itself</option><option value="always">Wait for my click</option></select></label><p class="more" id="deleteAsk-how" hidden></p></div>
+        <div class="set" id="stopFor-row" data-words="3 seconds, stop, pause, countdown, wait"><label><span>Time to stop it, where it goes on by itself</span><select id="stopFor"><option value="3">3 seconds</option><option value="0">None, at once</option></select></label><p class="more" id="stopFor-how" hidden></p></div>
+        <p class="soft" id="ask-all" hidden>Every risky step waits for your click now, because “Every app and every risky step” is chosen above.</p>
+        <div class="row"><button id="show-card" data-words="question, card, popup, example, top">Show me the card</button></div>
+      </div>
+    <h2>What the computer and websites ask</h2>
+      <div class="card sets">
         <div class="set" data-words="system dialog, prompt, admin password, installer, allow"><label class="tick"><input type="checkbox" id="system-questions"> Let SwoopDive answer what the computer itself asks</label><p class="more" hidden>For example whether an app may use something, or the password for an installation, if you gave it one. When this is off, these windows are yours: SwoopDive presses nothing there and goes on when you have answered. It does not know every such window. If SwoopDive is connected to Claude, restart Claude after a change.</p></div>
         <div class="set" id="captcha-row" data-words="robot, human check, recaptcha, bot"><label class="tick"><input type="checkbox" id="captcha"> Allow SwoopDive to solve CAPTCHAs (“I am not a robot”)</label><p class="more" hidden>When this is off, SwoopDive stops at such a check, you do it yourself, and it goes on. Many websites do not allow programs to do it. If SwoopDive is connected to Claude, restart Claude after a change.</p></div>
       </div>
@@ -158,6 +169,7 @@
           <div class="set" data-words="transparent, transparency, see-through, bar, box"><label><span>Opacity <span class="soft" id="barSeen-is"></span></span><input type="range" id="barSeen" min="30" max="100" step="5"></label><p class="more" hidden>When it asks you something, or when something went wrong, it is fully visible, so that you can read it. “Are you OK?” in the emergency mode is always large, with strong colours.</p></div>
           <div class="set" data-words="narrow, wide, small, covers, bar, box"><label><span>Width of the box beside the work</span><select id="boxWide"><option value="narrow">Narrow</option><option value="normal">Normal</option><option value="wide">Wide</option></select></label></div>
           <div class="set" data-words="steps, progress, small, bar"><label><span>What the box shows</span><select id="boxShows"><option value="all">Everything</option><option value="step">Only the current step</option></select></label><p class="more" hidden>Everything is what is done, what it does and what comes next. With only the current step the box is very small, with Pause and Stop. A click on it opens the field to write.</p></div>
+          <div class="set" data-words="question, permission, popup, card, confirm, allow, top, ask"><label><span>Questions show</span><select id="asksAt"><option value="top">At the top</option><option value="box">In the box</option></select></label><p class="more" hidden>At the top of the screen a small card says what is about to happen, with “Don’t” and “Allow”. It comes only before what stops for 3 seconds, and where you want to be asked. When and what it asks is chosen under <a href="#permissions" data-go="permissions">Permissions</a>.</p></div>
           <fieldset id="themes"><legend>Theme</legend><label data-words="theme, colour, color, look, blue"><input type="radio" name="theme" value="ocean"><i data-theme="ocean"></i>Ocean</label><label data-words="theme, colour, color, look, dark, black, grey"><input type="radio" name="theme" value="night"><i data-theme="night"></i>Night</label><label data-words="theme, colour, color, look, light, white, bright"><input type="radio" name="theme" value="light"><i data-theme="light"></i>Daylight</label><label data-words="theme, colour, color, look, green"><input type="radio" name="theme" value="forest"><i data-theme="forest"></i>Forest</label><label data-words="theme, colour, color, look, warm, red, orange"><input type="radio" name="theme" value="sunset"><i data-theme="sunset"></i>Sunset</label><label data-words="theme, colour, color, look, black, yellow, readable"><input type="radio" name="theme" value="contrast"><i data-theme="contrast"></i>High contrast</label></fieldset>
           <div class="set" data-words="style, look, borders, shadows, transparent"><label><span>Design</span><select id="design"><option value="glass">Glass</option><option value="solid">Solid</option><option value="minimal">Minimal</option></select></label><p class="more" hidden>Glass lets a little of what lies behind shine through. With Solid nothing shines through. Minimal has no borders and no shadows.</p></div>
           <div class="set" data-words="transparent, hide, fade, bar, invisible"><label class="tick"><input type="checkbox" id="bar-fades"> Make it invisible when I do not use it</label><p class="more" hidden>It is back when the mouse rests at its place, with the shortcut, or when you call it.</p></div>
@@ -197,6 +209,7 @@
           <p><b>Natural voices</b>: five female and five male ones, in 31 languages. Until they are here, the computer’s own voice reads.</p>
           <p class="soft">They come with <a id="talk-licence" href="#" target="_blank" rel="noreferrer">a licence that has rules</a>. In short: do not use them to break the law, to harm, deceive or harass people, to pretend to be somebody without their consent, or to pass the voice off as a real person’s. By downloading them you agree to it.</p>
           <button id="talk-load" class="main"></button>
+          <p id="talk-wait" class="soft" role="status" hidden></p>
         </div>
       </div>
       <details class="about"><summary>Where the voices come from</summary><p id="voice-credit"></p><p id="talk-credit"></p></details>
@@ -396,7 +409,7 @@
     <div class="tabs" role="tablist" aria-label="General"><button role="tab" id="tab-general-basics" data-page="general-basics" aria-controls="general-basics">Basics</button><button role="tab" id="tab-history" data-words="past jobs, earlier, keep, clear" data-page="history" aria-controls="history">History</button><button role="tab" id="tab-rawlog" data-words="log, protocol, steps, export, download, errors" data-page="rawlog" aria-controls="rawlog">Log</button><button role="tab" id="tab-updates" data-words="version, new, install, upgrade" data-page="updates" aria-controls="updates">Updates</button></div>
     <div id="general-basics" role="tabpanel" aria-labelledby="tab-general-basics" hidden>
       <div class="card sets">
-        <div class="set" data-words="fast, slow, speed, quick, model"><label><span>Pace</span><select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p class="more" hidden>“Careful” takes smaller steps. With Claude Code it also takes the model Opus, “Balanced” takes Sonnet, and “Fast” takes Haiku.</p></div>
+        <div class="set" data-words="fast, slow, speed, quick, model"><label><span>Pace</span><select id="speed"><option value="deliberate">Careful</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><p class="more" hidden>“Careful” takes smaller steps. With Claude Code the pace also chooses the model: “Fast” takes Haiku, the quickest; “Balanced” takes Sonnet, quick and good; “Careful” takes Opus, for hard jobs.</p></div>
         <div class="set" data-words="pointer, cursor, background"><label><span>Mouse</span><select id="mode"><option value="drive">Its own pointer, beside your mouse</option><option value="background">In the background, where the app allows it</option></select></label><p class="more" hidden>With its own pointer your mouse stays free. In the background is only for an AI with live video: it works in its app behind your window. Not every app takes that, and a page in Safari does not: what is typed or clicked there does not arrive. Every other AI, Claude Code too, works with its own pointer, and so do simple commands like “click Send” and other programs that use SwoopDive.</p></div>
         <div class="set" data-words="sleep, screen, display, energy, battery"><label><span>Keep this computer awake</span><select id="awake"><option value="job">While a job runs</option><option value="open">As long as SwoopDive is open</option><option value="off">No, it sleeps as usual</option></select></label><p class="more" id="awake-how" hidden></p></div>
         <div class="set" id="login-row" data-words="start, login, autostart, startup, boot"><label class="tick"><input type="checkbox" id="openAtLogin"> Open SwoopDive when I sign in</label><p class="more" hidden>It waits quietly in the menu bar or beside the clock. Your plans need it: they are only carried out while SwoopDive is open.</p></div>
@@ -463,6 +476,7 @@
 <div id="note" role="status" dir="auto" hidden></div>
 <script src="files.js"></script>
 <script src="picker.js"></script>
+<script src="brands.js"></script>
 <script src="app.js"></script>
 <script src="absent.js"></script>
 <script src="log.js"></script>

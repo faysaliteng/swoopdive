@@ -45,3 +45,9 @@ test('an engine of live video: a list ends between two steps, what was planned b
   const n = pc.pressed.length; on = (p, t) => { p.from = p.from || t; if (t - p.from > 1000) { on = null; p.loop.steer('no, keep it'); } }; const d = await pc.do('click', { x: 160, y: 330, target: 'Delete' }); assert.strictEqual(d.ok, false); assert.match(d.reason, /the user has said something meanwhile/); assert.strictEqual(pc.pressed.length, n); assert.ok(pc.texts.some((x) => /keep it/.test(x)), 'and the AI has the words');
   pc.from = 0; on = (p, t) => { p.from = p.from || t; if (t - p.from > 1000) { on = null; p.loop.steer('ok', { aside: true }); } }; assert.ok((await pc.do('click', { x: 160, y: 330, target: 'Delete' })).ok, 'a bare yes holds nothing up'); await pc.end();
 });
+
+test('an engine of live video: what comes after the words is done, also within the same moment; what came before them is not, however long it was looked at', async () => {
+  const { computer, button } = require('./helpers/computer'); const pc = computer({ controls: [button('Open', 100, 100), button('Delete', 100, 200)] }); await pc.begin('tidy the desk'); pc.loop.steer('open it'); const a = await pc.do('click', { name: 'Open' }); assert.strictEqual(a.ok, true, JSON.stringify(a)); assert.strictEqual(pc.clicks(), 1);
+  // The words come while the step before the three seconds is still being looked at.
+  const n = pc.clicks(); const p = pc.do('click', { name: 'Delete' }); pc.loop.steer('no, keep it'); const d = await p; assert.strictEqual(d.ok, false); assert.match(d.reason, /the user has said something meanwhile/); assert.strictEqual(pc.clicks(), n); await pc.end();
+});

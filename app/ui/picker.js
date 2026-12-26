@@ -3,10 +3,11 @@
  * A button that opens a list with a search field: one AI service can have hundreds of models.
  * picker({ label, hint, load, pick }) → { node, set(value, text), value(), open() }
  *   load()   → { groups: [{ name, items: [{ id, name, about, on, act? }], error }] }, asked each time the list opens
+ *   mark(id, all)  the small mark before an entry, or null
  *   pick(x)  what happens with the chosen entry; a name that is not in the list can be used too when `free` is on
  */
 let pickers = 0;
-function picker({ label, hint = 'Choose a model', free = true, load, pick }) {
+function picker({ label, hint = 'Choose a model', free = true, load, pick, mark: sign = null }) {
   const make = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }; const id = `picker-${++pickers}`;
   const text = make('span', { className: 'grow' }); const name = make('span', { className: 'picker-label', id: `${id}-label`, textContent: label }); const btn = make('button', { type: 'button', className: 'picker-button', id: `${id}-button` }, text);
   const find = make('input', { type: 'text', autocomplete: 'off', spellcheck: false, placeholder: free ? 'Search, or type a model’s name' : 'Search' }); const list = make('div', { className: 'picker-list', id: `${id}-list` }); const menu = make('div', { className: 'picker-menu', hidden: true }, find, list); const node = make('div', { className: 'picker' }, name, btn, menu);
@@ -22,7 +23,7 @@ function picker({ label, hint = 'Choose a model', free = true, load, pick }) {
     for (const g of groups || []) {
       const hits = g.items.filter((x) => { const t = `${x.id} ${x.name || ''} ${g.name || ''}`.toLowerCase(); return words.every((w) => t.includes(w)); }); if (!hits.length && !(g.error && !q)) continue;
       if (g.name) out.push(make('p', { className: 'picker-group', textContent: g.name })); if (g.error) out.push(make('p', { className: 'bad', textContent: g.error }));
-      for (const x of hits) { const other = x.name && x.name.toLowerCase() !== x.id.toLowerCase() ? x.name : ''; const n = make('div', { className: 'picker-row', id: `${id}-${rows.length}` }, make('div', { className: 'grow' }, x.title || x.id, ...(other || x.about ? [make('small', { textContent: [other, x.about].filter(Boolean).join(' · ') })] : []))); if (x.on) n.append(make('span', { className: 'good', textContent: 'In use' })); n.setAttribute('role', 'option'); const i = rows.length; n.addEventListener('mousemove', () => { if (at !== i) mark(i); }); n.addEventListener('mousedown', (e) => e.preventDefault()); n.addEventListener('click', () => take(x)); rows.push({ x, node: n }); out.push(n); }
+      for (const x of hits) { const other = x.name && x.name.toLowerCase() !== x.id.toLowerCase() ? x.name : ''; const n = make('div', { className: 'picker-row', id: `${id}-${rows.length}` }, ...[sign && sign(x.id, g.items)].filter(Boolean), make('div', { className: 'grow' }, x.title || x.id, ...(other || x.about ? [make('small', { textContent: [other, x.about].filter(Boolean).join(' · ') })] : []))); if (x.on) n.append(make('span', { className: 'good', textContent: 'In use' })); n.setAttribute('role', 'option'); const i = rows.length; n.addEventListener('mousemove', () => { if (at !== i) mark(i); }); n.addEventListener('mousedown', (e) => e.preventDefault()); n.addEventListener('click', () => take(x)); rows.push({ x, node: n }); out.push(n); }
     }
     if (free && q && groups && groups.length === 1 && !groups[0].items.some((x) => x.id === q)) { const n = make('div', { className: 'picker-row', id: `${id}-${rows.length}` }, make('div', { className: 'grow' }, `Use “${q}”`)); n.setAttribute('role', 'option'); n.addEventListener('click', () => take({ id: q })); rows.push({ x: { id: q }, node: n }); out.push(n); }
     if (!wait && !rows.length && !out.length) out.push(make('p', { className: 'soft', textContent: q ? 'No model has this name.' : 'It has no models that can work a computer.' }));

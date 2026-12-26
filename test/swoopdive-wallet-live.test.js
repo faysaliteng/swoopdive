@@ -20,6 +20,11 @@ test('live: a card is typed into a form in a frame, black in the picture, and th
   const again = shop({ deps: { wallet: w } }); await again.begin(ORDER); await fill(again); assert.deepStrictEqual(pills(again), [], 'a shop that was paid at before is known'); await again.do('click', { name: 'Place order' }); assert.ok(!/not used/.test(pills(again)[0])); await again.end(); clean(again);
 });
 
+test('live: a window that opens while a card is typed gets none of it, and it is said that the field is not full', async () => {
+  const w = await walletWith(CARD); const asked = []; let pc = null; const also = { type: async (o) => { asked.push(o); pc.shop.on.value += String(o.text).slice(0, 5); return { ok: true, sent: 5, left: 'window', by: 'Chat' }; } };
+  pc = shop({ deps: { wallet: w }, also }); await pc.begin(ORDER); const r = await put(pc, 'Card number', 'number'); assert.strictEqual(r.ok, false); assert.match(r.reason, /another window or field took the keyboard.*held back.*fill it in again/); assert.strictEqual(asked.length, 1, 'and it was not tried again blindly'); assert.strictEqual(asked[0].careful, true); await pc.end(); clean(pc);
+});
+
 test('live: a number in boxes, a date in two fields or lists, and a card of another kind', async () => {
   const w = await walletWith(CARD, AMEX); const four = [0, 1, 2, 3].map((k) => field(k ? '' : 'Card number', 250, { x: 120 + k * 80, w: 70, most: 4 })); const M = ['Month', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pc = shop({ deps: { wallet: w }, form: [...four, { role: 'AXPopUpButton', title: 'Month', x: 120, y: 300, w: 90, h: 30, value: 'Month', list: M }, { role: 'AXPopUpButton', title: 'Year', x: 220, y: 300, w: 90, h: 30, value: 'Year', list: ['Year', '2029', '2030', '2031'] }, field('CVC', 340)] }); await pc.begin(ORDER);

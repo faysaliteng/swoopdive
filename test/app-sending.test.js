@@ -231,3 +231,6 @@ test('words to a running job: a correction turns it round at once; a bare yes, a
   const x = desk(); await x.job('order two'); for (const [t, aside] of [['no wait, make that four', false], ['ok', true], ['thanks', true], ['the blue one', false]]) { await x.service.say(t); assert.strictEqual(x.asides.pop(), aside, t); } x.press('send', to('Lena')); await x.service.say('ok'); assert.strictEqual(x.asides.pop(), false, 'the answer to a question goes to the AI at once');
   await x.service.call('set', { sends: 'auto' }); assert.strictEqual(x.asides.pop(), true); x.finish('Done.'); await x.idle();
 });
+test('where "yes to all" was offered before the question, a bare yes is for this one only', () => {
+  const { many } = require('../src/sending'); assert.ok(!many('The mail to Lena is open; 4 more mails follow, and you can answer “yes to all”. Shall I?')); assert.ok(!many('Lena’s is ready, or say “alle”. Soll ich?')); assert.ok(many('Three mails are ready. Shall I?')); assert.ok(many('Shall I send them?'));
+});

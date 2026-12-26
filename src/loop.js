@@ -29,6 +29,7 @@ const { parseLine, createLineReader, buildMessages, MAX_COMMANDS_PER_TURN } = re
 const { rematch } = require('./ax-snapshot');
 const { profile: speedProfile, isRoutineTurn } = require('./speed');
 const { createTempMail } = require('./tempmail');
+const { createTyping } = require('./typing');
 
 const ID_CMDS = new Set(['press', 'click', 'double', 'right', 'type', 'scroll']);
 const INPUT_CMDS = new Set(['press', 'click', 'double', 'right', 'type', 'key', 'scroll']);
@@ -427,11 +428,11 @@ function createLoop(deps = {}) {
           const text = String(c.text || '');
           if (text.length > MAX_TYPE_CHARS) { run.lastRan = false; return `${describe(c)}: refused: longer than ${MAX_TYPE_CHARS} characters; type it in parts`; }
           if (el) { try { await engine.act(c.id, { action: 'focus', allowPixel: true, pid }); } catch (_) { await engine.act(c.id, { action: 'press', allowPixel: true, pid }); } await sleep(60); }
-          let typed = 0;
-          for (const part of chunksOf(text)) {
-            if (stopping(run)) return `${describe(c)}: stopped after ${typed} of ${text.length} chars`;
-            await native.type({ text: part, pid });
-            typed += part.length;
+          let typed = 0; const put = createTyping({ native, sleep, halt: () => (stopping(run) ? 'stopped' : '') });
+          for (const part of [...chunksOf(text), '']) {
+            if (part && stopping(run)) return `${describe(c)}: stopped after ${typed} of ${text.length} chars`;
+            const sent = await put({ text: part, pid }); typed += sent.typed;
+            if (sent.why) return `${describe(c)}: ${sent.why} after ${typed} of ${text.length} chars`;
           }
           return `${describe(c)}: typed ${text.length} chars${el ? ` into ${el.kind} "${el.label}"` : ''}`;
         }

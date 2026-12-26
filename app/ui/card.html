@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>SwoopDive asks</title>
+<link rel="stylesheet" href="style.css">
+<script src="wear.js"></script>
+</head>
+<body class="box">
+<p id="top-told" class="unseen" role="alert"></p>
+<div id="top" role="alertdialog" aria-labelledby="top-title" aria-describedby="top-more" hidden>
+  <span class="orb" aria-hidden="true"><img src="logo.svg" alt=""><svg id="top-runs" viewBox="-20 -20 40 40"><circle r="18.5" pathLength="100"/></svg></span>
+  <div id="top-says"><p id="top-title" dir="auto"></p><p id="top-more" dir="auto" hidden></p></div>
+  <div id="top-row" role="group" aria-label="Your answer"><button type="button" id="top-no">Don’t</button><button type="button" id="top-all" hidden>Yes to all</button><button type="button" id="top-yes" class="yes">Allow</button></div>
+  <p id="top-ear" hidden><svg id="top-wave" viewBox="-18 -9 36 18" aria-hidden="true"><path/><path/></svg><span id="top-say" dir="auto"></span></p>
+</div>
+<script src="wave.js"></script>
+<script src="card.js"></script>
+</body>
+</html>
