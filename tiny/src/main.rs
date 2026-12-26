@@ -45,10 +45,14 @@ fn place() -> &'static Place {
     })
 }
 pub fn packaged() -> bool { place().packaged }
+/// In the hands of its user, and not on a stage of the tests: only then it may touch what he has copied.
+#[cfg(target_os = "macos")] pub fn real() -> bool { place().packaged && !stage::on() }
 /// Rust names a place on Windows as `\\?\C:\…`; the engine knows its files by their usual names.
 fn usual(p: PathBuf) -> PathBuf { let s = p.to_string_lossy(); match s.strip_prefix(r"\\?\") { Some(r) if r.as_bytes().get(1) == Some(&b':') => r.into(), _ => p } }
 /// A test run: nothing is shown on the screen. Only when it is not a built app.
 pub fn unseen() -> bool { static U: OnceLock<bool> = OnceLock::new(); *U.get_or_init(|| (!place().packaged || stage::on()) && std::env::var_os("SWOOPDIVE_UNSEEN").is_some()) }
+/// One line of the trace, with the milliseconds since the start.
+pub fn trace(s: String) { static T: OnceLock<Instant> = OnceLock::new(); eprintln!("{:>9.1} {s}", T.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0); }
 pub fn traces() -> bool { static T: OnceLock<bool> = OnceLock::new(); *T.get_or_init(|| (!place().packaged || stage::on()) && std::env::var_os("SWOOPDIVE_TRACE").is_some()) }
 /// As a program for others (Claude's settings start it as `… app/core/bin/swoopdive.js mcp`, as every version since 0.8 did, or with `--mcp`): the script of the engine to run and what follows it. No window, no Dock.
 fn script() -> Option<&'static (String, Vec<String>)> {
@@ -117,7 +121,7 @@ fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("app", "hello") => { UP.store(true, Ordering::Relaxed); Ok((hello(), vec![])) } ("app", "timer") => { let c = clock(); c.due.lock().unwrap().push(Reverse(Instant::now() + Duration::from_secs_f64(num(a, "ms").unwrap_or(0.0).max(0.0) / 1000.0))); c.ring.notify_one(); Ok((Value::Null, vec![])) }
         ("app", "out") => { use std::io::Write; if int(a, "to") == 2 { std::io::stderr().write_all(body)?; } else { let mut o = std::io::stdout(); o.write_all(body)?; o.flush()?; } Ok((Value::Null, vec![])) } ("app", "log") => { eprintln!("{}", text(a, "text")); Ok((Value::Null, vec![])) }
         ("app", "stdin") => { std::thread::spawn(|| { use std::io::Read; let mut i = std::io::stdin(); let mut b = vec![0; 65536]; loop { match i.read(&mut b) { Ok(0) | Err(_) => break, Ok(n) => hub::emit("engine", &json!({ "k": "stdin" }), &b[..n]) } } hub::engine(json!({ "k": "stdin", "over": true })); }); Ok((Value::Null, vec![])) }
-        ("app", "uptime") => Ok((json!(sys_uptime()), vec![])), ("app", "freemem") => Ok((json!(0), vec![])), ("app", "online") => Ok((json!(true), vec![])),
+        ("app", "uptime") => Ok((json!(sys_uptime()), vec![])), ("app", "freemem") => Ok((json!(0), vec![])), ("app", "online") => Ok((json!(online()), vec![])),
         ("app", "exit") => { speech::close(); procs::close(); let code = int(a, "code") as i32; if script().is_some() { std::process::exit(code); } host::app().exit(code); Ok((Value::Null, vec![])) }
         ("app", "wait") => { std::thread::sleep(Duration::from_secs_f64(num(a, "ms").unwrap_or(0.0).max(0.0) / 1000.0)); Ok((json!(true), vec![])) } ("app", "again") => { let args: Vec<String> = a["args"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(Into::into)).collect(); *AGAIN.lock().unwrap() = Some(args); Ok((Value::Null, vec![])) }
         ("seal", n) if place().packaged => seal::call(n, a, body), ("seal", n) => trial_seal(n, body), ("speech", n) => speech::call(n, a, body), ("sound", n) => sound::call(n, a, body), ("update", n) => update::call(n, a, body),
@@ -133,16 +137,24 @@ fn trial_seal(op: &str, body: &[u8]) -> Answer {
 #[cfg(unix)] fn sys_uptime() -> f64 { let mut t: libc::timespec = unsafe { std::mem::zeroed() }; unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) }; t.tv_sec as f64 }
 #[cfg(windows)] fn sys_uptime() -> f64 { #[link(name = "kernel32")] extern "system" { fn GetTickCount64() -> u64; } unsafe { GetTickCount64() as f64 / 1000.0 } }
 
+/// Is there any way out of this computer? Nothing is sent for it. When it cannot be told, the answer is yes, and whoever asks the net hears what is wrong.
+#[cfg(target_os = "macos")] fn online() -> bool {
+    use std::ffi::c_void; #[link(name = "SystemConfiguration", kind = "framework")] extern "C" { fn SCNetworkReachabilityCreateWithAddress(a: *const c_void, to: *const libc::sockaddr_in) -> *const c_void; fn SCNetworkReachabilityGetFlags(r: *const c_void, f: *mut u32) -> u8; } #[link(name = "CoreFoundation", kind = "framework")] extern "C" { fn CFRelease(x: *const c_void); }
+    unsafe { let mut to: libc::sockaddr_in = std::mem::zeroed(); to.sin_len = std::mem::size_of::<libc::sockaddr_in>() as u8; to.sin_family = libc::AF_INET as u8; let r = SCNetworkReachabilityCreateWithAddress(std::ptr::null(), &to); if r.is_null() { return true; } let mut f = 0u32; let ok = SCNetworkReachabilityGetFlags(r, &mut f) != 0; CFRelease(r); !ok || (f & 2 != 0 && f & 4 == 0) } // reachable, and without a connection that would have to be made first
+}
+#[cfg(windows)] fn online() -> bool { #[link(name = "wininet")] extern "system" { fn InternetGetConnectedState(f: *mut u32, zero: u32) -> i32; } let mut f = 0; unsafe { InternetGetConnectedState(&mut f, 0) != 0 } }
+#[cfg(target_os = "linux")] fn online() -> bool { let four = std::fs::read_to_string("/proc/net/route"); let six = std::fs::read_to_string("/proc/net/ipv6_route"); if four.is_err() && six.is_err() { return true; } four.is_ok_and(|t| t.lines().skip(1).any(|l| l.split_whitespace().nth(1) == Some("00000000"))) || six.is_ok_and(|t| t.lines().any(|l| l.starts_with("00000000000000000000000000000000 00 ") && !l.trim_end().ends_with(" lo"))) }
+
 fn plain(s: u16, kind: &str, b: Vec<u8>) -> Response<Vec<u8>> { Response::builder().status(s).header("content-type", kind).header("cache-control", "no-store").body(b).unwrap() }
 fn engine_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
-    if label != "engine" { return r.respond(plain(403, "text/plain", vec![])); } let path = q.uri().path().to_string(); if traces() { static N: AtomicU64 = AtomicU64::new(0); let n = N.fetch_add(1, Ordering::Relaxed); if n % 500 == 0 { eprintln!("         {n} requests of the engine, now {path}"); } }
-    if path == "/events" { return hub::ask("engine", r); } if let Some(op) = path.strip_prefix("/call/") { let op = op.to_string(); tauri::async_runtime::spawn_blocking(move || { let a = match wire::unpack(q.body()) { Some((a, b)) => { let t0 = Instant::now(); let x = call(&op, &a, b); if traces() { let s = a.to_string(); eprintln!("{:>8.1} ms {op} {} -> {}", t0.elapsed().as_secs_f64() * 1000.0, s.chars().take(160).collect::<String>(), match &x { Ok((v, b)) => format!("{} +{}", v.to_string().chars().take(100).collect::<String>(), b.len()), Err(f) => format!("{} {}", f.code, f.message) }); } x } None => { eprintln!("engine: {op} came with a message of {} bytes that cannot be read", q.body().len()); Err(Fault::new("EINVAL", "not a message")) } }; r.respond(hub::bytes(wire::answer(a))); }); return; }
+    if label != "engine" { return r.respond(plain(403, "text/plain", vec![])); } let path = q.uri().path().to_string(); if traces() { static N: AtomicU64 = AtomicU64::new(0); let n = N.fetch_add(1, Ordering::Relaxed); if n % 500 == 0 { trace(format!("         {n} requests of the engine, now {path}")); } }
+    if path == "/events" { return hub::ask("engine", r); } if let Some(op) = path.strip_prefix("/call/") { let op = op.to_string(); tauri::async_runtime::spawn_blocking(move || { let a = match wire::unpack(q.body()) { Some((a, b)) => { let t0 = Instant::now(); let x = call(&op, &a, b); if traces() { let s = a.to_string(); trace(format!("{:>8.1} ms {op} {} -> {}", t0.elapsed().as_secs_f64() * 1000.0, s.chars().take(160).collect::<String>(), match &x { Ok((v, b)) => format!("{} +{}", v.to_string().chars().take(100).collect::<String>(), b.len()), Err(f) => format!("{} {}", f.code, f.message) })); } x } None => { eprintln!("engine: {op} came with a message of {} bytes that cannot be read", q.body().len()); Err(Fault::new("EINVAL", "not a message")) } }; r.respond(hub::bytes(wire::answer(a))); }); return; }
     match path.as_str() { "/log" => { eprintln!("{}", String::from_utf8_lossy(q.body())); r.respond(plain(200, "text/plain", vec![])) } "/" => r.respond(plain(200, "text/html; charset=utf-8", b"<!doctype html><meta charset=\"utf-8\"><title>SwoopDive engine</title><script>new Worker('/engine.js').onerror=(e)=>fetch('/log',{method:'POST',body:'the engine broke off: '+e.message+' '+e.filename+':'+e.lineno+':'+e.colno})</script>".to_vec())), "/engine.js" => r.respond(match std::fs::read(&place().engine) { Ok(b) => plain(200, "text/javascript; charset=utf-8", b), Err(e) => plain(500, "text/plain", e.to_string().into_bytes()) }), _ => r.respond(plain(404, "text/plain", vec![])) }
 }
 /// Files that were dropped or copied lately, so a page can be told where one of them lies.
 static DROPPED: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
 fn page_side(label: &str, q: Request<Vec<u8>>, r: UriSchemeResponder) {
-    let path = percent(q.uri().path().trim_start_matches('/')); if traces() && path != "~events" { eprintln!("         {label} asks for {path}"); } if label == "engine" { return r.respond(plain(403, "text/plain", vec![])); }
+    let path = percent(q.uri().path().trim_start_matches('/')); if traces() && path != "~events" { trace(format!("         {label} asks for {path}")); } if label == "engine" { return r.respond(plain(403, "text/plain", vec![])); }
     if let Some(what) = path.strip_prefix('~') {
         let done = || hub::bytes(wire::pack(&Value::Null, &[]));
         match what {

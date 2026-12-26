@@ -577,3 +577,9 @@ test('native: Windows and Linux helpers speak the protocol, trees are normalised
   assert.strictEqual(lines[0].id, 1);
   assert.strictEqual(lines[1].ok, false);
 });
+
+test('a control whose role has the name of something in the language itself is a group like any unknown one', () => {
+  const { winRole, atspiRole } = require('../src/native');
+  for (const r of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) { assert.strictEqual(winRole(r), 'AXGroup', r); assert.strictEqual(atspiRole(r), 'AXGroup', r); }
+  assert.strictEqual(winRole('Button'), 'AXButton'); assert.strictEqual(atspiRole('Push Button'), 'AXButton');
+});

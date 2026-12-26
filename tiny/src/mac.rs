@@ -104,11 +104,11 @@ pub fn ask(k: &str) -> Answer {
 }
 static LOCKED: AtomicBool = AtomicBool::new(false);
 pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
-    let ok = |v: Value| Ok((v, vec![])); let ns_app = NSApplication::sharedApplication(mark()); let space = NSWorkspace::sharedWorkspace(); let board = NSPasteboard::generalPasteboard();
+    let ok = |v: Value| Ok((v, vec![])); let ns_app = NSApplication::sharedApplication(mark()); let space = NSWorkspace::sharedWorkspace(); let board = if crate::real() { NSPasteboard::generalPasteboard() } else { NSPasteboard::pasteboardWithName(ns_string!("SwoopDive trial")) }; // from source: what the user has copied stays his
     match op {
         "app.state" => { let dark = ns_app.effectiveAppearance().name().to_string().contains("Dark"); ok(json!({ "hidden": ns_app.isHidden(), "active": ns_app.isActive(), "calm": space.accessibilityDisplayShouldReduceMotion(), "dark": dark })) }
         "app.hide" => { ns_app.hide(None); ok(Value::Null) } "app.show" => { ns_app.unhide(None); ok(Value::Null) } "app.focus" => { if !crate::unseen() { #[allow(deprecated)] ns_app.activateIgnoringOtherApps(yes(a, "steal")); } ok(Value::Null) }
-        "app.dock" => { ns_app.setActivationPolicy(if yes(a, "on") { NSApplicationActivationPolicy::Regular } else { NSApplicationActivationPolicy::Accessory }); ok(Value::Null) }
+        "app.dock" if crate::unseen() => ok(Value::Null), "app.dock" => { ns_app.setActivationPolicy(if yes(a, "on") { NSApplicationActivationPolicy::Regular } else { NSApplicationActivationPolicy::Accessory }); ok(Value::Null) }
         "app.beep" => { #[link(name = "AppKit", kind = "framework")] extern "C" { fn NSBeep(); } unsafe { NSBeep() }; ok(Value::Null) }
         "app.login" | "app.loginIs" => { let s: *mut AnyObject = unsafe { msg_send![class!(SMAppService), mainAppService] }; if op == "app.loginIs" { let v: isize = unsafe { msg_send![s, status] }; return ok(json!(v == 1)); } let none: *mut *mut AnyObject = std::ptr::null_mut(); let good: bool = if yes(a, "on") { unsafe { msg_send![s, registerAndReturnError: none] } } else { unsafe { msg_send![s, unregisterAndReturnError: none] } }; ok(json!(good)) }
         "allow.is" => ok(json!(match text(a, "k") { "microphone" => mic(), "screen" => if unsafe { CGPreflightScreenCaptureAccess() } { "granted" } else { "denied" }, _ => "granted" })),
@@ -128,10 +128,23 @@ static SOLID: AtomicBool = AtomicBool::new(false);
 fn is_solid() -> bool { unsafe { msg_send![&*NSWorkspace::sharedWorkspace(), accessibilityDisplayShouldReduceTransparency] } }
 /// Is the screen at this place the one built into the Mac? It may have a camera in its upper edge.
 pub fn built_in(x: f64, y: f64) -> bool {
-    #[link(name = "CoreGraphics", kind = "framework")] extern "C" { fn CGGetActiveDisplayList(max: u32, all: *mut u32, n: *mut u32) -> i32; fn CGDisplayIsBuiltin(d: u32) -> u32; fn CGDisplayBounds(d: u32) -> NSRect; }
-    let mut all = [0u32; 16]; let mut n = 0; unsafe { CGGetActiveDisplayList(16, all.as_mut_ptr(), &mut n) == 0 && all[..(n as usize).min(16)].iter().any(|d| { let o = CGDisplayBounds(*d).origin; CGDisplayIsBuiltin(*d) != 0 && (o.x - x).abs() < 1.0 && (o.y - y).abs() < 1.0 }) }
+    #[link(name = "CoreGraphics", kind = "framework")] extern "C" { fn CGDisplayIsBuiltin(d: u32) -> u32; } bounds().iter().any(|(d, b)| (b.origin.x - x).abs() < 1.0 && (b.origin.y - y).abs() < 1.0 && unsafe { CGDisplayIsBuiltin(*d) != 0 })
+}
+/// A run that nobody is to see ends at once when anything of it, or of a program it has started, can be seen on a screen. macOS says what is there: not what we think we have hidden.
+fn guard() {
+    #[link(name = "CoreGraphics", kind = "framework")] extern "C" { fn CGWindowListCopyWindowInfo(o: u32, w: u32) -> *mut NSArray<AnyObject>; }
+    fn parent(p: i32) -> i32 { let mut i: libc::proc_bsdinfo = unsafe { std::mem::zeroed() }; let n = std::mem::size_of::<libc::proc_bsdinfo>() as i32; if unsafe { libc::proc_pidinfo(p, libc::PROC_PIDTBSDINFO, 0, (&mut i as *mut libc::proc_bsdinfo).cast(), n) } == n { i.pbi_ppid as i32 } else { 0 } }
+    fn seen() -> Option<String> { objc2::rc::autoreleasepool(|_| { let me = std::process::id() as i32; let all = unsafe { Retained::from_raw(CGWindowListCopyWindowInfo(1, 0)) }?; for w in all.iter() { let num = |o: &AnyObject, k: &str| -> f64 { unsafe { let v: *mut AnyObject = msg_send![o, objectForKey: &*NSString::from_str(k)]; if v.is_null() { 0.0 } else { msg_send![v, doubleValue] } } }; let owner = num(&w, "kCGWindowOwnerPID") as i32; if owner != me && parent(owner) != me { continue; } let (alpha, layer) = (num(&w, "kCGWindowAlpha"), num(&w, "kCGWindowLayer")); let b: *mut AnyObject = unsafe { msg_send![&*w, objectForKey: ns_string!("kCGWindowBounds")] }; if b.is_null() { continue; } let b = unsafe { &*b }; let (x, y, wide, high) = (num(b, "X"), num(b, "Y"), num(b, "Width"), num(b, "Height")); if alpha > 0.0 && wide > 1.0 && high > 1.0 && on_a_screen(x, y, wide, high) { return Some(format!("{} window {wide}x{high} at {x},{y}, layer {layer}, {alpha} opaque", if owner == me { "its own" } else { "a helper's" })); } } None }) }
+    std::thread::spawn(|| loop { if let Some(what) = seen() { eprintln!("WRONG: this run was not to be seen, and {what} is on the screen; ended"); std::process::exit(86); } std::thread::sleep(std::time::Duration::from_millis(100)); });
+}
+fn on_a_screen(x: f64, y: f64, w: f64, h: f64) -> bool { bounds().iter().any(|(_, b)| x < b.origin.x + b.size.width && x + w > b.origin.x && y < b.origin.y + b.size.height && y + h > b.origin.y) }
+/// The screens that are on, each with its place as macOS counts from the upper left.
+fn bounds() -> Vec<(u32, NSRect)> {
+    #[link(name = "CoreGraphics", kind = "framework")] extern "C" { fn CGGetActiveDisplayList(max: u32, all: *mut u32, n: *mut u32) -> i32; fn CGDisplayBounds(d: u32) -> NSRect; }
+    let mut all = [0u32; 16]; let mut n = 0; unsafe { if CGGetActiveDisplayList(16, all.as_mut_ptr(), &mut n) != 0 { return vec![]; } all[..(n as usize).min(16)].iter().map(|d| (*d, CGDisplayBounds(*d))).collect() }
 }
 pub fn begin(app: &AppHandle) {
+    if crate::unseen() { guard(); }
     SOLID.store(is_solid(), Ordering::SeqCst);
     let space = NSWorkspace::sharedWorkspace().notificationCenter(); for (n, e) in [("NSWorkspaceWillSleepNotification", "suspend"), ("NSWorkspaceDidWakeNotification", "resume"), ("NSWorkspaceSessionDidResignActiveNotification", "user-did-resign-active"), ("NSWorkspaceSessionDidBecomeActiveNotification", "user-did-become-active")] { watch(&space, n, move || hub::engine(json!({ "k": "power", "e": e }))); }
     { let a = app.clone(); watch(&space, "NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification", move || { let is = is_solid(); if SOLID.swap(is, Ordering::SeqCst) != is { for w in a.webview_windows().keys().filter(|w| *w != "engine") { hub::emit(w, &json!({ "$solid": is }), &[]); } } }); }
