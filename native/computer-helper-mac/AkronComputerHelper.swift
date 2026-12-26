@@ -2969,6 +2969,12 @@ final class Player {
         let kx = Double(w) / pw, ky = Double(h) / ph; var out: [Any] = []
         px.withUnsafeBufferPointer { b in let p = b.baseAddress!
             for q in ((req["ask"] as? [[String: Any]]) ?? []).prefix(12) {
+                if let g = q["part"] as? [String: Any] { // every point of a small part at once, three bytes each: whoever follows an edge asks for hundreds of them
+                    let gx = num(g["x"]).rounded(.down), gy = num(g["y"]).rounded(.down), gw = Int(num(g["w"])), gh = Int(num(g["h"])), whole = CGRect(x: gx, y: gy, width: Double(gw), height: Double(gh))
+                    if gw < 1 || gh < 1 || gw * gh > 20_000 || hidden.contains(where: { $0.intersects(whole) }) { out.append(NSNull()); continue }
+                    var d = Data(capacity: gw * gh * 3); for j in 0..<gh { for i in 0..<gw { let c = Reflex.mean(p, w, h, w * 4, Swift.min(w - 1, Swift.max(0, Int((gx + Double(i) + 0.5 - ox) * kx))), Swift.min(h - 1, Swift.max(0, Int((gy + Double(j) + 0.5 - oy) * ky))), 1); d.append(UInt8(Swift.min(255, Swift.max(0, c.0)))); d.append(UInt8(Swift.min(255, Swift.max(0, c.1)))); d.append(UInt8(Swift.min(255, Swift.max(0, c.2)))) } }
+                    out.append(["x": gx, "y": gy, "w": gw, "h": gh, "rgb": d.base64EncodedString()]); continue
+                }
                 if q["color"] == nil { // what stands at this point
                     let x = Int((num(q["x"]) - ox) * kx), y = Int((num(q["y"]) - oy) * ky); if x < 0 || y < 0 || x >= w || y >= h || hidden.contains(where: { $0.contains(CGPoint(x: num(q["x"]), y: num(q["y"]))) }) { out.append(NSNull()); continue }
                     let c = Reflex.mean(p, w, h, w * 4, x, y, 2); out.append([c.0, c.1, c.2]); continue

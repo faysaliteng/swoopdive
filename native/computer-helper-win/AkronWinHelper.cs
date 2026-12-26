@@ -167,7 +167,7 @@ public static class Native {
 }
 
 public static class Helper {
-  public const string VERSION = "2.7.0"; // 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
+  public const string VERSION = "2.8.0"; // 2.8.0: a program of the AI looks at every picture and acts by itself (`eyes`, `hand`), and what moves is told with its speed (`moving`). 2.7.0: before every letter of a text it is looked whether the window and the field are still those of the first one, and `type` says how much went out (`sent`, `left`, `into`). 2.6.0: which screen; a question of Windows for a permission or a password is a window like any other, unless a request says `leave`. 2.4.0: a locked screen, or one on which Windows asks for a permission, is told as that, and no picture of before is given; no click and no key into a locked screen; `hide`, programs whose windows are black in every picture. 2.3.0: `paste`, a long text at once; the keys of a program that draws itself; Enter and the slash of the number pad
   // Every event SwoopDive sends carries this mark, so that its own monitor never takes it for the user.
   static readonly IntPtr MARK = new IntPtr(0x414B524E);
   static readonly object outLock = new object();
@@ -2181,8 +2181,8 @@ public static class Helper {
       if (!watching) throw new HelperError("no_frame", "no frame yet"); if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now");
       Rectangle all = WhereNow(), part = Rectangle.Empty; int many = Math.Min(12, asks.Length); Rectangle[] where = new Rectangle[many];
       for (int i = 0; i < many; i++) {
-        Dictionary<string, object> q = asks[i] as Dictionary<string, object>; if (q == null) continue; Dictionary<string, object> g = Get(q, "within") as Dictionary<string, object>;
-        Rectangle a = Get(q, "color") == null ? new Rectangle((int)Math.Floor(Num(q, "x", 0)) - 2, (int)Math.Floor(Num(q, "y", 0)) - 2, 5, 5) : g == null ? all
+        Dictionary<string, object> q = asks[i] as Dictionary<string, object>; if (q == null) continue; Dictionary<string, object> g = Get(q, "within") as Dictionary<string, object>, piece = Get(q, "part") as Dictionary<string, object>;
+        Rectangle a = piece != null ? Piece(piece) : Get(q, "color") == null ? new Rectangle((int)Math.Floor(Num(q, "x", 0)) - 2, (int)Math.Floor(Num(q, "y", 0)) - 2, 5, 5) : g == null ? all
           : Rectangle.FromLTRB((int)Math.Floor(Num(g, "x", 0)), (int)Math.Floor(Num(g, "y", 0)), (int)Math.Ceiling(Num(g, "x", 0) + Num(g, "w", 0)), (int)Math.Ceiling(Num(g, "y", 0) + Num(g, "h", 0)));
         a.Intersect(all); if (a.Width < 1 || a.Height < 1) continue; where[i] = a; part = part.IsEmpty ? a : Rectangle.Union(part, a);
       }
@@ -2198,6 +2198,11 @@ public static class Helper {
       List<Rectangle> hid = new List<Rectangle>(eyeHid); hid.AddRange(Rects(Get(r, "mask"))); List<object> saw = new List<object>();
       for (int i = 0; i < many; i++) {
         Dictionary<string, object> q = asks[i] as Dictionary<string, object>; if (q == null) { saw.Add(null); continue; } object[] c = Get(q, "color") as object[]; Rectangle a = where[i]; bool none = a.Width < 1 || a.Height < 1;
+        if ((Get(q, "part") as Dictionary<string, object>) != null) { // every point of a small part at once, three bytes each: whoever follows an edge asks for hundreds of them
+          Rectangle g = Piece((Dictionary<string, object>)Get(q, "part")); bool covered = none || g.Width < 1 || g.Height < 1 || (long)g.Width * g.Height > 20000; foreach (Rectangle h in hid) if (h.IntersectsWith(g)) covered = true; if (covered) { saw.Add(null); continue; }
+          byte[] d = new byte[g.Width * g.Height * 3]; int k = 0; for (int y = 0; y < g.Height; y++) for (int x = 0; x < g.Width; x++) { int[] m = Mean(eye.Px, eye.W, eye.H, Math.Min(all.Right - 1, Math.Max(all.X, g.X + x)) - eye.X, Math.Min(all.Bottom - 1, Math.Max(all.Y, g.Y + y)) - eye.Y, 1); d[k++] = (byte)m[0]; d[k++] = (byte)m[1]; d[k++] = (byte)m[2]; }
+          saw.Add(D("x", g.X, "y", g.Y, "w", g.Width, "h", g.Height, "rgb", Convert.ToBase64String(d))); continue;
+        }
         if (c == null) { double x = Num(q, "x", 0), y = Num(q, "y", 0); saw.Add(none || !all.Contains((int)Math.Floor(x), (int)Math.Floor(y)) || Within(hid, x, y) ? null : Mean(eye.Px, eye.W, eye.H, (int)Math.Floor(x) - eye.X, (int)Math.Floor(y) - eye.Y, 2)); continue; }
         if (none || c.Length < 3) { saw.Add(new object[0]); continue; } a.Offset(-eye.X, -eye.Y);
         saw.Add(Areas(eye.Px, eye.W, new int[] { (int)Num(c[0], 0), (int)Num(c[1], 0), (int)Num(c[2], 0) }, Num(q, "wide", 0), a, hid));
@@ -2205,6 +2210,7 @@ public static class Helper {
       return D("ok", true, "frame", eyeFrame, "at", eyeSeen, "now", NowMs(), "saw", saw.ToArray());
     }
   }
+  static Rectangle Piece(Dictionary<string, object> g) { return new Rectangle((int)Math.Floor(Num(g, "x", 0)), (int)Math.Floor(Num(g, "y", 0)), (int)Num(g, "w", 0), (int)Num(g, "h", 0)); }
   /// Is it a shade of the same color, lighter, darker or paler? `wide`: how many degrees apart they may stand on the wheel of colors.
   static bool Shade(int c0, int c1, int c2, int[] w, double wide) {
     int m1, d1, m2, d2; double a = Hue(c0, c1, c2, out d1, out m1), b = Hue(w[0], w[1], w[2], out d2, out m2), off = Math.Abs(a - b); return d1 >= 40 && m1 >= m2 - 40 && Math.Min(off, 360 - off) <= wide;
