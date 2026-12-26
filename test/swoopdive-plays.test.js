@@ -2,7 +2,7 @@
 require('./helpers/seal');
 /** Small programs of the AI that act by themselves on every new picture (plays.js), on a made-up screen with a made-up clock. */
 const { test } = require('node:test'); const assert = require('node:assert');
-const { createPlay, createTracks, pace } = require('../src/plays');
+const { createPlay, createTracks, pace, playedBefore } = require('../src/plays');
 
 /** A screen of 1000 x 600 points whose things go by a clock of its own; a picture every 16 ms, shown 20 ms before it can be looked at. */
 function world({ things = () => [], colors = () => [255, 255, 255], hand = null, step = 16 } = {}) {
@@ -99,6 +99,14 @@ test('program: what is said reaches it through the loop, word by word', async ()
 test('program: a fault in it is told with its line, an empty one is none, and on Windows it says that it is not there yet', async () => {
   const x = helper(); let pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', program: 'next()\npress("return")' }); assert.ok(!r.ok); assert.match(r.reason, /line 2: a program presses only plain keys/); assert.ok(!(await pc.do('react', { when: 'program', program: ' ' })).ok); await pc.end();
   pc = computer({ native: x.native, deps: { platform: 'win32' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.match(r.reason, /only on a Mac/); await pc.end();
+});
+test('program: kept with a note, told at the next job of this kind, and begun again by one short line', async () => {
+  const { createMemory } = require('../src/memory'); let kept = null; const m = createMemory({ read: () => kept, write: (x) => { kept = JSON.parse(JSON.stringify(x)); } }); const src = 'let goal = 1\nwhile (true) next()';
+  assert.ok(m.keepPlay({ task: 'Play the marble game to the end', source: src, note: 'Good at slow ones' }).ok); assert.ok(!m.keepPlay({ task: 'x y z', source: '' }).ok); assert.ok(!m.keepPlay({ task: 'Play the marble game', source: src, note: 'my password: Tr0ub4dor&3xyz' }).ok);
+  const again = createMemory({ read: () => kept }); assert.strictEqual(again.playFor('Play the marble game to the end').source, src); assert.strictEqual(again.playFor('Write a mail to Anna about lunch'), null); assert.deepStrictEqual(again.list().plays.map((p) => [p.lines, p.note, p.source]), [[2, 'Good at slow ones', undefined]]);
+  assert.ok(m.keepPlay({ task: 'Play the marble game to the end', source: `${src}\n// better`, note: '' }).ok); assert.strictEqual(kept.plays.length, 1); assert.strictEqual(kept.plays[0].times, 2); assert.ok(m.drop(kept.plays[0].id)); assert.strictEqual(m.playFor('Play the marble game to the end'), null);
+  const r = createLineReader({ played: () => src }); r.feed('program again 600 s\nprogram goal = 2\nkeep program | sorts well; the places are of this window', true); assert.deepStrictEqual(r.odd, []); assert.deepStrictEqual(r.steps.map((s) => [s.when, s.program, s.ms, s.again, s.change]), [['program', src, 600000, undefined, undefined], ['program', undefined, 60000, undefined, 'goal = 2']]); assert.deepStrictEqual(r.keeps, [{ program: true, text: 'sorts well; the places are of this window' }]); assert.ok(r.program);
+  const q = createLineReader(); q.feed('program again', true); assert.deepStrictEqual([q.steps.length, q.odd.length], [0, 1]); const t = playedBefore({ source: src, note: 'n' }); assert.ok(t.includes(src) && /program again 600 s/.test(t)); assert.strictEqual(readLine('keep clicking Next').keep, undefined);
 });
 const { execFile } = require('node:child_process'); const path = require('node:path'); const fs = require('node:fs'); const BIN = path.join(__dirname, '..', 'build', 'computer-helper', 'akron-computer-helper'); const built = process.platform === 'darwin' && fs.existsSync(BIN) && fs.readFileSync(BIN).includes('this is no deed of the hand');
 test('program: the eyes of the helper find the areas of a color, its middle to a fraction of a point, and leave out what is hidden', { skip: !built }, async () => {
