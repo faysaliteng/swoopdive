@@ -2672,7 +2672,7 @@ let follow = Follow()
 // grey for a moment after each press). A look in which a click changes nothing is not the ready one. `name`: only while the same thing stands there.
 // `spots_hold`: no such click for so many ms, or (`until: "back"`) until the place has been another one for a moment and is back.
 final class Spots {
-    final class Rule { let x: Int, y: Int, want: (Int, Int, Int)?; var combo: String, wide = 0.0, line = false, struck = "", streaks: [[Streak]] = [[], []]; let click: CGPoint?, pid: pid_t, never: NSRegularExpression?; var base: (Int, Int, Int)? = nil, out = false, since = Date(), left: Int, aim: Aim? = nil
+    final class Rule { let x: Int, y: Int, want: (Int, Int, Int)?; var combo: String, wide = 0.0, line = false, part: (x0: Int, y0: Int, x1: Int, y1: Int)? = nil, amounts: [(n: Int, at: Date)] = [], leap: (from: Int, to: Int, at: Date, twice: Bool)? = nil, calm = 0, struck = "", streaks: [[Streak]] = [[], []]; let click: CGPoint?, pid: pid_t, never: NSRegularExpression?; var base: (Int, Int, Int)? = nil, out = false, since = Date(), left: Int, aim: Aim? = nil
         var again = false, name = "", looks: [(c: (Int, Int, Int), yes: Int, no: Int)] = [], hit = -1, judged = true, at = -1, came = Date(), gone: Date? = nil, usual = 0.0, till = Date.distantPast, rests = false, turn: [String] = [], went = 0, note = false, noted = false, last = Date.distantPast
         init(x: Int, y: Int, want: (Int, Int, Int)?, combo: String, click: CGPoint?, pid: pid_t, never: NSRegularExpression?, left: Int) { self.x = x; self.y = y; self.want = want; self.combo = combo; self.click = click; self.pid = pid; self.never = never; self.left = left } }
     let lock = NSLock(), hand = DispatchQueue(label: "swoopdive.spots", qos: .userInteractive)
@@ -2696,6 +2696,28 @@ final class Spots {
             return ((h < 0 ? h + 6 : h) * 60, d, most)
         }
         let a = hue(c), b = hue(w), off = abs(a.0 - b.0); return a.1 >= 40 && a.2 >= b.2 - 40 && Swift.min(off, 360 - off) <= wide
+    }
+    /// How much of a part of the picture has the color: every second point, so that also a line two points thin is found.
+    static func amount(_ r: Rule, _ p: UnsafePointer<UInt8>, _ stride: Int) -> Int {
+        guard let b = r.part, let w = r.want else { return 0 }; var n = 0, y = b.y0
+        while y < b.y1 { var i = y * stride + b.x0 * 4; for _ in Swift.stride(from: b.x0, to: b.x1, by: 2) { let c = (Int(p[i + 2]), Int(p[i + 1]), Int(p[i])); if Reflex.off(c, w) <= 90 || (r.wide > 0 && shade(c, w, r.wide)) { n += 1 }; i += 8 }; y += 2 }
+        return n
+    }
+    /// Has something in that part turned to the color? Then much of it is there from one picture to the next (or the one after), and in the next few hundredths of a second hardly more comes. What moves in, or grows,
+    /// comes little by little: that is something else.
+    static func turned(_ r: Rule, _ p: UnsafePointer<UInt8>, _ stride: Int, _ now: Date) -> Bool {
+        guard let b = r.part else { return false }; let n = amount(r, p, stride), least = Swift.max(10, Swift.min(60, (b.x1 - b.x0) * (b.y1 - b.y0) / 4 / 500))
+        let old = r.amounts.last?.n; r.amounts.append((n, now)); while r.amounts.count > 40 || (r.amounts.count > 2 && now.timeIntervalSince(r.amounts[1].at) > 0.14) { r.amounts.removeFirst() }
+        guard let was = old else { return false }
+        if r.out { if n < r.calm + (r.hit - r.calm) / 2 { r.out = false; r.amounts = [(n, now)] }; return false }
+        if let c = r.leap {
+            let rise = c.to - c.from; if n < c.from + rise / 2 { r.leap = nil; return false }
+            if !c.twice, now.timeIntervalSince(c.at) < 0.045, (n - c.to) * 5 > rise * 2 { r.leap = (c.from, n, now, true); return false }
+            if now.timeIntervalSince(c.at) < 0.055 { return false }; r.leap = nil; if abs(n - c.to) * 5 > rise * 2 { return false }
+            r.out = true; r.calm = c.from; r.hit = c.to; return !flicker(r, now)
+        }
+        var before = 0; for k in r.amounts.indices.dropFirst().dropLast() { before = Swift.max(before, abs(r.amounts[k].n - r.amounts[k - 1].n)) }
+        if n - was >= least, before * 3 <= n - was { r.leap = (was, n, now, false) }; return false
     }
     struct Streak { var from: Double, last: Double, at: Date, fired = false }
     /// Does a thin line go over the place? It is far too thin to change what the place looks like as a whole. It is told from a line that always stands there, or that
@@ -2764,7 +2786,7 @@ final class Spots {
         func any(_ i: Int) -> Bool { list[i].want == nil && !list[i].again }; let calm = list.indices.filter { any($0) && !list[$0].out }.count // where something stands already, no light can come
         // A key that was just pressed lights up what it has struck, often at the very place that is watched for it: that is its own light, and no new call.
         func own(_ i: Int) -> Bool { let r = list[i]; return r.click == nil && !r.note && !r.combo.isEmpty && list.contains { $0 !== r && $0.click == nil && !$0.note && ($0.noted ? $0.struck : $0.combo) == r.combo && now.timeIntervalSince($0.last) < 0.15 } }
-        let called = list.indices.filter { i in (list[i].line ? Spots.crossed(list[i], p, w, h, stride, now) : Spots.calls(list[i], Reflex.mean(p, w, h, stride, list[i].x, list[i].y, 4), now)) && !own(i) }
+        let called = list.indices.filter { i in (list[i].part != nil ? Spots.turned(list[i], p, stride, now) : list[i].line ? Spots.crossed(list[i], p, w, h, stride, now) : Spots.calls(list[i], Reflex.mean(p, w, h, stride, list[i].x, list[i].y, 4), now)) && !own(i) }
         let all = Spots.whole(called.filter(any).count, of: calm); let due = called.filter { !(all && any($0)) }; for i in due { list[i].last = now }; return (due, all)
     }
     /// Places all over that become others in one and the same picture: that is the light of the whole (a beat, a flash, another page), not something that has come to each of them.
@@ -2791,19 +2813,23 @@ final class Spots {
         let want = (req["color"] as? [Any]).flatMap { $0.count >= 3 ? (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) : nil }, never = text(req["never"]).isEmpty ? nil : try? NSRegularExpression(pattern: text(req["never"]), options: [.caseInsensitive])
         let r = Rule(x: x, y: y, want: want, combo: combo, click: click, pid: pid_t(Int(num(req["pid"], 0))), never: never, left: req["again"] as? Bool == true ? 1_000_000 : Swift.max(1, Swift.min(1000, Int(num(req["times"], 1)))))
         r.wide = num(req["wide"], 0); r.line = req["line"] as? Bool == true
+        if let g = req["within"] as? [String: Any], want != nil {
+            let kx = Double(w) / pw, ky = Double(h) / ph, x0 = Swift.max(0, Int((num(g["x"]) - ox) * kx)), y0 = Swift.max(0, Int((num(g["y"]) - oy) * ky)), x1 = Swift.min(w, Int((num(g["x"]) + num(g["w"]) - ox) * kx)), y1 = Swift.min(h, Int((num(g["y"]) + num(g["h"]) - oy) * ky))
+            if x1 - x0 < 4 || y1 - y0 < 4 { throw bad("no_thing", "that part is not in the picture") }; r.part = (x0, y0, x1, y1)
+        }
         r.again = req["again"] as? Bool == true; r.name = r.again ? text(req["name"]) : ""; r.turn = (req["turn"] as? [Any] ?? []).prefix(200).map { text($0) }.filter { !$0.isEmpty }; r.note = req["note"] as? Bool == true; r.noted = req["noted"] as? Bool == true
         // The calm look is the one in the picture the AI saw; what has come there since then counts already.
         if !r.again, let o = old, o.w == w, o.h == h { r.base = o.bgra.withUnsafeBufferPointer { Reflex.mean($0.baseAddress!, w, h, w * 4, x, y, 4) } }
         if let c = click { let asks = Asker.stops(c); if !asks.isEmpty { throw bad("system_asks", asks) } }
         if beside, let c = click { let no = aimOwn(c, r.pid, &r.aim); if !no.isEmpty { throw bad("beside", no) } }
-        lock.lock(); if rules.count >= 80, rules[id] == nil { lock.unlock(); throw bad("too_many", "80 places at most are watched at once") }; rules[id] = r; on = true; let first = r.again && !beating; if first { beating = true }; lock.unlock(); reflex.speed(true); if first { beat() }
+        lock.lock(); if rules.count >= 80, rules[id] == nil { lock.unlock(); throw bad("too_many", "80 places at most are watched at once") }; rules[id] = r; on = true; let first = (r.again || r.part != nil) && !beating; if first { beating = true }; lock.unlock(); reflex.speed(true); if first { beat() }
         now.withUnsafeBufferPointer { see($0.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) }; return ["ok": true, "kind": "spots"]
     }
-    /// A picture comes only when something moves; a place that is clicked over and over is looked at without one as well.
+    /// A picture comes only when something moves; a place that is clicked over and over is looked at without one as well, and so is a part in which something may just have changed for good.
     private var beating = false
     private func beat() {
-        hand.asyncAfter(deadline: .now() + 0.1) { [self] in
-            lock.lock(); let more = rules.values.contains { $0.again }; if !more { beating = false }; lock.unlock(); if !more { return }
+        let soon = rules.values.contains { $0.part != nil }; hand.asyncAfter(deadline: .now() + (soon ? 0.03 : 0.1)) { [self] in
+            lock.lock(); let more = rules.values.contains { $0.again || $0.part != nil }; if !more { beating = false }; lock.unlock(); if !more { return }
             watch.lock.lock(); let w = watch.width, h = watch.height, now = watch.bgra; watch.lock.unlock()
             if w > 0, h > 0, now.count == w * h * 4 { now.withUnsafeBufferPointer { see($0.baseAddress!, w, h, w * 4, shown: mach_absolute_time()) } }; beat()
         }
