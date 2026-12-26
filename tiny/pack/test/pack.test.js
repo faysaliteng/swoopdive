@@ -92,8 +92,8 @@ test('the licences of other people’s parts: each text once, and everybody’s 
 });
 
 test('Mac: the oldest macOS of a program is read in both forms that the linker has for it', () => {
-  assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 12.0\n      sdk 27.2\n   ntools 1\n     tool LD\n  version 27106.1\n'), 12); assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.13\n      sdk 27.2\n'), 10); assert.ok(Number.isNaN(mac.oldest('x:\n')));
-  assert.strictEqual(JSON.parse(text('tiny/tauri.conf.json')).bundle.macOS.minimumSystemVersion, `${mac.OLDEST}.0`, 'Tauri tells it to the linker, whatever build.sh says');
+  assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_BUILD_VERSION\n  cmdsize 32\n platform MACOS\n    minos 12.0\n      sdk 27.2\n   ntools 1\n     tool LD\n  version 27106.1\n'), 12); assert.strictEqual(mac.oldest('x:\nLoad command 8\n      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.13\n      sdk 27.2\n'), 10.13); assert.ok(Number.isNaN(mac.oldest('x:\n')));
+  assert.strictEqual(JSON.parse(text('tiny/tauri.conf.json')).bundle.macOS.minimumSystemVersion, `${mac.OLDEST}`, 'Tauri tells it to the linker, whatever build.sh says');
 });
 test('a path of the computer that built it is found in a program, with what stands around it', () => {
   const f = path.join(folder(), 'p'); fs.writeFileSync(f, Buffer.concat([Buffer.alloc(9), Buffer.from('/home/somebody/.cargo/registry/src/x/part.c'), Buffer.alloc(3)])); const { traces } = require('../lib'); assert.deepStrictEqual(traces(f, ['/home/somebody']), ['/home/somebody: "/home/somebody/.cargo/registry/src/x/part.c"']); assert.deepStrictEqual(traces(f, ['/home/nobody']), []);

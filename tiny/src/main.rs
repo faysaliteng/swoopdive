@@ -50,6 +50,8 @@ pub fn packaged() -> bool { place().packaged }
 /// Rust names a place on Windows as `\\?\C:\…`; the engine knows its files by their usual names.
 fn usual(p: PathBuf) -> PathBuf { let s = p.to_string_lossy(); match s.strip_prefix(r"\\?\") { Some(r) if r.as_bytes().get(1) == Some(&b':') => r.into(), _ => p } }
 /// A test run: nothing is shown on the screen. Only when it is not a built app.
+/// In a test the helper program leaves the user's clipboard alone.
+fn keeps_the_clipboard() { if cfg!(feature = "trial") || std::env::var_os("SWOOPDIVE_UNSEEN").is_some() { std::env::set_var("SWOOPDIVE_LEAVES_CLIPBOARD", "1"); } }
 pub fn unseen() -> bool { static U: OnceLock<bool> = OnceLock::new(); *U.get_or_init(|| (!place().packaged || stage::on()) && std::env::var_os("SWOOPDIVE_UNSEEN").is_some()) }
 /// One line of the trace, with the milliseconds since the start.
 pub fn trace(s: String) { static T: OnceLock<Instant> = OnceLock::new(); eprintln!("{:>9.1} {s}", T.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0); }
@@ -177,7 +179,7 @@ fn see_through(css: &str, solid: bool) -> String { let is = |on: bool| if on { "
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    stage::begin(data); speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
+    stage::begin(data); keeps_the_clipboard(); speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
     // a build for tests on its stage is another app than the user's: with the same name the second one started would hand over to the first
     let mut context = tauri::generate_context!(); if stage::on() { context.config_mut().identifier.push_str(".trial"); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();

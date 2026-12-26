@@ -3,7 +3,7 @@
 #   tiny/pack/build.sh app     [x64|arm64]     engine.js, licenses-rust.txt, SwoopDive, swoopdive-speech, swoopdive-setup
 #   tiny/pack/build.sh apart   [x64|arm64]     the real app as a build for tests, SwoopDive-apart: with SWOOPDIVE_APP_DATA it keeps to that folder, and it can never go out
 #   tiny/pack/build.sh trial   [x64|arm64]     only the made-up app of the tests, and swoopdive-setup
-# Everything is laid into tiny/built/<arch>/. No path of this computer stays in the programs, and nothing newer than macOS 12 or glibc of this system is asked for.
+# Everything is laid into tiny/built/<arch>/. No path of this computer stays in the programs, and nothing newer than macOS 13.3 or glibc of this system is asked for.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"; WHAT="${1:-app}"
 case "$(uname -m)" in arm64 | aarch64) HERE=arm64 ;; *) HERE=x64 ;; esac
@@ -11,7 +11,7 @@ case "$(uname -s)" in Darwin) OS=apple-darwin ;; Linux) OS=unknown-linux-gnu ;; 
 ARCH="${2:-$HERE}"; case "$ARCH" in arm64) TRIPLE="aarch64-$OS" ;; x64) TRIPLE="x86_64-$OS" ;; *) echo "x64 or arm64" >&2; exit 2 ;; esac
 EXE=; [[ $OS != pc-windows-msvc ]] || EXE=.exe
 OUT="$ROOT/tiny/built/$ARCH"; mkdir -p "$OUT"; export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/tiny/target}"; CARGO_HOME_="${CARGO_HOME:-$HOME/.cargo}"; [[ -z "$EXE" ]] || CARGO_HOME_="$(cygpath -w "$CARGO_HOME_")"
-export MACOSX_DEPLOYMENT_TARGET=12.0
+export MACOSX_DEPLOYMENT_TARGET=13.3
 # the separator is one that no path has: folders of users have blanks in them
 SEP=$'\x1f'; FLAGS="--remap-path-prefix=$CARGO_HOME_=cargo${SEP}--remap-path-prefix=$ROOT=swoopdive"; if [[ -n "$EXE" ]]; then W="$(cygpath -w "$ROOT")"; FLAGS="$FLAGS${SEP}--remap-path-prefix=$W=swoopdive${SEP}-Ctarget-feature=+crt-static"; fi
 export CARGO_ENCODED_RUSTFLAGS="$FLAGS"

@@ -55,14 +55,14 @@ class ChildProcess extends EventEmitter {
     super(); this.spawnfile = file; this.spawnargs = [file, ...args]; this.exitCode = null; this.signalCode = null; this.killed = false; this.pid = undefined; this.connected = false; const io = Array.isArray(o.stdio) ? o.stdio : typeof o.stdio === 'string' ? [o.stdio, o.stdio, o.stdio] : ['pipe', 'pipe', 'pipe']; const how = [0, 1, 2].map((i) => io[i] || 'pipe').map((x) => (['pipe', 'ignore', 'inherit'].includes(x) ? x : 'ignore'));
     const env = Object.fromEntries(Object.entries(o.env || process.env).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])); let id = 0; let bad = null;
     try { const r = bridge.now('proc.spawn', { file: String(file), args: args.map(String), cwd: o.cwd || '', env, how, detached: !!o.detached, hide: !!o.windowsHide, shell: o.shell ? (typeof o.shell === 'string' ? o.shell : true) : false, verbatim: !!o.windowsVerbatimArguments }).v; id = r.id; this.pid = r.pid; } catch (e) { bad = Object.assign(new Error(`spawn ${file} ${e.code}`), { code: e.code, errno: -2, syscall: `spawn ${file}`, path: file, spawnargs: args }); }
-    this.id = id; this.stdin = how[0] === 'pipe' ? new Writable((b) => bridge.now('proc.write', { id }, b), () => { if (id) bridge.now('proc.end', { id }); }) : null; this.stdout = how[1] === 'pipe' ? new Readable() : null; this.stderr = how[2] === 'pipe' ? new Readable() : null; this.stdio = [this.stdin, this.stdout, this.stderr];
+    this.id = id; this.quick = true; this.asked = 0; this.stdin = how[0] === 'pipe' ? new Writable((b) => { const r = bridge.now('proc.write', { id, wait: this.quick ? 3 : 0 }, b); this.asked = performance.now(); if (r.v.late) this.quick = false; if (r.body.length) bridge.arrived(r.body); }, () => { if (id) bridge.now('proc.end', { id }); }) : null; this.stdout = how[1] === 'pipe' ? new Readable() : null; this.stderr = how[2] === 'pipe' ? new Readable() : null; this.stdio = [this.stdin, this.stdout, this.stderr];
     if (bad) { queueMicrotask(() => setImmediate(() => { this.emit('error', bad); for (const s of [this.stdout, this.stderr]) if (s) s.push(null); this.emit('close', -2, null); })); return; } kids.set(id, this); setImmediate(() => this.emit('spawn'));
   }
   kill(s) { if (!this.id || this.exitCode !== null || this.signalCode !== null) return false; try { bridge.now('proc.kill', { id: this.id, signal: num(s) }); } catch (_) { return false; } this.killed = true; return true; }
   ref() { return this; } unref() { return this; } disconnect() {}
 }
 bridge.on('proc', (e, body) => {
-  const c = kids.get(e.id); if (!c) return; if (e.out) { const s = e.out === 1 ? c.stdout : c.stderr; if (s) { if (e.over) s.push(null); else s.push(buf(body)); } return; }
+  const c = kids.get(e.id); if (!c) return; if (e.out) { if (!c.quick && performance.now() - c.asked < 3) c.quick = true; const s = e.out === 1 ? c.stdout : c.stderr; if (s) { if (e.over) s.push(null); else s.push(buf(body)); } return; }
   if (e.exit) { c.exitCode = e.signal ? null : e.code; c.signalCode = e.signal ? called(e.signal) : null; c.emit('exit', c.exitCode, c.signalCode); c.gone = true; } if (e.closed) { kids.delete(e.id); if (c.stdin) c.stdin.destroyed = true; setImmediate(() => c.emit('close', c.exitCode, c.signalCode)); }
 });
 const args = (a, o) => (Array.isArray(a) ? [a, o || {}] : [[], a || {}]);
