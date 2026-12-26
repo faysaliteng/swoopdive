@@ -8,7 +8,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: tiny-hands-${{ github.ref }}-${{ contains(github.event.head_commit.message, 'only Windows') && 'windows' || contains(github.event.head_commit.message, 'only the rest') && 'rest' || contains(github.event.head_commit.message, 'only the sound') && 'sound' || 'all' }}
+  group: tiny-hands-${{ github.ref }}-${{ contains(github.event.head_commit.message, 'only Windows') && 'windows' || contains(github.event.head_commit.message, 'only the rest') && 'rest' || contains(github.event.head_commit.message, 'only the sound') && 'sound' || contains(github.event.head_commit.message, 'only spoken') && 'spoken' || 'all' }}
   cancel-in-progress: true
 jobs:
   hands:
@@ -42,6 +42,45 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: tiny-mac-hands
+          path: hands/
+          retention-days: 5
+  spoken:
+    # the newest .dmg on four Macs beside each other, spoken to by the same test: once is chance, four times is a number
+    if: ${{ contains(github.event.head_commit.message, 'only spoken') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        time: [1, 2, 3, 4]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-mac-arm64 -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny; shasum -a 256 dist-tiny/*.dmg
+      - name: Put into Applications, opened, asked, and looked at from outside
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: |
+          set +e -o pipefail; node tiny/test/mac-hands.js dist-tiny/SwoopDive-*-mac-arm64.dmg hands 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'Hands, Mac'; exit $e
+      - name: Spoken to, through a made-up sound device
+        if: ${{ !cancelled() }}
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          MIC_MORE: 4
+        run: |
+          brew install --cask blackhole-2ch blackhole-16ch && sudo killall coreaudiod; sleep 5; which SwitchAudioSource sox || brew install switchaudio-osx sox
+          set +e -o pipefail; node tiny/test/mac/mic.js hands/mic 2>&1 | tee mic.txt; e=$?; node tiny/pack/together.js told mic.txt 'Spoken to, Mac'; exit $e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: spoken-${{ matrix.time }}
           path: hands/
           retention-days: 5
   seldom:

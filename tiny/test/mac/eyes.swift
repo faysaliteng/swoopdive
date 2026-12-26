@@ -38,7 +38,7 @@ final class Desk: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     window.title = "SwoopDive test window"; let h = NSScreen.screens[0].frame.height; window.setFrameTopLeftPoint(NSPoint(x: num(3), y: h - num(4))); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); note("start")
     // the keys for sound and music go to the system, not to a window: 0 louder, 1 quieter, 7 mute, 16 play or pause, 17 next, 18 previous
     let media = { (e: NSEvent) in if e.subtype.rawValue == 8, (e.data1 & 0xFF00) >> 8 == 0xA { self.note("media \((e.data1 & 0xFFFF0000) >> 16)") } }; NSEvent.addGlobalMonitorForEvents(matching: .systemDefined, handler: media); NSEvent.addLocalMonitorForEvents(matching: .systemDefined) { media($0); return $0 }
-    Timer.scheduledTimer(withTimeInterval: 300, repeats: false) { _ in NSApp.terminate(nil) }
+    Timer.scheduledTimer(withTimeInterval: 900, repeats: false) { _ in NSApp.terminate(nil) }
   }
   @objc func up() { pressed += 1; count.stringValue = "Pressed \(pressed) times"; note("press") }
   @objc func keep() { kept = field.stringValue; said.stringValue = "Kept: \(kept)"; note("keep") }

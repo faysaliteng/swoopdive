@@ -253,7 +253,7 @@ function createService(o) {
   /** A simple command came to a button that pays, and the user wants to be asked: that is asked by itself. Without an AI nobody understands the answer, so then the button is theirs. */
   const heldWords = (what) => { if (what === 'delete') { const t = (busy && busy.card && busy.card.title) || 'Delete this'; return who() ? `You want to be asked before that. ${t}: shall I do it?` : `${t}: you want to be asked before that, so I left the button to you.`; } const b = what === 'pay' ? billed : null; const cost = b && b.amount && b.amount.text ? `This costs ${b.amount.text}${b.site ? ` at ${b.site}` : ''}` : 'This orders or pays'; return who() ? `${cost}. Shall I buy it?` : `${cost}. You want to be asked before that, so I left the button to you.`; };
   /** Simple commands: the same tools Claude uses, one step after the other. null: it turned out to need the AI. */
-  async function runQuick(task, steps) {
+  async function runQuick(task, steps, spoken = false) {
     const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
@@ -277,8 +277,11 @@ function createService(o) {
       at = s;
       const size = /, (\d+)×(\d+) pixels/.exec(words(r)) || [0, 1000, 700];
       r = s.action === 'click' ? await t.call('swoopdive_steps', { steps: [s] }) : await t.call('swoopdive_step', s.action === 'scroll' ? { ...s, x: Math.round(size[1] / 2), y: Math.round(size[2] / 2) } : s);
-      await through(); if (r.isError || ended() || mine.stopped) break;
-      n++; send({ kind: 'action', command: did(s), ms: null, ok: true });
+      await through();
+      // Heard almost right ("count op", and there is a "Count up"): that one is meant. What sends, pays, deletes or quits has to be heard exactly.
+      if (spoken && s.action === 'click' && s.name && r.isError && !ended() && !mine.stopped && core.alike) { const there = /; there is: (.+)$/m.exec(words(r)); const m = there ? core.alike.meantOf(s.name, [...there[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]), (x) => !!core.gate.floorCategory(x)) : ''; if (m) { at = { ...s, name: m }; r = await t.call('swoopdive_steps', { steps: [at] }); await through(); } }
+      if (r.isError || ended() || mine.stopped) break;
+      n++; send({ kind: 'action', command: did(at), ms: null, ok: true });
     }
     if (mine.stopped) { await t.call('swoopdive_stop'); return end('stopped', 'You stopped it.'); }
     if (mine.held && r.isError) { await t.call('swoopdive_stop'); return end('done', heldWords(mine.held)); }
@@ -383,7 +386,7 @@ function createService(o) {
       let out;
       try {
         await away();
-        out = steps ? await runQuick(text, steps) : null; last = out ? text : null;
+        out = steps ? await runQuick(text, steps, spoken) : null; last = out ? text : null;
         if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = heardToo(asksBack(await runAI(text, String(app).trim(), spoken, open))); if (passed(out, open)) out = { ...out, status: 'passed' }; } }
       } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
       const past = { at: busy.at, task: absent1 ? hide(absent1.title) : planned ? hide(planned.title) : hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}), ...(busy.files.length ? { files: busy.files.map(files.light) } : {}), ...(absent1 ? { away: true } : {}), ...(planned ? { planned: true } : {}) };
