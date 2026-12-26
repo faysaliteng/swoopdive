@@ -72,3 +72,8 @@ test('look: a web view without currentCSSZoom works out how large the bar is dra
   const root = { zoom: '1', parentElement: null }; const body = { zoom: '1.5', parentElement: root }; const box = { zoom: 'normal', parentElement: body }; assert.strictEqual(x.zoomOf(box), 1.5); assert.strictEqual(x.zoomOf({ zoom: '0.5', parentElement: body }), 0.75); assert.strictEqual(x.zoomOf({ ...box, currentCSSZoom: 1.25 }), 1.25, 'what the web view says itself counts');
   for (const f of ['box.js', 'card.js', 'ai-menu.js']) assert.ok(!/currentCSSZoom/.test(fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8')), `${f} asks zoomOf`);
 });
+
+test('look: “Are you OK?” has large letters also in a web view that does not know cqi', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'style.css'), 'utf8'); const all = css.match(/[^;{]*;?\s*font-size: clamp\([^)]*cqi[^)]*\)/g) || []; assert.strictEqual(all.length, 4);
+  for (const x of all) assert.match(x, /font-size: clamp\([\d.]+rem, [\d.]+vw, [\d.]+rem\);\s*font-size: clamp\([^)]*cqi/, 'the size without cqi comes first');
+});
