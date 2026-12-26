@@ -132,7 +132,7 @@ function desk({ settings = {}, busy = false, ...parts } = {}) {
   const models = { home: (id) => `/${id}`, has: (id) => x.has.has(id), config: (id) => ({ id }), vadFile: 'v', list: () => ['quick', 'precise'].map((id) => ({ id, has: x.has.has(id) })), busy: () => null, stop() {}, drop: (id) => x.has.delete(id), get: async (id) => { x.has.add(id); }, whoFile: 'w', hasWho: () => !!x.got, getWho: async () => { x.got = true; }, dropWho: () => { x.dropped = true; } };
   const service = { busy: () => x.busy, stop: async () => { x.stops++; x.busy = false; return { ok: true }; }, say: async (t) => { x.said.push(t); return x.answer || { ok: true, did: 'run' }; } };
   const spawn = () => { x.engines++; const on = {}; x.engine = { postMessage: (m) => x.posts.push(m), on: (k, f) => { on[k] = f; }, kill: () => { x.killed = (x.killed || 0) + 1; } }; x.hears = (m) => on.message(m); x.dies = () => on.exit(1); return x.engine; };
-  x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t, ...parts }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
+  x.service = service; x.voice = createVoice({ store: x.store, service, models, spawn, emit: (e) => x.events.push(e), mic: (on) => x.mic.push(on), show: () => { x.shown++; }, idleMs: 30, now: () => x.t, ...parts }); x.kinds = (k) => x.events.filter((e) => e.kind === k); x.ops = () => x.posts.filter((p) => p.op).map((p) => p.op); return x;
 }
 
 test('voice: the microphone is open for a turn only, and the engine gives its memory back', async () => {
@@ -497,4 +497,32 @@ test('voice: a name heard almost right finds its button; what sends, deletes or 
   assert.deepStrictEqual(await told('click volume off', ['Volume up']), ['failed', 'volume off']); assert.deepStrictEqual(await told('click keeb it', ['Count up', 'Keep it']), ['done', 'keeb it', 'Keep it']);
   assert.deepStrictEqual(await told('click sent', ['Send']), ['failed', 'sent'], 'sending has to be heard exactly'); assert.deepStrictEqual(await told('click delate', ['Delete']), ['failed', 'delate']); assert.deepStrictEqual(await told('click guest lint', ['Guest list', 'Guest line']), ['failed', 'guest lint'], 'it could be either');
   assert.deepStrictEqual(await told('click count op', ['Count up'], {}), ['failed', 'count op'], 'typed: as it stands');
+});
+
+test('voice: the sentence of a moment ago can be read once more in other shapes, without anything being said again', async () => {
+  let k = 0; const more = ['click count off', 'Hey SwoopDive, click count up', 'click count op', 'click count up']; const a = room({ wrong: (t) => (k < 0 ? more[-(k--) - 1] : t) });
+  a.ears.begin('tap', 1); await a.play(500, 'click', 'count', 'op', 2000); assert.strictEqual(a.of('final')[0].text, 'click count op'); const n = a.calls; k = -1;
+  await a.ears.readings(1); assert.deepStrictEqual(a.of('readings'), [{ ...a.of('readings')[0], kind: 'readings', id: 1, texts: ['click count off', 'click count up', 'click count op'] }]); assert.strictEqual(a.calls - n, 4);
+  await a.ears.readings(1); assert.deepStrictEqual(a.of('readings')[1].texts, [], 'asked for once, then the sound is gone');
+  const b = room(); b.ears.begin('tap', 1); await b.play(500, 'click', 'save', 2000); await b.ears.readings(9); assert.deepStrictEqual(b.of('readings')[0].texts, [], 'another sentence');
+  const c = room(); c.ears.wake(true); c.ears.begin('tap', 1); await c.play(500, 'click', 'save', 2000, 13000); await c.ears.readings(1); assert.deepStrictEqual(c.of('readings')[0].texts, [], 'after a moment the sound is gone by itself');
+  const d = room(); d.ears.begin('tap', 1); await d.play(8000); await d.ears.readings(1); assert.deepStrictEqual(d.of('readings')[0].texts, []);
+});
+
+test('voice: the job that was spoken can ask how else its sentence reads; an engine that does not answer keeps nobody waiting for ever', async () => {
+  const x = desk(); let ask = null; x.service.say = async (t, how) => { x.said.push(t); ask = how.readings; return { ok: true, did: 'run' }; };
+  x.voice.begin(); x.hears({ kind: 'ready' }); x.hears({ kind: 'final', id: 1, text: 'click count op' }); await rest(); assert.deepStrictEqual(x.said, ['click count op']); const got = ask(); assert.deepStrictEqual(x.posts.filter((p) => p.op === 'readings').map((p) => p.args), [[1]]);
+  x.hears({ kind: 'readings', id: 7, texts: ['no'] }); x.hears({ kind: 'readings', id: 1, texts: ['click count up'] }); assert.deepStrictEqual(await got, ['click count up']); x.voice.close();
+});
+
+test('voice: no button has the name that was read: another reading decides, then a single letter; never what sends or deletes, never the opposite, never for a typed order', async () => {
+  const at = (there) => (n, a) => { if (n !== 'swoopdive_steps') return null; const name = a.steps[0].name; return there.some((x) => x.toLowerCase() === name.toLowerCase()) ? null : { isError: true, content: [{ type: 'text', text: `Step 1 of 1 (click): Not done: no control named "${name}" can be clicked in the front window. Picture 1, 10×10 pixels.` }] }; };
+  const told = async (text, there, texts, how = { spoken: true }) => { let asked = 0; const x = jobs({ answer: at(there) }); await x.service.say(text, { ...how, readings: async () => { asked++; return texts; } }); await x.idle(); return [x.store.jobs().past[0].status, asked, ...x.calls.filter((c) => c[0] === 'steps').map((c) => c[1].steps[0].name)]; };
+  assert.deepStrictEqual(await told('click count off', ['Count up'], ['click count off', 'click count op', 'Click count up.']), ['done', 1, 'count off', 'count op', 'count up']);
+  assert.deepStrictEqual(await told('click count up', ['Count up'], ['click count off']), ['done', 0, 'count up'], 'understood at once: nobody asks');
+  assert.deepStrictEqual(await told('click sent', ['Send'], ['click send']), ['failed', 1, 'sent']); assert.deepStrictEqual(await told('click delay it', ['Delete it'], ['click delete it']), ['failed', 1, 'delay it']);
+  assert.deepStrictEqual(await told('click turn off', ['Turn on'], ['click turn on']), ['failed', 1, 'turn off']); assert.deepStrictEqual(await told('click lock the door', ['Unlock the door'], ['click unlock the door']), ['failed', 1, 'lock the door']); assert.deepStrictEqual(await told('click page 12', ['Page 13'], ['click page 13']), ['failed', 1, 'page 12']);
+  assert.deepStrictEqual(await told('click shot', ['Shop'], ['open Calculator', 'write a letter to Anna', 'click shop']), ['done', 1, 'shot', 'shop'], 'only another name for the same click counts');
+  assert.deepStrictEqual(await told('click count off', ['Count up'], ['click count up'], {}), ['failed', 0, 'count off'], 'typed: as it stands');
+  const no = jobs({ answer: (n) => (n === 'swoopdive_steps' ? { isError: true, content: [{ type: 'text', text: 'Step 1 of 1 (click): Not done: the user said no.' }] } : null) }); let asked = 0; await no.service.say('click count op', { spoken: true, readings: async () => { asked++; return ['click count up']; } }); await no.idle(); assert.strictEqual(asked, 0, 'a no stays a no');
 });
