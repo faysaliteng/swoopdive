@@ -15,7 +15,7 @@ function open(kind, which, { lib = HOME, bin = BIN } = {}) {
   const hear = []; const give = (m) => { for (const f of hear) f(m); }; let p; let errors = '';
   if (kind === 'js') p = fork(path.join(__dirname, 'port.js'), [path.join(LIB, `${which}-worker.js`)], { serialization: 'advanced', silent: true, ...(process.env.NODE ? { execPath: process.env.NODE, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } } : {}) }).on('message', give);
   else { p = spawn(bin, [which, lib], { stdio: ['pipe', 'pipe', 'pipe'] }); p.stdout.on('data', unpacker(give)); p.stdin.on('error', () => {}); }
-  p.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
+  p.setMaxListeners(0); p.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
   return { post: (m) => { if (kind === 'js') { if (p.connected) p.send(m, () => {}); } else p.stdin.write(pack(m)); }, on: (f) => hear.push(f), exit: new Promise((r) => p.on('exit', (code, signal) => r({ code, signal, errors }))), kill: () => p.kill('SIGKILL'), pid: p.pid, process: p, until: (f, ms = 20000) => new Promise((y, n) => { const late = setTimeout(() => n(new Error(`waited ${ms} ms; ${errors.slice(-300)}`)), ms); hear.push((m) => { if (f(m)) { clearTimeout(late); y(m); } }); p.on('exit', (c, s) => { clearTimeout(late); n(new Error(`it ended: ${c} ${s} ${errors.slice(-600)}`)); }); }) };
 }
 module.exports = { open, pack, unpacker };
