@@ -174,6 +174,13 @@ jobs:
           name: tiny-windows-${{ matrix.arch }}
           path: dist-tiny
       - run: rustup update stable --no-self-update && rustup default stable && cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: matrix.arch == 'arm64'
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: Put in, opened, asked, and looked at from outside
         run: |
           set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'Hands, Windows ${{ matrix.arch }}'; exit $e
