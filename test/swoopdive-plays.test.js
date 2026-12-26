@@ -79,6 +79,13 @@ test('program: words that are not there are nothing, so that a question for them
   const x = helper(); const said = []; const p = createPlay({ source: 'if (words("Wait", 0, 0, 500, 100)) return "wrong"\nconst w = words("Go")\nreturn w.x + " " + w.y + " " + w.all.length', eyes: x.native.eyes, hand: x.native.hand, toPoint: (x, y) => ({ x, y }), toSeen: (q) => q, words: async (q) => { said.push(q.words); return q.words === 'Go' ? [{ x: 10, y: 20, w: 30, h: 10 }, { x: 90, y: 20, w: 30, h: 10 }] : []; } });
   const e = await p.run; assert.strictEqual(e.why, 'it gave back 25 25 2'); assert.deepStrictEqual(said, ['Wait', 'Go']);
 });
+test('program: it hears what is said since a moment, also a sentence that is not over yet, and goes by it', async () => {
+  const w = world(); const l = []; w.later.push([500, () => l.push({ began: 400, at: 500, text: 'Hang' })], [700, () => { l[0] = { began: 400, at: 700, text: 'Hang on.' }; }], [1500, () => l.push({ began: 1200, at: 1500, text: 'Take the LEFT one' })]);
+  const e = await w.play('const t = now()\nwhile (!heard(t).includes("hang on")) next()\nnote(now())\nconst u = now()\nif (heard(u)) return "old words"\nwhile (!heard(u)) next()\nreturn heard(u)', { voices: () => l }).run; assert.strictEqual(e.why, 'it gave back take the left one');
+});
+test('program: what is said reaches it through the loop, word by word', async () => {
+  const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Do as the voice says'); const at = pc.now(); pc.loop.overheard({ began: at - 9000, at: at - 8000, text: 'Right' }); pc.loop.overheard({ began: at, at, text: 'Now' }); pc.loop.overheard({ began: at, at: at + 5000, text: 'Now left' }); const q = await pc.do('react', { when: 'program', ms: 60000, program: 'while (!heard().includes("left")) next()\nreturn heard()' }); assert.match(q.note, /it gave back now left/); await pc.end();
+});
 test('program: a fault in it is told with its line, an empty one is none, and on Windows it says that it is not there yet', async () => {
   const x = helper(); let pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', program: 'next()\npress("return")' }); assert.ok(!r.ok); assert.match(r.reason, /line 2: a program presses only plain keys/); assert.ok(!(await pc.do('react', { when: 'program', program: ' ' })).ok); await pc.end();
   pc = computer({ native: x.native, deps: { platform: 'win32' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.match(r.reason, /only on a Mac/); await pc.end();

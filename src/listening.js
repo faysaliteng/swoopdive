@@ -75,7 +75,7 @@ const secs = (ms) => (Math.max(0, ms) / 1000).toFixed(1);
  * @param {string[]} [o.names]  how whoever does the job is called in it
  * @param {Function} [o.news]  (item): something was said that the AI has to hear of, or heard more of
  */
-function createListening({ ear, attend = null, act = async () => ({ ok: false }), moment = null, around = null, news = () => {}, lost = () => {}, now = Date.now, onEvent = () => {}, names = [] }) {
+function createListening({ ear, attend = null, act = async () => ({ ok: false }), moment = null, around = null, news = () => {}, lost = () => {}, now = Date.now, onEvent = () => {}, names = [], overheard = () => {} }) {
   let on = false; let starting = null; let talk = null; let fault = ''; const items = []; const rules = new Map(); let waiting = []; let sounds = []; let n = 0; let tones = false; let tune = []; let ends = null; let alone = []; let shown = null; const spoken = []; const tunes = []; let unasked = 0;
   const wake = () => { const w = waiting; waiting = []; for (const f of w) f(); };
   function begins(at = now()) { talk = { id: ++n, began: at, text: '', done: new Map(), did: [], unsure: false, item: null, then: null, pic: null, seen: null, over: false }; const mine = talk; if (moment) mine.seen = Promise.resolve().then(() => moment(at)).then((m) => { mine.then = (m && m.text) || null; mine.pic = (m && m.pic) || null; }).catch(() => {}); return mine; }
@@ -113,8 +113,8 @@ function createListening({ ear, attend = null, act = async () => ({ ok: false })
   }
   const hears = {
     onSpeech(is, since) { if (is && (!talk || talk.over)) begins(since); else if (!is && talk) talk.over = true; },
-    onPartial(p) { const mine = !talk || talk.over ? begins(p.began) : talk; const steady = mine.text === p.text; mine.text = p.text; says(mine, p); check(mine, p.text, !!p.pause, steady); if (p.pause) tells(mine, p.text, false); },
-    onPiece(p) { const mine = !talk || (talk.over && talk.item && talk.item.whole) ? begins(p.began) : talk; if (p.began) mine.began = Math.min(mine.began, p.began); mine.text = p.text; says(mine, p); check(mine, p.text, true); onEvent({ kind: 'heard', text: p.text, at: mine.began, ms: now() - (p.at || now()) }); tells(mine, p.text, true); talk = null; },
+    onPartial(p) { overheard(p); const mine = !talk || talk.over ? begins(p.began) : talk; const steady = mine.text === p.text; mine.text = p.text; says(mine, p); check(mine, p.text, !!p.pause, steady); if (p.pause) tells(mine, p.text, false); },
+    onPiece(p) { overheard(p); const mine = !talk || (talk.over && talk.item && talk.item.whole) ? begins(p.began) : talk; if (p.began) mine.began = Math.min(mine.began, p.began); mine.text = p.text; says(mine, p); check(mine, p.text, true); onEvent({ kind: 'heard', text: p.text, at: mine.began, ms: now() - (p.at || now()) }); tells(mine, p.text, true); talk = null; },
     onSound(s0) { const s = { at: now(), ...s0 }; sounds.push(s); if (sounds.length > 400) sounds.splice(0, 100); if (s.tone != null) tone(s); if (s.within) return; for (const r of [...rules.values()]) if (r.onBeat) beats(r); if (talk) return; for (const r of [...rules.values()]) if (r.sound && r.left > 0 && (s.fresh || r.left > 1)) go(r, null); },
   };
   return {
