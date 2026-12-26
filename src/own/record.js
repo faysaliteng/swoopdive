@@ -16,6 +16,9 @@ const host = (u) => { try { return new URL(/^[a-z]+:\/\//i.test(u) ? u : `https:
 /** The address as one would write it: without what a shop or an ad has hung on to follow the visitor. */
 const clean = (u) => { try { const x = new URL(u); for (const k of [...x.searchParams.keys()]) if (/^(?:utm_|gclid|fbclid|gs_|sca_|ei$|ved$|oq$|sclient$|source$|sourceid$|client$|rls$|aqs$|sxsrf$|uact$)/i.test(k)) x.searchParams.delete(k); return x.href; } catch (_) { return u; } };
 
+/** A page that is a file on this computer. */
+const onDisk = (u) => { try { return require('node:url').fileURLToPath(new URL(u.split(/[?#]/)[0])); } catch (_) { return u; } };
+
 /** An event without what must not be kept. The text of a card field, and everything with a card number in it, ends here. */
 function safe(e) {
   if (e.evt !== 'text' && !(e.evt === 'key' && e.put)) return e; const label = [e.name, e.title && e.evt === 'secret' ? e.title : ''].filter(Boolean); const p = e.name ? partOf(label) : null; const t = [e.whole, e.put, e.keys].filter(Boolean).join('\n'); const part = p && (p.sure || p.part !== 'holder') && !p.bare ? p.part : cards(t).length ? 'number' : '';
@@ -24,20 +27,21 @@ function safe(e) {
 
 /** All that was done, as lines. `browser`: the browser that opens a web address by itself; `isBrowser(name)`. */
 function asLines(events, { platform = process.platform, home = '', browser = '', isBrowser = gate.isBrowser } = {}) {
-  const out = []; let app = ''; let due = null; let copied = false; const been = new Set(); let menu = null; let last = 0; let asked = false; const top = () => out[out.length - 1]; const mac = platform === 'darwin';
+  const out = []; let app = ''; let due = null; let copied = false; const been = new Set(); let menu = null; let last = 0; let asked = false; let leaves = ''; /* on the way to another program: what was in front needs no step for that */ const top = () => out[out.length - 1]; const mac = platform === 'darwin';
   const drop = (f) => { let x = null; while (out.length && f(top())) x = out.pop(); return x; }; const short = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length <= LONG ? s : ''; }; const place = (p) => (home && (p === home || p.startsWith(`${home}/`) || p.startsWith(`${home}\\`)) ? `~${p.slice(home.length).replace(/\\/g, '/')}` : p);
   const push = (line, x = {}, e = {}) => { const gap = last && e.at ? e.at - last : 0; if (gap > WAITS && x.waits && out.length) out.push({ line: write.shows(x.waits, Math.ceil(gap / 1000) * 3), kind: 'wait' }); out.push({ line, ...x }); if (e.at) last = e.at; };
   /** The program that is worked in now, only when something is done there: looking at a window is no step. */
-  const here = (next = '') => { if (!due || !due.app) { due = null; return; } const { app: a, url } = due; due = null; if (a === app) return; app = a; if (isBrowser(a) && /^https?:/i.test(url || '') && !been.has(a) && !next) { been.add(a); push(write.site(clean(url), browser && a !== browser ? a : ''), { kind: 'site' }); return; } been.add(a); if (next === 'site') return; push(write.open(a), { kind: 'open', app: a }); };
+  const here = (next = '') => { if (leaves) return; if (!due || !due.app) { due = null; return; } const { app: a, url } = due; due = null; if (a === app) return; app = a; if (isBrowser(a) && /^file:/i.test(url || '') && !been.has(a) && !next) { been.add(a); push(write.file(place(onDisk(url))), { kind: 'file', app: a }); return; } if (isBrowser(a) && /^https?:/i.test(url || '') && !been.has(a) && !next) { been.add(a); push(write.site(clean(url), browser && a !== browser ? a : ''), { kind: 'site' }); return; } been.add(a); if (next === 'site') return; push(write.open(a), { kind: 'open', app: a }); };
   const ask = (text) => { drop((x) => x.kind === 'click' && x.field); push(write.me(text), { kind: 'me' }); asked = true; };
 
   const F = {
-    start: (e) => { due = { app: e.app, url: e.url }; }, app: (e) => {
+    start: (e) => { due = { app: e.app, url: e.url }; }, app: (e) => { leaves = '';
       const way = []; while (out.length && way.length < 4 && ['key', 'text'].includes(top().kind)) way.unshift(out.pop()); const i = way.findIndex((x) => ['cmd+space', 'cmd+tab', 'alt+tab', 'win'].includes(x.combo)); // the way to it: Cmd+Space and its name, or Cmd+Tab
       const typed = i >= 0 ? way.slice(i).filter((x) => x.kind === 'text').map((x) => fold(x.text)).join('') : ''; const fits = i >= 0 && (!typed || fold(e.app).startsWith(typed) || fold(e.app).split(/\s+/).some((w) => w.startsWith(typed))); out.push(...(fits ? way.slice(0, i) : way));
       if (top() && ['file', 'open'].includes(top().kind) && (top().app === e.app || (top().kind === 'file' && e.at - last < 6000))) { app = e.app; due = null; return; } due = { app: e.app, url: e.url };
     },
     click(e) {
+      leaves = '';
       const how = e.button === 'right' ? 'right' : e.count >= 2 ? 'double' : ''; const name = short(e.name); const role = e.role || ''; const dir = /\/$/.test(e.file || ''); const again = (x) => x.kind === 'click' && Math.abs(x.x - e.x) < 6 && Math.abs(x.y - e.y) < 6 && !x.how;
       if (role === 'AXDockItem' || role === 'taskbar') { if (e.file && !/\.app\/?$/i.test(e.file)) { push(dir ? write.folder(place(e.file.replace(/\/$/, ''))) : write.file(place(e.file)), { kind: 'file' }, e); return; } if (name) { app = name; due = null; push(write.open(name), { kind: 'open', app: name }, e); } return; }
       if (e.app && e.app !== app && due && due.app !== e.app) due = { app: e.app, url: due.url }; here(); if (how === 'double') drop((x) => again(x) || (x.kind === 'click' && x.how === 'double' && x.x === e.x));
@@ -50,12 +54,13 @@ function asLines(events, { platform = process.platform, home = '', browser = '',
       if (e.nth > 5) { push(write.place(e.x, e.y, how), at, e); return; } push(e.nth ? write.click(name, how).replace(/^(\S+) /, `$1 the ${ORDER[e.nth]} `) : write.click(name, how), at, e);
     },
     text(e) {
+      if (leaves === 'tab') leaves = '';
       const bar = isBrowser(e.app || '') && (ADDRESS.test(e.name || '') || e.bar); here(bar ? 'site' : ''); const line = LINE.has(e.role); const name = short(e.name); const whole = line && name && e.whole !== undefined; let text = whole ? e.whole : e.put && !(e.loose && e.cut > e.put.length) ? e.put : e.keys || e.put || ''; if (bar && e.whole) text = e.whole; text = String(text).replace(/\r\n?/g, '\n'); if (top() && top().then === 'return') text = text.replace(/^\n/, ''); if (!text) return; /* the line that Return has begun is said already */
       if (name && line && top() && top().then === 'tab') { top().line = top().bare; top().then = ''; } if (name && line) drop((x) => (x.kind === 'click' && x.field && (x.name === name || !x.name)) || (x.kind === 'key' && ['tab', mac ? 'cmd+a' : 'ctrl+a'].includes(x.combo) && x.times === 1)); else drop((x) => x.kind === 'click' && x.field && x.name && !line && false);
       push(write.type(text, line && name && !bar ? name : ''), { kind: 'text', text, bar, unsure: !!e.loose && e.put === undefined }, e);
     },
     key(e) {
-      const c = e.combo; const C = mac ? 'cmd' : 'ctrl'; if ((c === `${C}+l` || c === `${C}+t`) && isBrowser((due && due.app) || app)) here('site'); else here();
+      const c = e.combo; const C = mac ? 'cmd' : 'ctrl'; if (['cmd+space', 'win'].includes(c)) leaves = 'search'; else if (['cmd+tab', 'alt+tab'].includes(c)) leaves = 'tab'; else if (leaves === 'tab' || c === 'escape') leaves = ''; if ((c === `${C}+l` || c === `${C}+t`) && isBrowser((due && due.app) || app)) here('site'); else here();
       if (c === `${C}+c`) { copied = true; push('Copy', { kind: 'copy' }, e); return; } if (c === `${C}+x`) copied = true;
       if (c === `${C}+v`) { if (copied || !e.put) push('Paste', { kind: 'paste' }, e); else push(write.type(e.put, LINE.has(e.role) ? short(e.name) : ''), { kind: 'text', text: e.put }, e); return; }
       const t = top(); if (t && t.kind === 'text' && !t.then && !t.bar && ['return', 'tab'].includes(c)) { t.then = c; t.bare = t.line; t.line = `${t.line} and press ${c === 'tab' ? 'Tab' : 'Return'}`; if (e.at) last = e.at; return; } if (asked && t && t.kind === 'me' && ['return', 'tab'].includes(c)) return;
@@ -99,6 +104,8 @@ function ear({ bin, args = [], spawn = require('node:child_process').spawn }) {
 /** Which program listens on this system, or null. It is the helper that is there already, started a second time. */
 function recordHelper(platform = process.platform) {
   if (platform === 'darwin') return { bin: () => { const b = require('../helper-client').locateHelper(); if (!b) throw new Error('The helper of SwoopDive is missing.'); return b; } };
+  if (platform === 'win32') { const { scriptPath, spawnWin, REL } = require('../win-helper'); return { bin: () => scriptPath(REL), spawn: spawnWin }; }
+  if (platform === 'linux') { const { locate, spawnLinux, SCRIPT } = require('../linux-helper'); return { bin: () => { const p = locate(); if (!p || p.endsWith(SCRIPT)) throw new Error('The helper of SwoopDive is missing.'); return p; }, spawn: spawnLinux }; } // the small script that stands in for the program cannot listen
   return null;
 }
 module.exports = { createRecorder, asLines, safe, ear, recordHelper };

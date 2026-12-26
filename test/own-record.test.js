@@ -1,6 +1,6 @@
 'use strict';
 /** "Show me once": what the helper has heard becomes steps in plain words, and what must not be kept is thrown away before it is a step. The events are made up; nothing listens here. */
-const test = require('node:test'); const assert = require('node:assert'); const { EventEmitter } = require('node:events'); const { asLines, safe, createRecorder, ear } = require('../src/own/record'); const { read } = require('../src/own/steps');
+const test = require('node:test'); const assert = require('node:assert'); const { EventEmitter } = require('node:events'); const { asLines, safe, createRecorder, ear, recordHelper } = require('../src/own/record'); const { read } = require('../src/own/steps');
 const lines = (ev, o = {}) => { const l = asLines(ev.map(safe), { platform: 'darwin', home: '/Users/x', browser: 'Safari', ...o }); const r = read(l, { platform: o.platform || 'darwin' }); assert.ok(r.ok, `every line is understood: ${JSON.stringify(r.lines.filter((x) => !x.ok))}`); return l; };
 const click = (name, role = 'AXButton', more = {}) => ({ evt: 'click', button: 'left', count: 1, name, role, x: 10, y: 10, ...more }); const text = (whole, name, role = 'AXTextField', more = {}) => ({ evt: 'text', whole, keys: whole, put: whole, cut: 0, name, role, ...more }); const key = (combo) => ({ evt: 'key', combo });
 
@@ -49,6 +49,13 @@ test('own record: a long pause before a click waits for what is clicked, and dra
 test('own record: on Windows with its own keys and places', () => {
   assert.deepStrictEqual(lines([key('win'), text('notepad', 'Search box', 'AXTextField'), key('return'), { evt: 'app', app: 'Notepad' }, text('Hello', '', 'AXTextArea'), key('ctrl+s')], { platform: 'win32', home: 'C:\\Users\\x' }), ['Open Notepad', 'Type "Hello"', 'Press Ctrl+S']);
 });
+test('own record: on Linux and Windows a menu, a table that opens, and a page in the browser read as on the Mac', () => {
+  const linux = { platform: 'linux', home: '/home/x', browser: 'Firefox', isBrowser: (a) => /firefox/i.test(a) };
+  assert.deepStrictEqual(lines([{ evt: 'start', app: 'Text Editor' }, { evt: 'click', app: 'Text Editor', role: 'AXMenuBarItem', name: 'File', button: 'left', count: 1, x: 20, y: 40 }, { evt: 'click', app: 'Text Editor', role: 'AXMenuItem', name: 'Save as…', path: ['File', 'Save as…'], button: 'left', count: 1, x: 30, y: 120 }, { evt: 'text', app: 'Text Editor', role: 'AXTextField', name: 'Name', put: 'note.txt', whole: 'note.txt', keys: 'note.txt', by: 'key' }, key('return')], linux), ['Open Text Editor', 'Click "Save as…" in the menu "File"', 'Type "note.txt" into "Name" and press Return']);
+  assert.deepStrictEqual(lines([{ evt: 'start', app: 'Files' }, key('win'), text('fire', 'Search', 'AXTextField'), key('return'), { evt: 'app', app: 'Firefox', url: 'https://shop.example/list?utm_source=x' }, { evt: 'click', app: 'Firefox', role: 'AXCheckBox', name: 'In stock', on: false, button: 'left', count: 1, x: 5, y: 5 }], linux), ['Open https://shop.example/list', 'Tick "In stock"']);
+  assert.deepStrictEqual(lines([{ evt: 'start', app: 'Notepad' }, { evt: 'click', role: 'taskbar', name: 'Calculator', button: 'left', count: 1 }, { evt: 'app', app: 'Calculator' }, { evt: 'click', app: 'Calculator', role: 'AXButton', name: 'Seven', button: 'left', count: 1, x: 9, y: 9 }], { platform: 'win32', home: 'C:\\Users\\x' }), ['Open Calculator', 'Click "Seven"']);
+});
+test('own record: every system has a helper that listens', () => { for (const p of ['darwin', 'win32', 'linux']) assert.strictEqual(typeof recordHelper(p).bin, 'function'); assert.strictEqual(recordHelper('sunos'), null); });
 test('own record: hundreds of clicks and an unknown event', () => { const l = lines([{ evt: 'start', app: 'A' }, ...Array.from({ length: 900 }, (_, i) => click(`B${i}`)), { evt: 'moon' }]); assert.strictEqual(l.length, 901); });
 
 /** A helper that is not there: what it says is given in. */
