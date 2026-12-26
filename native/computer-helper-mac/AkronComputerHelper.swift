@@ -2651,7 +2651,7 @@ let follow = Follow()
 // grey for a moment after each press). A look in which a click changes nothing is not the ready one. `name`: only while the same thing stands there.
 // `spots_hold`: no such click for so many ms, or (`until: "back"`) until the place has been another one for a moment and is back.
 final class Spots {
-    final class Rule { let x: Int, y: Int, want: (Int, Int, Int)?; var combo: String, wide = 0.0; let click: CGPoint?, pid: pid_t, never: NSRegularExpression?; var base: (Int, Int, Int)? = nil, out = false, since = Date(), left: Int, aim: Aim? = nil
+    final class Rule { let x: Int, y: Int, want: (Int, Int, Int)?; var combo: String, wide = 0.0, line = false, struck = "", streaks: [[Streak]] = [[], []]; let click: CGPoint?, pid: pid_t, never: NSRegularExpression?; var base: (Int, Int, Int)? = nil, out = false, since = Date(), left: Int, aim: Aim? = nil
         var again = false, name = "", looks: [(c: (Int, Int, Int), yes: Int, no: Int)] = [], hit = -1, judged = true, at = -1, came = Date(), gone: Date? = nil, usual = 0.0, till = Date.distantPast, rests = false, turn: [String] = [], went = 0, note = false, noted = false, last = Date.distantPast
         init(x: Int, y: Int, want: (Int, Int, Int)?, combo: String, click: CGPoint?, pid: pid_t, never: NSRegularExpression?, left: Int) { self.x = x; self.y = y; self.want = want; self.combo = combo; self.click = click; self.pid = pid; self.never = never; self.left = left } }
     let lock = NSLock(), hand = DispatchQueue(label: "swoopdive.spots", qos: .userInteractive)
@@ -2675,6 +2675,34 @@ final class Spots {
             return ((h < 0 ? h + 6 : h) * 60, d, most)
         }
         let a = hue(c), b = hue(w), off = abs(a.0 - b.0); return a.1 >= 40 && a.2 >= b.2 - 40 && Swift.min(off, 360 - off) <= wide
+    }
+    struct Streak { var from: Double, last: Double, at: Date, fired = false }
+    /// Does a thin line go over the place? It is far too thin to change what the place looks like as a whole. It is told from a line that always stands there, or that
+    /// only glows, by its going on: each picture finds it a little further, and the deed is due as it gets to the place, also behind a line that stands there.
+    static func crossed(_ r: Rule, _ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ now: Date) -> Bool {
+        let half = 20; var hit = false
+        for (d, down) in [true, false].enumerated() {
+            let rows: [(Int, Int, Int)?] = (-half...half).map { o in
+                var s = (0, 0, 0), n = 0
+                for k in Swift.stride(from: -9, through: 9, by: 3) {
+                    let x = r.x + (down ? k : o), y = r.y + (down ? o : k); if x < 0 || y < 0 || x >= w || y >= h { continue }
+                    let q = y * stride + x * 4; s = (s.0 + Int(p[q + 2]), s.1 + Int(p[q + 1]), s.2 + Int(p[q])); n += 1
+                }
+                return n > 3 ? (s.0 / n, s.1 / n, s.2 / n) : nil
+            }
+            func thin(_ i: Int) -> Bool { guard i >= 4, i + 4 < rows.count, let c = rows[i], let a = rows[i - 4], let b = rows[i + 4] else { return false }; return Reflex.off(c, a) > 45 && Reflex.off(c, b) > 45 && Reflex.off(a, b) < 60 }
+            var lines: [Double] = [], i = 0; while i < rows.count { if !thin(i) { i += 1; continue }; var j = i; while j + 1 < rows.count, thin(j + 1) { j += 1 }; lines.append(Double(i + j) / 2 - Double(half)); i = j + 1 }
+            var old = r.streaks[d].filter { now.timeIntervalSince($0.at) < 0.13 }, new: [Streak] = []
+            var pairs = [(Double, Int, Int)](); for (n, c) in lines.enumerated() { for (m, s) in old.enumerated() where abs(c - s.last) <= 21 { pairs.append((abs(c - s.last), n, m)) } }
+            var left = Set(lines.indices), free = Set(old.indices)
+            for (_, n, m) in pairs.sorted(by: { $0.0 < $1.0 }) where left.contains(n) && free.contains(m) {
+                left.remove(n); free.remove(m); var s = old[m]; let c = lines[n]
+                if !s.fired, abs(c - s.from) >= 3, (s.from < 0 && c >= 0) || (s.from > 0 && c <= 0) { s.fired = true; hit = true }
+                s.last = c; s.at = now; new.append(s)
+            }
+            for n in left { new.append(Streak(from: lines[n], last: lines[n], at: now)) }; old = free.map { old[$0] }; r.streaks[d] = new + old
+        }
+        return hit && !flicker(r, now)
     }
     /// What goes out for a picture or two and is there again is still the same thing: a note that lights up as it is hit, a light that trembles.
     static func flicker(_ r: Rule, _ now: Date) -> Bool { now.timeIntervalSince(r.last) < 0.15 }
@@ -2708,12 +2736,14 @@ final class Spots {
         guard lock.try() else { return }; defer { lock.unlock() }; let now = Date()
         let ids = rules.filter { $0.value.left > 0 && $0.value.x < w && $0.value.y < h }.map { ($0.key, $0.value) }
         let (due, all) = Spots.due(ids.map { $0.1 }, p, w, h, stride, now); if all { flashes += 1 }
-        for i in due { let (id, r) = ids[i]; r.left -= 1; if r.note { Spots.noting(&row, &read, &noteAt, r.combo, now) }; let key = r.noted ? Spots.next(row, &read) : ""; hand.async { [self] in go(id, r, shown, key) } }
+        for i in due { let (id, r) = ids[i]; r.left -= 1; if r.note { Spots.noting(&row, &read, &noteAt, r.combo, now) }; let key = r.noted ? Spots.next(row, &read) : ""; if r.noted { r.struck = key }; hand.async { [self] in go(id, r, shown, key) } }
     }
     /// Which of the places call for their deed in this picture, and whether the light of the whole was the reason that some do not.
     static func due(_ list: [Rule], _ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ now: Date) -> ([Int], Bool) {
         func any(_ i: Int) -> Bool { list[i].want == nil && !list[i].again }; let calm = list.indices.filter { any($0) && !list[$0].out }.count // where something stands already, no light can come
-        let called = list.indices.filter { Spots.calls(list[$0], Reflex.mean(p, w, h, stride, list[$0].x, list[$0].y, 4), now) }
+        // A key that was just pressed lights up what it has struck, often at the very place that is watched for it: that is its own light, and no new call.
+        func own(_ i: Int) -> Bool { let r = list[i]; return r.click == nil && !r.note && !r.combo.isEmpty && list.contains { $0 !== r && $0.click == nil && !$0.note && ($0.noted ? $0.struck : $0.combo) == r.combo && now.timeIntervalSince($0.last) < 0.15 } }
+        let called = list.indices.filter { i in (list[i].line ? Spots.crossed(list[i], p, w, h, stride, now) : Spots.calls(list[i], Reflex.mean(p, w, h, stride, list[i].x, list[i].y, 4), now)) && !own(i) }
         let all = Spots.whole(called.filter(any).count, of: calm); let due = called.filter { !(all && any($0)) }; for i in due { list[i].last = now }; return (due, all)
     }
     /// Places all over that become others in one and the same picture: that is the light of the whole (a beat, a flash, another page), not something that has come to each of them.
@@ -2739,7 +2769,7 @@ final class Spots {
         let click = combo.isEmpty ? CGPoint(x: num(req["x2"]), y: num(req["y2"])) : nil; if combo.isEmpty, req["x2"] == nil || req["y2"] == nil { throw bad("bad_deed", "a key or a place to click is missing") }
         let want = (req["color"] as? [Any]).flatMap { $0.count >= 3 ? (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) : nil }, never = text(req["never"]).isEmpty ? nil : try? NSRegularExpression(pattern: text(req["never"]), options: [.caseInsensitive])
         let r = Rule(x: x, y: y, want: want, combo: combo, click: click, pid: pid_t(Int(num(req["pid"], 0))), never: never, left: req["again"] as? Bool == true ? 1_000_000 : Swift.max(1, Swift.min(1000, Int(num(req["times"], 1)))))
-        r.wide = num(req["wide"], 0)
+        r.wide = num(req["wide"], 0); r.line = req["line"] as? Bool == true
         r.again = req["again"] as? Bool == true; r.name = r.again ? text(req["name"]) : ""; r.turn = (req["turn"] as? [Any] ?? []).prefix(200).map { text($0) }.filter { !$0.isEmpty }; r.note = req["note"] as? Bool == true; r.noted = req["noted"] as? Bool == true
         // The calm look is the one in the picture the AI saw; what has come there since then counts already.
         if !r.again, let o = old, o.w == w, o.h == h { r.base = o.bgra.withUnsafeBufferPointer { Reflex.mean($0.baseAddress!, w, h, w * 4, x, y, 4) } }
@@ -4202,13 +4232,13 @@ func runPlay() -> Never {
         case "over": watch.lock.lock(); streamOver(text(q["why"])); watch.lock.unlock()
         case "moves": // pictures with boxes in them, one after the other, `dt` ms apart (or `times`: when the next one comes, for each): where the thing at `at` is followed to (`track`), how often each of the `spots` calls, and what is kept of the last looks (`past`); nothing is clicked
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)), dt = num(q["dt"], 16), at = (q["at"] as? [String: Any]) ?? [:], all = (0, 0, w - 1, h - 1); var track: Track? = nil, way: [[Int]] = [], clock = Date(timeIntervalSince1970: 1e6), shown: UInt64 = 1_000_000_000
-            let rules = ((q["spots"] as? [[String: Any]]) ?? []).map { d -> Spots.Rule in let r = Spots.Rule(x: Int(num(d["x"])), y: Int(num(d["y"])), want: (d["color"] as? [Any]).map { (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) }, combo: "a", click: nil, pid: 0, never: nil, left: 1000); r.again = d["again"] as? Bool == true; r.name = text(d["name"]); r.wide = num(d["wide"], 0); r.combo = text(d["key"]); r.note = d["note"] as? Bool == true; r.noted = d["noted"] as? Bool == true; return r }; var hits: [Int] = [], row: [String] = [], read = 0, noteAt = Date.distantPast, keys: [String] = []; var calls = rules.map { _ in 0 }
+            let rules = ((q["spots"] as? [[String: Any]]) ?? []).map { d -> Spots.Rule in let r = Spots.Rule(x: Int(num(d["x"])), y: Int(num(d["y"])), want: (d["color"] as? [Any]).map { (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) }, combo: "a", click: nil, pid: 0, never: nil, left: 1000); r.again = d["again"] as? Bool == true; r.name = text(d["name"]); r.wide = num(d["wide"], 0); r.line = d["line"] as? Bool == true; r.combo = text(d["key"]); r.note = d["note"] as? Bool == true; r.noted = d["noted"] as? Bool == true; return r }; var hits: [Int] = [], row: [String] = [], read = 0, noteAt = Date.distantPast, keys: [String] = []; var calls = rules.map { _ in 0 }
             let times = (q["times"] as? [Any]) ?? []; for (n, f) in ((q["frames"] as? [[[String: Any]]]) ?? []).enumerated() {
                 var px = [UInt8](repeating: 255, count: w * h * 4); for d in f { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d), round = num(d["round"]), ink = (UInt8(num(c[0])), UInt8(num(c[1])), UInt8(num(c[2]))); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { if round > 0, hypot((Double(x) - r.midX) / r.width, (Double(y) - r.midY) / r.height) > 0.5 { continue }; let i = (y * w + x) * 4; px[i + 2] = ink.0; px[i + 1] = ink.1; px[i] = ink.2 } } }
                 px.withUnsafeBufferPointer { b in let p = b.baseAddress!
                     if at["x"] != nil { if track == nil { let k = Track.picked(p, w, h, num(at["x"]), num(at["y"]), all, 1); track = Track(look: k.0, reach: k.1, at: k.2, box: all, hold: false, click: false, pid: 0, until: .distantFuture); track!.seenAt = clock; track!.learn(p, w, h, w * 4, 1); if q["held"] as? Bool == true { if let c = Track.card(p, w, h, (num(at["x"]), num(at["y"])), all, 1) { track!.whole = c.0; track!.at = c.1 }; res["card"] = track!.whole.map { [Int($0.dx), Int($0.dy), Int($0.wide), Int($0.high)] } ?? [] } }; let there = track!.next(p, w, h, w * 4, shown, 1, clock); way.append([Int(track!.at.x.rounded()), Int(track!.at.y.rounded()), there ? 1 : 0]) }
                     if ((q["rests"] as? [Any]) ?? []).contains(where: { Int(num($0)) == n }) { for r in rules { r.rests = true } }
-                    for i in Spots.due(rules, p, w, h, w * 4, clock).0 { calls[i] += 1; if rules[i].again { hits.append(n) }; if rules[i].note { Spots.noting(&row, &read, &noteAt, rules[i].combo, clock) }; if rules[i].noted { keys.append(Spots.next(row, &read)) } }
+                    for i in Spots.due(rules, p, w, h, w * 4, clock).0 { calls[i] += 1; if rules[i].again { hits.append(n) }; if rules[i].note { Spots.noting(&row, &read, &noteAt, rules[i].combo, clock) }; if rules[i].noted { rules[i].struck = Spots.next(row, &read); keys.append(rules[i].struck) } }
                     if q["past"] != nil { watch.lock.lock(); past.on = true; watch.pointsW = Double(w); watch.pointsH = Double(h); watch.grid = lumaGrid(p, w, h, w * 4); past.see(p, w, h, w * 4, watch.grid, [], at: clock); watch.lock.unlock() }
                 }
                 let step = n < times.count ? num(times[n]) - (n > 0 ? num(times[n - 1]) : 0) : dt; clock.addTimeInterval(step / 1000); shown += UInt64(step / Reflex.tick)
