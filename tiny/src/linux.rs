@@ -24,6 +24,7 @@ pub fn never_rests(_: &WebviewWindow) {}
 /// A floating window is a tool of its app: no entry in the window list, and the desktop does not give it the keyboard because it appears.
 pub fn float(w: &WebviewWindow) { if let Ok(g) = gw(w) { g.set_type_hint(gtk::gdk::WindowTypeHint::Toolbar); g.set_focus_on_map(false); g.set_skip_pager_hint(true); } }
 
+pub fn gone(_: &WebviewWindow) {}
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; if front { g.set_focus_on_map(true); } else { g.set_focus_on_map(false); } w.show().map_err(bad)?; if front { w.set_focus().map_err(bad)?; } Ok(()) }
 pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { w.hide().map_err(bad) }
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
@@ -69,6 +70,7 @@ pub fn idle() -> (f64, bool) {
     let first = ASKS.load(Ordering::SeqCst); if first >= 2 + 20 { ASKS.store(0, Ordering::SeqCst); } if first >= 2 { ASKS.fetch_add(1, Ordering::SeqCst); return (0.0, locked); } // nobody answered: asked again after a while
     for i in [first, 1 - first] { if let Some(s) = ways[i]() { ASKS.store(i, Ordering::SeqCst); return (s, locked); } } ASKS.store(2, Ordering::SeqCst); (0.0, locked)
 }
+#[allow(deprecated)] // the newer way ends the subscription when its value is dropped; these last as long as the app
 pub fn begin(_: &AppHandle) {
     let power = |e: &str| hub::engine(json!({ "k": "power", "e": e })); let lock = move |on: bool| { if LOCKED.swap(on, Ordering::SeqCst) != on { power(if on { "lock-screen" } else { "unlock-screen" }); } };
     if let Ok(bus) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) {

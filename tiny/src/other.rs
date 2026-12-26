@@ -16,6 +16,8 @@ pub fn early() { os::early() }
 pub fn begin(app: &AppHandle) { os::begin(app) }
 pub fn never_rests(w: &WebviewWindow) { os::never_rests(w) }
 pub fn float(w: &WebviewWindow) { os::float(w) }
+/// A window goes: what was noted about it by its number goes with it.
+pub fn gone(w: &WebviewWindow) { os::gone(w) }
 /// The buttons at the upper right corner are drawn by the page (js/page.js): the window has no frame, and Electron's strip with the system's buttons is Electron's own.
 pub fn made(w: &WebviewWindow, a: &Value) { if a["titleBarOverlay"].is_object() { crate::hub::emit(w.label(), &json!({ "$corner": a["titleBarOverlay"] }), &[]); } }
 

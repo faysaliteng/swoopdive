@@ -66,3 +66,17 @@ strip = "none"
 
 [profile.dev.build-override]
 strip = "none"
+
+# Pictures of a window are written as PNG in the tests: without this one takes seconds in a trial build.
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3
+[profile.dev.package.simd-adler32]
+opt-level = 3

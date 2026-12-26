@@ -51,7 +51,7 @@ fn act(a: &Value) -> Answer {
         "state" => return state(&w),
         "load" => { let u = text(a, "url"); let u = if u.contains("://") { u.to_string() } else { address(u) }; w.navigate(u.parse().map_err(bad)?).map_err(bad)? }
         "reload" => w.reload().map_err(bad)?, "minimize" => w.minimize().map_err(bad)?, "maximize" => w.maximize().map_err(bad)?, "restore" => { w.unminimize().map_err(bad)?; w.show().map_err(bad)? } "title" => w.set_title(text(a, "t")).map_err(bad)?,
-        "destroy" => { w.destroy().map_err(bad)?; hub::forget(text(a, "w")); } "protect" => w.set_content_protected(on).map_err(bad)?, "taskbar" => w.set_skip_taskbar(!on).map_err(bad)?, "ground" => w.set_background_color(colour(text(a, "c"))).map_err(bad)?, "blur" | "corner" if cfg!(target_os = "macos") => {}
+        "destroy" => { let w2 = w.clone(); on_main(move |_| sys::gone(&w2))?; w.destroy().map_err(bad)?; hub::forget(text(a, "w")); } "protect" => w.set_content_protected(on).map_err(bad)?, "taskbar" => w.set_skip_taskbar(!on).map_err(bad)?, "ground" => w.set_background_color(colour(text(a, "c"))).map_err(bad)?, "blur" | "corner" if cfg!(target_os = "macos") => {}
         "content" => w.set_size(LogicalSize::new(num(a, "width").unwrap_or(800.0), num(a, "height").unwrap_or(600.0))).map_err(bad)?, "zoom-to" => w.set_zoom(num(a, "n").unwrap_or(1.0)).map_err(bad)?, "devtools" => { #[cfg(debug_assertions)] w.open_devtools(); } "drag" => w.start_dragging().map_err(bad)?, "zoom" => { if w.is_maximized().unwrap_or(false) { w.unmaximize().map_err(bad)? } else { w.maximize().map_err(bad)? } }
         _ => { let (w, a, what) = (w.clone(), a.clone(), what.to_string()); return on_main(move |_| sys::act(&w, &what, &a))?.map(|v| (v, vec![])); }
     }
