@@ -8,11 +8,11 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: tiny-hands-${{ github.ref }}-${{ contains(github.event.head_commit.message, 'only Windows') && 'windows' || contains(github.event.head_commit.message, 'only the sound') && 'sound' || 'all' }}
+  group: tiny-hands-${{ github.ref }}-${{ contains(github.event.head_commit.message, 'only Windows') && 'windows' || contains(github.event.head_commit.message, 'only the rest') && 'rest' || contains(github.event.head_commit.message, 'only the sound') && 'sound' || 'all' }}
   cancel-in-progress: true
 jobs:
   hands:
-    if: ${{ !contains(github.event.head_commit.message, 'only Windows') && !contains(github.event.head_commit.message, 'only the sound') }}
+    if: ${{ !contains(github.event.head_commit.message, 'only') || contains(github.event.head_commit.message, 'only the Mac') }}
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -95,7 +95,7 @@ jobs:
             sound.txt
           retention-days: 5
   windows:
-    if: ${{ !contains(github.event.head_commit.message, 'only the Mac') && !contains(github.event.head_commit.message, 'only the sound') }}
+    if: ${{ !contains(github.event.head_commit.message, 'only') || contains(github.event.head_commit.message, 'only Windows') }}
     strategy:
       fail-fast: false
       matrix:
@@ -125,3 +125,31 @@ jobs:
           name: tiny-windows-hands-${{ matrix.arch }}
           path: hands
           retention-days: 5
+  rest:
+    # what this very source uses on Windows while nobody asks for anything
+    if: ${{ contains(github.event.head_commit.message, 'only the rest') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: choco install nsis -y --no-progress
+      - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
+      - run: b=tiny/built/${{ matrix.arch }}; node tiny/pack/pack.js windows --arch ${{ matrix.arch }} --program $b/SwoopDive.exe --beside $b/swoopdive-speech.exe --setup $b/swoopdive-setup.exe
+      - run: cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+      - name: One order, and then nothing
+        env:
+          WIN_REST: 1
+        run: |
+          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'At rest, Windows ${{ matrix.arch }}'; exit $e
