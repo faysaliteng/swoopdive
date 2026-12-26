@@ -2548,6 +2548,26 @@ final class Follow {
     private(set) var on = false; private func count() { on = now1 != nil || !kept.isEmpty } // under the lock
     var mine = false // the last rule that was begun is this one
     var began = Date(), down = false, why = "", done = 0, spots: [[Int]] = [], posted = CGPoint.zero, lags: [Double] = []
+    private var glances: [(id: Int, small: [UInt8], w: Int, h: Int)] = [], rest: (x: Double, y: Double, small: [UInt8], since: Date)? = nil
+    /// Every third point of a picture, as grey: enough to tell whether something else stands at a place.
+    static func small(_ p: [UInt8], _ w: Int, _ h: Int) -> ([UInt8], Int, Int) {
+        let a = w / 3, b = h / 3; var out = [UInt8](repeating: 0, count: a * b)
+        p.withUnsafeBufferPointer { s in for y in 0..<b { for x in 0..<a { let i = (y * 3 * w + x * 3) * 4; out[y * a + x] = UInt8((Int(s[i]) + 2 * Int(s[i + 1]) + Int(s[i + 2])) / 4) } } }
+        return (out, a, b)
+    }
+    func glanced(_ id: Int, _ p: [UInt8], _ w: Int, _ h: Int) { if glances.last?.id == id { return }; let s = Follow.small(p, w, h); lock.lock(); glances.append((id, s.0, s.1, s.2)); if glances.count > 14 { glances.removeFirst() }; lock.unlock() }
+    /// How much the surroundings of a place differ between two such pictures: 0 to 255.
+    static func unlike(_ a: [UInt8], _ b: [UInt8], _ w: Int, _ h: Int, _ x: Double, _ y: Double, _ r: Int) -> Double {
+        if a.count != b.count || a.count != w * h { return 255 }; var s = 0, n = 0; let cx = Int(x / 3), cy = Int(y / 3)
+        for j in Swift.max(0, cy - r)...Swift.max(0, Swift.min(h - 1, cy + r)) { for i in Swift.max(0, cx - r)...Swift.max(0, Swift.min(w - 1, cx + r)) { s += abs(Int(a[j * w + i]) - Int(b[j * w + i])); n += 1 } }
+        return n > 0 ? Double(s) / Double(n) : 255
+    }
+    /// Something was seen at a place in the picture `was`, and what closes over it is to be followed: has it closed, and has it come to rest?
+    func closed(_ was: Int, _ p: [UInt8], _ w: Int, _ h: Int, _ x: Double, _ y: Double, _ kx: Double) -> Bool {
+        let s = Follow.small(p, w, h), r = Swift.max(4, Int(16 * kx / 3)), now = Date(); lock.lock(); defer { lock.unlock() }
+        let same = rest != nil && abs(rest!.x - x) < 1 && abs(rest!.y - y) < 1 && Follow.unlike(rest!.small, s.0, s.1, s.2, x, y, r) < 3; if !same { rest = (x, y, s.0, now) }
+        let then = glances.last { $0.id == was }; let other = then == nil || Follow.unlike(then!.small, s.0, s.1, s.2, x, y, r) > 7; if same, other, now.timeIntervalSince(rest!.since) >= 0.1 { rest = nil; return true }; return false
+    }
     private var grip: Grip? = nil // begun and put away on the main thread
 
     /// The pointer lets go. `all`: nothing is watched any more either.
@@ -2586,6 +2606,7 @@ final class Follow {
             // Asked for once more while it goes on: nothing is begun anew when it is the same thing, held the same way.
             if let g = req["same"] as? Bool, g { lock.lock(); defer { lock.unlock() }; if !text(req["name"]).isEmpty { guard let t = now1, t.whole?.name == text(req["name"]), t.hold == hold, t.click == click else { return ["ok": true, "same": false] }; t.until = wants; return ["ok": true, "same": true] }; guard let t = now1, let o = old, t.hold == hold, t.click == click, t.was((num(req["x"]) - ox) * Double(w) / pw, (num(req["y"]) - oy) * Double(h) / ph, o.at) else { return ["ok": true, "same": false] }; t.until = wants; return ["ok": true, "same": true] }
             let kx = Double(w) / pw, ky = Double(h) / ph; let named = text(req["name"]), byWords = named.isEmpty ? nil : try bearer(named, now, w, h, req, ox, oy, kx, ky); let x = byWords?.0 ?? (num(req["x"]) - ox) * kx, y = byWords?.1 ?? (num(req["y"]) - oy) * ky; guard x >= 0, y >= 0, x < Double(w), y < Double(h) else { throw bad("no_thing", "that point is not in the picture") }
+            if req["was"] != nil, !closed(Int(num(req["was"])), now, w, h, x, y, kx) { throw bad("moves", "it has not come to rest yet") }
             var box = (x0: 0, y0: 0, x1: w - 1, y1: h - 1); if let r = req["area"] as? [String: Any], num(r["w"]) >= 20, num(r["h"]) >= 20 { box = (Swift.max(0, Int((num(r["x"]) - ox) * kx)), Swift.max(0, Int((num(r["y"]) - oy) * ky)), Swift.min(w - 1, Int((num(r["x"]) + num(r["w"]) - ox) * kx)), Swift.min(h - 1, Int((num(r["y"]) + num(r["h"]) - oy) * ky))) }
             var from = byWords == nil && old != nil && old!.w == w && old!.h == h ? old!.bgra : now, since = byWords == nil ? old?.at : Date()
             // The AI may have aimed at the picture of a moment before, when nothing is at that place in the one that it was asked with.
@@ -3529,7 +3550,8 @@ func watchFrame(_ req: [String: Any]) throws -> [String: Any] {
     let frameId = watch.keptFrame, keptAt = watch.keptAt, masks = masked(req), names = Veil.names(veiled())
     watch.lock.unlock()
     guard w > 0, h > 0, bytes.count == w * h * 4 else { throw bad("no_frame", "no frame yet") }
-    if watch.looks.last?.id != frameId {
+    // A glance of the quick eyes is kept small and apart, so that it does not take the place of the pictures the AI aims at.
+    if req["glance"] as? Bool == true { follow.glanced(frameId, bytes, w, h) } else if watch.looks.last?.id != frameId {
         let grey = smallGrey(bytes, w, h)
         watch.lock.lock(); watch.looks.append((id: frameId, luma: grey, w: w / 2, h: h / 2)); if watch.looks.count > 6 { watch.looks.removeFirst() }; watch.given.append((id: frameId, bgra: bytes, w: w, h: h, at: Date())); if watch.given.count > 2 { watch.given.removeFirst() }; watch.lock.unlock()
     }

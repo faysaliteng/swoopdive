@@ -59,7 +59,7 @@ stop It is sold out.       it cannot be done`;
 const SEES = `
 
 One more line, for what happens in a film, a game or the picture of a machine and is over before you could answer:
-when seen the gate opens in 100 200 > 700 500 at "Now" always: key g     a quick helper looks at that part of the screen several times a second, and the hands do the line by themselves as soon as it sees that (in …: the part where it happens and no more; at "…": the words on the screen that show the right moment, if there are any: a look takes about a second, so the thing is made out before, as soon as it begins, and the line is done in the very moment these words come up; they belong there and not into what is seen; from "Set" at "Now": when words announce it shortly before, it is looked at only from then on, which is quicker; always or x3 as with when heard). Say how it looks from its first beginning, and what sets it apart from the others. One line for each thing, all of them in one answer and before it starts. For a colour, a light or words at a known place the other when … lines are quicker.`;
+when seen the gate opens in 100 200 > 700 500 at "Now" always: key g     a quick helper looks at that part of the screen several times a second, and the hands do the line by themselves as soon as it sees that (in …: the part where it happens and no more; at "…": the words on the screen that show the right moment, if there are any: a look takes about a second, so the thing is made out before, as soon as it begins, and the line is done in the very moment these words come up; they belong there and not into what is seen; from "Set" at "Now": when words announce it shortly before, it is looked at only from then on, which is quicker; always or x3 as with when heard). Say how it looks from its first beginning, and what sets it apart from the others. One line for each thing, all of them in one answer and before it starts. There stands for the place where it was seen: when seen a parcel with a red label in 100 200 > 900 500 always: click there. follow there click   is for what closes over it, or carries it off among others that look the same (a lid, a card that is turned over): the pointer stays on that, and clicks it when all has come to rest. For a colour, a light or words at a known place the other when … lines are quicker.`;
 
 const NUM = '(-?\\d+(?:\\.\\d+)?)'; const AT = new RegExp(`^${NUM}[ ,;]+${NUM}$`);
 /** \n, \t and \\ as they are meant; anything else stays as it stands. */
@@ -106,18 +106,19 @@ function whyNot(line) {
   const [a] = x.steps; return x.steps.length === 1 && a.action === 'key' ? `${/\+/.test(a.combo) ? 'a shortcut' : `the key ${a.combo}`} is never pressed in advance at a place that is watched, because it can send or delete something: let it click the button there instead, when change X Y always: click X Y` : x.steps.length > 1 || !plainOne(a) ? 'at a place that is watched only one click or one plain key can be made ready' : '';
 }
 /** when seen the gate opens in 100 200 > 700 500 at "Now" always: key g. What is seen is told in words, for something moves or happens there that no colour and no word stands for (glances.js). */
+const THERE = /^((?:double |right )?click|follow|point(?: at)?|scroll (?:up|down)|drag)\s+there\b/i; const atSpot = (t, x, y) => String(t).replace(THERE, (_, d) => `${d} ${Math.round(x)} ${Math.round(y)}`);
 function readSeen(s) {
   const w = /^when\s+(?:i\s+|you\s+)?see(?:n|s)?\b\s*:?\s*(.*)$/i.exec(s); if (!w) return null; const all = ` ${w[1]}`;
   for (const m of all.matchAll(/:\s+(?=\S)/g)) {
-    const then = all.slice(m.index + m[0].length); const x = readLine(then); if (!x || !x.steps || !x.steps.length || x.when || x.steps.some((a) => a.action === 'yours' || a.when === 'armed')) continue; let head = all.slice(0, m.index).trim(); let left = 1; let at = ''; let from = ''; let area = null;
+    const then = all.slice(m.index + m[0].length); const where = THERE.test(then); const x = readLine(atSpot(then, 1, 1)); if (!x || !x.steps || !x.steps.length || x.when || x.steps.some((a) => a.action === 'yours' || a.when === 'armed')) continue; let head = all.slice(0, m.index).trim(); let left = 1; let at = ''; let from = ''; let area = null;
     for (let more = true; more;) {
       more = false; const n = /^(.*?)[\s,]+(?:(?:x|×)\s*(\d+)|(\d+)\s*(?:x|×|times)|(always|each time|every time))$/i.exec(head); if (n) { head = n[1]; left = n[4] ? 1000 : Math.max(1, Math.min(1000, +(n[2] || n[3]))); more = true; }
       const q = /^(.*?)[\s,]+at\s+["“”„]([^"“”„]{1,60})["“”]$/i.exec(head); if (q) { head = q[1]; at = q[2].trim(); more = true; }
       const f = /^(.*?)[\s,]+from\s+["“”„]([^"“”„]{1,60})["“”](?:\s+on)?$/i.exec(head); if (f) { head = f[1]; from = f[2].trim(); more = true; }
       const b = /^(.*?)[\s,]+in\s+(\d{1,4})[ ,]+(\d{1,4})\s*(?:>|→|to|-|–|,)?\s*(\d{1,4})[ ,]+(\d{1,4})$/i.exec(head); if (b) { head = b[1]; area = b.slice(2).map(Number); more = true; }
     }
-    const seen = head.replace(/^["“]|["”]$/g, '').trim(); if (seen.length < 3 || seen.length > 200) return null; const id = `a${arms = (arms % 1e6) + 1}`; const [a] = x.steps; const one = x.steps.length === 1 && plainOne(a); const { action: _a, when: _w, ...rest1 } = a;
-    return { steps: one ? [{ action: 'react', when: 'armed', arm: id, ...rest1 }] : [], when: { id, seen, ...(at ? { at } : {}), ...(from ? { from } : {}), ...(area ? { area } : {}), left, quick: one, steps: x.steps, says: then.trim() } };
+    const seen = head.replace(/^["“]|["”]$/g, '').trim(); if (seen.length < 3 || seen.length > 200) return null; const id = `a${arms = (arms % 1e6) + 1}`; const [a] = x.steps; const one = !where && x.steps.length === 1 && plainOne(a); const { action: _a, when: _w, ...rest1 } = a;
+    return { steps: one ? [{ action: 'react', when: 'armed', arm: id, ...rest1 }] : [], when: { id, seen, ...(at ? { at } : {}), ...(from ? { from } : {}), ...(where ? { where: true } : {}), ...(area ? { area } : {}), left, quick: one, steps: x.steps, says: then.trim() } };
   }
   return null;
 }
@@ -296,4 +297,4 @@ function createLineReader({ held = null, skill = null, done = null } = {}) {
   }
   return r;
 }
-module.exports = { SEES, HANDS, createLineReader, readLine, whyNot };
+module.exports = { SEES, HANDS, createLineReader, readLine, whyNot, atSpot };

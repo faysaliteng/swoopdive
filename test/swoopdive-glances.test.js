@@ -44,6 +44,11 @@ test('glances: what is announced is looked for only then, and each announcement 
 test('glances: a service that does not answer any more is given up, and that is said', async () => {
   let n = 0; const g = createGlances({ every: 10, patience: 200, open: () => ({ ask: () => new Promise(() => {}), close() { n++; } }), look: async () => ({ jpeg: 'x', id: Math.random() }), act: async () => ({ ok: true }) }); g.rule({ id: 'a', seen: 'a lamp', left: 9 }); await sleep(2600); assert.strictEqual(g.able(), false); assert.match(g.lost(), /no answer within .* only so many questions a minute/); assert.ok(n >= 5);
 });
+test('glances: a thing whose place counts is told with where it was, and is not there without a place', async () => {
+  const { places } = require('../src/glances'); assert.deepStrictEqual(places('2@40,65', 3), { seen: [2], where: new Map([[2, [40, 65]]]) }); assert.deepStrictEqual(places('1 3@(7.5, 90)', 3).seen, [1, 3]); assert.deepStrictEqual(places('0', 3).seen, []); assert.strictEqual(places('it is at 40', 3), null);
+  const t0 = Date.now(); const did = []; let id = 0; const told = []; const g = createGlances({ every: 20, open: () => ({ ask: async (j, w) => { if (w) told.push(w); await sleep(30); return j; }, close() {} }), look: async () => { const t = Date.now() - t0; return { jpeg: between(t, 100, 300) ? '1' : between(t, 300, 600) ? '1@25,80' : '0', id: ++id }; }, act: async (r) => { did.push(r.spot); return { ok: true }; } });
+  g.rule({ id: 'a', seen: 'a red label', where: true, left: 1000, region: { x: 0, y: 0, w: 1000, h: 400 } }); await sleep(900); g.stop(); assert.strictEqual(did.length, 1); assert.deepStrictEqual([did[0].x, did[0].y], [25, 80]); assert.ok(did[0].frame > 0); assert.match(told[0], /1 {2}a red label \(and where: .*1@40,65\)/);
+});
 test('glances: the talks can be begun before anything is looked for', async () => {
   const { g, talks } = film({}); g.warm(); assert.strictEqual(talks.length, 3); assert.ok(talks.every((k) => k.rules === ABOUT && !k.asked)); g.rule({ id: 'a', seen: 'a lamp', left: 1000 }); await sleep(600); assert.strictEqual(talks.length, 3); assert.ok(talks[0].asked > 0); g.drop(); await sleep(200); assert.ok(talks.every((k) => !k.closed), 'they stay for the next line'); g.stop(); assert.ok(talks.every((k) => k.closed));
 });
