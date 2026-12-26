@@ -60,7 +60,7 @@ function makeBox() {
 /** May the floating window have the keyboard? Only while the user writes in it. On Linux Electron cannot change that for a window that is there; the helper tells the window manager. */
 function keysFor(on, then = () => {}) { if (!linux) { box.setFocusable(on); then(); return null; } return linux.windowHint(CORE, linux.idOf(box.getNativeWindowHandle()), on ? 'keys' : 'nokeys').then(() => { if (!box.isDestroyed()) then(); }); }
 /** Now and then Windows lays an ordinary window over one that is on top of everything, and leaves it there. So it is said again as long as the box is seen; not while the user writes in it: the small window for Chinese or Japanese letters lies over the field. */
-function stayOnTop() { if (box && !box.isDestroyed() && box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
+function stayOnTop() { if (!box || box.isDestroyed()) return; if (box.keepOnTop) box.keepOnTop(!writes); else if (box.isVisible() && !writes) box.setAlwaysOnTop(true, 'pop-up-menu'); }
 let worn = looks.lookOf(); const putAt = { bar: null, box: null }; let shape = 'bar'; // worn: how the user wants it to look; shape: what it is now: 'bar', 'box', 'voice', 'small' or 'ask'
 const ROUND = ['voice', 'small']; let dot = null; let came = ''; let left = null; // the small button: where it stands, what it is the trace of, and where that was
 let spot = null; let quick = false; let full = ''; // where the voice button stands; the job is a simple command; something is there that has to be seen whole (floats.js)
@@ -119,14 +119,16 @@ let over = false; let opened = false; let aired = false; let since = 0; let pass
 function pass() {
   if (!box || box.isDestroyed()) return; const is = ROUND.includes(shape) && box.isVisible(); if (!is || shape === 'small') opens(false); if (!is) over = false;
   const on = passes || (is && !over && !held); const how = `${on} ${on && !passes && !linux}`; if (how !== passing) { passing = how; if (on && !passes && !linux) box.setIgnoreMouseEvents(true, { forward: true }); else box.setIgnoreMouseEvents(on); }
-  if (is && !nearby) { nearby = setInterval(reach, 50); if (nearby.unref) nearby.unref(); } else if (!is && nearby) { clearInterval(nearby); nearby = null; }
+  if (is && !nearby) { nearby = setInterval(reach, 50); if (nearby.unref) nearby.unref(); } else if (!is && nearby) { clearInterval(nearby); nearby = null; if (screen.near) screen.near(null); }
 }
 const opens = (on) => { if (on === opened) return; opened = on; since = Date.now(); toBoxWindow({ kind: 'over', on }); };
+/** Where the mouse is, if it is near `r`: the system's side looks and says it when it is new. Asked for twenty times a second it took a fifth of a processor core on Windows while nothing happened. */
+const beside = (r) => (screen.near && !mouse ? screen.near(r) : pointer());
 /** The small buttons come when the mouse rests on the button, and go a moment after it has left. */
 function reach() {
-  if (box.isDestroyed() || !ROUND.includes(shape) || !box.isVisible()) { pass(); return; } if (held || gliding) return; const p = pointer(); const t = Date.now();
-  if (shape === 'small') { if (!dot) return; const here = !!p && looks.onSmall(dot, p); if (here !== over) { over = here; pass(); } if (!passes) idle.hover(here ? p : null); return; }
-  if (!spot) return; const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
+  if (box.isDestroyed() || !ROUND.includes(shape) || !box.isVisible()) { pass(); return; } if (held || gliding) return; const at = shape === 'small' ? dot : spot; if (!at) return; const p = beside(at.window); const t = Date.now();
+  if (shape === 'small') { const here = !!p && looks.onSmall(dot, p); if (here !== over) { over = here; pass(); } if (!passes) idle.hover(here ? p : null); return; }
+  const on = !!p && looks.onVoice(spot, p, opened); if (on !== over) { over = on; since = t; pass(); }
   if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false);
 }
 /** The wave on the voice button shows how loud the microphone is, while it listens. */
