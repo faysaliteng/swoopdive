@@ -2400,6 +2400,13 @@ final class Track {
     struct Like { var at: (x: Double, y: Double), pace = (x: 0.0, y: 0.0), missed = 0.0, seen = 1, odd = 0.0 } // `odd`: how much its middle differs from that of the thing
     var trail: [(at: Date, x: Double, y: Double)] = [] // where it was in the last seconds
     /// Is this the thing that was at that place at that time?
+    /// What went evenly until something came over it goes on under that: where it must be by now. Its last moments before that do not count, for then it was half covered already.
+    func under(_ now: Date) -> (x: Double, y: Double, vx: Double, vy: Double)? {
+        guard now.timeIntervalSince(seenAt) < 6, let l = trail.last(where: { seenAt.timeIntervalSince($0.at) >= 0.25 }), let f = trail.first(where: { l.at.timeIntervalSince($0.at) <= 1.2 }) else { return nil }
+        let s = l.at.timeIntervalSince(f.at); if s < 0.45 { return nil }; let vx = (l.x - f.x) / s, vy = (l.y - f.y) / s; if hypot(vx, vy) < 3 { return nil }
+        for q in trail where q.at > f.at && q.at < l.at { let d = q.at.timeIntervalSince(f.at); if hypot(q.x - f.x - vx * d, q.y - f.y - vy * d) > 2 + 0.06 * hypot(vx, vy) * s { return nil } }
+        let d = now.timeIntervalSince(l.at); return (l.x + vx * d, l.y + vy * d, vx / 1000, vy / 1000)
+    }
     func was(_ x: Double, _ y: Double, _ then: Date) -> Bool { trail.min { abs($0.at.timeIntervalSince(then)) < abs($1.at.timeIntervalSince(then)) }.map { abs($0.at.timeIntervalSince(then)) < 0.25 && hypot($0.x - x, $0.y - y) <= reach * 1.3 } ?? false }
     var others: [Like] = [], wrong = 0.0, odder = 0.0, own = 0.0, hidAt = Date.distantPast // `own`: how much the thing itself mostly differs from how its middle looked at first
     /// The middle of the thing, looked at closely: a letter, a number, a face on things that are the same otherwise.
@@ -2582,7 +2589,10 @@ final class Follow {
         guard let t = now1 else { if kept.isEmpty { hand.async { if !reflex.on, !self.on { reflex.speed(false) } } }; return }
         if now > t.until { finish("time"); return }
         let there = t.next(p, w, h, stride, shown, pt, now); if there { t.trail.append((at: now, x: t.at.x, y: t.at.y)); if t.trail.count > 400 { t.trail.removeFirst(100) } }
-        if !there { if now.timeIntervalSince(t.seenAt) > 3 { finish("it was lost") }; return }
+        if !there {
+            guard let u = t.under(now), u.x >= Double(t.box.x0), u.x <= Double(t.box.x1), u.y >= Double(t.box.y0), u.y <= Double(t.box.y1) else { if now.timeIntervalSince(t.seenAt) > 3 { finish("it was lost") }; return }
+            t.at = (u.x, u.y); t.pace = (u.vx, u.vy) // covered: the pointer goes on with it
+        }
         let v = (x: t.pace.x / pt, y: t.pace.y / pt), seen = CGPoint(x: watch.originX + t.at.x / pt, y: watch.originY + t.at.y / pt)
         hand.async { [self] in go(t, seen, v, shown) }
     }
