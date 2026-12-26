@@ -45,13 +45,12 @@ jobs:
           path: hands/
           retention-days: 5
   spoken:
-    # two versions of the packed app beside each other, each twice, spoken to by the same test
+    # the newest .dmg on four Macs beside each other, spoken to by the same test: once is chance, four times is a number
     if: ${{ contains(github.event.head_commit.message, 'only spoken') }}
     strategy:
       fail-fast: false
       matrix:
-        run: ['51977347882', '51972585672']
-        time: [1, 2]
+        time: [1, 2, 3, 4]
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -59,11 +58,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The .dmg of that run
+      - name: The newest .dmg
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download ${{ matrix.run }} -R "$GITHUB_REPOSITORY" -n tiny-mac-arm64 -D dist-tiny; echo "of run ${{ matrix.run }}"; ls -l dist-tiny; shasum -a 256 dist-tiny/*.dmg
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -L 15 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-mac-arm64 -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny; shasum -a 256 dist-tiny/*.dmg
       - name: Put into Applications, opened, asked, and looked at from outside
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
@@ -81,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: spoken-${{ matrix.run }}-${{ matrix.time }}
+          name: spoken-${{ matrix.time }}
           path: hands/
           retention-days: 5
   seldom:
