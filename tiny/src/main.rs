@@ -216,6 +216,7 @@ fn main() {
         .on_window_event(|w, e| { let l = w.label().to_string(); match e {
             WindowEvent::CloseRequested { api, .. } if l != "engine" => { api.prevent_close(); hub::engine(json!({ "k": "win", "w": l, "e": "close" })); }
             #[cfg(not(target_os = "macos"))] WindowEvent::Focused(on) => hub::engine(json!({ "k": "win", "w": l, "e": if *on { "focus" } else { "blur" } })), #[cfg(not(target_os = "macos"))] WindowEvent::Moved(_) => hub::engine(json!({ "k": "win", "w": l, "e": "moved" })),
+            #[cfg(windows)] WindowEvent::ScaleFactorChanged { .. } => if let Some(w) = w.app_handle().get_webview_window(&l) { sys::scaled(&w); },
             WindowEvent::DragDrop(d) => { use tauri::DragDropEvent::*; let k = w.scale_factor().unwrap_or(1.0); let say = |what: &str, p: Option<&tauri::PhysicalPosition<f64>>, paths: Vec<PathBuf>| { let p = p.map(|p| p.to_logical::<f64>(k)).unwrap_or(tauri::LogicalPosition::new(0.0, 0.0)); hub::emit(&l, &json!({ "$drop": what, "x": p.x, "y": p.y, "paths": if paths.is_empty() { Value::Null } else { json!(paths) } }), &[]); }; match d { Enter { position, .. } | Over { position } => say("dragover", Some(position), vec![]), Leave => say("dragleave", None, vec![]), Drop { paths, position } => { *DROPPED.lock().unwrap() = paths.clone(); say("drop", Some(position), paths.clone()) } _ => {} } }
             _ => {}
         } })

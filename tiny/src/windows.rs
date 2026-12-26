@@ -9,6 +9,7 @@ use std::process::Command;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, WebviewWindow};
 use windows_sys::core::{w as wide, PCWSTR};
 use windows_sys::Win32::Foundation::{GlobalFree, ERROR_SUCCESS, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -32,7 +33,7 @@ pub fn never_rests(_: &WebviewWindow) {}
 /// A floating window is a tool of its app: not in the list of windows that Alt and Tab go through, and a click in it does not bring it to the front. It can be see-through from the beginning, so nothing flickers when it becomes so.
 pub fn float(w: &WebviewWindow) { if let Ok(h) = hwnd(w) { ways(h, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, WS_EX_APPWINDOW); fade(h, 255); } }
 pub fn made(_: &WebviewWindow) {}
-pub fn gone(w: &WebviewWindow) { FEELS.lock().unwrap().retain(|x| x != w.label()); }
+pub fn gone(w: &WebviewWindow) { if let Ok(h) = hwnd(w) { ASKED.lock().unwrap().retain(|x| x.0 != h as usize); } FEELS.lock().unwrap().retain(|x| x != w.label()); }
 
 // Tauri keeps a list of its own of how a window is, and with every change it lays all of it on the window again. It does not know of a window that is shown without taking the keyboard, and would hide it at the
 // next change. So on Windows everything that changes while the app runs is said to the system directly, never to Tauri: showing, hiding, the keyboard, the mouse, large and small.
@@ -71,18 +72,29 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
         "handle" => return Ok(json!(h as usize as u32)), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
 }
+/// The size the app last asked of a floating window, in points, and the pixels that came of it. When the scaling of the screen changes, such a window is sometimes left as many pixels large as it was (seen on x64 and ARM; why is not known). Its size in points then came out wrong, and the bar, which only sets its height anew, stayed 770 or 352 pixels wide at 100 % instead of 440.
+type Asked = (usize, (f64, f64), (i32, i32));
+static ASKED: Mutex<Vec<Asked>> = Mutex::new(vec![]);
+fn asked(h: HWND) -> Option<Asked> { ASKED.lock().unwrap().iter().find(|x| x.0 == h as usize).copied() }
+/// The scaling of a window has changed: a floating one gets the size in points again that was asked of it. Not at once, because the window is still being told; and once more a little later, when all screens have settled.
+pub fn scaled(w: &WebviewWindow) {
+    let Ok(h) = hwnd(w) else { return }; if asked(h).is_none() { return; } let w = w.clone();
+    let _ = std::thread::Builder::new().name("swoopdive-scale".into()).spawn(move || for ms in [60, 500] { std::thread::sleep(std::time::Duration::from_millis(ms)); let w2 = w.clone(); let _ = crate::host::app().run_on_main_thread(move || { if let Ok(h) = hwnd(&w2) { if let Some((_, (wide, tall), _)) = asked(h) { bounds(&w2, h, &json!({ "width": wide, "height": tall })); } } }); });
+}
 /// Where a window is: its place in the points of the screen on which its middle lies (screens.rs), its size in its own points.
 fn at(w: &WebviewWindow, h: HWND) -> (f64, f64, f64, f64) {
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k = w.scale_factor().unwrap_or(1.0); let (l, t, wide, tall) = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
-    let (x, y) = screen_of_pixel(l + wide / 2.0, t + tall / 2.0).map(|s| s.points(l, t)).unwrap_or((l / k, t / k)); (x, y, wide / k, tall / k)
+    let size = asked(h).filter(|a| a.2 == (r.right - r.left, r.bottom - r.top)).map(|a| a.1).unwrap_or((wide / k, tall / k)); // as many pixels as the app made it: then it is as large as the app said, whatever the scaling is by now
+    let (x, y) = screen_of_pixel(l + wide / 2.0, t + tall / 2.0).map(|s| s.points(l, t)).unwrap_or((l / k, t / k)); (x, y, size.0, size.1)
 }
 /// `focused` is said by Windows: Tauri says no as soon as the web view in the window has the keyboard, because the frame has lost it then.
 pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { let (x, y, wide, tall) = at(w, hwnd(w)?); Ok(json!({ "x": x.round(), "y": y.round(), "width": wide.round(), "height": tall.round(), "visible": w.is_visible().unwrap_or(false), "minimized": w.is_minimized().unwrap_or(false), "focused": unsafe { GetForegroundWindow() } == hwnd(w)? })) }
 /// Points of the screen on which the middle of the window will be. When it goes to a screen with other points, Windows changes its size on the way, so it is said once more.
 fn bounds(w: &WebviewWindow, h: HWND, a: &Value) {
-    let now = at(w, h); let n = |k: &str, was: f64| num(a, k).unwrap_or(was); let (x, y, wide, tall) = (n("x", now.0), n("y", now.1), n("width", now.2), n("height", now.3)); let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let now = at(w, h); let n = |k: &str, was: f64| num(a, k).unwrap_or(was); let (x, y, wide, tall) = (n("x", now.0), n("y", now.1), n("width", now.2), n("height", now.3)); let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; let points = (wide, tall);
     let (k, (l, t)) = screen_at(x + wide / 2.0, y + tall / 2.0).map(|s| (s.k, s.pixels(x, y))).unwrap_or((1.0, (x, y))); let (l, t, wide, tall) = (l.round() as i32, t.round() as i32, (wide * k).round() as i32, (tall * k).round() as i32);
-    for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), l, t, wide, tall, SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (l, t, wide, tall) { return; } }
+    for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), l, t, wide, tall, SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (l, t, wide, tall) { break; } }
+    let mut all = ASKED.lock().unwrap(); all.retain(|x| x.0 != h as usize); if (r.right - r.left, r.bottom - r.top) == (wide, tall) && unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) } & WS_EX_TOOLWINDOW as isize != 0 { all.push((h as usize, points, (wide, tall))); }
 }
 /// The picture that Windows has of a file, or makes of it: only a real one, never the sign of the program. Sizes in pixels, the picture as red, green, blue, see-through.
 pub fn thumb(p: &str, most: f64) -> Answer {
@@ -98,6 +110,13 @@ pub fn thumb(p: &str, most: f64) -> Answer {
 const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
 /// The window has the keyboard although it takes none. Looked at once more in the thread in which the app also says that somebody writes: otherwise the front could be taken from a bar in which they have just begun to.
 fn stuck(h: HWND) -> bool { unsafe { GetForegroundWindow() == h && GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_NOACTIVATE as isize != 0 } }
+/// A window of another program lies over one of ours that is to be on top of everything, or ours is no longer one of those that are. Only looked at: laying it on top anew wakes the thread of the window and its web view each time.
+fn covered(h: HWND) -> bool {
+    unsafe {
+        let none = RECT { left: 0, top: 0, right: 0, bottom: 0 }; let (mut r, mut o) = (none, none); if GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOPMOST as isize == 0 || GetWindowRect(h, &mut r) == 0 { return true; } let mut n = h;
+        for _ in 0..500 { n = GetWindow(n, GW_HWNDPREV); if n.is_null() { return false; } if IsWindowVisible(n) == 0 || IsIconic(n) != 0 || GetWindowRect(n, &mut o) == 0 || o.left >= r.right || o.right <= r.left || o.top >= r.bottom || o.bottom <= r.top { continue; } let mut p = 0u32; GetWindowThreadProcessId(n, &mut p); if p != std::process::id() && !cloaked(n) { return true; } }
+    } true // the order changed while it was looked at: then as if something lay over it
+}
 /// Now and then Windows lays another window over one that is on top of everything. The app said it anew three times a second, each time a request through three processes; now it is seen to here.
 static TOPS: Mutex<Vec<usize>> = Mutex::new(vec![]);
 fn keep_top(h: HWND, on: bool) {
@@ -105,15 +124,23 @@ fn keep_top(h: HWND, on: bool) {
     static RUNS: std::sync::Once = std::sync::Once::new(); RUNS.call_once(|| { let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
         std::thread::sleep(std::time::Duration::from_millis(300)); let all = { let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); t.clone() }; // not held meanwhile: the window's own thread may be waiting for it
         // And when the program in front ends, Windows gives the keyboard to the bar, although nobody writes there: every key would be lost. So it goes on to the window below.
-        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
+        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { if covered(h) { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); } if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
     }); });
+}
+/// The mouse by its raw place alone, which costs next to nothing to ask. A look every 40 ms; when it has rested for two seconds every 100 ms, until it moves.
+pub struct Pointer { at: Option<(i32, i32)>, moved: Instant, whole: Instant }
+impl Pointer {
+    pub fn new() -> Self { let t = Instant::now(); Pointer { at: None, moved: t, whole: t } }
+    pub fn pause(&self) -> Duration { Duration::from_millis(if self.moved.elapsed().as_secs() >= 2 { 100 } else { 40 }) }
+    /// It lies where it lay at the last look, so nothing else has to be asked. Once a second the answer is no all the same: the screens may have changed under it.
+    pub fn rests(&mut self) -> bool { let mut p = POINT { x: 0, y: 0 }; let now = (unsafe { GetCursorPos(&mut p) } != 0).then_some((p.x, p.y)); if now != self.at { self.at = now; self.moved = Instant::now(); } else if now.is_some() && self.whole.elapsed().as_secs() < 1 { return true; } self.whole = Instant::now(); false }
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);
 fn feel(w: &WebviewWindow, on: bool) {
     let mut f = FEELS.lock().unwrap(); let was = f.iter().any(|x| x == w.label()); if on == was { return; } if !on { f.retain(|x| x != w.label()); return; } f.push(w.label().into()); drop(f); let w = w.clone(); let h = match hwnd(&w) { Ok(h) => h as usize, Err(_) => return };
-    let _ = std::thread::Builder::new().name("swoopdive-mouse".into()).spawn(move || { let mut last = (i32::MIN, i32::MIN, false); while FEELS.lock().unwrap().iter().any(|x| x == w.label()) {
-        std::thread::sleep(std::time::Duration::from_millis(40)); let mut p = POINT { x: 0, y: 0 }; let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { if IsWindow(h as HWND) == 0 { break; } if IsWindowVisible(h as HWND) == 0 || GetCursorPos(&mut p) == 0 || GetWindowRect(h as HWND, &mut r) == 0 { continue; } }
+    let _ = std::thread::Builder::new().name("swoopdive-mouse".into()).spawn(move || { let mut last = (i32::MIN, i32::MIN, false); let mut mouse = Pointer::new(); while FEELS.lock().unwrap().iter().any(|x| x == w.label()) {
+        std::thread::sleep(mouse.pause()); mouse.rests(); /* only for the pause: the window can also move under a mouse that rests, and then the page is told */ let mut p = POINT { x: 0, y: 0 }; let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { if IsWindow(h as HWND) == 0 { break; } if IsWindowVisible(h as HWND) == 0 || GetCursorPos(&mut p) == 0 || GetWindowRect(h as HWND, &mut r) == 0 { continue; } }
         let over = p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom; let now = (p.x, p.y, over); if now == last || (!over && !last.2) { last = now; continue; } last = now; let k = w.scale_factor().unwrap_or(1.0); hub::emit(w.label(), &json!({ "$mouse": over, "x": (p.x - r.left) as f64 / k, "y": (p.y - r.top) as f64 / k }), &[]);
     } FEELS.lock().unwrap().retain(|x| x != w.label()); });
 }

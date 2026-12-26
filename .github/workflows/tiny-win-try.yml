@@ -25,6 +25,54 @@ jobs:
           name: eyes
           path: tiny/test/win/target/aarch64-pc-windows-msvc/release/wintry.exe
           retention-days: 3
+  bar:
+    # only the floating windows, with this app and with the one before the repair: the new step has to be red there
+    if: contains(github.event.head_commit.message, '[bar]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, app: now }, { os: windows-2025, app: aa385e46e8146c9600af94c8fc3d1acfc750e4d6 }, { os: windows-11-arm, app: now }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && rustc -V
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tiny/target
+            tiny/test/win/target
+          key: tiny-win-try-${{ matrix.os }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-try-${{ matrix.os }}-
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: matrix.os == 'windows-11-arm'
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
+      - name: The app before the repair
+        if: matrix.app != 'now'
+        run: git fetch --depth 1 origin ${{ matrix.app }} && git checkout FETCH_HEAD -- tiny/src && git diff --cached --stat
+      - run: |
+          node tiny/build.js
+          cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+          cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol
+      - run: node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen floats
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-bar-${{ matrix.os }}-${{ matrix.app }}
+          path: seen
+          retention-days: 3
   who:
     # who starts the window of wsl.exe on the ARM machine? First the bare machine, then a console that has nothing to do with SwoopDive, then SwoopDive and its test, with an installer that is there already
     if: contains(github.event.head_commit.message, '[who]')
@@ -39,6 +87,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 on
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: always()
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: 1. The bare machine
         run: |
           "phase 1 from $(Get-Date -Format HH:mm:ss)"; Start-Sleep 40; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
@@ -58,7 +113,7 @@ jobs:
       - if: always()
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/win/who.ps1 say
   try:
-    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]')"
+    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]') && !contains(github.event.head_commit.message, '[bar]')"
     strategy:
       fail-fast: false
       matrix:
@@ -83,6 +138,13 @@ jobs:
             tiny/test/win/target
           key: tiny-win-try-${{ matrix.os }}-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
           restore-keys: tiny-win-try-${{ matrix.os }}-
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: matrix.os == 'windows-11-arm'
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: The app and the eyes of the test
         run: |
           node tiny/build.js
@@ -99,7 +161,7 @@ jobs:
           path: seen
           retention-days: 3
   packed:
-    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]')"
+    if: "!contains(github.event.head_commit.message, '[eyes]') && !contains(github.event.head_commit.message, '[who]') && !contains(github.event.head_commit.message, '[bar]')"
     # the app as a user gets it: built like a release, put in by its installer, used from outside
     strategy:
       fail-fast: false
@@ -127,6 +189,13 @@ jobs:
           restore-keys: tiny-win-packed-${{ matrix.arch }}-
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: choco install nsis -y --no-progress
+      - name: No window of wsl.exe on GitHub's ARM machine
+        if: matrix.arch == 'arm64'
+        # its own provjobd.exe calls "wsl -u root -e ls" every 30 seconds; WSL is not there, so Windows opens a window for it each time, over everything (seen in Windows' log of starts, before SwoopDive was on the machine). Here that name starts a program that ends at once.
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+          Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 35; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name) $($_.MainWindowTitle)" }; exit 0
       - name: The app and its installer
         run: |
           cargo build --locked --manifest-path tiny/test/win/Cargo.toml
