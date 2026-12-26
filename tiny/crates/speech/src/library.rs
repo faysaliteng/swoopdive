@@ -16,10 +16,11 @@ pub struct Archive { pub system: &'static str, pub file: &'static str, pub bytes
 impl Archive { /// Its name without the way to it.
     pub fn name(&self) -> &'static str { self.file.rsplit('/').next().unwrap_or(self.file) } }
 /// The checksums are the ones in app/package-lock.json, and tests/lock.rs sees to it that they stay so. Only the one for Macs with Apple silicon was unpacked and tried so far.
-pub const ARCHIVES: [Archive; 5] = [
+pub const ARCHIVES: [Archive; 6] = [
     Archive { system: "macos-aarch64", file: "sherpa-onnx-darwin-arm64/-/sherpa-onnx-darwin-arm64-2.0.4.tgz", bytes: 10822267, sum: "sha512-s4NckU2HXB+cdWVELMnSGcTEzPUXB4lHGipESIuCWnUdsLWE68YmGuxczykgaWqci5uHFp2Szd19YRcjsSAv4Q==" },
     Archive { system: "macos-x86_64", file: "sherpa-onnx-darwin-x64/-/sherpa-onnx-darwin-x64-2.0.4.tgz", bytes: 12045255, sum: "sha512-5xy7EAeHETMxumpvH9XVNCu6ObK9SuSdqgYUoU73Ov3POAh7VM0axUGjPrfenRrdfkoomcs2jaTg48NvHama1Q==" },
     Archive { system: "windows-x86_64", file: "sherpa-onnx-win-x64/-/sherpa-onnx-win-x64-2.0.4.tgz", bytes: 9321134, sum: "sha512-Lf1A2KpglbuiGpGDZYmZmsCmo52VzpKJD/3UU2ZGbva1vx2SdrOy6regSTJEJ5+qLS+eyJTYZ6O78gwWNFPR3g==" },
+    Archive { system: "windows-aarch64", file: "sherpa-onnx-win-arm64/-/sherpa-onnx-win-arm64-2.0.4.tgz", bytes: 8901508, sum: "sha512-kYLuNMj2Gl+smZhqwrxeVa1t+TyM4Q/flcQ05aAWgt9xZp82augzRZCOozrROZ+Ez/z4teI1d92KmNp5tB/lww==" },
     Archive { system: "linux-x86_64", file: "sherpa-onnx-linux-x64/-/sherpa-onnx-linux-x64-2.0.4.tgz", bytes: 11957555, sum: "sha512-jN2ZD8zg7WNLJtE9+qBytyQ6okyppEEfnjOZYE2dRQL1fLlfCwpA94y2W1RoF99dI6KxYHanvWILIqs0jsRSBQ==" },
     Archive { system: "linux-aarch64", file: "sherpa-onnx-linux-arm64/-/sherpa-onnx-linux-arm64-2.0.4.tgz", bytes: 14753238, sum: "sha512-iou2bxfwlEhQ+mx5D44dBL3RtpkZGdPmpFUrNEy2wORZRVJHZKSI4o+GyafWw/IkCpRF9eCGGZtFM0K1Nx6eMA==" },
 ];
