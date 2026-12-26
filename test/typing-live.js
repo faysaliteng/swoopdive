@@ -52,7 +52,7 @@ async function stays() {
       w.on((x) => { if (x === 'front') two.ask({ do: 'come' }); if (x === 'stop') off = setInterval(() => n.letGo(), 10); });
       const t = text(count); const r = await n.type({ text: t, ...how }).catch((e) => ({ left: e.code, sent: -1, error: e.message })); clearInterval(off); w.on(() => {}); await sleep(300); const s = await w.ask({ do: 'read' }); const o = await two.ask({ do: 'read' });
       const there = s[where]; const other = `${s.other}${s.asked}${o.page}`; const own = what === 'front' && (beside || (there === t && !other)); // beside the person the letters go on to the own window; or the other program was too slow
-      const ok = own ? there === t && !other : t.startsWith(there) && r.left === (what === 'stop' ? 'stop' : what === 'web' ? 'field' : 'window') && there.length === r.sent - (r.stray || 0) && other.length <= (where === 'secret' ? 0 : how.chunks ? 18 : 8);
+      const ok = own ? there === t && !other : t.startsWith(there) && r.left === (what === 'stop' ? 'stop' : what === 'web' ? 'field' : 'window') && there.length === r.sent - (r.stray || 0) && other.length <= (where === 'secret' ? 0 : how.chunks ? 18 : 24);
       say(ok, `${at}, ${where}, ${how.chunks ? 'long text' : how.keyDelayMs === 1 ? 'fast' : 'slow'}, ${what}`, `${r.left || 'whole'}${r.by ? ` (${r.by})` : ''}, ${r.sent} went out${r.stray ? `, the last ${r.stray} astray` : ''}, ${there.length} stand there, ${other.length} in the other place${r.error ? ` ${r.error}` : ''}`);
     }
     // And back: the rest is typed where it belongs, no letter twice.

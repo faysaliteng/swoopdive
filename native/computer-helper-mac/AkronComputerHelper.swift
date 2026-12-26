@@ -352,7 +352,7 @@ func pressModifiers(_ flags: CGEventFlags) {
 final class Stay {
     typealias Kind = (role: String, secret: Bool, box: CGRect)
     struct Place { var pid: pid_t = 0, win = 0, field: CFTypeRef? = nil, kind: Kind? = nil, turned = Date.distantPast, ended = false, flow = Flow() } // win 0: not known, -1: none; turned: when a Tab or a Return went there, which move on by themselves; ended: it was the last one
-    struct Flow { var on = false, base = 0, out = 0, seen = 0, moved = Date(), sure = false; var under: Int { on ? out - seen : 0 } } // base: where the caret stood before the first letter; out: sent since; seen: arrived; sure: the two were equal once, which is seen to after the first letters
+    struct Flow { var on = false, base = 0, out = 0, seen = 0, moved = Date(), sure = false, tired = false; var under: Int { on ? out - seen : 0 } } // base: where the caret stood before the first letter; out: sent since; seen: arrived; sure: the two were equal once, which is seen to after the first letters; tired: the caret stopped going along, so nobody waits for it any more, unless it catches up
     static let BUSY = Int.min // the program did not answer in time
     /// How it looks outside. The tests with made-up windows (`--play`) put their own here.
     struct Eyes {
@@ -370,7 +370,7 @@ final class Stay {
 
     init(_ req: [String: Any]) {
         secret = req["secret"] as? Bool == true; careful = secret || req["careful"] as? Bool == true || (beside && targetPid == nil)
-        path = ["/", "~"].contains(text(req["text"]).prefix(1)); see = Stay.eyes ?? Stay.real(); most = careful ? 0 : req["chunks"] as? Bool == true ? 1 : 6
+        path = ["/", "~"].contains(text(req["text"]).prefix(1)); see = Stay.eyes ?? Stay.real(); most = careful ? 0 : req["chunks"] as? Bool == true ? 1 : 20 // measured: a letter takes some milliseconds to arrive, so with fewer than 20 under way the fast way would get slower; of a long text it is one piece
     }
     private var into: String { "\(place.pid):\(place.win)" }
     private func locked<T>(_ f: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return f() }
@@ -415,15 +415,16 @@ final class Stay {
     @discardableResult private func measure() -> Bool {
         guard let f = locked({ place.flow.on ? place.field : nil }) else { return true }; let c = see.caret(f); if c == Stay.BUSY { return false }
         locked { guard place.flow.on, let now = place.field, CFEqual(now, f) else { return }; guard let c = c, c - place.flow.base >= place.flow.seen else { place.flow.on = false; return } // back: the field was emptied, or somebody else writes in it
-            if c - place.flow.base > place.flow.seen { place.flow.seen = c - place.flow.base; place.flow.moved = Date() }; if place.flow.out > 2, place.flow.under == 0 { place.flow.sure = true } }
+            if c - place.flow.base > place.flow.seen { place.flow.seen = c - place.flow.base; place.flow.moved = Date() }; if place.flow.under == 0 { place.flow.tired = false; if place.flow.out > 2 { place.flow.sure = true } } }
         return true
     }
-    /// Waits until the program has taken most of what was sent, so it costs no time: it writes no faster than that. A caret that does not go along tells nothing.
+    /// Waits until the program has taken most of what was sent, so it costs no time: it writes no faster than that. A caret that did go along and now stands still is given a little longer: a page
+    /// may have put the keyboard somewhere else and say so only later.
     private func pace(_ most: Int) {
         let began = Date(); var idle = locked { max(place.flow.moved, Date().addingTimeInterval(-0.02)) }
-        while locked({ place.flow.under > most }) {
+        while locked({ place.flow.under > most && !place.flow.tired }) {
             if !measure() { idle = Date() } else { idle = max(idle, locked { place.flow.moved }) }; if locked({ place.flow.under <= most }) || see.called() { return }
-            judge(see.look()); if locked({ !doubt.isEmpty }) { return }; if -idle.timeIntervalSinceNow > 0.1 || -began.timeIntervalSinceNow > 1.5 { locked { place.flow.on = false }; return }; sleepMs(1)
+            judge(see.look()); if locked({ !doubt.isEmpty }) { return }; if locked({ -idle.timeIntervalSinceNow > (place.flow.sure ? 0.3 : 0.1) }) || -began.timeIntervalSinceNow > 1.5 { locked { place.flow.tired = true; if !place.flow.sure { place.flow.on = false } }; return }; sleepMs(1)
         }
     }
     /// A program that always said at once where the keyboard is, and now says nothing: a window is just opening in it, or it is busy and would take no letter anyway.
