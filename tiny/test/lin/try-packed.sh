@@ -1,7 +1,7 @@
 #!/bin/bash
 # The packed app as a person has it: installed from the .deb, or the AppImage by itself. Nothing in it listens to a test, so what it does is seen from outside: its windows, pictures, its processes and
 # what its command line and its MCP server answer. PACKED=<the program or the AppImage>.
-out=$1; if [ "${2:-}" != in ]; then COMPOSE=1 exec bash "$(dirname "$0")/desk.sh" bash "$0" "$out" in; fi
+out=$1; if [ "${2:-}" != in ]; then COMPOSE="${COMPOSE-1}" exec bash "$(dirname "$0")/desk.sh" bash "$0" "$out" in; fi
 home=$(mktemp -d); export HOME="$home"; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME ELECTRON_RUN_AS_NODE; bad=0; wrong() { echo "WRONG: $*"; bad=1; }
 [ -z "${TESTWIN:-}" ] || { "$TESTWIN" "$out/record.jsonl" 'Swoop Test' & tw=$!; sleep 1; }
 "$PACKED" > "$out/app.txt" 2>&1 & pid=$!; t0=$(date +%s%N); at() { echo "$(( ($(date +%s%N) - t0) / 1000000 )) ms"; }
