@@ -35,6 +35,15 @@ test('glances: lines that come one after the other, slower than the first answer
   const { g, did, talks } = film({ late: (n) => (n === 1 ? 900 : 60), shows: (t) => (between(t, 3000, 3400) ? '5' : between(t, 3600, 4000) ? '1' : '0') }); for (let i = 1; i <= 5; i++) { g.rule({ id: `l${i}`, seen: `lamp ${i}`, left: 1000 }); await sleep(300); }
   await sleep(2700); assert.ok(g.able(), g.lost()); g.stop(); assert.deepStrictEqual(did.map((d) => d[0]), ['l5', 'l1']); assert.strictEqual(talks.length, 3); assert.match(talks[0].words[talks[0].words.length - 1], /5 {2}lamp 5/); assert.strictEqual(g.lost(), '', 'what it closes itself is no fault');
 });
+test('glances: what is announced is looked for only then, and each announcement calls for one', async () => {
+  const w = (x) => ({ x, y: 60, w: 80, h: 20 }); const t0 = Date.now(); const did = []; const asked = []; let id = 0; const T = () => Date.now() - t0; const set = [[600, 900], [1700, 2000], [2900, 3200]]; const go = [[1100, 1400], [2200, 2500], [3400, 3700]]; const what = (t) => (between(t, 300, 1300) ? '1' : between(t, 1500, 2400) ? '1' : between(t, 2700, 3600) ? '2' : '0');
+  const g = createGlances({ every: 20, open: () => ({ ask: async (j) => { asked.push(T()); await sleep(150); return j; }, close() {} }), look: async () => ({ jpeg: what(T()), id: ++id }), reads: async (words) => (words === 'Set' ? set : go).filter(([a, b]) => between(T(), a, b)).map(() => w(300)), act: async (r) => { did.push([r.id, T()]); return { ok: true }; } });
+  for (const [k, seen] of [['a', 'the lid opens'], ['b', 'the light goes out']]) g.rule({ id: k, seen, from: 'Set', at: 'Now', left: 1000, region: { x: 0, y: 0, w: 1000, h: 400 } }); await sleep(4000); g.stop();
+  assert.deepStrictEqual(did.map((d) => d[0]), ['a', 'a', 'b'], JSON.stringify(did)); did.forEach((d, i) => assert.ok(d[1] >= go[i][0] && d[1] < go[i][0] + 120, `${d}`)); assert.ok(asked.every((x) => set.some(([a]) => x >= a && x < a + 700)), `only then: ${asked}`);
+});
+test('glances: a service that does not answer any more is given up, and that is said', async () => {
+  let n = 0; const g = createGlances({ every: 10, patience: 200, open: () => ({ ask: () => new Promise(() => {}), close() { n++; } }), look: async () => ({ jpeg: 'x', id: Math.random() }), act: async () => ({ ok: true }) }); g.rule({ id: 'a', seen: 'a lamp', left: 9 }); await sleep(2600); assert.strictEqual(g.able(), false); assert.match(g.lost(), /no answer within .* only so many questions a minute/); assert.ok(n >= 5);
+});
 test('glances: the talks can be begun before anything is looked for', async () => {
   const { g, talks } = film({}); g.warm(); assert.strictEqual(talks.length, 3); assert.ok(talks.every((k) => k.rules === ABOUT && !k.asked)); g.rule({ id: 'a', seen: 'a lamp', left: 1000 }); await sleep(600); assert.strictEqual(talks.length, 3); assert.ok(talks[0].asked > 0); g.drop(); await sleep(200); assert.ok(talks.every((k) => !k.closed), 'they stay for the next line'); g.stop(); assert.ok(talks.every((k) => k.closed));
 });
@@ -44,7 +53,7 @@ test('glances: a line for once is done once, and what has gone wrong with the qu
 });
 test('glances: the line', () => {
   const x = readLine('when seen the gate opens in 100 200 > 700 500 at "Now" always: key g'); assert.deepStrictEqual([x.when.seen, x.when.area, x.when.at, x.when.left, x.when.quick], ['the gate opens', [100, 200, 700, 500], 'Now', 1000, true]); assert.strictEqual(x.steps[0].when, 'armed');
-  assert.strictEqual(readLine('when seen a train at "Go" in 1 2 300 400 x3: click Stop').when.left, 3); assert.strictEqual(readLine('when seen a train'), null); assert.match(askFor([{ seen: 'a train', at: 'Go' }]), /1 {2}a train \(also when it is just beginning\)/);
+  assert.strictEqual(readLine('when seen a train at "Go" in 1 2 300 400 x3: click Stop').when.left, 3); for (const l of ['when seen a train in 1 2 300 400 from "Set" at "Go" always: key 1', 'when seen a train from "Set" in 1 2 300 400 at "Go" always: key 1', 'when seen a train from "Set" at "Go" in 1 2 300 400 always: key 1']) { const w = readLine(l).when; assert.deepStrictEqual([w.seen, w.from, w.at, w.area, w.left], ['a train', 'Set', 'Go', [1, 2, 300, 400], 1000], l); } assert.strictEqual(readLine('when seen a train coming from the left always: key 1').when.from, undefined); assert.strictEqual(readLine('when seen a train'), null); assert.match(askFor([{ seen: 'a train', at: 'Go' }]), /1 {2}a train \(also when it is just beginning\)/);
 });
 test('glances: the official program is asked in a talk of its own, one picture after the other', async () => {
   const sent = []; const c = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), kill() {} }); let rules = '';

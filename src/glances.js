@@ -22,8 +22,12 @@ function numbers(t, n) { const s = String(t || '').trim(); if (NONE.test(s)) ret
  * @param {Function} o.act    async (rule) → { ok }: carries a prepared line out at once
  * @param {number} [o.many]   so many looks may be under way at the same time
  */
-function createGlances({ open, look, reads = async () => [], act, now = Date.now, many = 3, every = 200, fresh = 40, sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); }), onEvent = () => {} }) {
-  const rules = new Map(); let region = null; let turn = 0; let running = false; let over = false; let talks = []; let told = ''; let asked = null; let named = 0; let n = 0; let answered = 0; let fault = 0; let why = ''; const took = []; let waiting = []; let signs = []; const off = [];
+function createGlances({ open, look, reads = async () => [], act, now = Date.now, many = 3, every = 200, fresh = 40, heed = 2400, patience = 6000, sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); }), onEvent = () => {} }) {
+  const rules = new Map(); let region = null; let turn = 0; let running = false; let over = false; let talks = []; let told = ''; let asked = null; let named = 0; let n = 0; let answered = 0; let fault = 0; let why = ''; const took = []; let waiting = []; let signs = []; let calls = []; let owed = []; let wake = () => {}; const off = [];
+  const nap = (ms) => Promise.race([sleep(ms), new Promise((r) => { wake = r; })]);
+  /** Things that are announced are looked for only then: until what was announced has been made out, and not for longer than it can last. */
+  const heeds = () => { owed = owed.filter((t) => now() - t < heed); return owed.length > 0 || list().some((r) => !r.from); };
+  const announced = () => { const t = now(); owed.push(t); for (const r of rules.values()) if (r.from && t - (r.seenAt || 0) > 500 && !waiting.some((x) => x.r === r)) { r.there = false; r.gone = 0; } wake(); };
   const list = () => [...rules.values()].filter((r) => r.left > 0);
   const shut = () => { for (const t of talks) { t.shut = true; try { t.talk.close(); } catch (_) {} } talks = []; }; const begin = () => { const x = { talk: open(ABOUT), busy: false, n: 0, told: '', shut: false }; talks.push(x); return x; };
   /** A talk that is free and knows what is looked for; an old one is long and slow, so it is exchanged after `fresh` looks, and the new one is there before the old one goes. */
@@ -32,7 +36,7 @@ function createGlances({ open, look, reads = async () => [], act, now = Date.now
   /** What one look says. Answers come in out of order: an older picture than the last one that counted says nothing any more. */
   const heard = (seen, k, at, about) => {
     if (k < answered) return; answered = k; about.filter((r) => rules.get(r.id) === r).forEach((r) => {
-      const there = seen.includes(about.indexOf(r) + 1); if (!there) { r.gone = r.gone || at; if (at - r.gone >= r.clear) r.there = false; return; } r.gone = 0; if (r.there) return; r.there = true; onEvent({ kind: 'glance', seen: r.seen });
+      const there = seen.includes(about.indexOf(r) + 1); if (!there) { r.gone = r.gone || at; if (at - r.gone >= r.clear) r.there = false; return; } r.gone = 0; r.seenAt = at; if (r.there) return; r.there = true; if (r.from) owed.shift(); onEvent({ kind: 'glance', seen: r.seen });
       if (!r.at) fire(r, at); else { waiting.push({ r, at }); meet(); }
     });
   };
@@ -41,27 +45,28 @@ function createGlances({ open, look, reads = async () => [], act, now = Date.now
   /** The signs for the right moment: the words that stand there, each where it stands. One that comes up is new, also beside another one; one that is gone is over. Read in a narrow strip as soon as it is known where they come up; when nothing has come there for a while, every other look is at the whole part again, for the same words may have stood in a text somewhere else at first. */
   const watch = async () => {
     let strip = null; let words = ''; let found = 0; let wide = false; while (!over && running) {
-      const r = list().find((x) => x.at); if (!r) { await sleep(60); continue; } if (r.at !== words) { words = r.at; strip = null; signs = []; }
-      wide = !!strip && now() - found > 500 && !wide; const all = await reads(words, wide ? region : strip || region).catch(() => null); if (over || !all) { await sleep(60); continue; }
+      const r = list().find((x) => x.at || x.from); if (!r) { await sleep(60); continue; } const w = `${r.at || ''}\n${r.from || ''}`; if (w !== words) { words = w; strip = null; signs = []; calls = []; }
+      wide = !!strip && now() - found > 500 && !wide; const part = wide ? region : strip || region; const read = (t) => (t ? reads(t, part).catch(() => null) : []); const [here, set] = await Promise.all([read(r.at), read(r.from)]); if (over || !here || !set) { await sleep(60); continue; } const all = [...here, ...set];
       if (all.length) found = now(); if (all.length && region) { const y0 = Math.min(...all.map((p) => p.y)); const y1 = Math.max(...all.map((p) => p.y + p.h)); const s = { x: region.x, w: region.w, y: y0 - 14, h: y1 - y0 + 28 }; if (!strip || wide) strip = s; else if (y0 - 6 < strip.y || y1 + 6 > strip.y + strip.h) { const y = Math.min(strip.y, s.y); strip = { ...strip, y, h: Math.max(strip.y + strip.h, s.y + s.h) - y }; } }
-      const left = [...signs]; const is = all.sort((p, q) => p.x - q.x).map((p) => { const i = left.findIndex((s) => Math.hypot(s.x - p.x, s.y - p.y) < Math.max(40, p.w)); return i >= 0 ? Object.assign(left.splice(i, 1)[0], p) : { ...p, used: false, at: now(), fresh: true }; });
+      const same = (old, l) => { const left = [...old]; return l.sort((p, q) => p.x - q.x).map((p) => { const i = left.findIndex((s) => Math.hypot(s.x - p.x, s.y - p.y) < Math.max(40, p.w)); return i >= 0 ? Object.assign(left.splice(i, 1)[0], p) : { ...p, used: false, at: now(), fresh: true }; }); };
+      calls = same(calls, set); for (const s of calls) if (!s.used) { s.used = true; announced(); } const is = same(signs, here);
       signs = is; meet(); await sleep(all.length ? 12 : 20);
     }
   };
   const go = async () => {
     let last = null; let lastAt = 0;
     while (!over && list().length) {
-      const t0 = now(); if (t0 - named < 250) { await sleep(60); continue; } const p = await look({ region }).catch(() => null); if (over || !list().length) break; if (!p || !p.jpeg) { await sleep(every); continue; }
+      const t0 = now(); if (t0 - named < 250) { await sleep(60); continue; } if (!heeds()) { await nap(60); continue; } const p = await look({ region }).catch(() => null); if (over || !list().length) break; if (!p || !p.jpeg) { await sleep(every); continue; }
       if (p.id === last && now() - lastAt > 400) { await sleep(60); continue; } // nothing moves any more, and it has been looked at since
       const t = free(); if (!t) { await sleep(30); continue; } last = p.id; lastAt = now(); const about = asked; const k = ++n; t.busy = true; t.n++; const from = now();
-      const words = t.told === told ? '' : told; t.told = told; const said = t.talk.ask(p.jpeg, words); (t.talk.rest ? t.talk.rest() : said).catch(() => {}).then(() => { t.busy = false; }); said.then((x) => { fault = 0; took.push(now() - from); if (took.length > 40) took.shift(); const seen = numbers(x, about.length); if (seen && !over && about === asked) heard(seen, k, from, about); }, (e) => { if (t.shut) return; fault++; why = String((e && e.message) || e).slice(0, 160); const i = talks.indexOf(t); if (i >= 0) talks.splice(i, 1); try { t.talk.close(); } catch (_) {} });
+      const words = t.told === told ? '' : told; t.told = told; const said = t.talk.ask(p.jpeg, words); const slow = setTimeout(() => { if (t.shut || over) return; t.shut = true; fault++; why = `no answer within ${Math.round(patience / 1000)} s; its service may allow only so many questions a minute`; const i = talks.indexOf(t); if (i >= 0) talks.splice(i, 1); try { t.talk.close(); } catch (_) {} }, patience); if (slow.unref) slow.unref(); said.catch(() => {}).then(() => clearTimeout(slow)); (t.talk.rest ? t.talk.rest() : said).catch(() => {}).then(() => { t.busy = false; }); said.then((x) => { fault = 0; took.push(now() - from); if (took.length > 40) took.shift(); const seen = numbers(x, about.length); if (seen && !over && about === asked) heard(seen, k, from, about); }, (e) => { if (t.shut) return; fault++; why = String((e && e.message) || e).slice(0, 160); const i = talks.indexOf(t); if (i >= 0) talks.splice(i, 1); try { t.talk.close(); } catch (_) {} });
       if (fault > 4) { over = true; break; } const mid = took.length ? [...took].sort((a, b) => a - b)[took.length >> 1] : 800; await sleep(Math.max(0, Math.max(every, mid / many) - (now() - t0)));
     }
     running = false; if (over) shut(); told = ''; asked = null;
   };
   return {
     /** { id, seen, at?, left, steps }: from now on it is looked out for. */
-    rule(r) { named = now(); rules.set(r.id, { wait: 2500, clear: 300, ...r, there: false, gone: 0 }); if (r.region) region = r.region; if (!running && !over) { running = true; go(); watch(); } return { ok: true }; },
+    rule(r) { named = now(); rules.set(r.id, { wait: 2500, clear: 300, ...r, there: false, gone: 0 }); if (r.region) region = r.region; if (!running && !over) { running = true; go(); watch(); } wake(); return { ok: true }; },
     /** The talks are begun before anything is looked for: beginning one takes longer than a look. */
     warm() { while (!over && talks.length < many) begin(); }, area(a) { region = a; }, drop(id) { if (id === undefined) { rules.clear(); waiting = []; } else rules.delete(id); }, on: () => running && !over, able: () => !over, lost: () => (over && fault ? why || 'it did not answer' : ''), any: () => list().length > 0,
     wentOff: () => off.splice(0), pace: () => ({ looks: n, ms: took.length ? [...took].sort((a, b) => a - b)[took.length >> 1] : 0 }), stop() { over = true; rules.clear(); waiting = []; shut(); },
