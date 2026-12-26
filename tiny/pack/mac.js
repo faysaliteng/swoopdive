@@ -1,7 +1,7 @@
 'use strict';
 /** The Mac app and its disk image. No tool is needed but those of macOS. */
 const fs = require('fs'); const os = require('os'); const path = require('path'); const { ROOT, ID, NAME, said, run, copy, fresh, kindOf, traces } = require('./lib'); const { lay } = require('./parts');
-const OLDEST = '13.3'; // the web view of an older macOS lacks what the windows need. On one of those 0.12.4 reads this number in the new app, says it, and stays as it is (tiny/pack/test/mac-from-electron.test.js)
+const OLDEST = '13.3'; // the engine's patterns look behind themselves, and WebKit can read that from Safari 16.4 on. On one of those 0.12.4 reads this number in the new app, says it, and stays as it is (tiny/pack/test/mac-from-electron.test.js)
 
 const plist = (app, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', path.join(app, 'Contents', 'Info.plist')]).trim();
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

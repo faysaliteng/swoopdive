@@ -22,7 +22,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         "spawn" => {
             static N: AtomicU64 = AtomicU64::new(1); let id = N.fetch_add(1, Ordering::Relaxed); let mut all = kids().lock().unwrap(); // held until it stands in there: it may be over at once
             let kid = proc::spawn(&order(a), move |s| match s {
-                Said::Out(w, b) => hub::emit("engine", &json!({ "k": "proc", "id": id, "out": w }), b),
+                Said::Out(w, b) => hub::emit_from("engine", &json!({ "k": "proc", "id": id, "out": w }), b, id),
                 Said::Over(w) => hub::engine(json!({ "k": "proc", "id": id, "out": w, "over": true })),
                 Said::Exit(code, signal) => hub::engine(json!({ "k": "proc", "id": id, "exit": true, "code": code, "signal": signal })),
                 Said::Closed => { kids().lock().unwrap().remove(&id); hub::engine(json!({ "k": "proc", "id": id, "closed": true })); }
@@ -30,6 +30,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
             })?;
             let pid = kid.pid(); all.insert(id, kid); ok(json!({ "id": id, "pid": pid }))
         }
+        "write" if num(a, "wait").is_some_and(|w| w > 0.0) => { let id = int(a, "id") as u64; let kid = kids().lock().unwrap().get(&int(a, "id")).cloned(); match hub::during(id, Duration::from_secs_f64(num(a, "wait").unwrap_or(0.0).min(20.0) / 1000.0), || kid.is_some_and(|k| k.write(body.to_vec()))) { Some((late, b)) => Ok((json!({ "late": late }), b)), None => Err(Fault::new("EPIPE", "write EPIPE")) } }
         "write" => if kids().lock().unwrap().get(&int(a, "id")).is_some_and(|k| k.write(body.to_vec())) { ok(json!({})) } else { Err(Fault::new("EPIPE", "write EPIPE")) },
         "end" => { if let Some(k) = kids().lock().unwrap().get(&int(a, "id")) { k.end(); } ok(json!({})) }
         "kill" => { let k = kids().lock().unwrap().get(&int(a, "id")).cloned().ok_or_else(|| Fault::new("ESRCH", "it is over"))?; k.kill(int(a, "signal") as i32).map_err(bad)?; ok(json!({})) }

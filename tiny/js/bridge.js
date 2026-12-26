@@ -36,10 +36,22 @@ async function go(op, a = {}, bytes = NONE) { const r = await ask(`${base}/call/
 
 const ears = new Map(); const on = (kind, f) => { ears.set(kind, f); };
 const oops = (e) => { const f = ears.get('!'); if (f) f(e); else go('app.log', { text: `engine: ${(e && e.stack) || e}` }).catch(() => {}); };
+/** What happened comes in packets with a number: most through the request that is open, and what a program answered at once with the call that asked it (proc.write). They are taken in the order in which Rust gave them out. */
+const came = new Map(); let turn = 0; let taking = false;
+async function take() {
+  if (taking) return; taking = true;
+  for (let n = 1; came.has(turn); n++) {
+    const b = came.get(turn); came.delete(turn); turn = (turn + 1) >>> 0;
+    for (let at = 4; at + 4 <= b.length;) { const l = new DataView(b.buffer, b.byteOffset + at, 4).getUint32(0, true); const { v, body } = unpack(b.subarray(at + 4, at + 4 + l)); at += 4 + l; const f = ears.get(v.k); try { if (f) f(v, body); } catch (e) { oops(e); } await null; }
+    if (n % 24 === 0) await new Promise((r) => { queue(r); }); // timers, answers and what a user does get their turn between many quick questions
+  }
+  taking = false;
+}
+const arrived = (b) => { if (b.length < 4) return; came.set(new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true), b); queueMicrotask(take); };
 async function listen() {
   for (let miss = 0; ;) {
     let b = null; try { const r = await ask(`${base}/events`); b = new Uint8Array(await r.arrayBuffer()); miss = 0; } catch (_) { miss += 1; if (miss > 100) return; await new Promise((r) => { queue(r); }); continue; }
-    for (let at = 0; at + 4 <= b.length;) { const n = new DataView(b.buffer, b.byteOffset + at, 4).getUint32(0, true); const { v, body } = unpack(b.subarray(at + 4, at + 4 + n)); at += 4 + n; const f = ears.get(v.k); try { if (f) f(v, body); } catch (e) { oops(e); } await null; }
+    arrived(b);
   }
 }
 
@@ -62,4 +74,4 @@ const clock = {
   clearTimeout: (t) => { if (t != null) timers.delete(typeof t === 'object' ? t.id : Number(t)); }, setImmediate: (f, ...a) => { const t = { gone: false, unref() { return t; }, ref() { return t; } }; queue(() => { if (!t.gone) f(...a); }); return t; }, clearImmediate: (t) => { if (t) t.gone = true; },
 };
 clock.clearInterval = clock.clearTimeout;
-module.exports = { now, go, on, listen, wrap, drop, pack, unpack, clock, queue, base, oops, enc, dec, NONE };
+module.exports = { now, go, on, listen, arrived, wrap, drop, pack, unpack, clock, queue, base, oops, enc, dec, NONE };
