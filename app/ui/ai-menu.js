@@ -56,7 +56,7 @@ const aiMenu = (() => {
   /** Without the keyboard, while a job runs, nothing says that the user went on to something else: so it closes when the mouse has been away for a while. */
   let idle = 0; const gone = () => { idle = menu.matches(':hover') || menu.contains(document.activeElement) ? 0 : idle + 1; if (idle > 20) close(false); };
   function close(back = true) {
-    if (!isOpen()) return; menu.hidden = true; root.classList.remove('choosing'); chip.setAttribute('aria-expanded', 'false'); turn++; clearInterval(away); if (typeof fit === 'function') fit(); const soon = voice; voice = false; (soon ? write(false) : Promise.resolve()).then(() => api.call('near', { list: false, soon })).then(() => { if (!isOpen()) document.body.classList.remove('up'); }); if (soon) return; if (back && writing) (had && had.isConnected && had !== document.body && had.checkVisibility() ? had : by('t')).focus();
+    if (!isOpen()) return; menu.hidden = true; root.classList.remove('choosing'); chip.setAttribute('aria-expanded', 'false'); turn++; clearInterval(away); if (typeof fit === 'function') fit(); const soon = voice; voice = false; (soon ? write(false) : Promise.resolve()).then(() => api.call('near', { list: false, soon })).then(() => { if (!isOpen()) document.body.classList.remove('up'); }); if (soon) return; if (back && writing) (had && had.isConnected && had !== document.body && isShown(had) ? had : by('t')).focus();
   }
   /** What is not there yet is set up in the window, on the page AI; what cannot work now is shown there, with the way to put it right. */
   function add(at = '') { close(false); api.call('window', { page: 'ai', at }); }
@@ -76,7 +76,7 @@ const aiMenu = (() => {
   });
   menu.addEventListener('focusout', (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== chip) close(false); });
   /** ⌘ K, or Ctrl K: only in the bar itself, so it takes a shortcut from nobody. */
-  const hot = (e) => e.key.toLowerCase() === 'k' && !e.shiftKey && !e.altKey && (/Mac/.test(navigator.platform) ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey); document.addEventListener('keydown', (e) => { if (!hot(e) || chip.hidden || !chip.checkVisibility()) return; e.preventDefault(); if (isOpen()) close(); else open(); });
+  const hot = (e) => e.key.toLowerCase() === 'k' && !e.shiftKey && !e.altKey && (/Mac/.test(navigator.platform) ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey); document.addEventListener('keydown', (e) => { if (!hot(e) || chip.hidden || !isShown(chip)) return; e.preventDefault(); if (isOpen()) close(); else open(); });
 
   const ENDS = new Set(['confirm', 'confirm_pill', 'your_turn', 'system_asks', 'schedule']); const LOOKS = new Set(['started', 'switched', 'ended', 'idle', 'bar']);
   api.on((e) => {

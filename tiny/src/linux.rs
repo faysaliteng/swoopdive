@@ -1,14 +1,17 @@
 //! Linux' own part of other.rs: GTK on X11 (on Wayland through the X11 layer every desktop has, as the version with Electron does it: only there a program may say where its window lies).
 use super::quiet;
-use crate::host::bad;
+use crate::host::{bad, on_main};
 use crate::hub;
 use crate::wire::{num, yes, Fault};
 use gtk::gio::{self, prelude::*};
 use gtk::glib::{self, variant::ToVariant};
 use gtk::prelude::*;
 use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 fn gw(w: &WebviewWindow) -> Result<gtk::ApplicationWindow, Fault> { w.gtk_window().map_err(bad) }
@@ -21,21 +24,59 @@ pub fn early() {
 }
 /// WebKitGTK does not slow the process of a page that nobody sees, and the clock of the engine is Rust's.
 pub fn never_rests(_: &WebviewWindow) {}
-/// A floating window is a tool of its app: no entry in the window list, and the desktop does not give it the keyboard because it appears.
-pub fn float(w: &WebviewWindow) { if let Ok(g) = gw(w) { g.set_type_hint(gtk::gdk::WindowTypeHint::Toolbar); g.set_focus_on_map(false); g.set_skip_pager_hint(true); } }
+/// What was asked of a window last. GTK asks the window manager, and until that has answered it still tells the old place; the engine reckons with the new one at once, as with Electron.
+#[derive(Default, Clone)]
+struct Asked { at: Option<(i32, i32)>, size: Option<(i32, i32)>, when: Option<Instant>, floats: bool, keys: bool }
+thread_local! { static ASKED: RefCell<HashMap<String, Asked>> = RefCell::default(); }
+fn asked<T>(label: &str, f: impl FnOnce(&mut Asked) -> T) -> T { ASKED.with(|a| f(a.borrow_mut().entry(label.to_string()).or_default())) }
+/// A floating window is a tool of its app: no entry in the window list, and the desktop does not give it the keyboard, neither because it appears nor because it is clicked.
+pub fn float(w: &WebviewWindow) {
+    let Ok(g) = gw(w) else { return }; let label = w.label().to_string(); asked(&label, |a| a.floats = true);
+    g.set_type_hint(gtk::gdk::WindowTypeHint::Toolbar); g.set_focus_on_map(false); g.set_skip_pager_hint(true); g.set_accept_focus(false);
+    // The window library turns it on again when the window is drawn for the first time, and whoever asks for the keyboard after a click then gets it: so whatever was not asked for is taken back.
+    g.connect_accept_focus_notify(move |g| { let want = asked(&label, |a| a.keys); if g.accepts_focus() != want { g.set_accept_focus(want); } });
+    // One that nobody may resize has the size its content asks for, and a page asks for none.
+    let (wide, tall) = g.default_size(); if wide > 0 && tall > 0 { g.set_size_request(wide, tall); }
+}
 
 /// The microphone is a switch of the web view, and it is off until somebody turns it on. Whether a page may use it is answered in host.rs.
-pub fn made(w: &WebviewWindow) { let _ = w.with_webview(|v| { use webkit2gtk::{SettingsExt, WebViewExt}; if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); } }); }
-pub fn gone(_: &WebviewWindow) {}
-pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; if front { g.set_focus_on_map(true); } else { g.set_focus_on_map(false); } w.show().map_err(bad)?; if front { w.set_focus().map_err(bad)?; } Ok(()) }
-pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { w.hide().map_err(bad) }
+pub fn made(w: &WebviewWindow) {
+    // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
+    let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
+    let _ = w.with_webview(|v| { use webkit2gtk::{SettingsExt, WebViewExt}; if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+}
+pub fn gone(w: &WebviewWindow) { ASKED.with(|a| a.borrow_mut().remove(w.label())); }
+/// Done here and not by the window library: that one shows a window later, and until then it takes no wish for the keyboard.
+pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; g.set_focus_on_map(front); g.show_all(); if front { focus(w)?; } Ok(()) }
+/// With the time of the X server: a window that asks for the keyboard without one is only announced on many desktops ("SwoopDive is ready").
+pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; g.realize(); let t = g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| unsafe { use gtk::glib::translate::ToGlibPtr; gdkx11::ffi::gdk_x11_get_server_time(x.to_glib_none().0) }); g.present_with_time(t); Ok(()) }
+pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { gw(w)?.hide(); Ok(()) }
+/// Place and size as the engine has them: what was asked for just now, or else what the window has. A window that is not shown yet has no place of its own.
+pub fn state(w: &WebviewWindow) -> Result<Value, Fault> {
+    let g = gw(w)?; let a = asked(w.label(), |a| a.clone()); let fresh = a.when.is_some_and(|t| t.elapsed() < Duration::from_millis(500)) || !g.is_mapped(); let (at, size) = (if fresh { a.at } else { None }.unwrap_or_else(|| g.position()), if fresh { a.size } else { None }.unwrap_or_else(|| g.size()));
+    let iconic = g.window().is_some_and(|x| x.state().contains(gtk::gdk::WindowState::ICONIFIED)); Ok(json!({ "x": at.0, "y": at.1, "width": size.0, "height": size.1, "visible": g.is_visible(), "minimized": iconic, "focused": g.is_active() }))
+}
+/// The page as it is drawn, for the tests: red, green, blue and see-through.
+pub fn picture(w: &WebviewWindow) -> Result<(u32, u32, Vec<u8>), Fault> {
+    let (say, hear) = std::sync::mpsc::channel(); w.with_webview(move |v| { use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt}; v.inner().snapshot(SnapshotRegion::Visible, SnapshotOptions::TRANSPARENT_BACKGROUND, gio::Cancellable::NONE, move |r| { let _ = say.send(r.map_err(|e| e.to_string()).and_then(|s| pixels(&s))); }); }).map_err(bad)?;
+    hear.recv_timeout(Duration::from_secs(10)).map_err(|_| bad("the page gave no picture"))?.map_err(bad)
+}
+fn pixels(s: &gtk::cairo::Surface) -> Result<(u32, u32, Vec<u8>), String> {
+    use gtk::cairo::{Context, Format, ImageSurface}; let from = ImageSurface::try_from(s.clone()).map_err(|_| "no picture in memory".to_string())?; let (w, h) = (from.width(), from.height()); let mut to = ImageSurface::create(Format::ARgb32, w, h).map_err(|e| e.to_string())?; { let c = Context::new(&to).map_err(|e| e.to_string())?; c.set_source_surface(&from, 0.0, 0.0).map_err(|e| e.to_string())?; c.paint().map_err(|e| e.to_string())?; }
+    let row = to.stride() as usize; let d = to.data().map_err(|e| e.to_string())?; let mut out = Vec::with_capacity((w * h * 4) as usize); for y in 0..h as usize { for p in d[y * row..y * row + w as usize * 4].chunks_exact(4) { let v = u32::from_ne_bytes([p[0], p[1], p[2], p[3]]); let a = v >> 24; let c = |n: u32| if a == 0 { 0 } else { (((v >> n) & 255) * 255 / a).min(255) as u8 }; out.extend([c(16), c(8), c(0), a as u8]); } } Ok((w as u32, h as u32, out))
+}
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let g = gw(w)?; let on = yes(a, "on");
     match what {
         "front" => { if let Some(x) = g.window() { x.raise(); } } "blur" => {} "top" => g.set_keep_above(on), "everywhere" => if on { g.stick() } else { g.unstick() }, "opacity" => g.set_opacity(num(a, "n").unwrap_or(1.0).clamp(0.0, 1.0)),
         // GTK gives a window that the user may not resize the size its content asks for, so the size is asked for.
-        "bounds" => { if num(a, "width").is_some() || num(a, "height").is_some() { let (w0, h0) = g.size(); let (wide, tall) = (num(a, "width").map_or(w0, |n| n.round() as i32), num(a, "height").map_or(h0, |n| n.round() as i32)); if !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide.max(1), tall.max(1)); } if num(a, "x").is_some() || num(a, "y").is_some() { let (x0, y0) = g.position(); g.move_(num(a, "x").map_or(x0, |n| n.round() as i32), num(a, "y").map_or(y0, |n| n.round() as i32)); } }
-        "focusable" => g.set_accept_focus(on), "through" => w.set_ignore_cursor_events(on).map_err(bad)?,
+        "bounds" => {
+            let now = state(w)?; let old = |k: &str| now[k].as_f64().unwrap_or(0.0); let get = |k: &str| num(a, k).unwrap_or_else(|| old(k)).round() as i32; let moves = num(a, "x").is_some() || num(a, "y").is_some(); let sizes = num(a, "width").is_some() || num(a, "height").is_some(); let floats = asked(w.label(), |x| { if moves { x.at = Some((get("x"), get("y"))); } if sizes { x.size = Some((get("width").max(1), get("height").max(1))); } x.when = Some(Instant::now()); x.floats });
+            if sizes { let (wide, tall) = (get("width").max(1), get("height").max(1)); if floats || !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide, tall); } if moves { g.move_(get("x"), get("y")); }
+        }
+        "focusable" => { asked(w.label(), |x| x.keys = on); g.set_accept_focus(on); }
+        // One point in the corner is left to it, since a window without any is one that takes everything on some X servers.
+        "through" => { g.realize(); if let Some(x) = g.window() { if on { x.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(0, 0, 1, 1)), 0, 0); } else { g.input_shape_combine_region(None); } } }
         "handle" => { g.realize(); return Ok(json!(g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| x.xid() as u32))); } _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
 }
@@ -84,8 +125,12 @@ pub fn begin(_: &AppHandle) {
     if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) { for name in ["org.gnome.ScreenSaver", "org.freedesktop.ScreenSaver", "org.cinnamon.ScreenSaver", "org.mate.ScreenSaver", "org.xfce.ScreenSaver"] { let id = bus.signal_subscribe(None, Some(name), Some("ActiveChanged"), None, None, gio::DBusSignalFlags::NONE, move |_, _, _, _, _, v| lock(v.child_value(0).get::<bool>() == Some(true))); std::mem::forget(id); } std::mem::forget(bus); }
     if let Some(s) = gtk::gdk::Screen::default() { let say = |_: &gtk::gdk::Screen| hub::engine(json!({ "k": "screen", "e": ["display-metrics-changed"] })); s.connect_monitors_changed(say); s.connect_size_changed(say); }
 }
-/// Version of the system, languages.
+/// A folder of the user's by the names of the desktop (user-dirs.dirs). Many have no such file, on a small desktop or a server; then it is the usual one in the home folder, as in Chromium.
+fn folder(d: glib::UserDirectory, usual: &str) -> String { glib::user_special_dir(d).unwrap_or_else(|| glib::home_dir().join(usual)).to_string_lossy().into_owned() }
+/// Version of the system, languages, folders.
 pub fn about() -> Value {
     let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default(); let langs: Vec<String> = glib::language_names().iter().filter(|l| !l.contains('.') && !l.contains('@') && l.as_str() != "C" && l.as_str() != "POSIX").map(|l| l.replace('_', "-")).collect();
-    json!({ "system": kernel.trim(), "languages": if langs.is_empty() { vec!["en-US".to_string()] } else { langs } })
+    let mut v = json!({ "appData": glib::user_config_dir(), "documents": folder(glib::UserDirectory::Documents, "Documents"), "downloads": folder(glib::UserDirectory::Downloads, "Downloads"), "desktop": folder(glib::UserDirectory::Desktop, "Desktop"), "system": kernel.trim(), "languages": if langs.is_empty() { vec!["en-US".to_string()] } else { langs } });
+    // On Wayland app/lib/linux.js starts the app once more with this word, so that it goes through the X11 layer. `early` has seen to that already, so the word is there from the start.
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland"); if wayland && crate::script().is_none() { v["argv"] = json!(std::env::args_os().map(|a| a.to_string_lossy().into_owned()).filter(|a| !a.starts_with("--ozone-platform")).chain(["--ozone-platform=x11".into()]).collect::<Vec<_>>()); } v
 }

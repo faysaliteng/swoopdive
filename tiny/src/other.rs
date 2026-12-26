@@ -36,11 +36,14 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let shown = !crate::unseen(); // in a run that is not to be seen nothing comes to the screen
     match what {
         "show" | "showInactive" | "focus" | "front" if !shown => {} "corner" => crate::hub::emit(w.label(), &json!({ "$corner": a }), &[]),
-        "show" => { os::show(w, true)?; } "showInactive" => { os::show(w, false)?; } "hide" => { os::hide(w)?; } "focus" => { w.set_focus().map_err(bad)?; } _ => return os::act(w, what, a),
+        "show" => { os::show(w, true)?; } "showInactive" => { os::show(w, false)?; } "hide" => { os::hide(w)?; } "focus" => { #[cfg(windows)] w.set_focus().map_err(bad)?; #[cfg(not(windows))] os::focus(w)?; } _ => return os::act(w, what, a),
     } Ok(Value::Null)
 }
 /// Only the tests ask for a picture of a window.
-pub fn picture(_: &WebviewWindow) -> Answer { Err(not_yet("a picture of a window")) }
+#[cfg(windows)] pub fn picture(_: &WebviewWindow) -> Answer { Err(not_yet("a picture of a window")) }
+#[cfg(not(windows))] pub fn picture(w: &WebviewWindow) -> Answer { let (wide, tall, px) = os::picture(w)?; Ok((json!({ "width": wide, "height": tall }), px)) }
+/// Where it lies, how large it is, and how it stands. On the thread of the windows.
+#[cfg(not(windows))] pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { os::state(w) }
 pub fn mouse() -> Answer { let p = app().cursor_position().map_err(bad)?; let k = scale_of_pixel(p.x, p.y); ok(json!({ "x": p.x / k, "y": p.y / k })) }
 /// The page shows the sign of the file's kind instead (app/lib/peek.js).
 pub fn image(op: &str, _a: &Value, _body: &[u8]) -> Answer { Err(not_yet(&format!("image.{op}"))) }

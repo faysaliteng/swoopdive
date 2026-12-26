@@ -66,7 +66,7 @@ const absent = (() => {
   $('standby-start').addEventListener('click', () => { const h = Number($('sb-until').value); go('standby', 'start', { ...standbyConfig(), until: h ? Date.now() + h * 3600000 : 0 }, 'Standby begins in 15 seconds. Leave the mouse and the keyboard.'); }); $('standby-end').addEventListener('click', () => go('standby', 'stop'));
   $('watch-start').addEventListener('click', () => go('watch', 'start', watchConfig(), 'The emergency mode is on.')); $('watch-stop').addEventListener('click', () => go('watch', 'stop', null, 'The emergency mode is off.')); $('watch-try').addEventListener('click', () => go('watch', 'practise', watchConfig()));
   /** Called when another page or tab opens: a name that was typed there stands as text the next time. */
-  const left = () => { for (const [id, x, k] of [['sb-me', sb, 'me'], ['em-name', em, 'name']]) if (typed.has(id) && !$(id).checkVisibility()) { typed.delete(id); if (x) own(id, x.config[k]); } };
+  const left = () => { for (const [id, x, k] of [['sb-me', sb, 'me'], ['em-name', em, 'name']]) if (typed.has(id) && !isShown($(id))) { typed.delete(id); if (x) own(id, x.config[k]); } };
   return { refresh: load, left, event(e) { if (e.kind === 'watch_practice') note(e.ok ? 'The practice run went well: every chat and every button was found.' : 'Something was not found in the practice run. Look at the list.', !e.ok); soon(); } };
 })();
 absent.refresh();
