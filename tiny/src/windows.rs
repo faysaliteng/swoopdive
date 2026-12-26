@@ -96,6 +96,8 @@ pub fn thumb(p: &str, most: f64) -> Answer {
     }
 }
 const STAY: u32 = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+/// The window has the keyboard although it takes none. Looked at once more in the thread in which the app also says that somebody writes: otherwise the front could be taken from a bar in which they have just begun to.
+fn stuck(h: HWND) -> bool { unsafe { GetForegroundWindow() == h && GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_NOACTIVATE as isize != 0 } }
 /// Now and then Windows lays another window over one that is on top of everything. The app said it anew three times a second, each time a request through three processes; now it is seen to here.
 static TOPS: Mutex<Vec<usize>> = Mutex::new(vec![]);
 fn keep_top(h: HWND, on: bool) {
@@ -103,7 +105,7 @@ fn keep_top(h: HWND, on: bool) {
     static RUNS: std::sync::Once = std::sync::Once::new(); RUNS.call_once(|| { let _ = std::thread::Builder::new().name("swoopdive-top".into()).spawn(|| loop {
         std::thread::sleep(std::time::Duration::from_millis(300)); let all = { let mut t = TOPS.lock().unwrap(); t.retain(|x| unsafe { IsWindow(*x as HWND) } != 0); t.clone() }; // not held meanwhile: the window's own thread may be waiting for it
         // And when the program in front ends, Windows gives the keyboard to the bar, although nobody writes there: every key would be lost. So it goes on to the window below.
-        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_NOACTIVATE as isize != 0 { give_back(h, false); } } } }
+        for x in all { let h = x as HWND; unsafe { if IsWindowVisible(h) != 0 { SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, STAY); if stuck(h) { let _ = crate::host::app().run_on_main_thread(move || { let h = x as HWND; if stuck(h) { give_back(h, false); } }); } } } }
     }); });
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
