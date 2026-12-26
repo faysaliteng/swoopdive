@@ -47,7 +47,7 @@ pub fn float(w: &WebviewWindow) {
 pub fn made(w: &WebviewWindow) {
     // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
     let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
-    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); // the app loads its page again if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
 }
 pub fn gone(w: &WebviewWindow) { ASKED.with(|a| a.borrow_mut().remove(w.label())); }
 /// Done here and not by the window library: that one shows a window later, and until then it takes no wish for the keyboard.
