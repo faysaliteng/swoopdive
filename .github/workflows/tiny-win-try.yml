@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tiny-win-try${{ contains(github.event.head_commit.message, '[eyes]') && '-eyes' || '' }}
-  cancel-in-progress: true
+  group: tiny-win-try-${{ github.sha }} # a new push leaves the one before to its end
+  cancel-in-progress: false
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: 0
