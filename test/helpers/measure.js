@@ -8,7 +8,7 @@ let electron = ''; try { electron = require(path.join(HERE, '..', 'app', 'node_m
 
 /** In the page: gives the result to the test, or prints it for whoever has started the page by hand, and ends. */
 function tell(app, value) { const to = process.env.MEASURED_TO; const text = JSON.stringify(value); if (!to) { process.stdout.write(`\nMEASURED ${text}\n`, () => app.exit(0)); return; } fs.writeFileSync(`${to}.part`, text); fs.renameSync(`${to}.part`, to); app.exit(0); }
-const broke = (app, e) => { process.stdout.write(`\nBROKEN ${e.stack}\n`, () => app.exit(1)); };
+const broke = (app, e) => { process.stdout.write(`\nBROKEN ${e} ${e.stack}\n`, () => app.exit(1)); };
 /** In the page, when AS=linux: as on a plain Linux computer. Its letters are wider (Verdana is about as wide as DejaVu Sans, and is on every Mac), one point is one dot of the screen, so a line is a whole dot in every size, and scroll bars take room. */
 const LINUX = process.env.AS === 'linux'; const worn = async (w) => { if (!LINUX) return; const d = w.webContents.debugger; if (!d.isAttached()) d.attach('1.3'); await d.sendCommand('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 1, mobile: false }); await w.webContents.insertCSS('* { font-family: Verdana, sans-serif !important; scrollbar-width: auto !important; scrollbar-color: auto !important; } ::-webkit-scrollbar { width: 11px; height: 11px; }', { cssOrigin: 'user' }); };
 /** In the page: its share of a list. `always`: what is in every share, because a test looks at it. */

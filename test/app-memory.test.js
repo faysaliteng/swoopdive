@@ -54,6 +54,15 @@ test('memory: a job that went well is known the next time, a better way takes it
   assert.strictEqual((await x.service.call('memory', {})).facts.length, 2); await x.service.call('memory', { action: 'clear' }); assert.ok(!fs.existsSync(path.join(x.dir, 'memory.bin'))); assert.strictEqual(inWords('remember "return sends" Mail'), 'Remember for Mail: return sends');
 });
 
+test('own instructions: every job gets them, word for word; clearing the memory leaves them, "Erase everything" takes them, and no password goes in', async () => {
+  const x = desk(); const words = 'Save files in Documents.\nWrite to customers in Bengali.'; assert.doesNotMatch((await x.job('open the report', {})).context, /for every job/);
+  assert.deepStrictEqual(await x.service.call('memory', { action: 'own', text: `  ${words}\r\n` }), { ok: true }); assert.strictEqual((await x.service.call('memory', {})).own, words);
+  assert.ok((await x.job('write to Kim', {})).context.includes(`\u00ab${words}\u00bb`)); await x.service.call('set', { memory: false }); assert.ok((await x.job('write to Ann', {})).context.includes(words), 'they are no memory: they count with it turned off too');
+  await x.service.call('memory', { action: 'clear' }); const y = desk({ dir: x.dir }); assert.ok((await y.job('write to Bo', {})).context.includes(words), 'they stay when the memory is cleared, and after a new start');
+  const no = await y.service.call('memory', { action: 'own', text: 'My password is hunter22' }); assert.strictEqual(no.ok, false); assert.match(no.error, /Passwords/); assert.strictEqual((await y.service.call('memory', {})).own, words, 'the old ones are still there');
+  await y.service.call('memory', { action: 'own', text: 'a'.repeat(9000) }); assert.strictEqual((await y.service.call('memory', {})).own.length, 4000); await y.service.call('reset', { all: true }); assert.strictEqual((await y.service.call('memory', {})).own, undefined); assert.ok(!fs.existsSync(path.join(x.dir, 'memory.bin')));
+});
+
 test('history: two days at first, any other time by choice, one click clears it, and what is too old leaves the file as well', async () => {
   assert.strictEqual(DEFAULTS.historyDays, 2); const x = desk(); const at = (h) => Date.now() - h * 3600000; for (const h of [1, 30, 47, 49, 200]) x.store.past({ at: at(h), task: `job ${h}`, status: 'done', message: '' }); assert.deepStrictEqual(x.store.jobs().past.map((j) => j.task).sort(), ['job 1', 'job 30', 'job 47']);
   const dir = temp(); const s = createStore({ dir, cipher }); s.set({ historyDays: 0 }); for (const h of [200, 49, 1]) s.past({ at: at(h), task: `job ${h}`, status: 'done', way: [{ action: 'open', app: 'Mail' }], message: '' }); assert.strictEqual(s.jobs().past.length, 3); const old = desk({ dir, settings: {} }); assert.strictEqual((await old.service.call('memory', {})).ways.length, 3, 'the ways of the old history come along');
