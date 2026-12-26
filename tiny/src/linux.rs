@@ -19,9 +19,13 @@ const OWN: [&str; 4] = ["PATH", "LD_LIBRARY_PATH", "XDG_DATA_DIRS", "GSETTINGS_S
 pub fn early() {
     // Said before GTK begins, and before there is a second thread.
     if std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() { std::env::set_var("GDK_BACKEND", "x11"); }
+    // Without a graphics card, or with NVIDIA's own driver, WebKit's newer way of handing over a picture is slower or shows nothing at all: measured on a computer without a card with a third of the processor's work for the older one, and half the memory.
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
     // An AppImage puts its own folders into the search paths; the programs that SwoopDive opens would look there for their libraries.
     if let Ok(own) = std::env::var("APPDIR") { let inside = format!("{own}/"); for k in OWN { if let Ok(v) = std::env::var(k) { let v: Vec<&str> = v.split(':').filter(|d| !d.is_empty() && *d != own && !d.starts_with(&inside)).collect(); if v.is_empty() { std::env::remove_var(k) } else { std::env::set_var(k, v.join(":")) } } } }
 }
+/// Is there a graphics card that Mesa draws with? The nodes of cards that only show a picture (most virtual machines) have no "renderD".
+fn card() -> bool { !std::path::Path::new("/proc/driver/nvidia/version").exists() && std::fs::read_dir("/dev/dri").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"))) }
 /// WebKitGTK does not slow the process of a page that nobody sees, and the clock of the engine is Rust's.
 pub fn never_rests(_: &WebviewWindow) {}
 /// What was asked of a window last. GTK asks the window manager, and until that has answered it still tells the old place; the engine reckons with the new one at once, as with Electron.
@@ -43,14 +47,20 @@ pub fn float(w: &WebviewWindow) {
 pub fn made(w: &WebviewWindow) {
     // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
     let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
-    let _ = w.with_webview(|v| { use webkit2gtk::{SettingsExt, WebViewExt}; if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
 }
 pub fn gone(w: &WebviewWindow) { ASKED.with(|a| a.borrow_mut().remove(w.label())); }
 /// Done here and not by the window library: that one shows a window later, and until then it takes no wish for the keyboard.
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; g.set_focus_on_map(front); g.show_all(); if front { focus(w)?; } Ok(()) }
 /// With the time of the X server: a window that asks for the keyboard without one is only announced on many desktops ("SwoopDive is ready").
-pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; g.realize(); let t = g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| unsafe { use gtk::glib::translate::ToGlibPtr; gdkx11::ffi::gdk_x11_get_server_time(x.to_glib_none().0) }); g.present_with_time(t); Ok(()) }
-pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { gw(w)?.hide(); Ok(()) }
+pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; g.realize(); if asked(w.label(), |a| a.floats) && !g.is_active() { let was = front(); BEFORE.with(|b| *b.borrow_mut() = was); } g.present_with_time(time(&g)); Ok(()) }
+fn time(g: &gtk::ApplicationWindow) -> u32 { g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| unsafe { use glib::translate::ToGlibPtr; gdkx11::ffi::gdk_x11_get_server_time(x.to_glib_none().0) }) }
+thread_local! { /** The window that had the keyboard before a floating one took it. */ static BEFORE: RefCell<Option<gtk::gdk::Window>> = const { RefCell::new(None) }; }
+/// The window in front, of whatever program.
+fn front() -> Option<gtk::gdk::Window> { let s = gtk::gdk::Screen::default()?; unsafe { use glib::translate::{from_glib_full, ToGlibPtr}; from_glib_full(gtk::gdk::ffi::gdk_screen_get_active_window(s.to_glib_none().0)) } }
+/// A floating window that is not written in any more gives the keyboard back to the program that had it. The desktop does so only for a window that goes away, and the bar stays, as a small button.
+fn give_back(w: &WebviewWindow, g: &gtk::ApplicationWindow) { if asked(w.label(), |a| a.floats) && g.is_active() { if let Some(x) = BEFORE.with(|b| b.borrow_mut().take()).filter(|x| !x.is_destroyed()) { x.focus(time(g)); } } }
+pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; give_back(w, &g); g.hide(); Ok(()) }
 /// Place and size as the engine has them: what was asked for just now, or else what the window has. A window that is not shown yet has no place of its own.
 pub fn state(w: &WebviewWindow) -> Result<Value, Fault> {
     let g = gw(w)?; let a = asked(w.label(), |a| a.clone()); let fresh = a.when.is_some_and(|t| t.elapsed() < Duration::from_millis(500)) || !g.is_mapped(); let (at, size) = (if fresh { a.at } else { None }.unwrap_or_else(|| g.position()), if fresh { a.size } else { None }.unwrap_or_else(|| g.size()));
@@ -76,7 +86,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
         }
         "focusable" => { asked(w.label(), |x| x.keys = on); g.set_accept_focus(on); }
         // One point in the corner is left to it, since a window without any is one that takes everything on some X servers.
-        "through" => { g.realize(); if let Some(x) = g.window() { if on { x.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(0, 0, 1, 1)), 0, 0); } else { g.input_shape_combine_region(None); } } }
+        "through" => { if on { give_back(w, &g); } g.realize(); if let Some(x) = g.window() { if on { x.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(0, 0, 1, 1)), 0, 0); } else { g.input_shape_combine_region(None); } } }
         "handle" => { g.realize(); return Ok(json!(g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| x.xid() as u32))); } _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
 }
