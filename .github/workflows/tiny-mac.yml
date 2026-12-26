@@ -4,7 +4,7 @@ name: SwoopDive without Electron, Mac
 # Nothing is published, and nothing is signed with a certificate: that is done by scripts/mac-sign-notarize.sh on the owner's Mac.
 on:
   push:
-    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
   workflow_dispatch:
 permissions:
   contents: read
@@ -118,3 +118,28 @@ jobs:
       - name: The way to Apple, rehearsed without a certificate
         if: ${{ !cancelled() }}
         run: bash scripts/mac-sign-notarize.sh dist-tiny/SwoopDive-*-mac-arm64.dmg --rehearse --out rehearsal
+  hands:
+    # the very .dmg of the job "app", in the hands of a person: real clicks and real keys
+    needs: app
+    if: ${{ !cancelled() && github.ref_name != 'tiny-pack' }}
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-mac
+          path: dist-tiny
+      - name: Put into Applications, opened, asked, and looked at from outside
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: node tiny/test/mac-hands.js dist-tiny/SwoopDive-*-mac-arm64.dmg hands
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-mac-hands
+          path: hands/
+          retention-days: 5

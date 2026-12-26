@@ -3,7 +3,7 @@ name: SwoopDive without Electron, Windows
 # version (the installer alone with a made-up 0.12.4, the real app with the published one), back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
 on:
   push:
-    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
   workflow_dispatch:
 permissions:
   contents: read

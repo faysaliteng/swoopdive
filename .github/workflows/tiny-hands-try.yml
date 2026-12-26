@@ -1,0 +1,36 @@
+name: SwoopDive without Electron, hands on a Mac
+# For work on tiny/test/mac-hands.js alone: it takes the .dmg of the newest run of tiny-mac.yml on the branch tiny-app that has one. The job "hands" there is the one that counts.
+on:
+  push:
+    branches: [tiny-hands]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: tiny-hands-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  hands:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for r in $(gh run list -R "$GITHUB_REPOSITORY" -b tiny-app -w tiny-mac.yml -L 10 --json databaseId --jq '.[].databaseId'); do gh run download "$r" -R "$GITHUB_REPOSITORY" -n tiny-mac -D dist-tiny && { echo "of run $r"; break; }; done; ls -l dist-tiny
+      - name: Put into Applications, opened, asked, and looked at from outside
+        env:
+          SWOOPDIVE_LIVE: this-computer-is-for-tests
+        run: node tiny/test/mac-hands.js dist-tiny/SwoopDive-*-mac-arm64.dmg hands
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tiny-mac-hands
+          path: hands/
+          retention-days: 5
