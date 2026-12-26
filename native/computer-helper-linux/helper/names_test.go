@@ -95,6 +95,41 @@ func TestWhatStoodThereForAMoment(t *testing.T) {
 	}
 }
 
+// The picture is busy, so nobody notices that the card has turned back, and the program answers no question. But a reading in the middle of the
+// step has seen the word, and the last one has not.
+func TestWhatOnlyAReadingInBetweenHasSeen(t *testing.T) {
+	s := newStage(t, Rect{200, 150, 90, 60}, Rect{300, 150, 90, 60})
+	names.name = func(f Ref) (string, bool) { return "", false }
+	names.point = func(x, y int) (Rect, string, bool) { return Rect{}, "", false }
+	reads := func(a, b string) {
+		h := &held{}
+		for i, n := range s.h.nodes {
+			c := *n
+			c.name = []string{a, b}[i]
+			h.nodes = append(h.nodes, &c)
+		}
+		names.seen(h, ms())
+	}
+	s.show(90, 90)
+	reads("?", "?")
+	s.told()
+	nap(20)
+	s.show(40, 160)
+	reads("moon", "river")
+	nap(200)
+	reads("moon", "?")
+	if l := s.told(); len(l) != 1 || l[0] != "river" {
+		t.Fatalf("told: %q", l)
+	}
+	// "moon" was told with the screen: when it goes, that is an ordinary change and nothing of a moment.
+	s.show(90, 160)
+	nap(200)
+	reads("?", "?")
+	if l := s.told(); len(l) != 0 {
+		t.Errorf("told again: %q", l)
+	}
+}
+
 // A message that nobody knew before comes over the page and leaves by itself.
 func TestAMessageThatFlashedUp(t *testing.T) {
 	s := newStage(t, Rect{200, 300, 200, 40})

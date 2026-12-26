@@ -172,8 +172,14 @@ type sized struct {
 
 func (s *Screen) shapes(all, marks bool) D { // all: also the ground that things stand on; marks: also small drawings that stand alone
 	w := watch
+	// Only the copy is made under the lock: while it is gone through new pictures come, and what changes meanwhile is noticed.
 	w.Lock()
-	defer w.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			w.Unlock()
+		}
+	}()
 	s.ready(16)
 	px, aw, ah := w.px(), w.area.W, w.area.H
 	st := max(1, aw/1100)
@@ -185,6 +191,10 @@ func (s *Screen) shapes(all, marks bool) D { // all: also the ground that things
 			m[y*gw+x] = int32(px[o+2])<<16 | int32(px[o+1])<<8 | int32(px[o])
 		}
 	}
+	place, frame, unit := w.area, w.frames, s.unit()
+	hid := &veilState{places: append([]Rect(nil), veil.places...)} // the windows that stay hidden, as they stood in this very picture
+	w.Unlock()
+	locked = false
 	var found []sized
 	var sizes []int // how large each area is; what was seen carries the number of its area, below zero
 	todo := make([]int32, 0, 4096)
@@ -234,24 +244,24 @@ func (s *Screen) shapes(all, marks bool) D { // all: also the ground that things
 		if n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > len(m)/5) {
 			continue
 		}
-		q := Rect{w.area.X + x0*st, w.area.Y + y0*st, bw, bh}
+		q := Rect{place.X + x0*st, place.Y + y0*st, bw, bh}
 		found = append(found, sized{n, D{"x": q.X, "y": q.Y, "w": q.W, "h": q.H, "fill": math.Round(fill*100) / 100, "color": []int32{r, g, b}}, q})
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].n > found[j].n })
 	res := []D{}
 	for i, f := range found {
-		if i < 700 && !(len(veil.places) > 0 && veil.holds(f.r)) {
+		if i < 700 && !(len(hid.places) > 0 && hid.holds(f.r)) {
 			res = append(res, f.d)
 		}
 	}
-	said := D{"ok": true, "frameId": w.frames, "shapes": res}
+	said := D{"ok": true, "frameId": frame, "shapes": res}
 	if !marks {
 		return said
 	}
 	alone := []D{}
-	for _, b := range marksOn(m, sizes, gw, gh, s.unit()/float64(st)) {
-		q := Rect{w.area.X + b.x0*st, w.area.Y + b.y0*st, (b.x1 - b.x0 + 1) * st, (b.y1 - b.y0 + 1) * st}
-		if !(len(veil.places) > 0 && veil.holds(q)) {
+	for _, b := range marksOn(m, sizes, gw, gh, unit/float64(st)) {
+		q := Rect{place.X + b.x0*st, place.Y + b.y0*st, (b.x1 - b.x0 + 1) * st, (b.y1 - b.y0 + 1) * st}
+		if !(len(hid.places) > 0 && hid.holds(q)) {
 			alone = append(alone, D{"x": q.X, "y": q.Y, "w": q.W, "h": q.H})
 		}
 	}

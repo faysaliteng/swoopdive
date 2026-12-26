@@ -34,6 +34,10 @@ type part struct {
 	box Rect
 	t   int64
 }
+type readings struct {
+	h *held
+	t int64
+}
 type namesState struct {
 	sync.Mutex
 	places     []*place
@@ -43,6 +47,8 @@ type namesState struct {
 	some       chan bool
 	read, told *held // the last reading, and the one of the screen that was told last
 	readAt     int64
+	reads      []readings // the readings since the screen was told, that one first
+	moved      []Rect     // what has changed since then
 	reading    atomic.Int32
 	name       func(f Ref) (string, bool)                  // what a thing is called now; false when it is gone
 	point      func(x, y int) (at Rect, s string, ok bool) // what stands at a point; false when nobody can tell
@@ -61,7 +67,7 @@ var holdsThings = regexp.MustCompile(`^(frame|window|dialog|document.*|applicati
 
 func (n *namesState) forget() {
 	n.Lock()
-	n.places, n.words, n.fresh, n.read, n.told = nil, nil, nil, nil, nil
+	n.places, n.words, n.fresh, n.read, n.told, n.reads, n.moved = nil, nil, nil, nil, nil, nil, nil
 	n.Unlock()
 }
 
@@ -69,6 +75,9 @@ func (n *namesState) forget() {
 func (n *namesState) seen(h *held, t int64) {
 	n.Lock()
 	n.read, n.readAt = h, t
+	if n.reads = append(n.reads, readings{h, t}); len(n.reads) > 6 {
+		n.reads = append(n.reads[:1:1], n.reads[2:]...)
+	}
 	n.Unlock()
 }
 
@@ -76,6 +85,9 @@ func (n *namesState) seen(h *held, t int64) {
 func (n *namesState) want(box Rect, t int64) {
 	n.Lock()
 	defer n.Unlock()
+	if len(n.moved) < 60 {
+		n.moved = append(n.moved, box)
+	}
 	if len(n.fresh) >= 24 {
 		return
 	}
@@ -358,11 +370,75 @@ func (s *Screen) saidAt(x, y int) (Rect, string, bool) {
 	return n.box, clip(strings.TrimSpace(n.name), 120), true
 }
 
+// movedIn: the things of a reading that lie where something has changed.
+func (n *namesState) movedIn(h *held) (l []known) {
+	for _, k := range knownIn(h, area(watch.area)/6) {
+		for _, m := range n.moved {
+			if m.Hits(k.at) {
+				l = append(l, k)
+				break
+			}
+		}
+	}
+	return l
+}
+
+// between: a step reads the screen several times and tells the last reading. What an earlier one has seen and the last one has not is known
+// without asking anybody, also when the picture was busy and nobody could notice that it had changed again.
+func (n *namesState) between() {
+	if len(n.reads) < 2 || len(n.moved) == 0 {
+		return
+	}
+	var all [][]known
+	for _, r := range n.reads {
+		all = append(all, n.movedIn(r.h))
+	}
+	last := len(n.reads) - 1
+	end := n.reads[last].t
+	for _, w := range n.words {
+		if w.over != 0 || w.last >= end {
+			continue
+		}
+		for _, k := range all[last] {
+			if k.at.over(w.at) && w.at.over(k.at) {
+				if k.said != w.said {
+					w.over = end
+				}
+				break
+			}
+		}
+	}
+	first := 0
+	if n.reads[0].h == n.told {
+		first = 1
+	}
+	for i := first; i < last; i++ {
+		for _, k := range all[i] {
+			t, gone, knew := n.reads[i].t, false, false
+			for _, c := range all[i+1] {
+				gone = gone || c.at == k.at && c.said != k.said
+			}
+			for _, w := range n.words {
+				knew = knew || w.said == k.said && w.at.over(k.at) && (w.over == 0 || w.over >= t)
+			}
+			if !gone || knew {
+				continue
+			}
+			w := &word{at: k.at, said: k.said, first: t, last: t, over: n.reads[i+1].t}
+			for _, q := range all[0] {
+				w.told = w.told || first == 1 && q.at == k.at && q.said == k.said
+			}
+			n.words = append(n.words, w)
+		}
+	}
+}
+
 // gone is what has gone since then, oldest first. `now`: this screen is told, and its reading began then: what stands there has been told
 // with it, unless something has just changed there.
 func (n *namesState) gone(since, now int64) []word {
 	n.Lock()
 	defer n.Unlock()
+	n.between()
 	var res []word
 	for _, w := range n.words {
 		if w.over > 0 && w.over >= since && w.said != "" && w.over-w.first >= short {
@@ -372,7 +448,10 @@ func (n *namesState) gone(since, now int64) []word {
 	if now <= 0 {
 		return res
 	}
-	n.told = n.read
+	n.told, n.moved = n.read, nil
+	if k := len(n.reads); k > 1 {
+		n.reads = append([]readings(nil), n.reads[k-1])
+	}
 	for _, w := range n.words {
 		if w.over > 0 {
 			w.told = true
