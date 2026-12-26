@@ -24,6 +24,8 @@ fn letters(d: &[u32]) -> usize { d.iter().filter(|c| ((*c >> 16) & 255) + ((*c >
 /// Starts it and looks every few milliseconds. `window`: it is there; `letters`: its page has something to read; `still`: from here on nothing changes for a second any more. The program goes on.
 pub fn time(exe: &str, args: &[String]) -> Value {
     let log = || std::env::var_os("WINTRY_LOG").and_then(|f| std::fs::File::create(f).ok()).map(std::process::Stdio::from).unwrap_or_else(std::process::Stdio::null); let err = log(); let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    // The program must not get our own ends of the line: whoever asked us waits until the last of them is closed.
+    unsafe { use windows::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT, HANDLE_FLAGS}; use windows::Win32::System::Console::*; for n in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] { if let Ok(h) = GetStdHandle(n) { let _ = SetHandleInformation(h, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)); } } }
     let t0 = Instant::now(); let ms = || (t0.elapsed().as_secs_f64() * 1000.0).round() as u64; let mut child = match std::process::Command::new(exe).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(err).spawn() { Ok(c) => c, Err(e) => return json!({ "failed": e.to_string() }) }; let begun = ms();
     let (mut seen, mut read, mut changed) = (None, None, 0u64); let mut last: Vec<u32> = vec![]; let mut most = 0;
     while t0.elapsed() < Duration::from_secs(40) {

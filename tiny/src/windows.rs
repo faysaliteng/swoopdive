@@ -1,8 +1,8 @@
 //! Windows' own part of other.rs.
-use super::{quiet, scale_at};
+use super::{quiet, screen_at, screen_of_pixel};
 use crate::host::bad;
 use crate::hub;
-use crate::wire::{num, yes, Fault};
+use crate::wire::{num, yes, Answer, Fault};
 use serde_json::{json, Value};
 use std::os::windows::process::CommandExt;
 use std::process::Command;
@@ -65,10 +65,28 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
         "handle" => return Ok(json!(h as usize as u32)), _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),
     } Ok(Value::Null)
 }
+/// Where a window is: its place in the points of the screen on which its middle lies (screens.rs), its size in its own points.
+fn at(w: &WebviewWindow, h: HWND) -> (f64, f64, f64, f64) {
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k = w.scale_factor().unwrap_or(1.0); let (l, t, wide, tall) = (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64);
+    let (x, y) = screen_of_pixel(l + wide / 2.0, t + tall / 2.0).map(|s| s.points(l, t)).unwrap_or((l / k, t / k)); (x, y, wide / k, tall / k)
+}
+pub fn state(w: &WebviewWindow) -> Result<Value, Fault> { let (x, y, wide, tall) = at(w, hwnd(w)?); Ok(json!({ "x": x.round(), "y": y.round(), "width": wide.round(), "height": tall.round(), "visible": w.is_visible().unwrap_or(false), "minimized": w.is_minimized().unwrap_or(false), "focused": w.is_focused().unwrap_or(false) })) }
 /// Points of the screen on which the middle of the window will be. When it goes to a screen with other points, Windows changes its size on the way, so it is said once more.
 fn bounds(w: &WebviewWindow, h: HWND, a: &Value) {
-    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 }; unsafe { GetWindowRect(h, &mut r); } let k0 = w.scale_factor().unwrap_or(1.0); let (x, y) = (num(a, "x").unwrap_or(r.left as f64 / k0), num(a, "y").unwrap_or(r.top as f64 / k0)); let (wide, tall) = (num(a, "width").unwrap_or((r.right - r.left) as f64 / k0), num(a, "height").unwrap_or((r.bottom - r.top) as f64 / k0));
-    let k = scale_at(x + wide / 2.0, y + tall / 2.0); let px = |n: f64| (n * k).round() as i32; for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), px(x), px(y), px(wide), px(tall), SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (px(x), px(y), px(wide), px(tall)) { return; } }
+    let now = at(w, h); let n = |k: &str, was: f64| num(a, k).unwrap_or(was); let (x, y, wide, tall) = (n("x", now.0), n("y", now.1), n("width", now.2), n("height", now.3)); let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let (k, (l, t)) = screen_at(x + wide / 2.0, y + tall / 2.0).map(|s| (s.k, s.pixels(x, y))).unwrap_or((1.0, (x, y))); let (l, t, wide, tall) = (l.round() as i32, t.round() as i32, (wide * k).round() as i32, (tall * k).round() as i32);
+    for _ in 0..2 { unsafe { SetWindowPos(h, null_mut(), l, t, wide, tall, SWP_NOZORDER | SWP_NOACTIVATE); GetWindowRect(h, &mut r); } if (r.left, r.top, r.right - r.left, r.bottom - r.top) == (l, t, wide, tall) { return; } }
+}
+/// The picture that Windows has of a file, or makes of it: only a real one, never the sign of the program. Sizes in pixels, the picture as red, green, blue, see-through.
+pub fn thumb(p: &str, most: f64) -> Answer {
+    use windows::core::HSTRING; use windows::Win32::Foundation::SIZE; use windows::Win32::Graphics::Gdi::*; use windows::Win32::System::Com::*; use windows::Win32::UI::Shell::*;
+    let none = |e: windows::core::Error| Fault::new("ENOENT", format!("no preview: {e}")); let most = most.clamp(16.0, 2048.0) as i32;
+    unsafe {
+        let mine = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok(); let made = (|| -> windows::core::Result<_> { let f: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(p.replace('/', "\\")), None)?; f.GetImage(SIZE { cx: most, cy: most }, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK) })(); let end = || if mine { CoUninitialize(); };
+        let map = match made { Ok(m) => m, Err(e) => { end(); return Err(none(e)); } }; let mut b = BITMAP::default(); GetObjectW(map.into(), std::mem::size_of::<BITMAP>() as i32, Some((&mut b as *mut BITMAP).cast())); let (wide, tall) = (b.bmWidth.max(0) as usize, b.bmHeight.unsigned_abs() as usize); let mut px = vec![0u8; wide * tall * 4];
+        let mut i = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32, biWidth: wide as i32, biHeight: -(tall as i32), biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() }; let dc = GetDC(None); let rows = GetDIBits(dc, map, 0, tall as u32, Some(px.as_mut_ptr().cast()), &mut i, DIB_RGB_COLORS); ReleaseDC(None, dc); let _ = DeleteObject(map.into()); end();
+        if rows == 0 || px.is_empty() { return Err(Fault::new("EIO", "the preview could not be read")); } let clear = px.chunks_exact(4).any(|p| p[3] != 0); for p in px.chunks_exact_mut(4) { p.swap(0, 2); if !clear { p[3] = 255; } } Ok((json!({ "width": wide, "height": tall }), px))
+    }
 }
 /// A window that lets clicks through gets no mouse either. The page still wants to know when the mouse is over it (the voice button wakes up by that), so it is told.
 static FEELS: Mutex<Vec<String>> = Mutex::new(vec![]);

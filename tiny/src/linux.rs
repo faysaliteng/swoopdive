@@ -134,3 +134,5 @@ pub fn about() -> Value {
     // On Wayland app/lib/linux.js starts the app once more with this word, so that it goes through the X11 layer. `early` has seen to that already, so the word is there from the start.
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland"); if wayland && crate::script().is_none() { v["argv"] = json!(std::env::args_os().map(|a| a.to_string_lossy().into_owned()).filter(|a| !a.starts_with("--ozone-platform")).chain(["--ozone-platform=x11".into()]).collect::<Vec<_>>()); } v
 }
+/// As in 0.12.4: Electron has no pictures of files on Linux either.
+pub fn thumb(_: &str, _: f64) -> crate::wire::Answer { Err(super::not_yet("image.thumb")) }
