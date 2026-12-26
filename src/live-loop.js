@@ -1109,10 +1109,10 @@ function createLiveLoop(deps = {}) {
       } catch (_) { return null; }
     };
     const noteExpected = async (want) => {
-      r.already = null; r.expect = null; r.held = null;
+      r.already = null; r.expect = null; r.stood = null;
       if (!want) return;
       const known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;
-      if (!(await notOnScreen('', want, known)).length) { r.already = want; r.held = await inTheField(want); }
+      if (!(await notOnScreen('', want, known)).length) { r.already = want; r.stood = await inTheField(want); }
     };
     /** One tool call → result object for the model. */
     async function execute(call) {
@@ -1231,10 +1231,10 @@ function createLiveLoop(deps = {}) {
           // Steps that were to end with a given text on the screen: the run ends when it is there, else it stays open.
           if (a.expect) {
             const want = String(a.expect); let gone = [want];
-            if (typeof a.was === 'boolean') { r.already = r.before && (await notOnScreen('', want, r.before)).length ? null : want; r.held = null; r.expect = null; } // the first step went ahead before this text was known: whether it stood there then
+            if (typeof a.was === 'boolean') { r.already = r.before && (await notOnScreen('', want, r.before)).length ? null : want; r.stood = null; r.expect = null; } // the first step went ahead before this text was known: whether it stood there then
             // It stood somewhere before (another document of that name), but the steps wrote it themselves, and there it is now: once more than before.
             const mine = r.already === want && a.typed ? await inTheField(want) : null;
-            if (mine && mine.n > (r.held && r.held.id === mine.id ? r.held.n : 0)) r.already = null;
+            if (mine && mine.n > (r.stood && r.stood.id === mine.id ? r.stood.n : 0)) r.already = null;
             if (r.already === want) return finish({ ok: true, check: true, reason: `"${want}" was on the screen before these steps already, so it proves nothing. Look at the frame and call done if the task is complete.` });
             // What was read for the picture after the last action counts; only when the text is not in it is the app read again.
             let known = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : null;

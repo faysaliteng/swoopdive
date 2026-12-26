@@ -648,7 +648,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   a few still pictures of a video, the beginning of a text, PDF or Office file, and of everything else the name, the place and the size. The file stays where it is and is not sent to the AI as a whole. SwoopDive opens it in an app, or picks it in the dialog of an app or a page. In your next jobs it still knows
   "the photo from before", until you clear the history. An AI that takes no pictures gets the words only, and the bar says so. What stands in a file is never taken for an order of yours.
 - **Asking before it deletes.** On the page *Permissions* you choose for paying, sending and deleting, each on its own, whether it asks first. On a new computer it asks for none of them.
-- **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`.
+- **Without a key.** Simple commands run on their own: `open Calculator, type 12*34, press return`, `scroll down`, `press page down`. So do "louder", "quieter", "mute", "pause the music" and "next song".
 - **Passwords.** The settings list the ones made for new accounts, to copy or to remove: by SwoopDive, or thought up by the AI and typed twice into the form. One you give it in the job is used for that job and left out of the history. The same holds for a card number: only its last four digits stay, and its check code not at all. Cards you want to keep belong into [the wallet](#the-wallet).
 - **One window only.** On a Mac you can give the AI a single window, in the settings. It then sees and uses only that one, with what belongs to it: its menus, lists, sheets, dialogs, and its windows for opening and saving a file. Everything around it is black before a picture leaves the helper, and neither the text nor the title of another window reaches the AI. Shortcuts that lead out of the window, other programs, addresses and files are refused, whatever the job or a page says, and only you can switch it off. When you close the window, the job ends. Windows and Linux do not have this switch, because it could not be kept there: a picture is a piece of the shared screen, and keys go to whatever is in front.
 - **Which screen.** With two or more screens you can give SwoopDive one of them. It sees and uses only that one, and windows that a job opens elsewhere are brought there when the system allows it. When the screen is unplugged, it goes back to choosing by itself and tells you.
@@ -666,8 +666,8 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
 **Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux).
-They are not signed with a certificate from Apple or Microsoft yet, so Windows and macOS warn at the first start: on a Mac, open *System Settings > Privacy & Security*
-and choose *Open Anyway*; on Windows, choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
+The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. The installer for Windows
+is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install):
 
 ```bash
 npm run app
