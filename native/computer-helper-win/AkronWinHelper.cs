@@ -2173,6 +2173,9 @@ public static class Helper {
   /// `after`: a newer picture than this one is wanted; it is there when Windows has put the screen together once more.
   static unsafe Dictionary<string, object> Eyes(Dictionary<string, object> r) {
     object[] asks = Get(r, "ask") as object[]; if (asks == null) asks = new object[0]; bool next = Get(r, "after") != null && Num(r, "after", -1) >= eyeFrame;
+    if (next && Num(r, "after", -1) > eyeFrame + 1e9) { // only a wait, to the millisecond: the last bit of a longer one, where the clock is exact
+      double end = Ms() + Clamp(Num(r, "wait", 0), 0, 100); for (double left; (left = end - Ms()) > 0.3 && !Called(); ) { if (left > 3) Thread.Sleep(1); else Thread.SpinWait(500); } return D("ok", true, "frame", eyeFrame, "at", eyeSeen, "now", NowMs(), "saw", new object[0]);
+    }
     if (next) { double was = eyeTaken; long until = clock.ElapsedMilliseconds + (long)Clamp(Num(r, "wait", 0), 0, 100); do { if (Native.DwmFlush() != 0) Thread.Sleep(8); } while (Ms() - was < 3 && clock.ElapsedMilliseconds < until); }
     lock (watch) {
       if (!watching) throw new HelperError("no_frame", "no frame yet"); if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now");

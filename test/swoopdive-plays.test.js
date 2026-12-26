@@ -82,6 +82,7 @@ test('program: words that are not there are nothing, so that a question for them
 test('program: how fast a thing goes that was there before is known from the first look on, and from two looks that lie well apart', async () => {
   const things = (t) => [box(RED, 300 + t * 0.006, 300, 8, 8), box(RED, 600, 300, 8, 8)]; const w = world({ things }); const moving = async () => [{ x: 300 + w.t * 0.006, y: 300, w: 9, h: 8, vx: 6.2, vy: 0, color: [220, 40, 40] }];
   const e = await w.play('const a = areas("red")\nreturn a.map((x) => Math.round(x.vx * 10) + " " + x.known).join(",")', { moving }).run; assert.strictEqual(e.why, 'it gave back 62 undefined,0 undefined');
+  const n = await w.play('const a = area("red")\nreturn a.color + " " + areas([200, 0, 0]).map((x) => x.color.length)[0]', { moving }).run; assert.match(n.why, /^it gave back red (?:3|undefined)$/);
   const f = await world({ things }).play('area("red", 0, 0, 500, 500)\nwait(500)\nreturn Math.round(area("red", 0, 0, 500, 500).vx)').run; assert.strictEqual(f.why, 'it gave back 6');
 });
 test('program: until waits for what it asks and gives it back, or null in time; what moves can be asked for in one part, whatever its color', async () => {
