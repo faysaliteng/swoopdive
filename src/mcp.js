@@ -301,6 +301,11 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     // What the screen that is answered says of a point: a click planned there is still meant when the same thing stands there, only lit in another way.
     const told = live ? read.split('\n') : []; let inRows = null; let waited = false; const used = new Set();
     const thing = (x, y, later) => { for (const l of told) { const m = /^(?:"([^"]+)" )?([a-z][a-z -]*?)(?: \([a-z ]+\))*(?: = "([^"]*)")?(?: in [a-z ]+ letters)?(?: on [a-z ]+ \d+x\d+)? (-?\d+),(-?\d+)(?: |$)/.exec(l); if (m && (m[1] || m[3]) && +m[4] === Number(x) && +m[5] === Number(y)) { const p = `${x},${y}`; const again = used.has(p); used.add(p); return { label: m[1] || m[3], kind: m[2], again, of: told.filter((k) => k.includes(`"${m[1] || m[3]}"`)).length, waited: waited || shifted === Number(x), ...(later && shifted == null ? { beside: inList.beside(inRows || (inRows = inList.ofLines(told)), { name: `${m[2]} ${inList.plain(m[1] || m[3])}`, y: +m[5] }) } : {}) }; } } return undefined; };
+    // Whoever is told only that "later ones" were not done after a pause takes them for done: a form went out without the sentence that was still to be typed. So what is open is named.
+    const cutOff = async (r, i, at) => {
+      const all = live ? await list.all() : list; const n = all.length; const open = r.hand && !r.waiting && i + 1 < n ? all.slice(i).map((s) => require('./claude-driver').describe(s || {})) : [];
+      r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}${open.length ? ` Still open of these steps, in this order: ${open.slice(0, 12).join('; ')}${open.length > 12 ? `; and ${open.length - 12} more` : ''}. Do them now, unless the screen shows that one is done or no longer fits.` : ''}`; return r;
+    };
     const h0 = halted; let shifted = null; // the column a card was just moved within: whoever goes on moving there has counted on the others making room
     let first = true; const lead = () => { if (!first) return {}; first = false; return { ahead: live ? undefined : clicks, ...(given ? { proof: given } : live ? { note: true } : {}) }; };
     let skipped = 0; let out = null; const along = (a, b) => !!a && !!b && ['fill', 'line'].some((k) => b[k] != null && a[k] === b[k]); // strokes of one line: its condition is asked before the first of them, and holds for all
@@ -314,15 +319,15 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       look = null;
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && s.x != null && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
       if (s.action === 'arrange' && Array.isArray(s.wanted)) {
-        r = await arrange(s, lead); if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
+        r = await arrange(s, lead); if (r.isError || r.waiting || !job) return cutOff(r, i, at);
         continue;
       }
       if (Array.isArray(s.each)) {
-        r = await every(s, lead); if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
+        r = await every(s, lead); if (r.isError || r.waiting || !job) return cutOff(r, i, at);
         continue;
       }
       if (String(s.until || '').trim()) {
-        r = await over(s, lead); if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
+        r = await over(s, lead); if (r.isError || r.waiting || !job) return cutOff(r, i, at);
         continue;
       }
       // Two in a row for two places are meant to watch both at the same time, and the second would only begin when the first is over.
@@ -336,7 +341,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       r = await step(s, { ...(known ? { inAdvance: true } : {}), ...lead(), ...unseen(s), ...(there ? { then: there } : {}), ...(more ? { more } : {}), ...(s.action === 'click' && s.hover && next && !next.if && !next.unless && ['key', 'type', 'scroll'].includes(next.action) ? { brief: true } : {}), ...(clicks[i] && !s.repeat ? { planned: i } : {}), ...(live && !s.repeat && ['click', 'drag'].includes(s.action) && s.x != null && from ? { seen: from.frameId, thing: thing(s.x, s.y, i > 0) } : {}), ...(live && i && (next === undefined || next.action === 'look') && s.action === 'wait' && !s.text && Number(s.ms) <= 3000 ? { tail: true } : {}), ...(live && s.action === 'wait' && !s.text && next && !next.if && !next.unless && (next.action !== 'click' || next.x == null) ? { next: next.action === 'click' ? 'name' : next.action, nextName: next.name } : {}), ...(live ? { whole: async () => { await list.all(); return !list.broken; } } : {}), ...(next && !free ? (['open', 'look', 'scroll'].includes(s.action) ? {} : { quick: 'settle' }) : quickly(s, next)) });
       if (twice && !r.isError && !r.waiting && job && !(await turned(twice))) { r = await send('look', {}); r.isError = true; r.content[0].text = `“${s.name || s.target}” was clicked and nothing on the screen changed, so it was not clicked again. ${r.content[0].text}`; }
       shifted = column; after(s);
-      if (r.isError || r.waiting || !job) { const n = live ? (await list.all()).length : list.length; r.content[0].text = `${at.replace('…', n)}${i + 1 < n ? ' (later ones were not done)' : ''}: ${r.content[0].text}`; return r; }
+      if (r.isError || r.waiting || !job) return cutOff(r, i, at);
     }
     if (live) {
       if (list.broken) return Object.assign(r || await send('look', {}), { isError: true, content: [{ type: 'text', text: `The call broke off while it was written. ${list.begun ? `Its first ${list.begun} step${list.begun > 1 ? 's were' : ' was'} done, nothing after that.` : 'Nothing of it was done.'} Go on from the screen as it is now.` }, ...(r ? r.content.slice(1) : [])] });
