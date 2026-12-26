@@ -20,7 +20,8 @@ const WINDOWS: &str = "djEwAAECAwQFBgcICQoLY6OGAHhnuCBViMfxgzwJ15RMmq52DVdac7dBl
 /// Not beside this test: since Cargo has a folder for each test program, nothing else lies there.
 fn example(name: &str) -> PathBuf { Path::new(env!("CARGO_TARGET_TMPDIR")).with_file_name(if cfg!(debug_assertions) { "debug" } else { "release" }).join("examples").join(name) }
 fn temp(name: &str) -> PathBuf { let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
-fn feed(c: &mut Command, text: &[u8]) -> String { let mut p = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap(); p.stdin.take().unwrap().write_all(text).unwrap(); String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap() }
+/// A program that needs no words may be over before they are written: then its answer counts.
+fn feed(c: &mut Command, text: &[u8]) -> String { let mut p = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap(); if let Err(e) = p.stdin.take().unwrap().write_all(text) { assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}"); } String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap() }
 fn b64(b: &[u8]) -> String { STANDARD.encode(b) }
 
 struct Bench { home: PathBuf, name: String }
