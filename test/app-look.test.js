@@ -66,3 +66,9 @@ test('look: a question of the job is over with the next step, so the box gets it
   for (const e of [{ kind: 'step', did: 'Clicks Send', ok: true }, { kind: 'step', did: 'Clicks Send', ok: false, why: 'you said no' }, { kind: 'step', now: 'Reads it' }]) { go.on({ kind: 'confirm', reason: 'Send it?' }); assert.deepStrictEqual({ ...at }, { state: 'Asks you', mood: 'ask' }); go.on(e); assert.deepStrictEqual({ ...at }, { state: 'Working', mood: '' }, JSON.stringify(e)); }
   go.on({ kind: 'confirm', reason: 'Send it?' }); go.rest(true); go.on({ kind: 'step', now: 'Reads it' }); assert.strictEqual(at.state, 'Asks you');
 });
+
+test('look: a web view without currentCSSZoom works out how large the bar is drawn, so its window is not too low', () => {
+  const vm = require('vm'); const h = { dataset: {}, style: { setProperty() {} } }; const x = { document: { documentElement: h }, location: { search: '' }, URLSearchParams, Object, Number, getComputedStyle: (n) => ({ zoom: n.zoom }) }; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', 'wear.js'), 'utf8'), x);
+  const root = { zoom: '1', parentElement: null }; const body = { zoom: '1.5', parentElement: root }; const box = { zoom: 'normal', parentElement: body }; assert.strictEqual(x.zoomOf(box), 1.5); assert.strictEqual(x.zoomOf({ zoom: '0.5', parentElement: body }), 0.75); assert.strictEqual(x.zoomOf({ ...box, currentCSSZoom: 1.25 }), 1.25, 'what the web view says itself counts');
+  for (const f of ['box.js', 'card.js', 'ai-menu.js']) assert.ok(!/currentCSSZoom/.test(fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8')), `${f} asks zoomOf`);
+});

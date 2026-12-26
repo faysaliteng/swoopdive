@@ -58,6 +58,11 @@ test('sending: "Ask before sending" holds the button until the user says yes, al
   await x.job('no, leave it'); assert.strictEqual(x.press(), false); x.finish('It stays unsent.'); await x.idle();
 });
 
+test('sending: a question with a sentence after it, asked in the middle of the work, waits for the answer as well', async () => {
+  const x = desk(); await x.job('write to Lena and to Ben that we come on Friday'); assert.strictEqual(x.press(), false); x.finish('I have written to Lena, and one to Ben comes next. Shall I send it? You can also say “yes to all”.', 'asked'); await x.idle(); assert.deepStrictEqual([x.last().status, x.last().waits, x.last().asks.waits, x.last().asks.more], ['done', 'send', true, true]);
+  await x.job('yes to all'); assert.strictEqual(x.press(), true); x.finish('Both are sent.'); await x.idle(); await x.job('look at my calendar'); x.finish('Which week do you mean. Tell me.', 'asked'); await x.idle(); assert.deepStrictEqual([x.last().status, x.last().waits], ['asked', undefined], 'nothing was held: only what it says');
+});
+
 test('sending: a word while it works lets it go, and the switch works in the middle of a job', async () => {
   const x = desk(); await x.job('write Lena that we come on Friday'); assert.strictEqual(x.press(), false); await x.service.say('yes, send it'); assert.strictEqual(x.press(), true); x.finish('Sent.'); await x.idle();
   await x.job('write Omar that Monday is fine'); assert.strictEqual(x.press(), false); await x.service.call('set', { sends: 'auto' }); assert.strictEqual(x.press(), true); assert.strictEqual(x.steers.pop(), TOLD.auto); assert.deepStrictEqual(x.events.filter((e) => e.kind === 'sends').map((e) => e.sends), ['auto']); x.finish('Sent.'); await x.idle();
