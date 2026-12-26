@@ -179,7 +179,7 @@ test('card: when it cannot be seen, the box tells of the three seconds and asks 
 });
 
 test('card: a list that is open in the bar closes when a card comes, and the place of the bar is counted without it', () => {
-  const app = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'); assert.match(app('main.js'), /show: \(c, where\) => \{ if \(c\) toBoxWindow\(\{ kind: 'carded' \}\); return paper\.show\(c, where\); \}/); assert.match(app('ui/box.js'), /if \(e\.kind === 'carded'\) \{ aiMenu\.close\(\); return; \}/); assert.match(app('main.js'), /listed && cameFrom \? cameFrom : box\.getBounds\(\)/);
+  const app = (f) => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'); assert.match(app('main.js'), /show: \(c, where\) => \{ if \(c\) toBoxWindow\(\{ kind: 'carded' \}\); return paper\.show\(c, where\); \}/); assert.match(app('ui/box.js'), /if \(e\.kind === 'carded'\) \{ aiMenu\.close\(\); return; \}/); assert.match(app('main.js'), /listed && cameFrom \? cameFrom : shape === 'voice'/);
 });
 
 test('card: the pointer counts only at the card: on it, or moving within reach of it; not where it lay before, nor anywhere else', () => {
