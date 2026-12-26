@@ -29,6 +29,7 @@ window.__hand = {
   },
   put,
 }; })()`;
+const { show } = require('electron').BrowserWindow.prototype; // the tests take it away later (test/helpers/window-app.js)
 module.exports = function createDebugger(w) {
   let on = false; const run = (c) => w.executeJavaScript(`${PAGE}; ${c}; 0`);
   return {
@@ -38,8 +39,9 @@ module.exports = function createDebugger(w) {
         case 'Input.dispatchMouseEvent': return run(`__hand.mouse(${JSON.stringify(p.type)},${p.x},${p.y},${JSON.stringify(p.button || '')},${p.clickCount || 0})`);
         case 'Input.dispatchKeyEvent': return run(`__hand.key(${JSON.stringify(p.type)},${JSON.stringify(p.key)},${JSON.stringify(p.code)},${p.windowsVirtualKeyCode || 0},${p.modifiers || 0},${JSON.stringify(p.text || '')})`);
         case 'Input.insertText': return run(`__hand.put(${JSON.stringify(p.text)})`);
-        case 'Emulation.setFocusEmulationEnabled': w.w.show(); return {}; // unseen, a window that is shown has the keyboard as far as its page knows
-        case 'Network.enable': case 'Network.emulateNetworkConditions': case 'Accessibility.enable': return {};
+        case 'Emulation.setFocusEmulationEnabled': show.call(w.w); return {}; // unseen, a window that is shown has the keyboard as far as its page knows
+        case 'Network.emulateNetworkConditions': return w.executeJavaScript(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => ${!p.offline} }); dispatchEvent(new Event('${p.offline ? 'offline' : 'online'}')); 0`);
+        case 'Network.enable': case 'Accessibility.enable': return {};
         case 'Emulation.setEmulatedMedia': return w.w.emulate(p.features || []);
         case 'Accessibility.getFullAXTree': return { nodes: [] };
         default: throw new Error(`the stand-in knows no ${m}`);
