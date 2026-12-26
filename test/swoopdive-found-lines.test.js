@@ -225,3 +225,10 @@ test('found: what lit up between two readings of the screen is told, also when t
     const second = JSON.parse(asked[1]).pop(); const heard = typeof second.content === 'string' ? second.content : second.content.map((x) => x.text || '').join('\n'); assert.ok(heard.includes(lights), heard); assert.ok(heard.includes('Now click them')); assert.ok(heard.indexOf(lights) < heard.indexOf('Now click them')); assert.strictEqual(heard.includes('Screen 2:'), !next.whole, 'the old words are not told beside a whole new screen');
   }
 });
+test('found: who asks for a picture twice gets the next ones without asking; who goes by words gets none', async () => {
+  const pics = (t) => (t.match(/"type":"image_url"/g) || []).length; const pic = { type: 'image', data: 'QUJD', mimeType: 'image/jpeg' }; let n = 1; const step = (look) => () => ({ content: [{ type: 'text', text: 'Done.' }, pic], screen: `Screen ${++n}, all of it:\n"Pay" button 5,${n}`, whole: true, rich: true, brings: true, ...(look ? { look: true } : {}) });
+  for (const [lines, more] of [[['click Pay', 'look', 'click Pay', 'look', 'click Pay'], 1], [Array(5).fill('click Pay'), 0]]) {
+    n = 1; const d = desk([...lines.map((x) => step(x === 'look')()), 'Job ended (done): It is paid. [3 actions, 1.0 s]']); const { asked } = await drive({ tools: d }, 'openai', [...lines, 'done | It is paid.'].map((x) => sent.openai([`${x}\n`], 'stop')), 'pay it');
+    const of = (i) => { const l = JSON.parse(asked[i]); return pics(JSON.stringify(l[l.length - 1])); }; assert.strictEqual(of(1), 0, 'the words say it all'); assert.strictEqual(of(5), more, lines.join());
+  }
+});
