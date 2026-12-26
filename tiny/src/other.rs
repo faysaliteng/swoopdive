@@ -33,7 +33,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let shown = !crate::unseen(); // in a run that is not to be seen nothing comes to the screen
     match what {
         "show" | "showInactive" | "focus" | "front" if !shown => {} "corner" => crate::hub::emit(w.label(), &json!({ "$corner": a }), &[]),
-        "show" => { os::show(w, true)?; } "showInactive" => { os::show(w, false)?; } "hide" => { os::hide(w)?; } "focus" => { w.set_focus().map_err(bad)?; } _ => return os::act(w, what, a),
+        "show" => { os::show(w, true)?; } "showInactive" => { os::show(w, false)?; } "hide" => { os::hide(w)?; } "focus" => { os::focus(w)?; } _ => return os::act(w, what, a),
     } Ok(Value::Null)
 }
 /// Only the tests ask for a picture of a window.

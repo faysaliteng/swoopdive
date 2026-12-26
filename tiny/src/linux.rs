@@ -26,6 +26,7 @@ pub fn float(w: &WebviewWindow) { if let Ok(g) = gw(w) { g.set_type_hint(gtk::gd
 
 pub fn gone(_: &WebviewWindow) {}
 pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; if front { g.set_focus_on_map(true); } else { g.set_focus_on_map(false); } w.show().map_err(bad)?; if front { w.set_focus().map_err(bad)?; } Ok(()) }
+pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { w.set_focus().map_err(bad) }
 pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { w.hide().map_err(bad) }
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let g = gw(w)?; let on = yes(a, "on");
