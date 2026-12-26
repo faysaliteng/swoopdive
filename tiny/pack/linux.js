@@ -6,7 +6,8 @@ const DEB = { x64: 'amd64', arm64: 'arm64' }; const IMAGE = { x64: 'x86_64', arm
 const RUNTIME = { tag: '20251108', x64: ['runtime-x86_64', '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d'], arm64: ['runtime-aarch64', '00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444'] };
 /** What the program asks for by name, or opens itself. The names with "t64" are those of Ubuntu 24.04 and Debian 13. */
 const DEPENDS = ['libc6 (>= 2.35)', 'libwebkit2gtk-4.1-0', 'libgtk-3-0t64 | libgtk-3-0', 'libssl3t64 | libssl3', 'libayatana-appindicator3-1 | libappindicator3-1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0t64 | libatspi2.0-0'];
-const RECOMMENDS = ['at-spi2-core', 'zenity | kdialog', 'gnome-keyring | kwalletmanager', 'libnotify-bin'];
+/** The last one: without it the web view finds no microphone and plays no sound; libwebkit2gtk does not ask for it itself. */
+const RECOMMENDS = ['at-spi2-core', 'zenity | kdialog', 'gnome-keyring | kwalletmanager', 'libnotify-bin', 'gstreamer1.0-pulseaudio | gstreamer1.0-pipewire'];
 const template = (f, v) => fs.readFileSync(path.join(__dirname, 'linux', f), 'utf8').replace(/@([A-Z]+)@/g, (_, k) => v[k]); const write = (f, text, mode = 0o644) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); fs.chmodSync(f, mode); };
 
 /** The app itself, the same in both: `dir` is /opt/SwoopDive, or usr/lib/swoopdive in the image. */
