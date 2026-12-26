@@ -58,7 +58,7 @@ jobs:
         run: mkdir -p out && bash tiny/test/lin/all.sh "$PWD/out"
       - name: The box on Kali's web view
         if: always() && !endsWith(matrix.os, 'arm')
-        run: mkdir -p out/kali && docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" kalilinux/kali-rolling bash tiny/test/lin/kali-box.sh "$PWD/out/kali"
+        run: mkdir -p out/kali && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 && docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" kalilinux/kali-rolling bash tiny/test/lin/kali-box.sh "$PWD/out/kali"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -21,7 +21,10 @@ pub fn early() {
     if std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() { std::env::set_var("GDK_BACKEND", "x11"); }
     // Without a graphics card, or with NVIDIA's own driver, WebKit's newer way of handing over a picture is slower or shows nothing at all: measured on a computer without a card with a third of the processor's work for the older one, and half the memory.
     // From 2.53 on the older one draws a page that is partly see-through wrongly (it empties the whole picture and paints only what has changed: on Kali the bar was gone but for its cursor), so there only the card is left out of it.
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() { std::env::set_var(if newer() { "WEBKIT_DMABUF_RENDERER_FORCE_SHM" } else { "WEBKIT_DISABLE_DMABUF_RENDERER" }, "1"); }
+    // The page is then painted by the processor itself and not by a card that is only made up: seen on Kali, a click was in the picture after 97 ms at most instead of 553, with 571 MB instead of 725.
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() {
+        if !newer() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); } else { std::env::set_var("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"); if std::env::var_os("WEBKIT_SKIA_ENABLE_CPU_RENDERING").is_none() { std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"); } }
+    }
     // An AppImage puts its own folders into the search paths; the programs that SwoopDive opens would look there for their libraries.
     if let Ok(own) = std::env::var("APPDIR") { let inside = format!("{own}/"); for k in OWN { if let Ok(v) = std::env::var(k) { let v: Vec<&str> = v.split(':').filter(|d| !d.is_empty() && *d != own && !d.starts_with(&inside)).collect(); if v.is_empty() { std::env::remove_var(k) } else { std::env::set_var(k, v.join(":")) } } } }
 }

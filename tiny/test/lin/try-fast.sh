@@ -4,7 +4,7 @@
 out=$1; if [ "${2:-}" != in ]; then PERSON=1 COMPOSE="${COMPOSE-1}" exec bash "$(dirname "$0")/desk.sh" bash "$0" "$out" in; fi
 here=$(cd "$(dirname "$0")" && pwd); export SHOTS="$out"
 for kind in ${KINDS:-as-it-is no-dmabuf no-compositing cpu}; do
-  home=$(mktemp -d); case $kind in as-it-is) e=(); ;; no-dmabuf) e=(WEBKIT_DISABLE_DMABUF_RENDERER=1) ;; no-compositing) e=(WEBKIT_DISABLE_COMPOSITING_MODE=1) ;; cpu) e=(WEBKIT_SKIA_ENABLE_CPU_RENDERING=1) ;; esac
+  home=$(mktemp -d); case $kind in as-it-is) e=(); ;; no-dmabuf) e=(WEBKIT_DISABLE_DMABUF_RENDERER=1) ;; no-compositing) e=(WEBKIT_DISABLE_COMPOSITING_MODE=1) ;; cpu) e=(WEBKIT_SKIA_ENABLE_CPU_RENDERING=1) ;; gpu) e=(WEBKIT_SKIA_ENABLE_CPU_RENDERING=0) ;; esac
   env HOME="$home" "${e[@]}" "$PACKED" > "$out/$kind.txt" 2>&1 & pid=$!; w=; for _ in $(seq 200); do w=$(xdotool search --onlyvisible --name '^SwoopDive$' 2>/dev/null | tail -1); [ -n "$w" ] && break; sleep 0.1; done; [ -n "$w" ] || { echo "WRONG $kind: no window"; kill $pid; continue; }
   sleep 5; eval "$(xdotool getwindowgeometry --shell "$w")"; import -window root "$out/$kind.png"; : > "$out/person.txt"; "$CLOCK" watch 16 $((X + 240)) "$Y" 700 640 > "$out/$kind-seen.txt" & c=$!; sleep 0.7; steps=(); for round in 1 2; do for y in 229 271 313 355 397 449 502 187; do steps+=("click:$((X + 100)),$((Y + y))" wait:750); done; done
   node "$here/person.js" "$PERSON_AT" "${steps[@]}"; wait $c; cp "$out/person.txt" "$out/$kind-pressed.txt"
