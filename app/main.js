@@ -189,7 +189,7 @@ function askLoud(on) {
 async function write(on, gone = false) {
   if (on === writes || (on && asked)) return; writes = on;
   if (on) { clearTimeout(hiding); if (shape === 'voice') become('bar'); else if (shape === 'small') become(service.busy() ? 'box' : 'bar'); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); const may = keysFor(true, () => box.focus()); if (may) await may; toBoxWindow({ kind: 'bar', write: true }); return; }
-  if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !gone && box.isVisible(); if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
+  if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !linux && !gone && box.isVisible(); /* on Linux the shell gives the keyboard back itself, and a window that goes in the middle of a press never hears the button come up: the next press would count for nothing */ if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
   await service.writing(false); hideSoon(service.busy() ? 3000 : 8000);
 }
 function toBox(e) {

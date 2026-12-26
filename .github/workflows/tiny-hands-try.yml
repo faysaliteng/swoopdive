@@ -43,6 +43,20 @@ jobs:
           name: tiny-mac-hands
           path: hands/
           retention-days: 5
+  seldom:
+    # the app for tests, from source: that it starts at all, and what happens seldom
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - name: It starts, a page and the engine that break off, Escape twice, a locked screen
+        run: bash tiny/pack/test/seldom.sh
   windows:
     strategy:
       fail-fast: false

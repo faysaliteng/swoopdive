@@ -1,5 +1,5 @@
 //! The window that SwoopDive works in when it is tried on Linux. It writes down itself what was pressed, typed, dropped and which window had the keyboard, so nobody has to believe SwoopDive.
-//! `swooptest <file for the record> [title] [file that can be dragged out of it]`; one line of JSON for each thing that happened.
+//! `swooptest <file for the record> [title] [file that can be dragged out of it, and is copied with F9 as a file manager copies]`; one line of JSON for each thing that happened.
 #[cfg(target_os = "linux")]
 fn main() {
     use gtk::prelude::*; use std::{cell::{Cell, RefCell}, io::Write, rc::Rc};
@@ -17,6 +17,14 @@ fn main() {
     if !carries.is_empty() {
         let b = gtk::EventBox::new(); b.add(&gtk::Label::new(Some("Drag this file"))); b.drag_source_set(gtk::gdk::ModifierType::BUTTON1_MASK, &[], gtk::gdk::DragAction::COPY); b.drag_source_add_uri_targets(); let uri = gtk::gio::File::for_path(&carries).uri().to_string();
         b.connect_drag_data_get(move |_, _, d, _, _| { d.set_uris(&[&uri]); }); { let say = say.clone(); b.connect_drag_begin(move |_, _| say("drag", "begins")); } { let say = say.clone(); b.connect_drag_end(move |_, _| say("drag", "over")); } all.add(&b);
+    }
+    if !carries.is_empty() { // several kinds at once, the way Nautilus and Thunar lay a copied file on the clipboard
+        let say = say.clone(); let path = carries.clone(); let uri = gtk::gio::File::for_path(&carries).uri().to_string(); w.connect_key_press_event(move |_, k| {
+            if k.keyval().name().as_deref() != Some("F9") { return gtk::glib::Propagation::Proceed; }
+            let kinds: Vec<gtk::TargetEntry> = ["x-special/gnome-copied-files", "text/uri-list", "UTF8_STRING", "text/plain;charset=utf-8", "text/plain"].iter().enumerate().map(|(i, n)| gtk::TargetEntry::new(n, gtk::TargetFlags::empty(), i as u32)).collect(); let (uri, path) = (uri.clone(), path.clone());
+            gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).set_with_data(&kinds, move |_, d, i| { match i { 0 => d.set(&d.target(), 8, format!("copy\n{uri}").as_bytes()), 1 => { d.set_uris(&[&uri]); } _ => { d.set_text(&path); } } }); say("copied", "a file");
+            gtk::glib::Propagation::Stop
+        });
     }
     { let say = say.clone(); w.connect_key_press_event(move |_, k| { say("key", &k.keyval().name().map(|s| s.to_string()).unwrap_or_default()); gtk::glib::Propagation::Proceed }); } { let say = say.clone(); w.connect_button_press_event(move |_, b| { let (x, y) = b.root(); say("press", &format!("{x:.0},{y:.0}")); gtk::glib::Propagation::Proceed }); }
     { let say = say.clone(); w.connect_focus_in_event(move |_, _| { say("keyboard", "here"); gtk::glib::Propagation::Proceed }); } { let say = say.clone(); w.connect_focus_out_event(move |_, _| { say("keyboard", "gone"); gtk::glib::Propagation::Proceed }); }

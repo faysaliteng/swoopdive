@@ -35,7 +35,19 @@ pub fn float(w: &WebviewWindow) {
     // The page learns of the mouse also while another app has the keyboard, and while clicks go through the window: the voice button wakes up by that.
     if let Some(web) = n.contentView().and_then(|v| v.subviews().firstObject()) { let none: *mut AnyObject = std::ptr::null_mut(); unsafe { let area: *mut AnyObject = msg_send![class!(NSTrackingArea), alloc]; let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)); let area: *mut AnyObject = msg_send![area, initWithRect: zero, options: 0x283usize, owner: &*web, userInfo: none]; let _: () = msg_send![&*web, addTrackingArea: area]; } }
 }
-pub fn made(w: &WebviewWindow, a: &Value) { if text(a, "titleBarStyle").starts_with("hidden") { let w = w.clone(); let _ = on_main(move |_| if let Ok(n) = ns(&w) { LIGHTS.lock().unwrap().push(Retained::as_ptr(&n) as usize); lights(&n); }); } }
+/// The settings window opens the microphone, and after a normal start nobody has seen it yet. WebKit lets the page of such a window wait for its microphone until the window is opened, without a word (MediaDevices.cpp, whenVisible),
+/// and neither the button nor "Hey" does anything. The switch for that is there since macOS 13.0. Whether the microphone may be used is asked by the app and by macOS as before.
+fn may_hear_unseen(w: &WebviewWindow) {
+    let _ = w.with_webview(|v| unsafe {
+        let web = v.inner() as *mut AnyObject; let c: *mut AnyObject = msg_send![web, configuration]; let p: *mut AnyObject = msg_send![c, preferences];
+        #[cfg(feature = "trial")] if std::env::var_os("SWOOPDIVE_MOCK_MIC").is_some() { // WebKit's own made-up microphone: the real one stays closed, or the run ends here
+            let _: () = msg_send![p, _setMockCaptureDevicesEnabled: true]; let _: () = msg_send![p, _setMockCaptureDevicesPromptEnabled: false]; let (on, asks): (bool, bool) = (msg_send![p, _mockCaptureDevicesEnabled], msg_send![p, _mockCaptureDevicesPromptEnabled]); if !on || asks { eprintln!("WebKit has no made-up microphone here"); std::process::exit(87); }
+            if std::env::var_os("SWOOPDIVE_MIC_WAITS").is_some() { return; }
+        }
+        let there: bool = msg_send![p, respondsToSelector: objc2::sel!(_setGetUserMediaRequiresFocus:)]; if there { let _: () = msg_send![p, _setGetUserMediaRequiresFocus: false]; } else { eprintln!("the microphone waits here until the window is opened"); }
+    });
+}
+pub fn made(w: &WebviewWindow, a: &Value) { may_hear_unseen(w); if text(a, "titleBarStyle").starts_with("hidden") { let w = w.clone(); let _ = on_main(move |_| if let Ok(n) = ns(&w) { LIGHTS.lock().unwrap().push(Retained::as_ptr(&n) as usize); lights(&n); }); } }
 static LIGHTS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(vec![]); // windows whose three buttons lie where the pages leave room for them
 /// The three buttons of the window, 12 points from the left and 11 from the top as with Electron's `hiddenInset`. macOS lays them out anew whenever it likes, so this is looked at again after each of its updates (see `begin`).
 fn lights(n: &NSWindow) {

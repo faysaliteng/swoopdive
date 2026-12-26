@@ -47,11 +47,24 @@ pub fn float(w: &WebviewWindow) {
 pub fn made(w: &WebviewWindow) {
     // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
     let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
-    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); without(&s); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+}
+/// Rules of WebKit that do not suit an app which lives in a small bar. A page that nobody sees waits with its microphone until it is seen: the one that hears is the window of the settings, and mostly that is closed.
+/// And since 2.54 only what has changed is drawn anew: a window that lets the desktop shine through then lacks everything that has no layer of its own, seen on Kali. Older versions do not have the calls for it, and draw everything.
+const WITHOUT: [&[u8]; 4] = [b"GetUserMediaRequiresFocus", b"PropagateDamagingInformation", b"UseDamagingInformationForCompositing", b"UnifyDamagedRegions"];
+fn without(s: &webkit2gtk::Settings) {
+    use glib::translate::ToGlibPtr; use std::ffi::{c_char, c_int, c_void, CStr}; type P = *mut c_void; let own: *mut webkit2gtk::ffi::WebKitSettings = s.to_glib_none().0;
+    unsafe {
+        let call = |n: &CStr| Some(libc::dlsym(libc::RTLD_DEFAULT, n.as_ptr())).filter(|p| !p.is_null());
+        let (Some(all), Some(count), Some(get), Some(name), Some(set), Some(done)) = (call(c"webkit_settings_get_all_features"), call(c"webkit_feature_list_get_length"), call(c"webkit_feature_list_get"), call(c"webkit_feature_get_identifier"), call(c"webkit_settings_set_feature_enabled"), call(c"webkit_feature_list_unref")) else { return };
+        let all: extern "C" fn() -> P = std::mem::transmute(all); let count: extern "C" fn(P) -> usize = std::mem::transmute(count); let get: extern "C" fn(P, usize) -> P = std::mem::transmute(get); let name: extern "C" fn(P) -> *const c_char = std::mem::transmute(name); let set: extern "C" fn(P, P, c_int) = std::mem::transmute(set); let done: extern "C" fn(P) = std::mem::transmute(done);
+        let list = all(); if list.is_null() { return; } for i in 0..count(list) { let f = get(list, i); let n = name(f); if !n.is_null() && WITHOUT.contains(&CStr::from_ptr(n).to_bytes()) { set(own.cast(), f, 0); if crate::traces() { eprintln!("web view without {}", CStr::from_ptr(n).to_string_lossy()); } } } done(list);
+    }
 }
 pub fn gone(w: &WebviewWindow) { ASKED.with(|a| a.borrow_mut().remove(w.label())); }
 /// Done here and not by the window library: that one shows a window later, and until then it takes no wish for the keyboard.
-pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; g.set_focus_on_map(front); g.show_all(); if front { focus(w)?; } Ok(()) }
+/// GTK forgets where a window lay when it is hidden, and the desktop would choose a new place for it, mostly a corner or the middle: so it is told again.
+pub fn show(w: &WebviewWindow, front: bool) -> Result<(), Fault> { let g = gw(w)?; if !g.is_mapped() { if let Some((x, y)) = asked(w.label(), |a| a.at) { g.move_(x, y); } } g.set_focus_on_map(front); g.show_all(); if front { focus(w)?; } Ok(()) }
 /// With the time of the X server: a window that asks for the keyboard without one is only announced on many desktops ("SwoopDive is ready").
 pub fn focus(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; g.realize(); if asked(w.label(), |a| a.floats) && !g.is_active() { let was = front(); BEFORE.with(|b| *b.borrow_mut() = was); } g.present_with_time(time(&g)); Ok(()) }
 fn time(g: &gtk::ApplicationWindow) -> u32 { g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| unsafe { use glib::translate::ToGlibPtr; gdkx11::ffi::gdk_x11_get_server_time(x.to_glib_none().0) }) }
@@ -60,7 +73,7 @@ thread_local! { /** The window that had the keyboard before a floating one took 
 fn front() -> Option<gtk::gdk::Window> { let s = gtk::gdk::Screen::default()?; unsafe { use glib::translate::{from_glib_full, ToGlibPtr}; from_glib_full(gtk::gdk::ffi::gdk_screen_get_active_window(s.to_glib_none().0)) } }
 /// A floating window that is not written in any more gives the keyboard back to the program that had it. The desktop does so only for a window that goes away, and the bar stays, as a small button.
 fn give_back(w: &WebviewWindow, g: &gtk::ApplicationWindow) { if asked(w.label(), |a| a.floats) && g.is_active() { if let Some(x) = BEFORE.with(|b| b.borrow_mut().take()).filter(|x| !x.is_destroyed()) { x.focus(time(g)); } } }
-pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; give_back(w, &g); g.hide(); Ok(()) }
+pub fn hide(w: &WebviewWindow) -> Result<(), Fault> { let g = gw(w)?; give_back(w, &g); if g.is_mapped() { let lies = state(w)?; asked(w.label(), |a| a.at = Some((lies["x"].as_i64().unwrap_or(0) as i32, lies["y"].as_i64().unwrap_or(0) as i32))); } g.hide(); Ok(()) }
 /// Place and size as the engine has them: what was asked for just now, or else what the window has. A window that is not shown yet has no place of its own.
 pub fn state(w: &WebviewWindow) -> Result<Value, Fault> {
     let g = gw(w)?; let a = asked(w.label(), |a| a.clone()); let fresh = a.when.is_some_and(|t| t.elapsed() < Duration::from_millis(500)) || !g.is_mapped(); let (at, size) = (if fresh { a.at } else { None }.unwrap_or_else(|| g.position()), if fresh { a.size } else { None }.unwrap_or_else(|| g.size()));
@@ -84,7 +97,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
             let now = state(w)?; let old = |k: &str| now[k].as_f64().unwrap_or(0.0); let get = |k: &str| num(a, k).unwrap_or_else(|| old(k)).round() as i32; let moves = num(a, "x").is_some() || num(a, "y").is_some(); let sizes = num(a, "width").is_some() || num(a, "height").is_some(); let floats = asked(w.label(), |x| { if moves { x.at = Some((get("x"), get("y"))); } if sizes { x.size = Some((get("width").max(1), get("height").max(1))); } x.when = Some(Instant::now()); x.floats });
             if sizes { let (wide, tall) = (get("width").max(1), get("height").max(1)); if floats || !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide, tall); } if moves { g.move_(get("x"), get("y")); }
         }
-        "focusable" => { asked(w.label(), |x| x.keys = on); g.set_accept_focus(on); }
+        "focusable" => { asked(w.label(), |x| x.keys = on); if !on { give_back(w, &g); } g.set_accept_focus(on); }
         // One point in the corner is left to it, since a window without any is one that takes everything on some X servers.
         "through" => { if on { give_back(w, &g); } g.realize(); if let Some(x) = g.window() { if on { x.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(0, 0, 1, 1)), 0, 0); } else { g.input_shape_combine_region(None); } } }
         "handle" => { g.realize(); return Ok(json!(g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| x.xid() as u32))); } _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),

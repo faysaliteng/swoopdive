@@ -51,6 +51,20 @@ jobs:
         run: |
           for v in 9.0.0 9.9.9; do node tiny/pack/pack.js mac --arch arm64 --trial --version $v --program tiny/built/arm64/stand-in --out trial-$v; done
           node tiny/pack/test/live.js --to 9.0.0 --packages trial-9.0.0 --old tiny/built/arm64/stand-in --broken trial-9.9.9 --broken-to 9.9.9
+  seldom:
+    # the app for tests, from source: that it starts at all, and what happens seldom
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
+      - run: npm run build:helper -- --release
+      - name: It starts; a page and the engine that break off, Escape twice, the microphone while nothing is seen, a locked screen
+        run: bash tiny/pack/test/seldom.sh
   open:
     # the real app, packed, opened as a user does it, and measured. It is the build for tests, which keeps to a folder of its own; nothing of this job goes out
     runs-on: macos-15
