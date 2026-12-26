@@ -1712,6 +1712,7 @@ public static class Helper {
     int w = area.Width, h = area.Height, s = Math.Max(1, w / 1100), gw = w / s, gh = h / s; byte* p = (byte*)from; int[] m = new int[gw * gh];
     for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++) { byte* c = p + ((long)y * s * w + x * s) * 4; m[y * gw + x] = c[2] << 16 | c[1] << 8 | c[0]; }
     List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); Stack<int> todo = new Stack<int>(4096); int[] to = new int[4]; List<int> sizes = new List<int>(); // how large each area is; what was seen carries the number of its area, below zero
+    double unit = marks ? Dots() / s : 1; List<int[]> bent = new List<int[]>();
     for (int k = 0; k < m.Length; k++) {
       if (m[k] < 0) continue; int r = m[k] >> 16, g = (m[k] >> 8) & 255, b = m[k] & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0, part = -1 - sizes.Count; m[k] = part; todo.Push(k);
       while (todo.Count > 0) {
@@ -1720,12 +1721,25 @@ public static class Helper {
         for (int i = 0; i < 4; i++) { int o = to[i]; if (o < 0) continue; int v = m[o]; if (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48) { m[o] = part; todo.Push(o); } }
       }
       sizes.Add(n);
-      int bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s; double fill = (double)n / ((x1 - x0 + 1) * (y1 - y0 + 1)); if (n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > m.Length / 5)) continue;
+      int bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s; double fill = (double)n / ((x1 - x0 + 1) * (y1 - y0 + 1)); if (marks && fill < 0.72 && n >= 1200 * unit * unit && n <= m.Length / 5 && Math.Max(x1 - x0, y1 - y0) >= 90 * unit) bent.Add(new int[] { part, n, x0, y0, x1, y1, r, g, b }); if (n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > m.Length / 5)) continue;
       found.Add(new KeyValuePair<int, object>(n, D("x", area.X + x0 * s, "y", area.Y + y0 * s, "w", bw, "h", bh, "fill", Math.Round(fill, 2), "color", new int[] { r, g, b })));
     }
     found.Sort(delegate (KeyValuePair<int, object> one, KeyValuePair<int, object> other) { return other.Key.CompareTo(one.Key); }); List<object> res = new List<object>(); for (int i = 0; i < found.Count && i < 700; i++) res.Add(found[i].Value);
     res.RemoveAll(Veil.Holds); Dictionary<string, object> said = D("ok", true, "frameId", frames, "shapes", res.ToArray()); if (!marks) return said;
-    List<object> alone = new List<object>(); foreach (Thing b in MarksOn(m, sizes, gw, gh, Dots() / s)) alone.Add(D("x", area.X + b.x0 * s, "y", area.Y + b.y0 * s, "w", (b.x1 - b.x0 + 1) * s, "h", (b.y1 - b.y0 + 1) * s)); alone.RemoveAll(Veil.Holds); said["marks"] = alone.ToArray(); return said;
+    object[] bands = Bands(m, gw, bent, area, s, unit); if (bands.Length > 0) said["bands"] = bands;
+    List<object> alone = new List<object>(); foreach (Thing b in MarksOn(m, sizes, gw, gh, unit)) alone.Add(D("x", area.X + b.x0 * s, "y", area.Y + b.y0 * s, "w", (b.x1 - b.x0 + 1) * s, "h", (b.y1 - b.y0 + 1) * s)); alone.RemoveAll(Veil.Holds); said["marks"] = alone.ToArray(); return said;
+  }
+  /// `bands` of `shapes`: a long area that bends says nothing with its box, so it comes as rows, one for every few points: from, to, from, to.
+  /// What it is, a way between walls or only the frame of a window, is worked out in ways.js, the same for every computer.
+  static object[] Bands(int[] m, int gw, List<int[]> bent, Rectangle area, int s, double unit) {
+    bent.Sort(delegate (int[] one, int[] other) { return other[1].CompareTo(one[1]); }); List<object> res = new List<object>(); int step = Math.Max(1, (int)Math.Round(3 * unit));
+    for (int i = 0; i < bent.Count && i < 6; i++) {
+      int[] a = bent[i]; List<object> rows = new List<object>(); int cuts = 0;
+      for (int y = a[3]; y <= a[5]; y += step) { List<int> row = new List<int>(); bool on = false; for (int x = a[2]; x <= a[4] + 1; x++) { bool here = x <= a[4] && m[y * gw + x] == a[0]; if (here != on) { row.Add(area.X + x * s); on = here; } } cuts += row.Count; rows.Add(row.ToArray()); }
+      Dictionary<string, object> one = D("x", area.X + a[2] * s, "y", area.Y + a[3] * s, "w", (a[4] - a[2] + 1) * s, "h", (a[5] - a[3] + 1) * s, "color", new int[] { a[6], a[7], a[8] }, "step", step * s, "rows", rows.ToArray());
+      if (cuts <= rows.Count * 12 && !Veil.Holds(one)) res.Add(one);
+    }
+    return res.ToArray();
   }
   /// `marks` of `shapes`: small drawings that stand alone, an icon of thin lines for example. Whatever is no large even ground is drawn
   /// on it, and what lies close together is one drawing. A word is none: its letters follow each other closely.
