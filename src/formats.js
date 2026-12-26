@@ -42,7 +42,7 @@ const openai = {
     const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: given.length ? [...(picture ? see(text, picture) : [{ type: 'text', text }]), ...given] : picture ? see(text, picture) : text }]; const first = given.length ? messages[messages.length - 1] : null; const parts = new WeakMap(); // what a message of the user is made of: each part can be cut by itself
     const user = (words) => { for (const w of words) messages.push({ role: 'user', content: w }); };
     return {
-      messages, user, show(more) { messages.push({ role: 'user', content: more.flatMap((p) => see(p.label, p)) }); },
+      messages, user, show(more) { messages.push({ role: 'user', content: more.flatMap((p) => (p.data == null ? [{ type: 'text', text: p.label }] : see(p.label, p))) }); },
       answer(m) {
         messages.push({ role: 'assistant', content: m.text || (m.calls.length ? null : '(…)'), ...(m.thought ? { reasoning_content: m.thought } : {}), ...(m.details ? { reasoning_details: m.details } : {}),
           ...(m.calls.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: object(c.args) ? c.args || '{}' : '{}' }, ...(c.extra ? { extra_content: c.extra } : {}) })) } : {}) });
@@ -104,7 +104,7 @@ const anthropic = {
     const bare = () => { let had = false; for (const m of messages) if (m.role === 'assistant') { const c = m.content.filter((b) => !THOUGHT.test(b.type)); if (c.length !== m.content.length) { had = true; m.content = c.length ? c : [say('(…)')]; } } return had; };
     const cut = () => { const done = old.cut(); if (done) bare(); return done; };
     return {
-      system, messages, user, show(more) { const c = more.flatMap((p) => [say(p.label), see(p)]); const last = messages[messages.length - 1]; if (last.role === 'user') last.content.push(...c); else messages.push({ role: 'user', content: c }); },
+      system, messages, user, show(more) { const c = more.flatMap((p) => (p.data == null ? [say(p.label)] : [say(p.label), see(p)])); const last = messages[messages.length - 1]; if (last.role === 'user') last.content.push(...c); else messages.push({ role: 'user', content: c }); },
       answer(m) { const c = m.blocks.filter((b) => b.type !== 'text' || String(b.text).trim()); messages.push({ role: 'assistant', content: c.length ? c : [say('(…)')] }); },
       results(list, pic, words) {
         const content = list.map((r) => { const b = { type: 'tool_result', tool_use_id: r.id, content: [say(full(r) || 'Done.')], ...(r.isError ? { is_error: true } : {}) }; if (r.screen) old.add({ cost: tokens(r.screen), whole: r.whole !== false, cut: () => { b.content = [say(short(r))]; } }); return b; });

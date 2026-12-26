@@ -80,7 +80,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
   }
 
   /** The talk of one job. The process keeps what has been said; here stands only what goes out next. */
-  const blocks = (all) => all.flatMap((p) => [{ type: 'text', text: p.label }, { type: 'image', source: { type: 'base64', media_type: p.mimeType || 'image/jpeg', data: p.data } }]);
+  const blocks = (all) => all.flatMap((p) => (p.data == null ? [{ type: 'text', text: p.label }] : [{ type: 'text', text: p.label }, { type: 'image', source: { type: 'base64', media_type: p.mimeType || 'image/jpeg', data: p.data } }]));
   const form = {
     talk({ text, pictures = [] }) {
       const empty = () => ({ head: '', said: [], screens: [], words: [], given: [], pic: null, whole: false }); const given = blocks(pictures); let next = { ...empty(), head: text, given: [...given], whole: true }; const did = []; let seen = []; const notes = [];

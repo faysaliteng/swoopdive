@@ -1860,7 +1860,7 @@ final class WatchOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         watch.lock.lock(); defer { watch.lock.unlock() }
         if !over.isEmpty { return } // a late one, of before the end
         watch.veil = hidden
-        if past.on { past.see(p, w, h, stride, g, (hidden.now + hidden.near).map { $0.box }, at: Past.when(shown)) }
+        if past.on { past.see(p, w, h, stride, g, (hidden.now + hidden.near).map { $0.box }, at: Past.when(shown)); movers.see(p, w, h, stride, at: Past.when(shown)) }
         if diary.on { diary.see(p, w, h, stride, before: watch.width == w && watch.height == h ? watch.bgra : []) }
         var changed = 0
         if watch.grid.count == g.count { for i in 0..<g.count where abs(Int(watch.grid[i]) - Int(g[i])) > 10 { changed += 1 } } else { changed = g.count }
@@ -2893,6 +2893,54 @@ final class Past {
     }
 }
 let past = Past()
+
+// MARK: - What moves
+//
+// The eyes see every picture; the AI gets one now and then, and in one picture nothing moves. So a few pictures of the last second are kept, small, and when it is asked
+// the areas of one color in them are compared: the same thing, a little further in each of them, moves. Its place and its speed are told in numbers, which any AI can use,
+// also one that cannot see. In memory only; under the lock of `watch`.
+final class Movers {
+    struct Blob { let x: Double, y: Double, w: Int, h: Int, n: Int, c: (Int, Int, Int), edge: Bool }
+    var kept: [(at: Date, bgra: [UInt8], w: Int, h: Int)] = []
+    func see(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, at now: Date) {
+        if let l = kept.last, l.w != w / 2 || l.h != h / 2 { kept = [] }; if let l = kept.last, now.timeIntervalSince(l.at) < 0.19 { return }
+        kept.append((now, Past.half(p, w, h, stride), w / 2, h / 2)); while kept.count > 7 || (kept.count > 1 && now.timeIntervalSince(kept[0].at) > 1.4) { kept.removeFirst() }
+    }
+    /// The areas of about one color, but for the large ones that things stand on.
+    static func blobs(_ s: [UInt8], _ w: Int, _ h: Int) -> [Blob] {
+        var m = [Int32](repeating: 0, count: w * h), out: [Blob] = [], todo: [Int] = []; for k in 0..<(w * h) { m[k] = Int32(s[k * 4 + 2]) << 16 | Int32(s[k * 4 + 1]) << 8 | Int32(s[k * 4]) }
+        m.withUnsafeMutableBufferPointer { m in for k in 0..<(w * h) where m[k] >= 0 {
+            let c = m[k], r = c >> 16, g = (c >> 8) & 255, b = c & 255; var n = 0, sx = 0, sy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; m[k] = -1; todo.append(k)
+            while let q = todo.popLast() {
+                let x = q % w, y = q / w; n += 1; sx += x; sy += y; x0 = Swift.min(x0, x); x1 = Swift.max(x1, x); y0 = Swift.min(y0, y); y1 = Swift.max(y1, y)
+                for (o, fits) in [(q - 1, x > 0), (q + 1, x + 1 < w), (q - w, y > 0), (q + w, y + 1 < h)] where fits { let v = m[o]; if v >= 0 && abs((v >> 16) - r) + abs(((v >> 8) & 255) - g) + abs((v & 255) - b) <= 60 { m[o] = -1; todo.append(o) } }
+            }
+            let bw = x1 - x0 + 1, bh = y1 - y0 + 1; if n < 20 || bw < 4 || bh < 4 || bw > w / 3 || bh > h / 2 || Double(n) < 0.35 * Double(bw * bh) { continue }
+            out.append(Blob(x: Double(sx) / Double(n), y: Double(sy) / Double(n), w: bw, h: bh, n: n, c: (Int(r), Int(g), Int(b)), edge: x0 == 0 || y0 == 0 || x1 == w - 1 || y1 == h - 1))
+        } }
+        return out
+    }
+    static func same(_ a: Blob, _ b: Blob) -> Bool { abs(a.c.0 - b.c.0) + abs(a.c.1 - b.c.1) + abs(a.c.2 - b.c.2) <= 70 && abs(a.w - b.w) <= Swift.max(2, b.w / 4) && abs(a.h - b.h) <= Swift.max(2, b.h / 4) && a.n * 10 <= b.n * 14 && b.n * 10 <= a.n * 14 }
+    /// What was a little further back in each of the last pictures, in points of the screen and points a second; the largest first.
+    func tell(_ req: [String: Any]) -> [String: Any] {
+        watch.lock.lock(); let all = kept, pw = watch.pointsW, ph = watch.pointsH, ox = watch.originX, oy = watch.originY, now = watch.bgra, w = watch.width, h = watch.height, hidden = masked(req); watch.lock.unlock()
+        guard pw > 0, w > 0, now.count == w * h * 4, all.count > 1 else { return ["ok": true, "moves": [] as [Any]] }; let t = Date()
+        let last = now.withUnsafeBufferPointer { Past.half($0.baseAddress!, w, h, w * 4) }, sw = w / 2, sh = h / 2
+        guard let first = all.first(where: { t.timeIntervalSince($0.at) >= 0.35 && t.timeIntervalSince($0.at) <= 1.4 && $0.w == sw && $0.h == sh }) else { return ["ok": true, "moves": [] as [Any]] }
+        let span = t.timeIntervalSince(first.at), mid = all.filter { $0.at > first.at && $0.w == sw && t.timeIntervalSince($0.at) >= span * 0.25 }.min { abs(t.timeIntervalSince($0.at) - span / 2) < abs(t.timeIntervalSince($1.at) - span / 2) }
+        let a = Movers.blobs(first.bgra, sw, sh), b = Movers.blobs(last, sw, sh), c = mid.map { Movers.blobs($0.bgra, sw, sh) }; let kx = pw / Double(sw), ky = ph / Double(sh); var out: [(Int, [String: Any])] = []
+        for q in b where !q.edge {
+            if a.contains(where: { Movers.same($0, q) && hypot($0.x - q.x, $0.y - q.y) < 1.2 }) { continue } // it stands there as before
+            // Of several of one kind each is the one that was halfway there in between.
+            let from = a.filter { p in Movers.same(p, q) && hypot(p.x - q.x, p.y - q.y) <= Double(sw) * 0.5 && !b.contains { Movers.same($0, p) && hypot($0.x - p.x, $0.y - p.y) < 1.2 } }.sorted { hypot($0.x - q.x, $0.y - q.y) < hypot($1.x - q.x, $1.y - q.y) }
+            guard let p = from.first(where: { p in guard let c = c, let m = mid else { return hypot(p.x - q.x, p.y - q.y) < Double(q.w + q.h) }; let f = m.at.timeIntervalSince(first.at) / span, x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f; return c.contains { Movers.same($0, q) && hypot($0.x - x, $0.y - y) < 2 + 0.2 * hypot(p.x - q.x, p.y - q.y) } }) else { continue }
+            let x = ox + (q.x + 0.5) * kx, y = oy + (q.y + 0.5) * ky; if hidden.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) { continue }
+            out.append((q.n, ["x": x.rounded(), "y": y.rounded(), "w": Int(Double(q.w) * kx), "h": Int(Double(q.h) * ky), "vx": ((q.x - p.x) * kx / span).rounded(), "vy": ((q.y - p.y) * ky / span).rounded(), "color": [q.c.0, q.c.1, q.c.2]]))
+        }
+        return ["ok": true, "moves": out.sorted { $0.0 > $1.0 }.prefix(16).map { $0.1 }, "span": Int(span * 1000)]
+    }
+}
+let movers = Movers()
 let acting = NSRecursiveLock() // one hand: a reflex and a command of the loop never act at the same time
 /// `shapes`: what stands on the picture as an area of one color, for a model that cannot see: a ball, a tile, a piece on a board.
 /// Each with its box in screen points, its color and how much of the box it fills. Nothing leaves this process but these numbers.
@@ -3130,7 +3178,7 @@ func beginWatch(_ req: [String: Any]) throws -> [String: Any] {
         try stream.addStreamOutput(out, type: .screen, sampleHandlerQueue: DispatchQueue(label: "akron.watch"))
         // Cleared before the stream starts: a still screen sends one frame only, and it must not be thrown away.
         watch.lock.lock(); watchRuns += 1
-        watch.frames = 0; watch.changeFrame = 0; watch.keptFrame = 0; watch.width = 0; watch.height = 0; watch.grid = []; watch.changedCells = 0; watch.lastChangeAt = Date(); watch.bgra = []; watch.error = ""; watch.ended = ""; watch.veil = Veil.Look(); watch.looks = []; watch.given = []; past.scenes = []
+        watch.frames = 0; watch.changeFrame = 0; watch.keptFrame = 0; watch.width = 0; watch.height = 0; watch.grid = []; watch.changedCells = 0; watch.lastChangeAt = Date(); watch.bgra = []; watch.error = ""; watch.ended = ""; watch.veil = Veil.Look(); watch.looks = []; watch.given = []; past.scenes = []; movers.kept = []
         watch.pointsW = cw; watch.pointsH = ch; watch.originX = ox; watch.originY = oy; watch.fps = fps
         watch.lock.unlock()
         let answered = DispatchSemaphore(value: 0)
@@ -3805,8 +3853,9 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     case "spots_clear": lookouts.clear(text(req["rule"])); return ["ok": true]
     case "spots_hold": return lookouts.hold(num(req["ms"], 0), back: text(req["until"]) == "back")
     case "past": // whether the last pictures are kept: only while a job listens to the sound
-        watch.lock.lock(); past.on = (req["on"] as? Bool) == true; past.scenes = []; if past.on, watch.width > 0, watch.bgra.count == watch.width * watch.height * 4 { watch.bgra.withUnsafeBufferPointer { past.see($0.baseAddress!, watch.width, watch.height, watch.width * 4, watch.grid, (watch.veil.now + watch.veil.near).map { $0.box }) } }; watch.lock.unlock(); return ["ok": true, "on": past.on]
+        watch.lock.lock(); past.on = (req["on"] as? Bool) == true; past.scenes = []; movers.kept = []; if past.on, watch.width > 0, watch.bgra.count == watch.width * watch.height * 4 { watch.bgra.withUnsafeBufferPointer { past.see($0.baseAddress!, watch.width, watch.height, watch.width * 4, watch.grid, (watch.veil.now + watch.veil.near).map { $0.box }) } }; watch.lock.unlock(); return ["ok": true, "on": past.on]
     case "moment": return try past.moment(req)
+    case "moving": return movers.tell(req)
     case "turn":
         try requireTrust()
         // A game that holds the pointer reads the mouse itself: with its window in front the movement goes the same way as a person's.
@@ -4272,6 +4321,7 @@ func runPlay() -> Never {
         case "look": // the next picture of the stream, with boxes in it; then what the reflexes have sent for it. `give`: the AI got this one as number so and so, `age` seconds ago; `late`: it comes so many ms after it was shown
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)); var px = [UInt8](repeating: 255, count: w * h * 4); for d in (q["boxes"] as? [[String: Any]]) ?? [] { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { let i = (y * w + x) * 4; px[i + 2] = UInt8(num(c[0])); px[i + 1] = UInt8(num(c[1])); px[i] = UInt8(num(c[2])) } } }
             watch.lock.lock(); watch.pointsW = Double(w); watch.pointsH = Double(h); watch.originX = 0; watch.originY = 0; watch.fps = 10; watch.bgra = px; watch.width = w; watch.height = h; watch.frames += 1; watch.keptFrame = watch.frames; watch.keptAt = Date(); if q["give"] != nil { watch.given.append((id: Int(num(q["give"])), bgra: px, w: w, h: h, at: Date().addingTimeInterval(-num(q["age"])))) }; watch.lock.unlock()
+            if past.on { watch.lock.lock(); px.withUnsafeBufferPointer { movers.see($0.baseAddress!, w, h, w * 4, at: Date()) }; watch.lock.unlock() }
             let shown = mach_absolute_time() - UInt64(num(q["late"]) / Reflex.tick); px.withUnsafeBufferPointer { b in lookouts.see(b.baseAddress!, w, h, w * 4, shown: shown); follow.see(b.baseAddress!, w, h, w * 4, shown: shown) }; lookouts.hand.sync {}; follow.hand.sync {}
             res["woken"] = playWoken; playWoken = []; res["sent"] = playPosted ?? []; playPosted = playPosted == nil ? nil : []
         case "later": follow.later(num(q["s"])); lookouts.later(num(q["s"])) // the thing that is followed, and the screen, have been still for so much longer: the tests do not wait for a clock
@@ -4292,7 +4342,7 @@ func runPlay() -> Never {
                 let step = n < times.count ? num(times[n]) - (n > 0 ? num(times[n - 1]) : 0) : dt; clock.addTimeInterval(step / 1000); shown += UInt64(step / Reflex.tick)
             }
             res["way"] = way; res["calls"] = calls; res["hits"] = hits; res["keys"] = keys; if let m = q["past"] as? [String: Any] { do { res["moment"] = try past.moment(m, at: clock) } catch { res["moment"] = "\(error)" }; res["kept"] = past.scenes.count }
-        default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); case "spots_set": res = try lookouts.set(q); case "spots_clear": lookouts.clear(text(q["rule"])); res = lookouts.status(0); case "spots_status": res = lookouts.status(0); case "react_start": acting.lock(); defer { acting.unlock() }; res = try follow.start(q); case "react_status": res = follow.status(); case "react_stop": follow.end("stopped"); res = follow.status(); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
+        default: do { switch text(q["cmd"]) { case "frame": res = try watchFrame(q); case "words": res = try readWords(q); case "diary": res = diary.tell(q); case "past": watch.lock.lock(); past.on = (q["on"] as? Bool) == true; movers.kept = []; watch.lock.unlock(); case "moving": res = movers.tell(q); case "shapes": res = try shapesNow(true, marks: true); case "cuts": res = try cutsNow((q["cuts"] as? [Any]) ?? []); case "spots_set": res = try lookouts.set(q); case "spots_clear": lookouts.clear(text(q["rule"])); res = lookouts.status(0); case "spots_status": res = lookouts.status(0); case "react_start": acting.lock(); defer { acting.unlock() }; res = try follow.start(q); case "react_status": res = follow.status(); case "react_stop": follow.end("stopped"); res = follow.status(); default: res = watchStatus() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "error": "\(error)"] }
         }
         if let n = q["id"] { res["id"] = n }
         send(res)
