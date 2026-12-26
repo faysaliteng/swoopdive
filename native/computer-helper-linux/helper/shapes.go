@@ -172,8 +172,14 @@ type sized struct {
 
 func (s *Screen) shapes(all, marks bool, part D) D { // all: also the ground that things stand on; marks: also small drawings that stand alone; part: only what lies in this part of the screen
 	w := watch
+	// Only the copy is made under the lock: while it is gone through new pictures come, and what changes meanwhile is noticed.
 	w.Lock()
-	defer w.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			w.Unlock()
+		}
+	}()
 	s.ready(16)
 	px, line, aw, ah, ax, ay := w.px(), w.area.W, w.area.W, w.area.H, w.area.X, w.area.Y
 	if part != nil {
@@ -192,7 +198,10 @@ func (s *Screen) shapes(all, marks bool, part D) D { // all: also the ground tha
 			m[y*gw+x] = int32(px[o+2])<<16 | int32(px[o+1])<<8 | int32(px[o])
 		}
 	}
-	unit := s.unit() / float64(st)
+	frame, unit := w.frames, s.unit()/float64(st)
+	hid := &veilState{places: append([]Rect(nil), veil.places...)} // the windows that stay hidden, as they stood in this very picture
+	w.Unlock()
+	locked = false
 	var bent []band
 	var found []sized
 	var sizes []int // how large each area is; what was seen carries the number of its area, below zero
@@ -252,17 +261,17 @@ func (s *Screen) shapes(all, marks bool, part D) D { // all: also the ground tha
 	sort.SliceStable(found, func(i, j int) bool { return found[i].n > found[j].n })
 	res := []D{}
 	for i, f := range found {
-		if i < 700 && !(len(veil.places) > 0 && veil.holds(f.r)) {
+		if i < 700 && !(len(hid.places) > 0 && hid.holds(f.r)) {
 			res = append(res, f.d)
 		}
 	}
-	said := D{"ok": true, "frameId": w.frames, "shapes": res}
+	said := D{"ok": true, "frameId": frame, "shapes": res}
 	if !marks {
 		return said
 	}
 	bands := []D{}
 	for _, d := range rowsOf(m, gw, bent, Rect{ax, ay, aw, ah}, st, unit) {
-		if !(len(veil.places) > 0 && veil.holds(Rect{d["x"].(int), d["y"].(int), d["w"].(int), d["h"].(int)})) {
+		if !(len(hid.places) > 0 && hid.holds(Rect{d["x"].(int), d["y"].(int), d["w"].(int), d["h"].(int)})) {
 			bands = append(bands, d)
 		}
 	}
@@ -272,7 +281,7 @@ func (s *Screen) shapes(all, marks bool, part D) D { // all: also the ground tha
 	alone := []D{}
 	for _, b := range marksOn(m, sizes, gw, gh, unit) {
 		q := Rect{ax + b.x0*st, ay + b.y0*st, (b.x1 - b.x0 + 1) * st, (b.y1 - b.y0 + 1) * st}
-		if !(len(veil.places) > 0 && veil.holds(q)) {
+		if !(len(hid.places) > 0 && hid.holds(q)) {
 			alone = append(alone, D{"x": q.X, "y": q.Y, "w": q.W, "h": q.H})
 		}
 	}
