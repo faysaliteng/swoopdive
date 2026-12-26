@@ -57,12 +57,25 @@ fn lights(n: &NSWindow) {
 }
 pub fn early() {}
 /// A window goes: what was noted about it by its address goes with it, since the next window may get the same one.
-pub fn gone(w: &WebviewWindow) { let Ok(n) = ns(w) else { return }; let me = Retained::as_ptr(&n) as usize; KEYS.lock().unwrap().retain(|x| *x != me); LIGHTS.lock().unwrap().retain(|x| *x != me); SEEN.lock().unwrap().retain(|x| x.0 != me); }
+pub fn gone(w: &WebviewWindow) { let Ok(n) = ns(w) else { return }; let me = Retained::as_ptr(&n) as usize; KEYS.lock().unwrap().retain(|x| *x != me); LIGHTS.lock().unwrap().retain(|x| *x != me); SEEN.lock().unwrap().retain(|x| x.0 != me); ASKS.lock().unwrap().retain(|x| x.0 != me); }
 /// The engine's page is never on the screen. The system gives the process of such a page the lowest priority there is, and beside a busy program it hardly gets on: a question to Rust takes 5 ms instead of 0.2, or
 /// seconds. So the page is told that it can be seen; nothing is drawn, and no window comes up.
 pub fn never_rests(w: &WebviewWindow) { if std::env::var_os("SWOOPDIVE_RESTS").is_some() { return; } if let Ok(n) = ns(w) { pretend(&n, true, false); } }
 /// In a run that is not to be seen no window comes to the screen and none takes the keyboard. The page in it is told otherwise, so that it draws, moves and has a cursor as in front of a person.
 static SEEN: std::sync::Mutex<Vec<(usize, bool, bool)>> = std::sync::Mutex::new(vec![]); // window, shown, has the keyboard
+static ASKS: std::sync::Mutex<Vec<(usize, Option<(bool, bool)>)>> = std::sync::Mutex::new(vec![]); // the windows whose page asks for the microphone at the moment, and what they were told before
+fn told_before(me: usize) -> Option<Option<(bool, bool)>> { ASKS.lock().unwrap().iter().find(|x| x.0 == me).map(|x| x.1) }
+/// Whether the window stands there, whatever its page is told while it asks for the microphone.
+fn stands(n: &NSWindow) -> bool { match told_before(n as *const NSWindow as usize) { Some(Some(x)) => x.0, Some(None) => unsafe { msg_send![super(n, NSWindow::class()), isVisible] }, None => n.isVisible() } }
+/// Once the microphone was allowed, WebKit answers the next request only when the page can be seen (UserMediaPermissionRequestManagerProxy, viewIsBecomingVisible), and there is no switch for that. Talking a second time, or after a sleep, would then
+/// wait until somebody opens the window, or uncovers it. So from the question to the answer the page is told that it can be seen. No window comes up by that, and the sound goes on afterwards.
+pub fn asks(w: &WebviewWindow, on: bool) {
+    #[cfg(feature = "trial")] if std::env::var_os("SWOOPDIVE_MIC_WAITS").is_some() { return; }
+    let Ok(n) = ns(w) else { return }; let me = Retained::as_ptr(&n) as usize; let told = || SEEN.lock().unwrap().iter().find(|x| x.0 == me).map(|x| (x.1, x.2));
+    if on { if told_before(me).is_some() || (n.isVisible() && n.occlusionState().0 & 2 != 0) { return; } let was = told(); ASKS.lock().unwrap().push((me, was)); pretend(&n, true, false); return; }
+    let Some(was) = told_before(me) else { return }; ASKS.lock().unwrap().retain(|x| x.0 != me); if told() != Some((true, false)) { return; } // told something else in between
+    match was { Some(x) => pretend(&n, x.0, x.1), None => { SEEN.lock().unwrap().retain(|x| x.0 != me); let o: &AnyObject = &n; unsafe { NSNotificationCenter::defaultCenter().postNotificationName_object(ns_string!("NSWindowDidChangeOcclusionStateNotification"), Some(o)); } } }
+}
 fn pretend(n: &NSWindow, shown: bool, key: bool) {
     use objc2::runtime::{AnyClass, Imp, Sel}; use objc2::sel; let me = n as *const NSWindow as usize;
     fn told(w: &AnyObject) -> Option<(bool, bool)> { let p = w as *const AnyObject as usize; SEEN.lock().unwrap().iter().find(|x| x.0 == p).map(|x| (x.1, x.2)) } fn of(w: &AnyObject) -> (bool, bool) { told(w).unwrap_or_default() }
@@ -76,12 +89,12 @@ fn pretend(n: &NSWindow, shown: bool, key: bool) {
     let before = of(o); { let mut s = SEEN.lock().unwrap(); s.retain(|x| x.0 != me); s.push((me, shown, key)); } let center = NSNotificationCenter::defaultCenter(); let say = |what: &str| unsafe { center.postNotificationName_object(&NSString::from_str(what), Some(o)) };
     if before.0 != shown { say("NSWindowDidChangeOcclusionStateNotification"); } if before.1 != key { if key { if let Some(web) = n.contentView().and_then(|v| v.subviews().firstObject()) { n.makeFirstResponder(Some(&web)); } } say(if key { "NSWindowDidBecomeKeyNotification" } else { "NSWindowDidResignKeyNotification" }); }
 }
-pub fn state(w: &WebviewWindow) -> Value { let Ok(n) = ns(w) else { return json!({}) }; let f = n.frame(); json!({ "x": f.origin.x.round(), "y": (high() - f.origin.y - f.size.height).round(), "width": f.size.width.round(), "height": f.size.height.round(), "visible": n.isVisible(), "minimized": n.isMiniaturized(), "focused": n.isKeyWindow() }) }
+pub fn state(w: &WebviewWindow) -> Value { let Ok(n) = ns(w) else { return json!({}) }; let f = n.frame(); json!({ "x": f.origin.x.round(), "y": (high() - f.origin.y - f.size.height).round(), "width": f.size.width.round(), "height": f.size.height.round(), "visible": stands(&n), "minimized": n.isMiniaturized(), "focused": n.isKeyWindow() }) }
 pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
     let n = ns(w)?; let on = yes(a, "on"); let app = NSApplication::sharedApplication(mark());
-    if crate::unseen() { let is = (n.isVisible(), n.isKeyWindow()); let to = match what { "show" | "focus" => Some((true, what == "show" || is.0)), "showInactive" => Some((true, is.1)), "hide" => Some((false, false)), "focusable" if !on => Some((is.0, false)), _ => None }; if let Some((shown, key)) = to { pretend(&n, shown, key && (!n.isKindOfClass(NSPanel::class()) || KEYS.lock().unwrap().contains(&(Retained::as_ptr(&n) as usize)))); if what != "focusable" { return Ok(Value::Null); } } }
+    if crate::unseen() { let is = (stands(&n), n.isKeyWindow()); let to = match what { "show" | "focus" => Some((true, what == "show" || is.0)), "showInactive" => Some((true, is.1)), "hide" => Some((false, false)), "focusable" if !on => Some((is.0, false)), _ => None }; if let Some((shown, key)) = to { pretend(&n, shown, key && (!n.isKindOfClass(NSPanel::class()) || KEYS.lock().unwrap().contains(&(Retained::as_ptr(&n) as usize)))); if what != "focusable" { return Ok(Value::Null); } } }
     match what {
-        "show" => n.makeKeyAndOrderFront(None), "showInactive" => n.orderFrontRegardless(), "hide" => n.orderOut(None), "front" => { if !crate::unseen() && n.isVisible() { n.orderFrontRegardless(); } }
+        "show" => n.makeKeyAndOrderFront(None), "showInactive" => n.orderFrontRegardless(), "hide" => n.orderOut(None), "front" => { if !crate::unseen() && stands(&n) { n.orderFrontRegardless(); } }
         "focus" => { if !n.isKindOfClass(NSPanel::class()) { #[allow(deprecated)] app.activateIgnoringOtherApps(true); } n.makeKeyAndOrderFront(None); if let Some(v) = n.contentView() { if let Some(web) = v.subviews().firstObject() { n.makeFirstResponder(Some(&web)); } } }
         "bounds" => { let f = n.frame(); let (x, y) = (num(a, "x").unwrap_or(f.origin.x), num(a, "y").unwrap_or(high() - f.origin.y - f.size.height)); let (wide, tall) = (num(a, "width").unwrap_or(f.size.width), num(a, "height").unwrap_or(f.size.height)); n.setFrame_display(NSRect::new(NSPoint::new(x, high() - y - tall), NSSize::new(wide, tall)), true); }
         "opacity" => n.setAlphaValue(num(a, "n").unwrap_or(1.0)), "focusable" => { let me = Retained::as_ptr(&n) as usize; { let mut k = KEYS.lock().unwrap(); k.retain(|x| *x != me); if on { k.push(me); } } if !on && n.isKeyWindow() { n.resignKeyWindow(); } } "through" => n.setIgnoresMouseEvents(on),

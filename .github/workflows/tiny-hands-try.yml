@@ -35,7 +35,7 @@ jobs:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
           HOMEBREW_NO_AUTO_UPDATE: 1
         run: |
-          brew install --cask blackhole-2ch && sudo killall coreaudiod; sleep 5; which SwitchAudioSource sox || brew install switchaudio-osx sox
+          brew install --cask blackhole-2ch blackhole-16ch && sudo killall coreaudiod; sleep 5; which SwitchAudioSource sox || brew install switchaudio-osx sox
           set +e -o pipefail; node tiny/test/mac/mic.js hands/mic 2>&1 | tee mic.txt; e=$?; node tiny/pack/together.js told mic.txt 'Spoken to, Mac'; exit $e
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
