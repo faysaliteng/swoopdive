@@ -28,3 +28,9 @@ test('Windows and Linux: where something small has changed, its name is asked fo
   assert.match(cs, /Names\.Want\(part, t\)/); assert.match(cs, /foreach \(Word e in Names\.Gone\(since, now\)\)/); assert.match(names, /HOLDS = [^;]*\|Edit\|/); assert.match(names, /IsPasswordProperty\)\) \? ""/); assert.match(names, /VolatileRead\(ref reading\) > 0/); assert.match(names, /IsBackground = true/); assert.doesNotMatch(names, /ValuePattern|\w\?\.|= \$"/, 'no content of a field, and nothing that the compiler of Windows PowerShell does not know');
   assert.match(go('diary.go'), /names\.want\(box, t\)/); assert.match(go('names.go'), /holdsThings = [^\n]*\|entry\|password text\|/); assert.match(go('names.go'), /n\.reading\.Load\(\) > 0/);
 });
+
+test('a scroll that is wanted several times goes that many times as far', () => {
+  const one = (l) => { const r = createLineReader(); r.feed(l, true); return r.odd.length ? null : r.steps.map((s) => [s.action, s.dy, s.x, s.y]); };
+  assert.deepStrictEqual(one('scroll 20 at 500 350 x3'), [['scroll', 60, 500, 350]]); assert.deepStrictEqual(one('scroll -10 x2'), [['scroll', -20, undefined, undefined]]); assert.deepStrictEqual(one('scroll up 5 at 300 400 3 times'), [['scroll', -15, 300, 400]]);
+  assert.deepStrictEqual(one('scroll 20'), [['scroll', 20, undefined, undefined]]); assert.deepStrictEqual(one('scroll 20 at 500 350'), [['scroll', 20, 500, 350]]); assert.equal(one('scroll 20 at 500 350 until the end'), null);
+});

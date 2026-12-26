@@ -256,7 +256,7 @@ public static class Helper {
       case "move": lock (hand) { Borrow(); MoveTo((int)Math.Round(Num(r, "x", 0)), (int)Math.Round(Num(r, "y", 0))); Native.GetCursorPos(out seen); Mark(); } return D("ok", true); // it stays there: what opens under it needs it
       case "hush": if (AskKeys()) return D("ok", true, "silent", true); lock (hand) { int[] ctrl = HoldKeys("ctrl"); Hold(ctrl, false); Thread.Sleep(20); Hold(ctrl, true); } return D("ok", true); // the key by which every screen reader falls silent
       case "scroll": return Scroll(r);
-      case "shapes": return r.ContainsKey("boxes") ? Inks(r) : r.ContainsKey("cuts") ? Cuts(r) : Shapes(Is(Get(r, "all")), Is(Get(r, "marks")));
+      case "shapes": return r.ContainsKey("boxes") ? Inks(r) : r.ContainsKey("cuts") ? Cuts(r) : Shapes(Is(Get(r, "all")), Is(Get(r, "marks")), Get(r, "area") as Dictionary<string, object>);
       case "react_start": return ReactStart(r);
       case "react_status": return ReactStatus();
       case "react_stop": return ReactStop();
@@ -1526,13 +1526,13 @@ public static class Helper {
         int run = ++watchRun;
         try { Grab(0); } catch (Exception) { watching = false; throw; }
         if (frames == 0) { watching = false; throw new HelperError(Dark().Length > 0 ? "locked" : "capture", watchError); }
-        Thread t = new Thread(delegate () { Dpi(); while (true) { bool asked = soon.WaitOne((int)(1000 / Math.Min(fps, 8))); lock (watch) { if (!watching || run != watchRun) return; try { Grab(asked ? 16 : 60); } catch (Exception e) { watchError = e.Message; } } } });
+        Thread t = new Thread(delegate () { Dpi(); while (true) { bool asked = soon.WaitOne((int)(1000 / Math.Min(fps, 8))); lock (watch) { if (!watching || run != watchRun) return; if (!asked && clock.ElapsedMilliseconds - pieceAt < 400) continue; /* a part is followed: the whole can wait */ try { Grab(asked ? 16 : 60); } catch (Exception e) { watchError = e.Message; } } } });
         t.IsBackground = true; t.Start();
       }
       return D("ok", true, "fps", fps, "width", area.Width, "height", area.Height, "pointsWidth", area.Width, "pointsHeight", area.Height, "originX", area.X, "originY", area.Y, "scope", hasCrop ? "window" : "display");
     }
   }
-  static void WatchStop() { ReactEnd("the job ended"); lock (watch) { if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); takenAt = 0; looks.Clear(); given.Clear(); Diary.Off(); } }
+  static void WatchStop() { ReactEnd("the job ended"); lock (watch) { if (watching) Native.timeEndPeriod(1); watching = false; goodUntil = 0; watchRun++; FreeBits(); NoPiece(); takenAt = 0; looks.Clear(); given.Clear(); Diary.Off(); } }
   /// What the last pictures handed out looked like, every second pixel in grey: enough to tell whether a spot still looks the same.
   class Seen { public long id; public byte[] grey; public Rectangle area; }
   static readonly List<Seen> looks = new List<Seen>();
@@ -1819,14 +1819,33 @@ public static class Helper {
     }
     return D("ok", true, "inks", res.ToArray());
   }
-  static bool Near(int v, int seed, int r, int g, int b) { return v == seed || (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48); }
-  static unsafe Dictionary<string, object> Shapes(bool all, bool marks) { // all: also the ground that things stand on; marks: also small drawings that stand alone
-    int w, h, s, gw, gh; int[] m; Rectangle place; long frame; List<Rectangle> hid;
+  static Look piece; static long pieceAt = -10000; // `area` of `shapes`, and when it was looked at last. Under the lock of `watch`
+  static void NoPiece() { if (piece != null) piece.Dispose(); piece = null; pieceAt = -10000; }
+  /// all: also the ground that things stand on; marks: also small drawings that stand alone. part: only this part of the screen, for something that is followed picture by picture;
+  /// it is copied by itself, which takes a small part of the time, and the picture for the AI stays as it is.
+  static Dictionary<string, object> Shapes(bool all, bool marks, Dictionary<string, object> part) {
+    int[] m; Rectangle place; long frame; List<Rectangle> hid; // hid: the windows that stay hidden, as they stood in this very picture
     lock (watch) { // only the copy is made here: while it is gone through new pictures come, and what changes meanwhile is noticed
-      if (!watching) throw new HelperError("no_frame", "no frame yet"); Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet");
-      w = area.Width; h = area.Height; s = Math.Max(1, w / 1100); gw = w / s; gh = h / s; byte* p = (byte*)bits; m = new int[gw * gh]; place = area; frame = frames; hid = new List<Rectangle>(Veil.places); // the windows that stay hidden, as they stood in this very picture
-      for (int y = 0; y < gh; y++) { int* c = (int*)(p + (long)y * s * w * 4); for (int x = 0, o = y * gw; x < gw; x++, o++) m[o] = c[x * s] & 0xffffff; }
+      if (!watching) throw new HelperError("no_frame", "no frame yet"); Rectangle a = part == null ? Rectangle.Empty : Rectangle.Intersect(new Rectangle((int)Num(part, "x", 0), (int)Num(part, "y", 0), (int)Num(part, "w", 0), (int)Num(part, "h", 0)), WhereNow()); frame = frames;
+      if (a.Width < 40 || a.Height < 40) { Grab(16); if (frames == 0 || watchError.Length > 0) throw new HelperError("no_frame", watchError.Length > 0 ? watchError : "no frame yet"); m = Points(bits, area); place = area; frame = frames; hid = new List<Rectangle>(Veil.places); }
+      else {
+        if (Dark().Length > 0) throw new HelperError("no_frame", "there is no picture of the screen right now"); List<Rectangle> kept = Veil.places; List<string> named = Veil.names;
+        try {
+          long now = clock.ElapsedMilliseconds; Veil.Look(now); List<Rectangle> before = Veil.places; if (piece == null || piece.X != a.X || piece.Y != a.Y || piece.W != a.Width || piece.H != a.Height) { NoPiece(); piece = new Look(a); }
+          if (!piece.Take()) throw new HelperError("no_frame", "Windows gives no picture of the screen right now"); pieceAt = now; Veil.Look(clock.ElapsedMilliseconds); foreach (Rectangle q in before) if (!Veil.places.Contains(q)) Veil.places.Add(q);
+          m = Points(piece.Mem, a); place = a; hid = new List<Rectangle>(Veil.places);
+        } finally { Veil.places = kept; Veil.names = named; } // those belong to the picture that is kept
+      }
     }
+    return ShapesOn(m, place, frame, hid, all, marks);
+  }
+  static unsafe int[] Points(IntPtr from, Rectangle area) { // the picture as `shapes` goes through it: every point, or every second one of a large screen
+    int w = area.Width, s = Math.Max(1, w / 1100), gw = w / s, gh = area.Height / s; byte* p = (byte*)from; int[] m = new int[gw * gh];
+    for (int y = 0; y < gh; y++) { int* c = (int*)(p + (long)y * s * w * 4); for (int x = 0, o = y * gw; x < gw; x++, o++) m[o] = c[x * s] & 0xffffff; } return m;
+  }
+  static bool Near(int v, int seed, int r, int g, int b) { return v == seed || (v >= 0 && Math.Abs((v >> 16) - r) + Math.Abs(((v >> 8) & 255) - g) + Math.Abs((v & 255) - b) <= 48); }
+  static unsafe Dictionary<string, object> ShapesOn(int[] m, Rectangle area, long frame, List<Rectangle> hid, bool all, bool marks) {
+    int s = Math.Max(1, area.Width / 1100), gw = area.Width / s, gh = area.Height / s;
     List<KeyValuePair<int, object>> found = new List<KeyValuePair<int, object>>(); int[] todo = new int[4096]; List<int> sizes = new List<int>(); // how large each area is; what was seen carries the number of its area, below zero
     fixed (int* at = m) for (int k = 0; k < m.Length; k++) {
       if (at[k] < 0) continue; int seed = at[k], r = seed >> 16, g = (seed >> 8) & 255, b = seed & 255, x0 = k % gw, x1 = x0, y0 = k / gw, y1 = y0, n = 0, part = -1 - sizes.Count, count = 0; todo[count++] = k;
@@ -1840,11 +1859,11 @@ public static class Helper {
       }
       sizes.Add(n);
       int bw = (x1 - x0 + 1) * s, bh = (y1 - y0 + 1) * s; double fill = (double)n / ((x1 - x0 + 1) * (y1 - y0 + 1)); if (n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > m.Length / 5)) continue;
-      found.Add(new KeyValuePair<int, object>(n, D("x", place.X + x0 * s, "y", place.Y + y0 * s, "w", bw, "h", bh, "fill", Math.Round(fill, 2), "color", new int[] { r, g, b })));
+      found.Add(new KeyValuePair<int, object>(n, D("x", area.X + x0 * s, "y", area.Y + y0 * s, "w", bw, "h", bh, "fill", Math.Round(fill, 2), "color", new int[] { r, g, b })));
     }
     found.Sort(delegate (KeyValuePair<int, object> one, KeyValuePair<int, object> other) { return other.Key.CompareTo(one.Key); }); List<object> res = new List<object>(); for (int i = 0; i < found.Count && i < 700; i++) res.Add(found[i].Value);
     res.RemoveAll(delegate (object q) { return Veil.Holds(q, hid); }); Dictionary<string, object> said = D("ok", true, "frameId", frame, "shapes", res.ToArray()); if (!marks) return said;
-    List<object> alone = new List<object>(); foreach (Thing b in MarksOn(m, sizes, gw, gh, Dots() / s)) alone.Add(D("x", place.X + b.x0 * s, "y", place.Y + b.y0 * s, "w", (b.x1 - b.x0 + 1) * s, "h", (b.y1 - b.y0 + 1) * s)); alone.RemoveAll(delegate (object q) { return Veil.Holds(q, hid); }); said["marks"] = alone.ToArray(); return said;
+    List<object> alone = new List<object>(); foreach (Thing b in MarksOn(m, sizes, gw, gh, Dots() / s)) alone.Add(D("x", area.X + b.x0 * s, "y", area.Y + b.y0 * s, "w", (b.x1 - b.x0 + 1) * s, "h", (b.y1 - b.y0 + 1) * s)); alone.RemoveAll(delegate (object q) { return Veil.Holds(q, hid); }); said["marks"] = alone.ToArray(); return said;
   }
   /// `marks` of `shapes`: small drawings that stand alone, an icon of thin lines for example. Whatever is no large even ground is drawn
   /// on it, and what lies close together is one drawing. A word is none: its letters follow each other closely.
@@ -1928,7 +1947,7 @@ public static class Helper {
   class Look : IDisposable {
     public readonly int X, Y, W, H; IntPtr dc, old, mem; readonly IntPtr picture;
     public Look(Rectangle r) { X = r.X; Y = r.Y; W = r.Width; H = r.Height; picture = Surface(W, H, out dc, out old, out mem); }
-    public unsafe byte* Px { get { return (byte*)mem; } }
+    public unsafe byte* Px { get { return (byte*)mem; } } public IntPtr Mem { get { return mem; } }
     public bool Take() { IntPtr screen = Native.GetDC(IntPtr.Zero); try { return Native.BitBlt(dc, 0, 0, W, H, screen, X, Y, 0x00CC0020); } finally { Native.ReleaseDC(IntPtr.Zero, screen); } }
     public void Dispose() { Native.SelectObject(dc, old); Native.DeleteObject(picture); Native.DeleteDC(dc); }
   }
