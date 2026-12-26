@@ -74,7 +74,7 @@ function createMacNative({ helper, helperDir = '', side = null, leaveAsks = null
     // 1.13.2: `page` names the page it begins on, `stays` asks whether that one is still there.
     // 1.15.0: `marks`, small drawings that stand alone; `cuts`, small parts of the picture for the recogniser of icons in this process.
     shapes: (a = {}) => h.call('shapes', a.boxes ? { boxes: a.boxes } : a.cuts ? { cuts: a.cuts } : a.all ? { all: true, ...(a.page !== undefined ? { page: a.page || {} } : {}), ...(a.stays ? { stays: true } : {}) } : a.marks ? { marks: true } : {}),
-    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, live: a.live || undefined, quick: a.quick || undefined, whole: a.whole || undefined, find: a.find || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
+    ocr: (a = {}) => h.call('ocr', compact({ fresh: a.fresh || undefined, live: a.live || undefined, quick: a.quick || undefined, whole: a.whole || undefined, find: a.find || undefined, part: a.part || undefined, mask: a.mask && a.mask.length ? a.mask : undefined })),
     // 1.8.0: the menu bar and the open menu; the word reader is loaded ahead, once.
     menus: (a = {}) => h.call('menus', compact({ app: a.app })),
     loadReader: () => h.call('ocr_load', {}),

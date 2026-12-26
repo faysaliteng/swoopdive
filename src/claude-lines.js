@@ -5,7 +5,7 @@
  * out by this program while the lines are still being written.
  */
 const { spawn } = require('node:child_process'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { lineJob, LINES } = require('./line-driver'); const { wayOf, likeIt, asWay, settled } = require('./habits'); const { envFor, plain: claudeSays } = require('./claude-driver'); const { createUsed, fromClaude } = require('./used'); const { readLine } = require('./hand-lines'); const { checksFor } = require('./human-check');
+const { lineJob, LINES } = require('./line-driver'); const { SEES } = require('./hand-lines'); const { wayOf, likeIt, asWay, settled } = require('./habits'); const { envFor, plain: claudeSays } = require('./claude-driver'); const { createUsed, fromClaude } = require('./used'); const { readLine } = require('./hand-lines'); const { checksFor } = require('./human-check');
 
 const LONG = 240000; // characters of a talk; after that it goes on in a new process, from the last whole screen on
 const FULL = 'The talk before this was closed because it had become long.';
@@ -26,11 +26,12 @@ const kept1 = (talk) => (talk.notes && talk.notes.length ? ` Your notes:\n${talk
 function createClaudeLines({ command, tools, extra = '', humanChecks = false, model = 'sonnet', effort = 'low', harder = 'high', warmMs = 300000, maxMs = 12 * 3600000, silentMs = 90000, wordlessMs = 240000, slowMs = 15000, maxRounds = 10000, long = LONG, freeMs = 3000, spawnFn = spawn, env = process.env, tmp = os.tmpdir(), now = Date.now, open = null, name = 'Claude Code', plain = claudeSays }) {
   let ready = null; let live = null; let kept = [];
 
-  function start() {
-    const dir = fs.mkdtempSync(path.join(tmp, 'swoopdive-claude-')); const rules = path.join(dir, 'rules.txt'); fs.writeFileSync(rules, checksFor(LINES, humanChecks) + extra, { mode: 0o600 }); const none = path.join(dir, 'mcp.json'); fs.writeFileSync(none, '{"mcpServers":{}}', { mode: 0o600 });
+  function start(own = null) {
+    const told = own || checksFor(LINES, humanChecks) + SEES + extra;
+    const dir = fs.mkdtempSync(path.join(tmp, 'swoopdive-claude-')); const rules = path.join(dir, 'rules.txt'); fs.writeFileSync(rules, told, { mode: 0o600 }); const none = path.join(dir, 'mcp.json'); fs.writeFileSync(none, '{"mcpServers":{}}', { mode: 0o600 });
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--strict-mcp-config', '--mcp-config', none, '--tools', '', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--model', model, '--effort', effort, '--system-prompt-file', rules];
     const cmd = /\.cmd$/i.test(command); const q = (a) => `"${a}"`; // a .cmd only starts through the shell; nothing the user said is in these
-    const c = open ? open({ dir, rules: checksFor(LINES, humanChecks) + extra }) : spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: envFor(env, command), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
+    const c = open ? open({ dir, rules: told }) : spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd: dir, env: envFor(env, command), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
     const me = { c, gone: false, why: '', err: '', turn: null, size: 0, timer: null }; let buf = ''; c.stdout.setEncoding('utf8'); c.stderr.setEncoding('utf8');
     c.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch (_) { continue; } if (me.turn) me.turn.hear(m); } });
     c.stderr.on('data', (d) => { me.err = (me.err + d).slice(-2000); }); c.stdin.on('error', () => {});
@@ -39,6 +40,17 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
   }
   function end(me) { if (!me || me.gone) return; try { me.c.stdin.end(); } catch (_) {} const t = setTimeout(() => { try { me.c.kill(); } catch (_) {} }, 1500); if (t.unref) t.unref(); }
   const say = (me, o) => { const l = JSON.stringify(o); const pics = l.split('"type":"image"').length - 1; me.size += l.length > 40000 ? 6000 * Math.max(1, pics) : l.length; me.c.stdin.write(`${l}\n`); }; // a picture is long, but costs little
+  /** A talk of its own for the second pair of eyes (glances.js): one small picture, one short answer, as quickly as it goes. */
+  function glance(rules) {
+    const me = start(rules); let done = null; let free = Promise.resolve(); let let1 = () => {}; let text = '';
+    const lost = (e) => { if (done) { done.no(e); done = null; } let1(); };
+    me.turn = { lost, hear: (m) => {
+      const e = m.type === 'stream_event' ? m.event : null; if (e && e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') text += e.delta.text;
+      if (e && e.type === 'message_stop' && text.trim() && done) { done.yes(text); done = null; } if (m.type !== 'result') return;
+      if (done) { if (m.is_error) done.no(new Error(plain(String(m.result || m.subtype || '')))); else done.yes(text || String(m.result || '')); done = null; } let1();
+    } };
+    return { rest: () => free, close: () => { me.turn = null; if (done) lost(new Error('closed')); end(me); }, ask: (jpeg) => new Promise((yes, no) => { if (me.gone) { no(new Error(plain(me.err) || me.why || 'it has ended')); return; } text = ''; done = { yes, no }; free = new Promise((r) => { let1 = r; }); say(me, { type: 'user', message: { role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } }] } }); }) };
+  }
   const taken = () => { const me = ready && !ready.gone ? ready : start(); if (me === ready) ready = null; clearTimeout(me.timer); return me; };
 
   /** One question and its answer. An answer that nobody wants any more is broken off; the next question waits until that has happened. The program writes that down as
@@ -81,6 +93,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
   };
 
   return {
+    glance,
     warm() { if (ready || live) return; try { const me = start(); ready = me; me.timer = setTimeout(() => { if (ready === me) { ready = null; end(me); } }, warmMs); if (me.timer.unref) me.timer.unref(); } catch (_) {} },
     busy: () => !!live,
     async run({ task, context = '', memory = null, skills = null, plans = null, files = null, onEvent = () => {}, before = null, known = null, ears = null }) {
@@ -121,7 +134,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
       };
       onEvent({ kind: 'started', task: text });
       try {
-        return await lineJob({ ask, f: form, t, text, context, memory, skills, plans, files, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), known: known ? known() : null, did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean, ears });
+        return await lineJob({ glance, ask, f: form, t, text, context, memory, skills, plans, files, mine, humanChecks, sees: true, hint: asWay(likeIt(text, before ? before() : kept)), known: known ? known() : null, did: (steps, bad) => { went.push(...steps); if (bad) smooth = false; const o = !where && steps.find((s) => s && s.action === 'open' && s.app); if (o) where = String(o.app); }, maxRounds, now, onEvent: (e) => { if (e.kind === 'action' && e.ok) actions++; onEvent(e); }, end: finish, clean, ears });
       } catch (e) { return mine.stopped ? finish('stopped', 'You stopped it.') : mine.late ? finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`) : finish('failed', clean(e && e.message) || `${name === 'Claude Code' ? 'Claude' : name} did not answer.`, 'live_error'); }
     },
     steer(x, pictures = [], { aside = false } = {}) { const s = String(x || '').trim(); if (!live || !s) return { ok: false }; live.words.push(s); live.shown.push(...pictures); if (live.heard) live.heard(aside); return { ok: true }; },

@@ -93,3 +93,15 @@ test('listening: while the name of whoever does the job is said, what goes on by
   e.o.onSpeech(true); say('Tom'); say('Tom, halt'); e.o.onPiece({ text: 'Tom, halt.' }); assert.deepStrictEqual([waits.length, did], [2, []]); e.o.onSpeech(true); say('Kim'); say('Kim, please halt'); await rest(5); assert.deepStrictEqual(did, []); say('Kim, please halt'); await rest(5); assert.deepStrictEqual([waits.slice(2), did], [[900, 900], ['a1']]); await l.stop();
 });
 
+test('words: small words that somebody puts between do not matter, any other one does', () => {
+  const { meets, readWords } = require('../src/listening'); const m = (w, said, whole = true) => meets(readWords(w), said, whole).hits;
+  for (const [w, said] of [['close door', 'Close the door.'], ['close door', 'Now close your door, please.'], ['schließe fenster', 'Schließe das Fenster!'], ['ferme porte', 'Ferme la porte.'], ['close the door', 'Close the door.']]) assert.strictEqual(m(w, said), 1, `${w}: ${said}`);
+  for (const [w, said] of [['close door', 'Close window and open door.'], ['close door', 'Close not the door.'], ['close door', 'Door close.']]) assert.strictEqual(m(w, said), 0, `${w}: ${said}`);
+  assert.strictEqual(m('close door', 'close the doo', false), 0, 'half a word is none yet'); assert.strictEqual(m('close door', 'close the door and', false), 1);
+});
+
+test('words: always may stand before what must not be there', () => {
+  const { readLine } = require('../src/hand-lines'); const w = (l) => { const { id: _i, says: _s, steps: _t, ...x } = readLine(l).when; return x; };
+  assert.deepStrictEqual(w('when heard door always not window: key space'), w('when heard door not window always: key space')); assert.deepStrictEqual(w('when heard door always not window: key space').any, [['door']]); assert.strictEqual(w('when heard door x3 without window: key space').left, 3);
+  assert.deepStrictEqual(w("when heard door always not don't window: key space").not, ["don't", 'window']); assert.deepStrictEqual(w('when heard door not front page: key space').not, ['front page']);
+});

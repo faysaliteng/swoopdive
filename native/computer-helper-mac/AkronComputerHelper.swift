@@ -204,6 +204,9 @@ final class Grip {
     var taken: Bool { guard on else { return false }; if let c = CGEvent(source: nil)?.location, hypot(c.x - home.x, c.y - home.y) > 3 { return true }; return !CGEventSource.buttonState(.combinedSessionState, button: .left) }
     /// The button comes up at once, from any thread; the small window goes away with `open`.
     func letGo() { one.lock(); let was = on; on = false; one.unlock(); if was { send(.leftMouseUp, CGEvent(source: nil)?.location ?? .zero) } }
+    /// Before the button comes up on the page. A page is told with that, too, whether a button is still down, and Safari asks macOS for it: on a page where nothing went on, our "up" was read while this one was
+    /// still held, so for the page the button had never come up, and it did not count the next press as one.
+    func before() { let was = on; letGo(); if was { for _ in 0..<20 where CGEventSource.buttonState(.combinedSessionState, button: .left) { sleepMs(1) } } }
     /// Also as soon as something is carried (a card, a file): macOS runs that itself from there on, and with the button held elsewhere the thing would not be let go in its place.
     func open() {
         letGo(); guard laid else { return }; laid = false
@@ -2407,9 +2410,78 @@ final class Track {
         for j in -2...2 { for i in -2...2 { b = Swift.min(b, Track.off(p, w, h, stride, fine, Track.weight, steps, Int((x + Double(i) * grain).rounded()), Int((y + Double(j) * grain).rounded()), most: b)) } }
         return Swift.min(1, b / (contrast * 1.2))
     }
+    /// A thing as a whole, with its edge: a card with a caption, a field in a box. What is held with the button down often gets something drawn over it by the
+    /// program itself; so every point counts only up to a limit, and what is left of the thing around the cover says where it is.
+    struct Whole {
+        var name = "", dx = 0.0, dy = 0.0, wide = 0.0, high = 0.0 // its middle, seen from the place that is followed; half its size
+        var ox: [Int] = [], oy: [Int] = [], c: [Int32] = [], stand = 0.9
+        static let cap: Int32 = 96
+        init(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ box: (x0: Double, y0: Double, x1: Double, y1: Double), at: (x: Double, y: Double), _ pt: Double) {
+            let mx = (box.x0 + box.x1) / 2, my = (box.y0 + box.y1) / 2; dx = mx - at.x; dy = my - at.y; wide = (box.x1 - box.x0) / 2 + 5 * pt; high = (box.y1 - box.y0) / 2 + 5 * pt
+            let nx = Swift.max(8, Swift.min(64, Int(wide * 2 / (3 * pt)))), ny = Swift.max(8, Swift.min(40, Int(high * 2 / (3 * pt))))
+            for j in 0..<ny { for i in 0..<nx { let a = Int((-wide + 2 * wide * Double(i) / Double(nx - 1)).rounded()), b = Int((-high + 2 * high * Double(j) / Double(ny - 1)).rounded()), xx = Swift.max(0, Swift.min(w - 1, Int(mx.rounded()) + a)), yy = Swift.max(0, Swift.min(h - 1, Int(my.rounded()) + b)), q = yy * stride + xx * 4; ox.append(a); oy.append(b); c.append(Int32(p[q])); c.append(Int32(p[q + 1])); c.append(Int32(p[q + 2])) } }
+            stand = [(1.1, 0.0), (-1.1, 0.0), (0.0, 1.3), (0.0, -1.3)].map { d in cost(p, w, h, stride, Int(mx + d.0 * wide * 2), Int(my + d.1 * high * 2), 1) }.sorted()[1]
+        }
+        /// 0: just as it looked, 1: nothing of it. `every`: only each so-manieth point is looked at.
+        func cost(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ x: Int, _ y: Int, _ every: Int) -> Double {
+            var s: Int32 = 0, n: Int32 = 0; let cap = Whole.cap
+            ox.withUnsafeBufferPointer { ox in oy.withUnsafeBufferPointer { oy in c.withUnsafeBufferPointer { c in
+                var i = 0; while i < ox.count { let xx = x + ox[i], yy = y + oy[i]; n += 1; if xx < 0 || yy < 0 || xx >= w || yy >= h { s += cap } else { let q = yy * stride + xx * 4, m = i * 3; s += Swift.min(cap, abs(Int32(p[q]) - c[m]) + abs(Int32(p[q + 1]) - c[m + 1]) + abs(Int32(p[q + 2]) - c[m + 2])) }; i += every }
+            } } }
+            return Double(s) / Double(Swift.max(1, n) * cap)
+        }
+        /// The best place of its middle within `far` of a point, and how well it fits there.
+        func best(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ x: Double, _ y: Double, far: Double, _ pt: Double) -> (x: Double, y: Double, cost: Double) {
+            let step = Swift.max(1, Int((far > 60 * pt ? 5 : 3) * pt)), every = far > 60 * pt ? 7 : 3, n = Int((far / Double(step)).rounded(.up)); var few: [(x: Int, y: Int, cost: Double)] = []
+            for j in -n...n { for i in -n...n { let xx = Int(x.rounded()) + i * step, yy = Int(y.rounded()) + j * step, d = hypot(Double(i), Double(j)) / Double(n + 1); if d > 1 { continue }; let o = cost(p, w, h, stride, xx, yy, every) + d * 0.03; if few.count < 5 { few.append((xx, yy, o)) } else if let m = few.indices.max(by: { few[$0].cost < few[$1].cost }), o < few[m].cost { few[m] = (xx, yy, o) } } }
+            var b = (x: x, y: y, cost: 9.0)
+            for f in few { var c = (x: f.x, y: f.y, cost: cost(p, w, h, stride, f.x, f.y, 1)), s = Swift.max(1, step / 2); while true { let m = c; for a in -1...1 { for e in -1...1 where a != 0 || e != 0 { let o = cost(p, w, h, stride, m.x + a * s, m.y + e * s, 1); if o < c.cost { c = (m.x + a * s, m.y + e * s, o) } } }; if c.x == m.x && c.y == m.y { if s == 1 { break }; s /= 2 } }; if c.cost < b.cost { b = (Double(c.x), Double(c.y), c.cost) } }
+            return b
+        }
+    }
+    var whole: Whole? = nil
+    /// The box of what a place belongs to: from the thing at it outwards, as long as something of one color lies around it that is itself no ground.
+    static func holder(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ from: (x0: Double, y0: Double, x1: Double, y1: Double), _ box: (x0: Int, y0: Int, x1: Int, y1: Int), _ kx: Double) -> (x0: Double, y0: Double, x1: Double, y1: Double)? {
+        var b = from, found = false; let s = Double(Swift.max(1, w / Reflex.grain)), most: Double = Double((box.x1 - box.x0) * (box.y1 - box.y0)) * 0.3
+        func far(_ a: (Int, Int, Int), _ c: (Int, Int, Int)) -> Int { abs(a.0 - c.0) + abs(a.1 - c.1) + abs(a.2 - c.2) }
+        for _ in 0..<3 {
+            let g: Double = 4 * kx, mx: Double = (b.x0 + b.x1) / 2, my: Double = (b.y0 + b.y1) / 2, l: Double = b.x0 - g, r: Double = b.x1 + g, o: Double = b.y0 - g, u: Double = b.y1 + g
+            let at: [(Double, Double)] = [(l, my), (r, my), (mx, o), (mx, u), (l, o), (r, u)]; var round: [(Int, Int, Int)] = []
+            for q in at where q.0 > 2 && q.1 > 2 && q.0 < Double(w - 3) && q.1 < Double(h - 3) { round.append(Reflex.mean(p, w, h, w * 4, Int(q.0), Int(q.1), 1)) }
+            var c: (Int, Int, Int)? = nil, many = 2; for q in round { let n = round.filter { far($0, q) <= 40 }.count; if n > many { many = n; c = q } }; guard let ground = c else { break }
+            var least: (x0: Double, y0: Double, x1: Double, y1: Double)? = nil, size = Double.infinity
+            for f in Reflex.things(p, w, h, w * 4, ground, box.x0, box.y0, box.x1, box.y1, near: 44) { let x0 = Double(f.x0), y0 = Double(f.y0), x1 = Double(f.x1) + s, y1 = Double(f.y1) + s; if x0 <= b.x0, x1 >= b.x1, y0 <= b.y0, y1 >= b.y1 { let k: Double = (x1 - x0) * (y1 - y0); if k < size { size = k; least = (x0, y0, x1, y1) } } }
+            guard let n = least, size <= most, n.x1 - n.x0 <= 460 * kx, n.y1 - n.y0 <= 340 * kx else { break }
+            b = n; found = true
+        }
+        return found ? b : nil
+    }
+    /// What is held at a place that lies in something larger of its own: that thing, seen as a whole. Nil for one that stands by itself.
+    static func card(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ at: (x: Double, y: Double), _ box: (x0: Int, y0: Int, x1: Int, y1: Int), _ kx: Double) -> (Whole, (x: Double, y: Double))? {
+        // The point may lie on a letter: the ground of the thing is the color that most of what is near it has.
+        var near: [(Int, Int, Int)] = []; for j in -2...2 { for i in -2...2 { let x = Int(at.x + Double(i) * 6 * kx), y = Int(at.y + Double(j) * 4 * kx); if x > 1, y > 1, x < w - 2, y < h - 2 { near.append(Reflex.mean(p, w, h, w * 4, x, y, 0)) } } }
+        func far(_ a: (Int, Int, Int), _ c: (Int, Int, Int)) -> Int { abs(a.0 - c.0) + abs(a.1 - c.1) + abs(a.2 - c.2) }
+        var c: (Int, Int, Int)? = nil, many = 0; for q in near { let n = near.filter { far($0, q) <= 40 }.count; if n > many { many = n; c = q } }; guard let ground = c else { return nil }
+        let s = Double(Swift.max(1, w / Reflex.grain)), r: Double = 12 * kx
+        for o in Reflex.things(p, w, h, w * 4, ground, box.x0, box.y0, box.x1, box.y1, near: 50) {
+            let x0 = Double(o.x0), y0 = Double(o.y0), x1 = Double(o.x1) + s, y1 = Double(o.y1) + s; if x0 > at.x + r || x1 < at.x - r || y0 > at.y + r || y1 < at.y - r || x1 - x0 < 14 * kx || y1 - y0 < 10 * kx || x1 - x0 > 460 * kx || y1 - y0 > 340 * kx { continue }
+            guard let b = holder(p, w, h, (x0, y0, x1, y1), box, kx) else { continue }
+            let mid = (x: (x0 + x1) / 2, y: (y0 + y1) / 2); return (Whole(p, w, h, w * 4, b, at: mid, kx), mid)
+        }
+        return nil
+    }
+    private func more(_ g: Whole, _ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ dt: Double, _ gone: Double, _ pt: Double, _ now: Date) -> Bool {
+        var to: (x: Double, y: Double) = at; if !first { to.x += pace.x * dt; to.y += pace.y * dt }
+        var far: Double = 230 * pt * Swift.max(1, Swift.min(2.5, age * 2)); if !first { let more: Double = gone > 0.1 ? Swift.min(220, gone * 420) : 0; far = (16 + more) * pt + hypot(pace.x, pace.y) * dt * 0.7 }
+        let b = g.best(p, w, h, stride, to.x + g.dx, to.y + g.dy, far: far, pt), here = b.cost < g.stand - (first ? 0.3 : 0.1)
+        if !here { if !first, gone < 0.7 { at = (Swift.max(Double(box.x0), Swift.min(Double(box.x1), to.x)), Swift.max(Double(box.y0), Swift.min(Double(box.y1), to.y))); let k = gone * 1000 < 200 ? 1.0 : exp(-dt / 200); pace = (pace.x * k, pace.y * k); return gone < 0.25 }; return false }
+        let nx: Double = b.x - g.dx, ny: Double = b.y - g.dy; if !first, dt >= 4 { let vx: Double = (nx - at.x) / dt, vy: Double = (ny - at.y) / dt; pace.x += (vx - pace.x) * 0.5; pace.y += (vy - pace.y) * 0.5 }
+        if hypot(nx - at.x, ny - at.y) > 1.5 * pt { movedAt = now; moved = true }; at = (nx, ny); seenAt = now; first = false; return true
+    }
     /// One picture more: where the thing is now. False: it is not to be seen; for a moment it is taken to go on as it went.
     func next(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, _ shown: UInt64, _ pt: Double, _ now: Date) -> Bool {
         let dt = wasAt > 0 && shown > wasAt ? Swift.max(8, Swift.min(200, Double(shown - wasAt) * Reflex.tick)) : 0; /* no screen is faster than 8 ms */ wasAt = shown; let gone = now.timeIntervalSince(seenAt)
+        if let g = whole { return more(g, p, w, h, stride, dt, gone, pt, now) }
         // The first look may be for a thing that has gone on since the picture the AI saw.
         if first {
             let far = 260 * pt * Swift.max(1, Swift.min(2.5, age)), b = best(p, w, h, stride, at.x, at.y, far: far, pull: stands * 0.12 / far); if b.off > Swift.max(20, stands * 0.75) { return false }
@@ -2464,6 +2536,8 @@ final class Track {
     var lead: Double { reach * watch.pointsW / Double(Swift.max(1, watch.width)) }
     func again(hold: Bool, click: Bool, pid: pid_t, until: Date) -> Track { let t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: until); t.pace = pace; t.seenAt = seenAt; t.pick = pick; t.lately = lately; t.first = first; t.wasAt = wasAt; t.stands = stands; t.others = others; t.own = own; t.fine = fine; t.fineReach = fineReach; t.contrast = contrast; t.grain = grain; t.hidAt = hidAt; return t }
 }
+/// The whole screen as it was a moment ago, when that was the picture the AI was last asked with.
+var pastGiven: (bgra: [UInt8], w: Int, h: Int, at: Date)? = nil
 final class Follow {
     let lock = NSLock(), hand = DispatchQueue(label: "swoopdive.follow", qos: .userInteractive)
     private var now1: Track? = nil, kept: [String: Track] = [:]
@@ -2475,7 +2549,7 @@ final class Follow {
     /// The pointer lets go. `all`: nothing is watched any more either.
     func end(_ reason: String, all: Bool = false) { lock.lock(); let was1 = now1, was = was1 != nil, d = down; now1 = nil; down = false; if all { kept = [:] }; count(); if was { why = reason }; let idle = kept.isEmpty, p = posted; lock.unlock(); if d { lift(was1, p) }; if (was || all) && idle && !reflex.on { reflex.speed(false) } }
     /// The button comes up where it is held: beside the person in the window it went down in, and nowhere when that is not known.
-    private func lift(_ t: Track?, _ p: CGPoint) { acting.lock(); let a = aimed, k = targetPid; targetPid = nil; aimed = beside ? t?.aim?.to : nil; if !beside || aimed != nil { postMouse(.leftMouseUp, p, .left, clicks: 1); if grip != nil { sleepMs(6) } }; pressedAt = nil; aimed = a; targetPid = k; acting.unlock(); grip?.letGo() }
+    private func lift(_ t: Track?, _ p: CGPoint) { acting.lock(); let a = aimed, k = targetPid; targetPid = nil; aimed = beside ? t?.aim?.to : nil; grip?.before(); if !beside || aimed != nil { postMouse(.leftMouseUp, p, .left, clicks: 1) }; pressedAt = nil; aimed = a; targetPid = k; acting.unlock() }
     private func tidy() { if let g = grip { if g.taken { g.letGo() }; if !g.on { g.open(); lock.lock(); let over = now1 == nil; lock.unlock(); if over { grip = nil } } } }
     /// One picture of the stream, on its way in.
     func see(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ stride: Int, shown: UInt64) {
@@ -2506,12 +2580,17 @@ final class Follow {
         if let k = known { t = k } else {
             if !use.isEmpty { throw bad("no_thing", "that thing is not watched any more") }
             // Asked for once more while it goes on: nothing is begun anew when it is the same thing, held the same way.
-            if let g = req["same"] as? Bool, g { lock.lock(); defer { lock.unlock() }; guard let t = now1, let o = old, t.hold == hold, t.click == click, t.was((num(req["x"]) - ox) * Double(w) / pw, (num(req["y"]) - oy) * Double(h) / ph, o.at) else { return ["ok": true, "same": false] }; t.until = wants; return ["ok": true, "same": true] }
-            let kx = Double(w) / pw, ky = Double(h) / ph; let x = (num(req["x"]) - ox) * kx, y = (num(req["y"]) - oy) * ky; guard x >= 0, y >= 0, x < Double(w), y < Double(h) else { throw bad("no_thing", "that point is not in the picture") }
+            if let g = req["same"] as? Bool, g { lock.lock(); defer { lock.unlock() }; if !text(req["name"]).isEmpty { guard let t = now1, t.whole?.name == text(req["name"]), t.hold == hold, t.click == click else { return ["ok": true, "same": false] }; t.until = wants; return ["ok": true, "same": true] }; guard let t = now1, let o = old, t.hold == hold, t.click == click, t.was((num(req["x"]) - ox) * Double(w) / pw, (num(req["y"]) - oy) * Double(h) / ph, o.at) else { return ["ok": true, "same": false] }; t.until = wants; return ["ok": true, "same": true] }
+            let kx = Double(w) / pw, ky = Double(h) / ph; let named = text(req["name"]), byWords = named.isEmpty ? nil : try bearer(named, now, w, h, req, ox, oy, kx, ky); let x = byWords?.0 ?? (num(req["x"]) - ox) * kx, y = byWords?.1 ?? (num(req["y"]) - oy) * ky; guard x >= 0, y >= 0, x < Double(w), y < Double(h) else { throw bad("no_thing", "that point is not in the picture") }
             var box = (x0: 0, y0: 0, x1: w - 1, y1: h - 1); if let r = req["area"] as? [String: Any], num(r["w"]) >= 20, num(r["h"]) >= 20 { box = (Swift.max(0, Int((num(r["x"]) - ox) * kx)), Swift.max(0, Int((num(r["y"]) - oy) * ky)), Swift.min(w - 1, Int((num(r["x"]) + num(r["w"]) - ox) * kx)), Swift.min(h - 1, Int((num(r["y"]) + num(r["h"]) - oy) * ky))) }
-            let from = old != nil && old!.w == w && old!.h == h ? old!.bgra : now, (look, reach, at) = from.withUnsafeBufferPointer { Track.picked($0.baseAddress!, w, h, x, y, box, kx) }
-            t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: wants); if let o = old { t.age = -o.at.timeIntervalSinceNow }
-            from.withUnsafeBufferPointer { t.learn($0.baseAddress!, w, h, w * 4, kx) }; if t.contrast < 2, reach <= 20 * kx { throw bad("no_thing", "there is nothing at that place in the picture but one plain color: give the place of the thing itself, as the last screen has it") }
+            var from = byWords == nil && old != nil && old!.w == w && old!.h == h ? old!.bgra : now, since = byWords == nil ? old?.at : Date()
+            // The AI may have aimed at the picture of a moment before, when nothing is at that place in the one that it was asked with.
+            if byWords == nil, let then = pastGiven, then.w == w, then.h == h, Date().timeIntervalSince(then.at) < 20, from.withUnsafeBufferPointer({ Follow.plain($0.baseAddress!, w, h, x, y, kx) }), !then.bgra.withUnsafeBufferPointer({ Follow.plain($0.baseAddress!, w, h, x, y, kx) }) { from = then.bgra; since = then.at }
+            var (look, reach, at) = from.withUnsafeBufferPointer { Track.picked($0.baseAddress!, w, h, x, y, box, kx) }; if byWords != nil { at = (x, y) }
+            t = Track(look: look, reach: reach, at: at, box: box, hold: hold, click: click, pid: pid, until: wants); if let o = since { t.age = -o.timeIntervalSinceNow }
+            if let b = byWords { var g = from.withUnsafeBufferPointer { Track.Whole($0.baseAddress!, w, h, w * 4, b.2, at: (b.0, b.1), kx) }; g.name = named; t.whole = g; t.reach = Swift.max(20 * kx, Swift.min(g.wide, g.high)); t.age = 0.2 }
+            else if hold { from.withUnsafeBufferPointer { if let c = Track.card($0.baseAddress!, w, h, (x, y), box, kx) { t.whole = c.0; t.at = c.1; t.reach = Swift.max(20 * kx, Swift.min(c.0.wide, c.0.high)) } } }
+            from.withUnsafeBufferPointer { t.learn($0.baseAddress!, w, h, w * 4, kx) }; if t.whole == nil, t.contrast < 2, reach <= 20 * kx { throw bad("no_thing", "there is nothing at that place in the picture but one plain color: give the place of the thing itself, as the last screen has it") }
         }
         if !keep.isEmpty { lock.lock(); if kept.count < 12 || kept[keep] != nil { kept[keep] = t }; count(); lock.unlock() } else {
             end("another one began"); if let g = grip { g.open(); grip = nil }
@@ -2520,6 +2599,29 @@ final class Follow {
         }
         reflex.speed(true); if known == nil || keep.isEmpty { now.withUnsafeBufferPointer { b in see(b.baseAddress!, w, h, w * 4, shown: mach_absolute_time() - UInt64(late * 1000 / Reflex.tick)) } } // a still screen sends no new picture
         return ["ok": true, "kind": "follow", "reach": Int(t.reach * pw / Double(w))]
+    }
+    /// Does this part of the picture look other in the later one?
+    static func other(_ a: [UInt8], _ b: [UInt8], _ w: Int, _ h: Int, _ r: CGRect) -> Bool {
+        var n = 0, d = 0; let x0 = Swift.max(0, Int(r.minX)), x1 = Swift.min(w, Int(r.maxX)), y0 = Swift.max(0, Int(r.minY)), y1 = Swift.min(h, Int(r.maxY)); var y = y0
+        while y < y1 { var x = x0; while x < x1 { let q = (y * w + x) * 4; n += 1; if abs(Int(a[q]) - Int(b[q])) + abs(Int(a[q + 1]) - Int(b[q + 1])) + abs(Int(a[q + 2]) - Int(b[q + 2])) > 90 { d += 1 }; x += 2 }; y += 2 }
+        return n > 0 && d * 100 >= n * 4
+    }
+    static func plain(_ p: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ x: Double, _ y: Double, _ kx: Double) -> Bool { let s = Track.sample(p, w, h, w * 4, x, y, 20 * kx); var lo = [Int32](repeating: 255, count: 3), hi = [Int32](repeating: 0, count: 3); for (i, v) in s.enumerated() { lo[i % 3] = Swift.min(lo[i % 3], v); hi[i % 3] = Swift.max(hi[i % 3], v) }; return (0..<3).allSatisfy { hi[$0] - lo[$0] < 40 } }
+    /// The thing that these words stand on: the middle of it, and its box. The words alone are preferred to a sentence that has them in it.
+    private func bearer(_ name: String, _ px: [UInt8], _ w: Int, _ h: Int, _ req: [String: Any], _ ox: Double, _ oy: Double, _ kx: Double, _ ky: Double) throws -> (Double, Double, (x0: Double, y0: Double, x1: Double, y1: Double)) {
+        guard let data = CGDataProvider(data: Data(px) as CFData), let img = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { throw bad("no_frame", "no frame yet") }
+        var part = CGRect(x: 0, y: 0, width: w, height: h); if let r = req["area"] as? [String: Any], num(r["w"]) >= 20, num(r["h"]) >= 20 { part = part.intersection(CGRect(x: (num(r["x"]) - ox) * kx, y: (num(r["y"]) - oy) * ky, width: num(r["w"]) * kx, height: num(r["h"]) * ky).integral) }
+        let letters = { (s: String) in s.filter { $0.isLetter || $0.isNumber }.count }; var own: [(r: CGRect, whole: Bool)] = []
+        for quick in readerReady ? [false] : [true] {
+            own = try readPart(img, part, find: name, quick: quick).compactMap { l in guard let at = wordsRange(l.word.string, name) else { return nil }; let b = (try? l.word.boundingBox(for: at))??.boundingBox; return (b.map { CGRect(x: l.part.minX + $0.minX * l.part.width, y: l.part.minY + (1 - $0.maxY) * l.part.height, width: $0.width * l.part.width, height: $0.height * l.part.height) } ?? l.box, letters(l.word.string) == letters(name)) }
+            if !own.isEmpty { break }
+        }
+        if !readerReady { loadReader() }; let alone = own.filter { $0.whole }; var all = alone.isEmpty ? own : alone
+        // The same words in several places, a heading and the thing itself: meant is the one that moves, for only that has to be followed.
+        if all.count > 1 { watch.lock.lock(); let later = watch.width == w && watch.height == h ? watch.bgra : []; watch.lock.unlock(); if later.count == px.count { let moves = all.filter { Follow.other(px, later, w, h, $0.r) }; if moves.count == 1 { all = moves } } }
+        guard let one = all.first else { throw bad("no_name", "these words are not on the screen now") }; if all.count > 1 { throw bad("many", "these words stand on the screen \(all.count) times") }
+        let words = (x0: Double(one.r.minX), y0: Double(one.r.minY), x1: Double(one.r.maxX), y1: Double(one.r.maxY)), box = (x0: Int(part.minX), y0: Int(part.minY), x1: Int(part.maxX) - 1, y1: Int(part.maxY) - 1)
+        let b = px.withUnsafeBufferPointer { Track.holder($0.baseAddress!, w, h, words, box, kx) } ?? (words.x0 - 6 * kx, words.y0 - 6 * kx, words.x1 + 6 * kx, words.y1 + 6 * kx); if num(req["dx"]) != 0 || num(req["dy"]) != 0 { return ((words.x0 + words.x1) / 2 + num(req["dx"]) * kx, (words.y0 + words.y1) / 2 + num(req["dy"]) * ky, (b.0, b.1, b.2, b.3)) }; return ((b.0 + b.2) / 2, (b.1 + b.3) / 2, (b.0, b.1, b.2, b.3))
     }
     func later(_ s: Double) { lock.lock(); now1?.movedAt.addTimeInterval(-s); lock.unlock(); watch.lock.lock(); watch.lastChangeAt.addTimeInterval(-s); watch.lock.unlock() }
     /// The thing has come to rest, and so has everything else: also when no new picture comes, because nothing moves.
@@ -2657,7 +2759,7 @@ final class Past {
         let first = picks.count - 1, later = Swift.max(0, Swift.min(4, Int(num(req["after"])))); var last = k
         for i in (k + 1)..<Swift.max(k + 1, all.count) { if picks.count - 1 - first >= later { break }; let till = i + 1 < all.count ? all[i + 1].at : time; if till.timeIntervalSince(all[i].at) >= 0.3, Past.differ(all[i].grid, all[last].grid) >= 3 { picks.append(i); last = i } }
         // `strip`: each with its number, and only the part of the screen that was another one before or after.
-        let one = all[k], strip = (req["strip"] as? Bool ?? false) && picks.count > 1, GW = 32, GH = 18; var cx = 0, cy = 0, cw = one.w, ch = one.h
+        let one = all[k]; pastGiven = picks.count == 1 ? (bgra: one.bgra, w: one.w, h: one.h, at: one.at) : nil; let strip = (req["strip"] as? Bool ?? false) && picks.count > 1, GW = 32, GH = 18; var cx = 0, cy = 0, cw = one.w, ch = one.h
         if strip, one.grid.count == GW * GH {
             var a = GW, e = -1, t = GH, u = -1; for i in picks where all[i].grid.count == GW * GH { for c in 0..<GW * GH where abs(Int(all[i].grid[c]) - Int(one.grid[c])) > 10 { a = Swift.min(a, c % GW); e = Swift.max(e, c % GW); t = Swift.min(t, c / GW); u = Swift.max(u, c / GW) } }
             if e >= a { cx = Swift.max(0, a - 1) * one.w / GW; cw = Swift.min(GW, e + 2) * one.w / GW - cx; cy = Swift.max(0, t - 1) * one.h / GH; ch = Swift.min(GH, u + 2) * one.h / GH - cy }
@@ -2988,6 +3090,7 @@ final class Reading { let lock = NSCondition(); var busy = false; var want = fal
 let reading = Reading()
 let readQueue = DispatchQueue(label: "swoopdive.read", qos: .userInitiated)
 func watchText(_ req: [String: Any]) throws -> [String: Any] {
+    if req["part"] != nil { return try readWords(req) } // a small piece, read at once: for a sign that comes up
     let l = reading.lock; l.lock(); defer { l.unlock() }
     if let live = req["live"] { reading.liveUntil = Date().addingTimeInterval(Swift.min(30, Swift.max(0, num(live) / 1000))) }
     if (req["fresh"] as? Bool) == true { reading.done = nil; reading.want = true; reading.req = req } else if reading.done == nil && !reading.want && !reading.busy { reading.want = true; reading.req = req }
@@ -3211,8 +3314,10 @@ func readWords(_ req: [String: Any]) throws -> [String: Any] {
     // `find`: where exactly these words stand inside a line, as words of their own.
     let find = text(req["find"]).trimmingCharacters(in: .whitespacesAndNewlines)
     let all = CGRect(x: 0, y: 0, width: w, height: h), quick = !readerReady || (req["quick"] as? Bool) == true; if quick { loadReader() }
+    let piece = (req["part"] as? [String: Any]).map { CGRect(x: (num($0["x"]) - ox) * Double(w) / Swift.max(1, pw), y: (num($0["y"]) - oy) * Double(h) / Swift.max(1, ph), width: num($0["w"]) * Double(w) / Swift.max(1, pw), height: num($0["h"]) * Double(h) / Swift.max(1, ph)).intersection(all).integral }
     var lines: [ReadLine]? = nil, parts = -1, sought = ""
-    if !quick, (req["whole"] as? Bool) != true, let old = lastRead, old.run == run, old.w == w, old.h == h, let changed = changedPlaces(old.bgra, bytes, w, h) {
+    if let p = piece { lines = p.isNull || p.width < 8 || p.height < 8 ? [] : try readPart(img, p, find: find, quick: quick); sought = find }
+    else if !quick, (req["whole"] as? Bool) != true, let old = lastRead, old.run == run, old.w == w, old.h == h, let changed = changedPlaces(old.bgra, bytes, w, h) {
         // A line that is touched is read again as a whole, with a little air around it.
         var places = changed.map { $0.insetBy(dx: -24, dy: -10) }
         for _ in 0..<3 { places = places.map { p in old.lines.reduce(p) { $1.box.intersects(p) ? $0.union($1.box.insetBy(dx: -8, dy: -6)) : $0 } } }
@@ -3224,9 +3329,9 @@ func readWords(_ req: [String: Any]) throws -> [String: Any] {
         }
     }
     // A name that the first look did not give is looked for once more with that name in mind.
-    if let l = lines, !find.isEmpty, sought != find, !l.contains(where: { wordsRange($0.word.string, find) != nil }) { lines = nil }
+    if piece == nil, let l = lines, !find.isEmpty, sought != find, !l.contains(where: { wordsRange($0.word.string, find) != nil }) { lines = nil }
     let got = try lines ?? readPart(img, all, find: find, quick: quick); if lines == nil { sought = find }
-    if !quick { lastRead = PageRead(run: run, id: id, bgra: bytes, w: w, h: h, lines: got, sought: sought) }
+    if !quick, piece == nil { lastRead = PageRead(run: run, id: id, bgra: bytes, w: w, h: h, lines: got, sought: sought) }
     let kx = pw / Double(w), ky = ph / Double(h)
     let told: [[String: Any]] = got.prefix(400).compactMap { l in
         let r = CGRect(x: ox + l.box.minX * kx, y: oy + l.box.minY * ky, width: l.box.width * kx, height: l.box.height * ky), t = l.word
@@ -3640,7 +3745,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         }
         real.to(end); sleepMs(40); if num(req["restMs"], 0) > 40 { holdOn(num(req["restMs"], 0) - 40) } // the app has to see the end point before the button comes up; what opens or snaps in there needs longer
         real.to(end); if real.leads { grip.open() }
-        postMouse(t.up, end, b, clicks: 1); if t.up == .leftMouseUp { sleepMs(6) }; grip.open(); real.back()
+        grip.before(); postMouse(t.up, end, b, clicks: 1); if t.up == .leftMouseUp { sleepMs(6) }; grip.open(); real.back()
         return ["ok": true, "lent": lent, "carried": real.carries]
     case "scroll":
         guard let e = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2,
@@ -4065,9 +4170,9 @@ func runPlay() -> Never {
             let w = Int(num(q["w"], 800)), h = Int(num(q["h"], 400)), dt = num(q["dt"], 16), at = (q["at"] as? [String: Any]) ?? [:], all = (0, 0, w - 1, h - 1); var track: Track? = nil, way: [[Int]] = [], clock = Date(timeIntervalSince1970: 1e6), shown: UInt64 = 1_000_000_000
             let rules = ((q["spots"] as? [[String: Any]]) ?? []).map { d -> Spots.Rule in let r = Spots.Rule(x: Int(num(d["x"])), y: Int(num(d["y"])), want: (d["color"] as? [Any]).map { (Int(num($0[0])), Int(num($0[1])), Int(num($0[2]))) }, combo: "a", click: nil, pid: 0, never: nil, left: 1000); r.again = d["again"] as? Bool == true; r.name = text(d["name"]); return r }; var hits: [Int] = []; var calls = rules.map { _ in 0 }
             let times = (q["times"] as? [Any]) ?? []; for (n, f) in ((q["frames"] as? [[[String: Any]]]) ?? []).enumerated() {
-                var px = [UInt8](repeating: 255, count: w * h * 4); for d in f { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d), round = num(d["round"]); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { if round > 0, hypot((Double(x) - r.midX) / r.width, (Double(y) - r.midY) / r.height) > 0.5 { continue }; let i = (y * w + x) * 4; px[i + 2] = UInt8(num(c[0])); px[i + 1] = UInt8(num(c[1])); px[i] = UInt8(num(c[2])) } } }
+                var px = [UInt8](repeating: 255, count: w * h * 4); for d in f { let c = (d["c"] as? [Any]) ?? [0, 0, 0], r = box(d), round = num(d["round"]), ink = (UInt8(num(c[0])), UInt8(num(c[1])), UInt8(num(c[2]))); for y in Swift.max(0, Int(r.minY))..<Swift.max(0, Swift.min(h, Int(r.maxY))) { for x in Swift.max(0, Int(r.minX))..<Swift.max(0, Swift.min(w, Int(r.maxX))) { if round > 0, hypot((Double(x) - r.midX) / r.width, (Double(y) - r.midY) / r.height) > 0.5 { continue }; let i = (y * w + x) * 4; px[i + 2] = ink.0; px[i + 1] = ink.1; px[i] = ink.2 } } }
                 px.withUnsafeBufferPointer { b in let p = b.baseAddress!
-                    if at["x"] != nil { if track == nil { let k = Track.picked(p, w, h, num(at["x"]), num(at["y"]), all, 1); track = Track(look: k.0, reach: k.1, at: k.2, box: all, hold: false, click: false, pid: 0, until: .distantFuture); track!.seenAt = clock; track!.learn(p, w, h, w * 4, 1) }; let there = track!.next(p, w, h, w * 4, shown, 1, clock); way.append([Int(track!.at.x.rounded()), Int(track!.at.y.rounded()), there ? 1 : 0]) }
+                    if at["x"] != nil { if track == nil { let k = Track.picked(p, w, h, num(at["x"]), num(at["y"]), all, 1); track = Track(look: k.0, reach: k.1, at: k.2, box: all, hold: false, click: false, pid: 0, until: .distantFuture); track!.seenAt = clock; track!.learn(p, w, h, w * 4, 1); if q["held"] as? Bool == true { if let c = Track.card(p, w, h, (num(at["x"]), num(at["y"])), all, 1) { track!.whole = c.0; track!.at = c.1 }; res["card"] = track!.whole.map { [Int($0.dx), Int($0.dy), Int($0.wide), Int($0.high)] } ?? [] } }; let there = track!.next(p, w, h, w * 4, shown, 1, clock); way.append([Int(track!.at.x.rounded()), Int(track!.at.y.rounded()), there ? 1 : 0]) }
                     if ((q["rests"] as? [Any]) ?? []).contains(where: { Int(num($0)) == n }) { for r in rules { r.rests = true } }
                     for (i, r) in rules.enumerated() { if Spots.calls(r, Reflex.mean(p, w, h, w * 4, r.x, r.y, 4), clock) { calls[i] += 1; if r.again { hits.append(n) } } }
                     if q["past"] != nil { watch.lock.lock(); past.on = true; watch.pointsW = Double(w); watch.pointsH = Double(h); watch.grid = lumaGrid(p, w, h, w * 4); past.see(p, w, h, w * 4, watch.grid, [], at: clock); watch.lock.unlock() }
