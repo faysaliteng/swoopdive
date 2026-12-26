@@ -18,7 +18,7 @@ pub fn bad(e: impl std::fmt::Display) -> Fault { Fault::new("EIO", e.to_string()
 pub fn on_main<T: Send + 'static>(f: impl FnOnce(&AppHandle) -> T + Send + 'static) -> Result<T, Fault> {
     let (tx, rx) = std::sync::mpsc::channel(); let a = app().clone(); app().run_on_main_thread(move || { let _ = tx.send(f(&a)); }).map_err(bad)?; rx.recv_timeout(std::time::Duration::from_secs(20)).map_err(|_| Fault::new("ETIMEDOUT", "the window system did not answer"))
 }
-fn window(a: &Value) -> Result<WebviewWindow, Fault> { app().get_webview_window(text(a, "w")).ok_or_else(|| Fault::new("ENOENT", "Object has been destroyed")) }
+pub fn window(a: &Value) -> Result<WebviewWindow, Fault> { app().get_webview_window(text(a, "w")).ok_or_else(|| Fault::new("ENOENT", "Object has been destroyed")) }
 fn colour(c: &str) -> Option<tauri::window::Color> { let h = c.trim_start_matches('#'); let v = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok(); match h.len() { 6 => Some(tauri::window::Color(v(0)?, v(2)?, v(4)?, 255)), 8 => Some(tauri::window::Color(v(2)?, v(4)?, v(6)?, v(0)?)), _ => None } }
 
 /// How WebView2 is started, the same for every window: wry's own switches, sound without a click before it, and pages that nobody sees go on as fast as the others (the engine is one).
