@@ -3,8 +3,9 @@ name: SwoopDive without Electron, Windows
 # version (the installer alone with a made-up 0.12.4, the real app with the published one), back from one that does not start, and it is removed and installed again. Nothing is published, and nothing is signed.
 on:
   push:
-    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands', '!tiny-app']
   workflow_dispatch:
+  workflow_call: # tiny-release.yml has it done for the branch tiny-app
 permissions:
   contents: read
 concurrency:
@@ -32,6 +33,10 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: bash tiny/pack/test/crates.sh
+      - name: The voice, from nothing to a sentence that was said and written down
+        run: SPEECH_ROUND="$RUNNER_TEMP/voice" SPEECH_APP="$PWD/tiny/target/debug/examples/app.exe" node --test tiny/crates/speech/test/round.test.js
+        env:
+          NODE_NO_WARNINGS: 1
   update:
     # with a made-up small app: the installer, the updater of 0.12.4 and the way back do not have to wait for the app itself
     strategy:
@@ -161,7 +166,8 @@ jobs:
           path: dist-tiny
       - run: rustup update stable --no-self-update && rustup default stable && cargo build --locked --manifest-path tiny/test/win/Cargo.toml
       - name: Put in, opened, asked, and looked at from outside
-        run: INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed
+        run: |
+          set +e -o pipefail; INSTALLER=$(ls dist-tiny/*-win-${{ matrix.arch }}.exe) node tiny/test/win-try.js none tiny/test/win/target/debug/wintry.exe hands packed 2>&1 | tee hands.txt; e=$?; node tiny/pack/together.js told hands.txt 'Hands, Windows ${{ matrix.arch }}'; exit $e
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

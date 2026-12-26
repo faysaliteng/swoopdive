@@ -3,8 +3,9 @@ name: SwoopDive without Electron, Linux
 # AppImage by the updater of that version, the .deb by apt. The packages alone with a made-up 0.12.4, the real app with the published one. Nothing is published.
 on:
   push:
-    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands']
+    branches: [main, tiny, 'tiny-**', '!tiny-lin', '!tiny-win', '!tiny-hands', '!tiny-app']
   workflow_dispatch:
+  workflow_call: # tiny-release.yml has it done for the branch tiny-app
 permissions:
   contents: read
 concurrency:
@@ -31,6 +32,10 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable && rustc -V
       - name: Every Rust part and its tests
         run: sh scripts/linux-desk.sh bash tiny/pack/test/crates.sh
+      - name: The voice, from nothing to a sentence that was said and written down
+        run: SPEECH_ROUND="$RUNNER_TEMP/voice" SPEECH_APP="$PWD/tiny/target/debug/examples/app" node --test tiny/crates/speech/test/round.test.js
+        env:
+          NODE_NO_WARNINGS: 1
   packages:
     # trial: the made-up app of the tests; app: the real one, which the branch tiny-pack leaves out
     strategy:

@@ -127,6 +127,10 @@ fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
         ("app", "hello") => { UP.store(true, Ordering::Relaxed); Ok((hello(), vec![])) } ("app", "timer") => { let c = clock(); c.due.lock().unwrap().push(Reverse(Instant::now() + Duration::from_secs_f64(num(a, "ms").unwrap_or(0.0).max(0.0) / 1000.0))); c.ring.notify_one(); Ok((Value::Null, vec![])) }
         ("app", "out") => { use std::io::Write; if int(a, "to") == 2 { std::io::stderr().write_all(body)?; } else { let mut o = std::io::stdout(); o.write_all(body)?; o.flush()?; } Ok((Value::Null, vec![])) } ("app", "log") => { eprintln!("{}", text(a, "text")); Ok((Value::Null, vec![])) }
         ("app", "stdin") => { std::thread::spawn(|| { use std::io::Read; let mut i = std::io::stdin(); let mut b = vec![0; 65536]; loop { match i.read(&mut b) { Ok(0) | Err(_) => break, Ok(n) => hub::emit("engine", &json!({ "k": "stdin" }), &b[..n]) } } hub::engine(json!({ "k": "stdin", "over": true })); }); Ok((Value::Null, vec![])) }
+        // a test ends the process of one page, as macOS does when memory is short
+        #[cfg(feature = "trial")] ("app", "screens") => { *host::MADE_UP.lock().unwrap() = a.clone(); Ok((Value::Null, vec![])) }
+        #[cfg(all(feature = "trial", target_os = "macos"))] ("app", "notice") => { sys::notice(text(a, "name"))?; Ok((Value::Null, vec![])) }
+        #[cfg(all(feature = "trial", target_os = "macos"))] ("app", "breaks") => { sys::breaks(&host::window(a)?)?; Ok((Value::Null, vec![])) }
         // a test cannot carry a file over the window with the hand: what the system tells then, told by the test
         #[cfg(feature = "trial")] ("app", "drops") => { let paths: Vec<PathBuf> = a["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect(); *DROPPED.lock().unwrap() = paths.clone(); for (what, p) in [("dragover", Value::Null), ("drop", json!(paths))] { hub::emit(text(a, "w"), &json!({ "$drop": what, "x": a["x"], "y": a["y"], "paths": p }), &[]); } Ok((Value::Null, vec![])) }
         ("app", "uptime") => Ok((json!(sys_uptime()), vec![])), ("app", "freemem") => Ok((json!(0), vec![])), ("app", "online") => Ok((json!(online()), vec![])),
@@ -186,7 +190,11 @@ fn see_through(css: &str, solid: bool) -> String { let is = |on: bool| if on { "
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    uptime(); stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
+    uptime(); #[cfg(all(feature = "trial", target_os = "macos"))] if !unseen() && !stage::on() && script().is_none() && ["SWOOPDIVE_SEEN", "CI"].iter().all(|k| std::env::var_os(k).is_none()) {
+        // somebody works at this Mac: a build for tests comes to the screen only when that is meant
+        eprintln!("This is a build for tests. SWOOPDIVE_UNSEEN=1 starts it so that nobody sees it, SWOOPDIVE_SEEN=1 on the screen."); std::process::exit(64);
+    }
+    stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
     // a build for tests on its stage is another app than the user's: with the same name the second one started would hand over to the first
     let mut context = tauri::generate_context!(); if stage::on() { context.config_mut().identifier.push_str(".trial"); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
@@ -199,7 +207,7 @@ fn main() {
         ;
     // The process of a page can break off. A window's page is loaded again by the app (render-process-gone); without the engine's page there is no app: it starts anew, but not again and again.
     #[cfg(target_os = "macos")] let app = app.on_web_content_process_terminate(|w| { let l = w.label().to_string(); if l != "engine" { hub::engine(json!({ "k": "win", "w": l, "e": "broke" })); return; }
-        eprintln!("the engine's page broke off"); procs::close(); let up = uptime(); if script().is_some() || unseen() || up < 60 { std::process::exit(70); } w.app_handle().restart(); });
+        eprintln!("the engine's page broke off"); speech::close(); procs::close(); let again = cfg!(feature = "trial") && std::env::var_os("SWOOPDIVE_TRIES_AGAIN").is_some(); if !again && (script().is_some() || unseen() || uptime() < 60) { std::process::exit(70); } w.app_handle().restart(); });
     let app = app
         .on_window_event(|w, e| { let l = w.label().to_string(); match e {
             WindowEvent::CloseRequested { api, .. } if l != "engine" => { api.prevent_close(); hub::engine(json!({ "k": "win", "w": l, "e": "close" })); }

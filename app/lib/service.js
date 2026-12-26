@@ -495,7 +495,7 @@ function createService(o) {
   /** The app has started: SwoopDive's hands and eyes come up now, so that the first job does not wait for them; Windows looks through a new program before it lets it run, which takes seconds. Nothing is looked at, nothing is sent, and no AI is started. */
   function ready() {
     if (busy || access.list().some((a) => a.needed && !a.on)) return;
-    try { if (['openai', 'gemini'].includes(who())) Promise.resolve(theAgent().native.ping()).catch(() => {}); else toolsFor().warm(); } catch (_) {}
+    try { const by = who(); if (['openai', 'gemini'].includes(by)) Promise.resolve(theAgent().native.ping()).catch(() => {}); else (by ? toolsFor() : byHand()).warm(); } catch (_) {} // without an AI there are only simple commands, and those have hands of their own
   }
 
   /** A saved service, or one that is being typed in. A saved key goes only to the address it was saved for. */

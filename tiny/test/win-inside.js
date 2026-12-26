@@ -14,7 +14,7 @@ const press = async (w, title, sel) => { const p = await spot(w, title, sel); se
 const front = () => { const f = see('front'); return f ? { title: f.title, keys: f.keys && f.keys.of === f.h } : null; }; const says = (lines) => fetch(`${AI}/next`, { method: 'PUT', body: JSON.stringify(lines) });
 const demo = (store, more = {}) => { store.setKey('service:demo', 'none'); store.set({ history: true, agreed: true, fadeTold: true, services: [{ id: 'demo', url: AI, model: 'demo', format: 'openai', sees: false }], service: 'demo', backend: 'service', ...more }); };
 /** The small window to work in, with a record of its own. */
-async function open(n, x = 60, y = 60, files = []) { const rec = path.join(out, `desk-${n}.json`); const p = spawn(EYES, ['desk', rec, String(x), String(y), ...files], { stdio: 'ignore' }); const at = () => JSON.parse(fs.readFileSync(rec, 'utf8')); await until(() => { try { return at(); } catch (_) { return null; } }, 8000, 'the small window never came'); await sleep(300); return { is: at, pid: p.pid, w: () => see('windows', p.pid).find((w) => DESK.test(w.title)), log: () => { const l = at().log; return l.map((x1) => `${x1[0] - l[0][0]} ${x1[1]}`).join(' | '); }, end: () => p.kill() }; }
+async function open(n, x = 60, y = 60, files = []) { const rec = path.join(out, `desk-${n}.json`); const p = spawn(EYES, ['desk', rec, String(x), String(y), ...files], { stdio: 'ignore', windowsHide: true }); const at = () => JSON.parse(fs.readFileSync(rec, 'utf8')); await until(() => { try { return at(); } catch (_) { return null; } }, 8000, 'the small window never came'); await sleep(300); return { is: at, pid: p.pid, w: () => see('windows', p.pid).find((w) => DESK.test(w.title)), log: () => { const l = at().log; return l.map((x1) => `${x1[0] - l[0][0]} ${x1[1]}`).join(' | '); }, end: () => p.kill() }; }
 const over = (service, ms = 60000) => until(() => !service.busy(), ms, 'the job never ended'); const near = (a, b, n = 2) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= n);
 const used = () => see('used', process.pid);
 
@@ -39,7 +39,7 @@ const PARTS = {
   async job({ win, box, service, store }) {
     box.setContentProtection(false); const rec = path.join(out, 'desk.json'); const desk = () => JSON.parse(fs.readFileSync(rec, 'utf8'));
     store.setKey('service:demo', 'none'); store.set({ history: true, agreed: true, services: [{ id: 'demo', url: process.env.MADE_UP_AI, model: 'demo', format: 'openai', sees: false }], service: 'demo', backend: 'service', shortcut: '' });
-    const p = spawn(EYES, ['desk', rec, '60', '60'], { stdio: 'ignore' }); await check('the small window is open', () => until(() => fs.existsSync(rec) && desk(), 8000, 'it never came')); shot('before');
+    const p = spawn(EYES, ['desk', rec, '60', '60'], { stdio: 'ignore', windowsHide: true }); await check('the small window is open', () => until(() => fs.existsSync(rec) && desk(), 8000, 'it never came')); shot('before');
     await check('a job from beginning to end', async () => {
       const t0 = Date.now(); const r = await service.call('run', { task: 'Count up twice, write Pelican and keep it' }); must(r && r.ok, r); const seen = [];
       for (let i = 0; i < 360 && service.busy(); i++) { if ([2, 6, 10, 16, 24, 40].includes(i)) { shot(`during-${i}`); const b = titled(BAR); seen.push(b && [b.visible, ...b.at]); } await sleep(250); }

@@ -9,6 +9,8 @@ use std::time::Duration;
 use tauri::{AppHandle, LogicalSize, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
+/// Screens and a mouse that a test makes up: `{ all, mouse }`.
+#[cfg(feature = "trial")] pub static MADE_UP: std::sync::Mutex<Value> = std::sync::Mutex::new(Value::Null);
 pub fn set(app: &AppHandle) { let _ = APP.set(app.clone()); }
 pub fn app() -> &'static AppHandle { APP.get().expect("the app runs") }
 fn ok(v: Value) -> Answer { Ok((v, vec![])) }
@@ -18,7 +20,7 @@ pub fn bad(e: impl std::fmt::Display) -> Fault { Fault::new("EIO", e.to_string()
 pub fn on_main<T: Send + 'static>(f: impl FnOnce(&AppHandle) -> T + Send + 'static) -> Result<T, Fault> {
     let (tx, rx) = std::sync::mpsc::channel(); let a = app().clone(); app().run_on_main_thread(move || { let _ = tx.send(f(&a)); }).map_err(bad)?; rx.recv_timeout(std::time::Duration::from_secs(20)).map_err(|_| Fault::new("ETIMEDOUT", "the window system did not answer"))
 }
-fn window(a: &Value) -> Result<WebviewWindow, Fault> { app().get_webview_window(text(a, "w")).ok_or_else(|| Fault::new("ENOENT", "Object has been destroyed")) }
+pub fn window(a: &Value) -> Result<WebviewWindow, Fault> { app().get_webview_window(text(a, "w")).ok_or_else(|| Fault::new("ENOENT", "Object has been destroyed")) }
 fn colour(c: &str) -> Option<tauri::window::Color> { let h = c.trim_start_matches('#'); let v = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok(); match h.len() { 6 => Some(tauri::window::Color(v(0)?, v(2)?, v(4)?, 255)), 8 => Some(tauri::window::Color(v(2)?, v(4)?, v(6)?, v(0)?)), _ => None } }
 
 /// How WebView2 is started, the same for every window: wry's own switches, sound without a click before it, and pages that nobody sees go on as fast as the others (the engine is one).
@@ -144,6 +146,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     match (part, name) {
         ("win", "new") => make(a.clone()), ("win", "do") => act(a), ("win", "run") => run(a), ("win", "picture") => sys::picture(&window(a)?),
         ("win", "send") => { let v = json!({ "ch": text(a, "channel"), "args": a["args"] }); hub::emit(text(a, "w"), &v, body); none() }
+        #[cfg(feature = "trial")] ("screen", "all" | "mouse") if !MADE_UP.lock().unwrap()[name].is_null() => ok(MADE_UP.lock().unwrap()[name].clone()),
         ("screen", "all") => ok(displays()), ("screen", "mouse") => sys::mouse(), ("tray", n) => tray(n, a, body), ("keys", n) => keys(n, a), ("dialog", n) => dialog(n, a),
         // The menu under the mouse. The call that shows it comes back when it is closed, so nobody waits for it here; what was chosen comes the way of every menu.
         ("menu", "pop") => { let (w, items, id) = (window(a)?, a["items"].clone(), a["id"].clone()); let over = move || hub::engine(json!({ "k": "popped", "id": id })); if crate::unseen() { eprintln!("a menu in a run nobody sees: {items}"); over(); return none(); } app().run_on_main_thread(move || { if let Ok(m) = menu(&items) { let _ = w.as_ref().window().popup_menu(&m); POPPED.with(|p| *p.borrow_mut() = Some(m)); } over(); }).map_err(bad)?; none() }
