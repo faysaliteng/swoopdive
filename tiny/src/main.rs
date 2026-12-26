@@ -190,7 +190,11 @@ fn see_through(css: &str, solid: bool) -> String { let is = |on: bool| if on { "
 fn percent(s: &str) -> String { let b = s.as_bytes(); let mut o = vec![]; let mut i = 0; while i < b.len() { if b[i] == b'%' { if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(v); i += 3; continue; } } o.push(b[i]); i += 1; } String::from_utf8_lossy(&o).into_owned() }
 
 fn main() {
-    uptime(); stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
+    uptime(); #[cfg(all(feature = "trial", target_os = "macos"))] if !unseen() && !stage::on() && script().is_none() && ["SWOOPDIVE_SEEN", "CI"].iter().all(|k| std::env::var_os(k).is_none()) {
+        // somebody works at this Mac: a build for tests comes to the screen only when that is meant
+        eprintln!("This is a build for tests. SWOOPDIVE_UNSEEN=1 starts it so that nobody sees it, SWOOPDIVE_SEEN=1 on the screen."); std::process::exit(64);
+    }
+    stage::begin(data); keeps_the_clipboard(); if traces() { trace(format!("begins at {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))); } speech::begins(); sys::early(); let hidden = std::env::args().any(|a| a == "--hidden"); if !swoopdive_update::setup::before_start(hidden || script().is_some()) { return; } if script().is_none() { take_over(); stage::faults(&version()); }
     // a build for tests on its stage is another app than the user's: with the same name the second one started would hand over to the first
     let mut context = tauri::generate_context!(); if stage::on() { context.config_mut().identifier.push_str(".trial"); }
     let tools = script().is_some(); let mut b = tauri::Builder::default();
