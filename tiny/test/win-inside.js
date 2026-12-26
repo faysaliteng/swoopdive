@@ -1,7 +1,7 @@
 'use strict';
 /** Runs inside the engine of the Rust app on Windows (SWOOPDIVE_APP_TEST), started by win-try.js: uses the app and looks at the desktop with `wintry`. */
 const fs = require('fs'); const path = require('path'); const { execFileSync, spawn } = require('child_process'); const out = process.env.SHOTS; const EYES = process.env.WINTRY; const ROOT = path.join(__dirname, '..', '..'); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const see = (...a) => { const t = execFileSync(EYES, a.map(String), { encoding: 'utf8' }).trim(); try { return JSON.parse(t.split('\n').pop()); } catch (_) { throw new Error(`wintry ${a[0]}: ${t.slice(0, 200)}`); } }; let nth = 0; const shot = (n) => see('shot', path.join(out, `${String(++nth).padStart(2, '0')}-${n}.png`));
+const see = (...a) => { const t = execFileSync(EYES, a.map(String), { encoding: 'utf8', windowsHide: true }).trim(); try { return JSON.parse(t.split('\n').pop()); } catch (_) { throw new Error(`wintry ${a[0]}: ${t.slice(0, 200)}`); } }; let nth = 0; const shot = (n) => see('shot', path.join(out, `${String(++nth).padStart(2, '0')}-${n}.png`));
 const must = (ok, why) => { if (!ok) throw new Error(typeof why === 'string' ? why : JSON.stringify(why)); }; const until = async (f, ms, why) => { const t = Date.now(); let v; while (Date.now() - t < ms) { v = await f(); if (v) return v; await sleep(100); } throw new Error(typeof why === 'function' ? why() : why); };
 async function check(name, f) { const t = Date.now(); try { const v = await f(); console.log(`ok   ${name} (${Date.now() - t} ms)${v === undefined ? '' : `: ${typeof v === 'string' ? v : JSON.stringify(v)}`}`); return true; } catch (e) { console.log(`FAIL ${name} (${Date.now() - t} ms): ${String((e && e.message) || e).slice(0, 900)}`); try { shot(`failed-${name.replace(/\W+/g, '-').slice(0, 40)}`); } catch (_) { /* no eyes */ } return false; } }
 const mine = () => see('windows', process.pid); /** The small button that the bar leaves behind counts as gone: its window is the same one. */
@@ -87,6 +87,18 @@ const PARTS = {
     await check('back to 100 %', async () => { see('scale', 100); await sleep(1500); see('size', 1024, 768); await sleep(1500); const v = await PLACES(100); must(v.right, v); return v.bar; });
     await check('comes and goes, twenty times', async () => { const all = []; for (let i = 0; i < 20; i++) { const t = Date.now(); const on = !box.isVisible(); toggleBar(); await wait(BAR, on); all.push(Date.now() - t); } return { ms: all.join(' '), front: front() }; });
     await check('at rest', async () => { const say = {}; for (const on of [true, false]) { if (box.isVisible() !== on) toggleBar(); await sleep(2500); const a = used(); const t = Date.now(); await sleep(10000); const z = used(); say[on ? 'the bar is there' : 'nothing is there'] = `${((z.seconds - a.seconds) / (Date.now() - t) * 1e5).toFixed(1)} % of one core, ${z.MB} MB: ${z.parts.map((p) => `${p[0]} ${p[3]} MB ${(p[2] - ((a.parts.find((q) => q[1] === p[1]) || [0, 0, p[2]])[2])).toFixed(2)} s`).join(', ')}`; } return say; });
+    d.end();
+  },
+  /** Voice is turned on as the button in the settings does it: the app fetches its speech model itself. The next start (`hidden`) uses it. */
+  async voice({ voice, models, store }) {
+    demo(store); await check('the app fetches its speech model itself', async () => { const t = Date.now(); const r = await voice.get('quick'); must(r.ok, r); must(models.has('quick') && store.settings().voice, [models.list(), store.settings().voice]); return { seconds: Math.round((Date.now() - t) / 1000), model: store.settings().voiceModel, wake: store.settings().voiceWake }; });
+  },
+  /** As at login (--hidden): nobody has ever opened the settings window, and the page that hears lives in it. The microphone is the web view's own made-up one, which plays a spoken order. */
+  async hidden({ win, voice, store }) {
+    let blocks = 0; let loud = 0; require('electron').ipcMain.on('sound', (_e, x) => { blocks++; for (const v of x) loud = Math.max(loud, Math.abs(v)); }); demo(store); const d = await open('hidden'); const never = () => { const w = titled(WIN); must(!win.isVisible() && !(w && w.visible), ['the settings window can be seen', w]); };
+    const page = async () => ({ page: await js(win, 'document.visibilityState'), blocks, loud: Number(loud.toFixed(3)), ...voice.status() });
+    await check('the microphone opens although the settings window was never shown', async () => { never(); const t = Date.now(); for (let i = 0; i < 900 && !(blocks > 20 && loud > 0.02); i++) await sleep(100); const p = await page(); must(blocks > 20 && loud > 0.02, p); never(); return { ms: Date.now() - t, ...p }; });
+    await check('"Hey Swoop Dive. Click Count up." is heard, written down and done', async () => { const t = Date.now(); for (let i = 0; i < 900 && !d.is().pressed; i++) await sleep(100); await sleep(1500); const said = store.jobs().past.map((p) => `${p.task}: ${p.status}`); shot('heard'); must(d.is().pressed > 0, [said, await page(), front()]); never(); return { ms: Date.now() - t, 'written down': said, pressed: d.is().pressed }; });
     d.end();
   },
   /** What has to be there again after the next start (`finds`), what comes from the clipboard, a plan that falls due, and a computer that stays awake. Made-up names and the test card only. */
