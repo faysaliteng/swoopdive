@@ -332,10 +332,6 @@ async function away() {
   // Only a window of ours that was in front has to be waited for; called by name there is none.
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (wasVisible) await wait(front || !mac ? 350 : 120); else if (wrote || front) { for (let i = 0; i < 10 && BrowserWindow.getFocusedWindow(); i++) await wait(20); await wait(120); }
-  // The field in the bar has given the keyboard back before the order comes here, but the system may take a moment to bring another window to the front. A job that begins before that looks at SwoopDive itself and finds nothing to click.
-  const ours = () => (mac && app.isActive()) || !!BrowserWindow.getFocusedWindow(); const since = Date.now(); let pushed = false;
-  while (ours() && Date.now() - since < 600) { if (!pushed && Date.now() - since > 200) { pushed = true; if (mac) await handBack(); else if (box && !box.isDestroyed()) box.blur(); } await wait(20); }
-  if (Date.now() - since > 200) service.log('helper', { text: ours() ? 'SwoopDive itself is still in front, no other window came there' : 'It took a moment until another window was in front', ok: !ours(), why: `${Date.now() - since} ms` });
 }
 /** The window comes back when the job was started there; otherwise the bar tells what came of it. */
 function back() { if (wasVisible && asker === 'win') { if (win.isMinimized()) win.restore(); win.showInactive(); } }
