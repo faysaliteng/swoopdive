@@ -37,14 +37,14 @@ function createGlances({ open, look, reads = async () => [], act, now = Date.now
   };
   /** A thing that was seen and its sign: the first with the first. A sign that is still there when the thing is made out counts, too: a little late is better than not at all. */
   const meet = () => { waiting = waiting.filter((x) => now() - x.at < x.r.wait && x.r.left > 0); while (waiting.length && signs.some((s) => !s.used)) { signs.find((s) => !s.used).used = true; fire(waiting.shift().r); } };
-  /** The signs for the right moment: the words that stand there, each where it stands. One that comes up is new, also beside another one; one that is gone is over. Read in a narrow strip as soon as it is known where they come up. */
+  /** The signs for the right moment: the words that stand there, each where it stands. One that comes up is new, also beside another one; one that is gone is over. Read in a narrow strip as soon as it is known where they come up; when nothing has come there for a while, every other look is at the whole part again, for the same words may have stood in a text somewhere else at first. */
   const watch = async () => {
-    let strip = null; let words = ''; while (!over && running) {
+    let strip = null; let words = ''; let found = 0; let wide = false; while (!over && running) {
       const r = list().find((x) => x.at); if (!r) { await sleep(60); continue; } if (r.at !== words) { words = r.at; strip = null; signs = []; }
-      const all = await reads(words, strip || region).catch(() => null); if (over || !all) { await sleep(60); continue; }
-      if (all.length && region) { const y0 = Math.min(...all.map((p) => p.y)); const y1 = Math.max(...all.map((p) => p.y + p.h)); const s = { x: region.x, w: region.w, y: y0 - 14, h: y1 - y0 + 28 }; if (!strip) strip = s; else if (y0 - 6 < strip.y || y1 + 6 > strip.y + strip.h) { const y = Math.min(strip.y, s.y); strip = { ...strip, y, h: Math.max(strip.y + strip.h, s.y + s.h) - y }; } }
+      wide = !!strip && now() - found > 500 && !wide; const all = await reads(words, wide ? region : strip || region).catch(() => null); if (over || !all) { await sleep(60); continue; }
+      if (all.length) found = now(); if (all.length && region) { const y0 = Math.min(...all.map((p) => p.y)); const y1 = Math.max(...all.map((p) => p.y + p.h)); const s = { x: region.x, w: region.w, y: y0 - 14, h: y1 - y0 + 28 }; if (!strip || wide) strip = s; else if (y0 - 6 < strip.y || y1 + 6 > strip.y + strip.h) { const y = Math.min(strip.y, s.y); strip = { ...strip, y, h: Math.max(strip.y + strip.h, s.y + s.h) - y }; } }
       const left = [...signs]; const is = all.sort((p, q) => p.x - q.x).map((p) => { const i = left.findIndex((s) => Math.hypot(s.x - p.x, s.y - p.y) < Math.max(40, p.w)); return i >= 0 ? Object.assign(left.splice(i, 1)[0], p) : { ...p, used: false, at: now(), fresh: true }; });
-      signs = is; meet(); await sleep(all.length ? 12 : 25);
+      signs = is; meet(); await sleep(all.length ? 12 : 20);
     }
   };
   const go = async () => {

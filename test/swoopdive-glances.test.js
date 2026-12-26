@@ -25,6 +25,12 @@ test('glances: a sign that came first still counts while it stands there, and no
   const { g, did } = film({ late: 200, shows: (t) => (between(t, 500, 900) ? '1' : '0'), stands: (t) => (between(t, 450, 1200) ? [{ x: 300, y: 60, w: 80, h: 20 }] : []) }); g.rule({ id: 'a', seen: 'the lid opens', at: 'Now', left: 5, region: { x: 0, y: 0, w: 1000, h: 400 } }); await sleep(1500); g.stop();
   assert.strictEqual(did.length, 1); assert.ok(did[0][1] < 1000, String(did[0][1]));
 });
+test('glances: words that first stood in a text somewhere else are still found where they come up as the sign', async () => {
+  const at = (t) => (between(t, 0, 400) ? [{ x: 300, y: 380, w: 80, h: 20 }] : between(t, 1500, 1800) || between(t, 2100, 2400) ? [{ x: 300, y: 60, w: 80, h: 20 }] : []); const t0 = Date.now(); const did = []; let id = 0; const parts = [];
+  const g = createGlances({ every: 20, open: () => ({ ask: async (j) => { await sleep(40); return j; }, close() {} }), look: async () => { const t = Date.now() - t0; return { jpeg: between(t, 1200, 1500) || between(t, 1850, 2100) ? '1' : '0', id: ++id }; }, reads: async (w, region) => { parts.push(region.h); await sleep(5); return at(Date.now() - t0).filter((p) => p.y >= region.y && p.y + p.h <= region.y + region.h); }, act: async () => { did.push(Date.now() - t0); return { ok: true }; } });
+  g.rule({ id: 'a', seen: 'the lid opens', at: 'Now', left: 1000, region: { x: 0, y: 0, w: 1000, h: 400 } }); await sleep(2700); g.stop();
+  assert.strictEqual(did.length, 2, String(did)); assert.ok(did[0] >= 1500 && did[0] < 1650, String(did[0])); assert.ok(did[1] >= 2100 && did[1] < 2250, String(did[1])); assert.ok(parts.some((h) => h < 100), 'it is read in a narrow strip where that is enough');
+});
 test('glances: a line for once is done once, and what has gone wrong with the quick AI is told', async () => {
   const { g, did } = film({ shows: (t) => (Math.floor(t / 500) % 2 ? '1' : '0') }); g.rule({ id: 'a', seen: 'a lamp', left: 1 }); await sleep(1800); assert.strictEqual(did.length, 1); assert.strictEqual(g.wentOff()[0].over, true); assert.strictEqual(g.on(), false, 'nothing is looked for any more');
   const bad = createGlances({ every: 5, open: () => ({ ask: async () => { throw new Error('the limit is reached'); }, close() {} }), look: async () => ({ jpeg: 'x', id: Math.random() }), act: async () => ({ ok: true }) }); bad.rule({ id: 'a', seen: 'a lamp', left: 1 }); await sleep(2200); assert.strictEqual(bad.able(), false); assert.match(bad.lost(), /limit is reached/);
