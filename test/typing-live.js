@@ -28,14 +28,14 @@ const fresh = async (w, n, o) => { await w.ask(o); if (WIN) await n.activate(NAM
 
 async function speed(bins) {
   const w = await desk(NAME); const rows = [];
-  const ways = { 'long text': [160, { keyDelayMs: 5, chunks: true }, 'page'], 'a field': [24, { keyDelayMs: 1, holdMs: 0, prose: true }, 'page'], 'word by word': [24, { keyDelayMs: 4, holdMs: 4, prose: true }, 'page'] };
+  const ways = { 'long text': [160, { keyDelayMs: 5, chunks: true }, 'page'], 'a field': [24, { keyDelayMs: 1, holdMs: 0, prose: true }, 'page'], 'word by word': [24, { keyDelayMs: 4, holdMs: 4, prose: true }, 'page'], ...(WIN ? {} : { 'a web page': [160, { keyDelayMs: 5, chunks: true }, 'web'] }) };
   const all = bins.map((b) => ({ name: b === HELPER ? 'this one' : 'the other', n: native(b) })); for (const { n } of all) await n.ping();
   for (const beside of WIN ? [false] : [true, false]) for (const [way, [size, how, where]] of Object.entries(ways)) for (const count of [200, 2000]) {
     const got = all.map(() => []); for (let round = 0; round < (count > 1000 ? 2 : 5); round++) for (const [i, { n }] of all.entries()) {
       await fresh(w, n, { do: where }); await sleep(150); n.beside(beside); const t = text(count); const t0 = process.hrtime.bigint(); const put = createTyping({ native: n, halt: () => '' }); let typed = 0; for (const part of [...chunksOf(t, size), '']) typed += (await put({ text: part, ...how })).typed;
-      const ms = Number(process.hrtime.bigint() - t0) / 1e6; await sleep(250); const r = await w.ask({ do: 'read' }); got[i].push(ms); if (r[where] !== t || typed !== count) rows.push(`WRONG ${way} ${count}: ${typed} counted, ${r[where].length} there`);
+      const ms = Number(process.hrtime.bigint() - t0) / 1e6; let r = await w.ask({ do: 'read' }); for (let k = 0; k < 60 && r[where].length < count; k++) { await sleep(50); r = await w.ask({ do: 'read' }); } got[i].push([ms, r.ms]); if (r[where] !== t || typed !== count) rows.push(`WRONG ${way} ${count}: ${typed} counted, ${r[where].length} there`);
     }
-    const mid = (l) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)]; rows.push(`${beside ? 'beside' : 'in front'}  ${way.padEnd(12)} ${String(count).padStart(4)} letters: ${got.map((l, i) => `${all[i].name} ${mid(l).toFixed(0)} ms`).join(', ')}`);
+    const mid = (l, k) => l.map((x) => x[k]).sort((a, b) => a - b)[Math.floor(l.length / 2)].toFixed(0); rows.push(`${beside ? 'beside' : 'in front'}  ${way.padEnd(12)} ${String(count).padStart(4)} letters: ${got.map((l, i) => `${all[i].name} ${mid(l, 0)} ms, from the first letter in the window to the last ${mid(l, 1)} ms`).join(', ')}`);
   }
   console.log(rows.join('\n'));
 }
@@ -52,7 +52,7 @@ async function stays() {
       w.on((x) => { if (x === 'front') two.ask({ do: 'come' }); if (x === 'stop') off = setInterval(() => n.letGo(), 10); });
       const t = text(count); const r = await n.type({ text: t, ...how }).catch((e) => ({ left: e.code, sent: -1, error: e.message })); clearInterval(off); w.on(() => {}); await sleep(300); const s = await w.ask({ do: 'read' }); const o = await two.ask({ do: 'read' });
       const there = s[where]; const other = `${s.other}${s.asked}${o.page}`; const own = what === 'front' && (beside || (there === t && !other)); // beside the person the letters go on to the own window; or the other program was too slow
-      const ok = own ? there === t && !other : t.startsWith(there) && r.left === (what === 'stop' ? 'stop' : what === 'web' ? 'field' : 'window') && there.length === r.sent - (r.stray || 0) && other.length <= (where === 'secret' ? 0 : how.chunks ? 52 : 17);
+      const ok = own ? there === t && !other : t.startsWith(there) && r.left === (what === 'stop' ? 'stop' : what === 'web' ? 'field' : 'window') && there.length === r.sent - (r.stray || 0) && other.length <= (where === 'secret' ? 0 : how.chunks ? 18 : 8);
       say(ok, `${at}, ${where}, ${how.chunks ? 'long text' : how.keyDelayMs === 1 ? 'fast' : 'slow'}, ${what}`, `${r.left || 'whole'}${r.by ? ` (${r.by})` : ''}, ${r.sent} went out${r.stray ? `, the last ${r.stray} astray` : ''}, ${there.length} stand there, ${other.length} in the other place${r.error ? ` ${r.error}` : ''}`);
     }
     // And back: the rest is typed where it belongs, no letter twice.

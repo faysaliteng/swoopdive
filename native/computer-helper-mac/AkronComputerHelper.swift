@@ -370,7 +370,7 @@ final class Stay {
 
     init(_ req: [String: Any]) {
         secret = req["secret"] as? Bool == true; careful = secret || req["careful"] as? Bool == true || (beside && targetPid == nil)
-        path = ["/", "~"].contains(text(req["text"]).prefix(1)); see = Stay.eyes ?? Stay.real(); most = careful ? 0 : req["chunks"] as? Bool == true ? 34 : 16
+        path = ["/", "~"].contains(text(req["text"]).prefix(1)); see = Stay.eyes ?? Stay.real(); most = careful ? 0 : req["chunks"] as? Bool == true ? 1 : 6
     }
     private var into: String { "\(place.pid):\(place.win)" }
     private func locked<T>(_ f: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return f() }
