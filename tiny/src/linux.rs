@@ -97,7 +97,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
             let now = state(w)?; let old = |k: &str| now[k].as_f64().unwrap_or(0.0); let get = |k: &str| num(a, k).unwrap_or_else(|| old(k)).round() as i32; let moves = num(a, "x").is_some() || num(a, "y").is_some(); let sizes = num(a, "width").is_some() || num(a, "height").is_some(); let floats = asked(w.label(), |x| { if moves { x.at = Some((get("x"), get("y"))); } if sizes { x.size = Some((get("width").max(1), get("height").max(1))); } x.when = Some(Instant::now()); x.floats });
             if sizes { let (wide, tall) = (get("width").max(1), get("height").max(1)); if floats || !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide, tall); } if moves { g.move_(get("x"), get("y")); }
         }
-        "focusable" => { asked(w.label(), |x| x.keys = on); if !on { give_back(w, &g); } g.set_accept_focus(on); }
+        "focusable" => { asked(w.label(), |x| x.keys = on); g.set_accept_focus(on); }
         // One point in the corner is left to it, since a window without any is one that takes everything on some X servers.
         "through" => { if on { give_back(w, &g); } g.realize(); if let Some(x) = g.window() { if on { x.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(0, 0, 1, 1)), 0, 0); } else { g.input_shape_combine_region(None); } } }
         "handle" => { g.realize(); return Ok(json!(g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| x.xid() as u32))); } _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),

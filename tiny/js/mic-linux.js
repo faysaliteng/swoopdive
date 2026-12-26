@@ -1,0 +1,12 @@
+// Linux only: WebKit answers the first request of a frame for the microphone at once, but every later one only when the page can be seen (UserMediaPermissionRequestManagerProxy, m_pregrantedRequests), and there is no
+// switch for that. The window that hears is mostly closed: talking a second time would wait until somebody opens it, without a word. So each request comes from an empty frame of its own. Whether the microphone may be
+// used is decided as before (host.rs, allows). A frame goes when its sound has ended and the next one is asked for.
+(() => {
+  const m = navigator.mediaDevices; if (!m || !m.getUserMedia) return; const real = m.getUserMedia.bind(m); let frames = [];
+  m.getUserMedia = async (c) => {
+    frames = frames.filter((x) => { const live = x.stream.getTracks().some((t) => t.readyState === 'live'); if (!live) x.frame.remove(); return live; });
+    const frame = document.createElement('iframe'); frame.style.display = 'none'; document.documentElement.append(frame); const own = frame.contentWindow && frame.contentWindow.navigator.mediaDevices;
+    if (!own || !own.getUserMedia) { frame.remove(); return real(c); }
+    try { const stream = await own.getUserMedia(c); frames.push({ frame, stream }); return stream; } catch (e) { frame.remove(); throw e; }
+  };
+})();
