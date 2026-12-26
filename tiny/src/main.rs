@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::http::{Request, Response};
@@ -56,12 +56,17 @@ fn data() -> PathBuf {
     swoopdive_seal::take::electron_folder().map(|d| d.with_file_name("SwoopDive App")).unwrap_or_else(|| std::env::temp_dir().join("SwoopDive App"))
 }
 static TOOK: OnceLock<Value> = OnceLock::new();
-/// Before anything else opens the folder: what the user has had in the version with Electron comes along, once. And whoever has put this version in is told that it runs, in the folder where that one looks.
+/// Has the engine come up, so far that it asks who it is?
+static UP: AtomicBool = AtomicBool::new(false);
+/// An update has just put this version in, and somebody waits for its word, which `update::call("settle")` gives.
+static AWAITED: AtomicBool = AtomicBool::new(false);
+/// Before anything else opens the folder: what the user has had in the version with Electron comes along, once, and with it the note of the update that put this version in.
 fn take_over() {
-    if !place().packaged { return; } let Some(old) = swoopdive_seal::take::electron_folder() else { return }; let new = data(); let r = seal::call("take_over", &json!({ "dir": new }), &[]); let v = match r { Ok((v, _)) => v, Err(f) => json!({ "how": "failed", "problems": [f.message] }) };
-    let note = |d: &Path| std::fs::read_to_string(d.join("update/swap.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|n| n["step"] == "swap" && n["to"] == json!(version()));
-    if let Some(n) = note(&old) { let _ = std::fs::write(old.join("update/started"), format!("{}\n", version())); if v["how"] == "taken" { let _ = std::fs::create_dir_all(new.join("update")).and_then(|()| std::fs::write(new.join("update/swap.json"), n.to_string())); } }
-    let _ = TOOK.set(v);
+    if !place().packaged { return; } let Some(old) = swoopdive_seal::take::electron_folder() else { return }; let (t, new, v) = (Instant::now(), data(), version()); let r = seal::call("take_over", &json!({ "dir": new }), &[]); let took = match r { Ok((v, _)) => v, Err(f) => json!({ "how": "failed", "problems": [f.message] }) };
+    let (then, now) = (old.join("update"), new.join("update")); let by_old = swoopdive_update::swap::awaited(&then, &v); if by_old && took["how"] == "taken" { let _ = std::fs::create_dir_all(&now).and_then(|()| std::fs::copy(then.join("swap.json"), now.join("swap.json"))); }
+    // a version whose engine never comes up must not stay (swap::end_unless): the 40 seconds count from its start, and what the taking over needed is a part of them
+    if by_old || swoopdive_update::swap::awaited(&now, &v) { AWAITED.store(true, Ordering::Relaxed); if let Some(rest) = Duration::from_secs(28).checked_sub(t.elapsed()).filter(|d| d.as_secs() >= 12) { swoopdive_update::swap::end_unless(|| UP.load(Ordering::Relaxed), rest); } }
+    let _ = TOOK.set(took);
 }
 
 /// From source, as `electron <file.js>` does it: the pages that measure for the tests (test/…-page.js) are programs of their own. Never in a built app.
@@ -71,7 +76,7 @@ fn hello() -> Value {
     let argv: Vec<String> = match script() { Some((f, more)) => [vec![std::env::args().next().unwrap_or_default(), f.clone()], more.clone()].concat(), None => std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect() };
     let p = place(); let env: HashMap<String, String> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect(); let at = |r: tauri::Result<PathBuf>| r.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); let paths = host::app().path(); let s = |p: &Path| p.to_string_lossy().trim_end_matches(['/', '\\']).trim_start_matches(r"\\?\").to_string();
     let data = data(); let mut v = json!({
-        "platform": if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" }, "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }, "pid": std::process::id(), "argv": argv, "exe": std::env::current_exe().map(|e| s(&e)).unwrap_or_default(), "script": script().map(|s| &s.0), "took": TOOK.get(), "main": page_of_a_test(),
+        "platform": if cfg!(target_os = "macos") { "darwin" } else if cfg!(windows) { "win32" } else { "linux" }, "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" }, "pid": std::process::id(), "argv": argv, "exe": std::env::current_exe().map(|e| s(&e)).unwrap_or_default(), "script": script().map(|s| &s.0), "took": TOOK.get(), "awaited": AWAITED.load(Ordering::Relaxed), "main": page_of_a_test(),
         "resources": s(&p.resources), "root": s(&p.root), "packaged": p.packaged, "version": version(), "env": env, "cwd": std::env::current_dir().map(|d| s(&d)).unwrap_or_else(|_| "/".into()), "home": at(paths.home_dir()), "tmp": s(&std::env::temp_dir()), "appData": at(paths.data_dir()), "userData": s(&data), "documents": at(paths.document_dir()), "downloads": at(paths.download_dir()), "desktop": at(paths.desktop_dir()), "logs": s(&data.join("logs")),
         "cores": std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1), "cpu": "", "memory": 0, "host": "", "user": std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default(), "tty": std::io::IsTerminal::is_terminal(&std::io::stdin()), "locale": "en-US", "languages": ["en-US"], "system": "", "release": "",
     });
@@ -102,7 +107,7 @@ fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let (part, name) = op.split_once('.').unwrap_or((op, ""));
     match (part, name) {
         ("fs", n) => files::call(n, a, body), ("proc", n) => procs::call(n, a, body), ("net", n) => net::call(n, a, body), ("crypto", n) => data::crypto(n, a, body), ("zlib", n) => data::zlib(n, a, body), ("image", n) => data::image(n, a, body), ("ipc", "answer") => answer(a, body),
-        ("app", "hello") => Ok((hello(), vec![])), ("app", "timer") => { let c = clock(); c.due.lock().unwrap().push(Reverse(Instant::now() + Duration::from_secs_f64(num(a, "ms").unwrap_or(0.0).max(0.0) / 1000.0))); c.ring.notify_one(); Ok((Value::Null, vec![])) }
+        ("app", "hello") => { UP.store(true, Ordering::Relaxed); Ok((hello(), vec![])) } ("app", "timer") => { let c = clock(); c.due.lock().unwrap().push(Reverse(Instant::now() + Duration::from_secs_f64(num(a, "ms").unwrap_or(0.0).max(0.0) / 1000.0))); c.ring.notify_one(); Ok((Value::Null, vec![])) }
         ("app", "out") => { use std::io::Write; if int(a, "to") == 2 { std::io::stderr().write_all(body)?; } else { let mut o = std::io::stdout(); o.write_all(body)?; o.flush()?; } Ok((Value::Null, vec![])) } ("app", "log") => { eprintln!("{}", text(a, "text")); Ok((Value::Null, vec![])) }
         ("app", "stdin") => { std::thread::spawn(|| { use std::io::Read; let mut i = std::io::stdin(); let mut b = vec![0; 65536]; loop { match i.read(&mut b) { Ok(0) | Err(_) => break, Ok(n) => hub::emit("engine", &json!({ "k": "stdin" }), &b[..n]) } } hub::engine(json!({ "k": "stdin", "over": true })); }); Ok((Value::Null, vec![])) }
         ("app", "uptime") => Ok((json!(sys_uptime()), vec![])), ("app", "freemem") => Ok((json!(0), vec![])), ("app", "online") => Ok((json!(true), vec![])),

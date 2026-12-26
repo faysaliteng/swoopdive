@@ -52,6 +52,14 @@ pub trait Put: Send + Sync {
     fn leave(&self, made: &Made);
 }
 
+/// Is there an update to this version, and somebody who waits in this folder (`update` in the app's data) for its word?
+pub fn awaited(dir: &Path, version: &str) -> bool { fs::read(dir.join(RECORD)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some_and(|r| r["step"] == "swap" && r["to"] == version) }
+/// The word for the version that put this one in, where that one has its data in another folder (the one with Electron). Its note is done with then: a user who goes back to it one day is not to read that the update failed.
+pub fn say(dir: &Path, version: &str) { if awaited(dir, version) { let _ = private(&dir.join("started"), &format!("{version}\n")); let _ = fs::remove_file(dir.join(RECORD)); } }
+/// For a version whose word is awaited. Whoever put it in waits 40 seconds, and then puts the old one back only when this one does not run any more: one that hangs stays, and the versions that are out do it
+/// like that too. So it ends itself when it is not `up` after `most`, which has to be less than those 40 seconds, and the old one is back.
+pub fn end_unless(up: impl Fn() -> bool + Send + 'static, most: Duration) { std::thread::spawn(move || { std::thread::sleep(most); if !up() { eprintln!("this version did not come up in {} s, and ends for the one before it", most.as_secs()); std::process::exit(1); } }); }
+
 type Launch = dyn Fn(&mut Command) -> std::io::Result<()> + Send + Sync;
 pub struct Setup {
     /// The folder of the updates in the app's data, `update`; only files with the names below are touched in it.

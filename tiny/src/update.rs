@@ -33,6 +33,8 @@ pub fn call(op: &str, a: &Value, _body: &[u8]) -> Answer {
             let (dir, version, downloads) = (PathBuf::from(text(a, "dir")), text(a, "version").to_string(), PathBuf::from(text(a, "downloads")));
             let s = Arc::new(Swap::new(swap::Setup::new(&dir, &version, || tell("quit", Value::Null), move || downloads.clone(), |f: &Path| tell("show", json!(f.to_string_lossy())))));
             let came = if yes(a, "packed") && !setup::from_store() { s.settle(|f| { std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(60)); f(); }); }) } else { None }; let v = came.as_ref().map(Came::json).unwrap_or(Value::Null);
+            // the version with Electron, when it was that one that put this in, looks in its own folder. Said only now: the web view, the engine and the app in it have come up
+            if yes(a, "packed") { if let Some(old) = swoopdive_seal::take::electron_folder() { swap::say(&old.join("update"), &version); } }
             *PARTS.lock().unwrap() = Some(Parts { dir, version, swap: s, came, updates: None }); fine(v)
         }
         "make" => {

@@ -12,7 +12,7 @@ const root = skip ? '' : fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), '
 let nth = 0; let image = null;
 /** One Mac: a folder with the old app in it, a data folder, and what the old version would find on GitHub. */
 function world({ id = '', put = null, seconds = 12 } = {}) {
-  const dir = path.join(root, `mac ${++nth}`); const x = { dir, data: path.join(dir, 'data'), apps: path.join(dir, 'Applications'), packages: path.join(dir, 'packages'), log: path.join(dir, 'log.json') }; for (const d of [x.data, x.apps, x.packages]) fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(x.data, 'life'), String(seconds)); fs.mkdirSync(path.join(x.data, 'update'));
+  const dir = path.join(root, `mac ${++nth}`); const x = { dir, data: path.join(dir, 'data'), apps: path.join(dir, 'Applications'), packages: path.join(dir, 'packages'), log: path.join(dir, 'log.json') }; for (const d of [x.data, x.apps, x.packages]) fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(x.data, 'life'), String(seconds)); fs.writeFileSync(path.join(x.data, `life-${OLD}`), '3'); fs.mkdirSync(path.join(x.data, 'update'));
   const change = (app) => { if (!id) return; run('/usr/bin/plutil', ['-replace', 'CFBundleIdentifier', '-string', id, path.join(app, 'Contents/Info.plist')]); run('/usr/bin/plutil', ['-insert', 'LSUIElement', '-bool', 'YES', path.join(app, 'Contents/Info.plist')]); signer.sign(app, '-', { log: () => {}, rules, usage: null, alone: true }); };
   const o = { arch, program: PROGRAM, trial: true }; x.app = mac.make({ ...o, version: OLD, out: x.apps }).app; change(x.app);
   if (id) { const { app } = mac.make({ ...o, version: NEW, out: path.join(dir, 'new') }); change(app); mac.disk(app, x.packages); } else { image = image || pack('mac', { ...o, version: NEW, out: path.join(root, 'made') })[0].file; fs.copyFileSync(image, path.join(x.packages, path.basename(image))); }
@@ -36,12 +36,18 @@ test('the same with the real /usr/bin/open (and an id of its own, so that macOS 
   const x = world({ id: TEST_ID }); try { await good(x, TEST_ID); await over(x); } finally { spawnSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-u', x.app]); }
 });
 
-for (const [word, why] of [['broken', 'ends at once'], ['mute', 'never says that it runs']]) {
+// how long the new one lives is written down before anything begins: it may start faster than a test can look
+for (const [word, seconds, why] of [['broken', 30, 'ends at once'], ['mute', 2, 'ends after a while without a word'], ['hangs', 30, 'hangs, and ends itself for that']]) {
   test(`0.12.4 comes back when the new version ${why}`, { skip }, async () => {
-    const x = world({ seconds: 30, put: (w) => fs.writeFileSync(path.join(w.data, word), '') }); const r = await x.update(); assert.strictEqual(r.code, 0, JSON.stringify(r.log)); assert.ok(await until(() => x.version() === NEW, 10000), 'the new one is in its place'); fs.rmSync(path.join(x.data, 'life')); fs.writeFileSync(path.join(x.data, 'life'), '3');
+    const x = world({ seconds, put: (w) => fs.writeFileSync(path.join(w.data, word), '') }); const r = await x.update(); assert.strictEqual(r.code, 0, JSON.stringify(r.log)); assert.ok(await until(() => x.words().some((l) => l.startsWith(`${NEW} starts`)), 20000), 'the new one was started');
     assert.ok(await until(() => x.version() === OLD && fs.readFileSync(path.join(x.dir, 'opened'), 'utf8').trim().split('\n').length === 2, 30000), `${x.words().join('\n')} ${x.version()}`); assert.strictEqual(fs.readFileSync(path.join(x.data, 'update/result'), 'utf8').trim(), 'start'); assert.ok(await until(() => x.beside().length === 1, 5000)); run('/usr/bin/codesign', ['--verify', '--deep', '--strict', x.app]); await over(x);
   });
 }
+
+test('what 0.12.4 does not do: a new version that runs on without a word is left alone, so the new one has to notice it', { skip }, async () => {
+  const x = world({ seconds: 14, put: (w) => fs.writeFileSync(path.join(w.data, 'mute'), '') }); const r = await x.update(); assert.strictEqual(r.code, 0, JSON.stringify(r.log)); assert.ok(await until(() => x.words().some((l) => l === `${NEW} ends`), 40000), x.words().join('\n')); await over(x); await later(1500);
+  assert.strictEqual(x.version(), NEW); assert.strictEqual(fs.readFileSync(path.join(x.dir, 'opened'), 'utf8').trim().split('\n').length, 1); assert.ok(!fs.existsSync(path.join(x.data, 'update/result'))); assert.strictEqual(x.beside().length, 2, 'the old one still waits beside it');
+});
 
 test('the disk image: LZMA, the app and a link to Applications, and what the old updater asks for', { skip }, () => {
   const f = image || pack('mac', { arch, program: PROGRAM, trial: true, version: NEW, out: path.join(root, 'made') })[0].file; const i = run('/usr/bin/hdiutil', ['imageinfo', '-format', f]).trim(); assert.strictEqual(i, 'ULMO'); assert.deepStrictEqual(mac.faults(f, { version: NEW, arch }), []); assert.deepStrictEqual(mac.faults(f, { version: '0.13.1', arch }).length, 2); assert.match(sha256(f), /^[0-9a-f]{64}$/);
