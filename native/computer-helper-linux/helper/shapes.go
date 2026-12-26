@@ -170,18 +170,25 @@ type sized struct {
 	r Rect
 }
 
-func (s *Screen) shapes(all, marks bool) D { // all: also the ground that things stand on; marks: also small drawings that stand alone
+func (s *Screen) shapes(all, marks bool, part D) D { // all: also the ground that things stand on; marks: also small drawings that stand alone; part: only what lies in this part of the screen
 	w := watch
 	w.Lock()
 	defer w.Unlock()
 	s.ready(16)
-	px, aw, ah := w.px(), w.area.W, w.area.H
+	px, line, aw, ah, ax, ay := w.px(), w.area.W, w.area.W, w.area.H, w.area.X, w.area.Y
+	if part != nil {
+		x0, y0 := max(ax, int(num(part, "x", 0))), max(ay, int(num(part, "y", 0)))
+		x1, y1 := min(ax+aw, int(num(part, "x", 0)+num(part, "w", 0))), min(ay+ah, int(num(part, "y", 0)+num(part, "h", 0)))
+		if x1-x0 >= 40 && y1-y0 >= 40 {
+			px, aw, ah, ax, ay = px[((y0-ay)*line+x0-ax)*4:], x1-x0, y1-y0, x0, y0
+		}
+	}
 	st := max(1, aw/1100)
 	gw, gh := aw/st, ah/st
 	m := make([]int32, gw*gh)
 	for y := 0; y < gh; y++ {
 		for x := 0; x < gw; x++ {
-			o := (y*st*aw + x*st) * 4
+			o := (y*st*line + x*st) * 4
 			m[y*gw+x] = int32(px[o+2])<<16 | int32(px[o+1])<<8 | int32(px[o])
 		}
 	}
@@ -234,7 +241,7 @@ func (s *Screen) shapes(all, marks bool) D { // all: also the ground that things
 		if n < 24 || bw < 9 || bh < 9 || fill < 0.4 || (!all && n > len(m)/5) {
 			continue
 		}
-		q := Rect{w.area.X + x0*st, w.area.Y + y0*st, bw, bh}
+		q := Rect{ax + x0*st, ay + y0*st, bw, bh}
 		found = append(found, sized{n, D{"x": q.X, "y": q.Y, "w": q.W, "h": q.H, "fill": math.Round(fill*100) / 100, "color": []int32{r, g, b}}, q})
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].n > found[j].n })
@@ -250,7 +257,7 @@ func (s *Screen) shapes(all, marks bool) D { // all: also the ground that things
 	}
 	alone := []D{}
 	for _, b := range marksOn(m, sizes, gw, gh, s.unit()/float64(st)) {
-		q := Rect{w.area.X + b.x0*st, w.area.Y + b.y0*st, (b.x1 - b.x0 + 1) * st, (b.y1 - b.y0 + 1) * st}
+		q := Rect{ax + b.x0*st, ay + b.y0*st, (b.x1 - b.x0 + 1) * st, (b.y1 - b.y0 + 1) * st}
 		if !(len(veil.places) > 0 && veil.holds(q)) {
 			alone = append(alone, D{"x": q.X, "y": q.Y, "w": q.W, "h": q.H})
 		}
