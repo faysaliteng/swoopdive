@@ -80,6 +80,8 @@ fn take_over() {
     let (then, now) = (old.join("update"), new.join("update")); let by_old = swoopdive_update::swap::awaited(&then, &v); if by_old && took["how"] == "taken" { let _ = std::fs::create_dir_all(&now).and_then(|()| std::fs::copy(then.join("swap.json"), now.join("swap.json"))); }
     // a version whose engine never comes up must not stay (swap::end_unless): the 40 seconds count from its start, and what the taking over needed is a part of them
     if by_old || swoopdive_update::swap::awaited(&now, &v) { AWAITED.store(true, Ordering::Relaxed); if let Some(rest) = Duration::from_secs(28).checked_sub(t.elapsed()).filter(|d| d.as_secs() >= 12) { swoopdive_update::swap::end_unless(|| UP.load(Ordering::Relaxed), rest); } }
+    #[cfg(target_os = "macos")] if by_old || took["how"] == "taken" || swoopdive_update::swap::awaited(&now, &v) { mac::login_again(new); }
+    #[cfg(target_os = "macos")] if by_old || took["how"] == "taken" || swoopdive_update::swap::awaited(&now, &v) { sys::login_again(new, &UP); }
     let _ = TOOK.set(took);
 }
 
