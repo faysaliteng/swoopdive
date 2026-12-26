@@ -95,6 +95,10 @@ jobs:
   app:
     # the branch tiny-pack is for the parts and the packages without the app itself
     if: ${{ github.ref_name != 'tiny-pack' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
     runs-on: macos-15
     timeout-minutes: 75
     steps:
@@ -105,33 +109,55 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable
       - run: npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund --ignore-scripts esbuild@0.25.12
       - run: npm run build:helper -- --release
-      - name: The app for both processors
+      - run: bash tiny/pack/build.sh app ${{ matrix.arch }}
+      - name: The .dmg file, and the same app under a number that 0.12.4 takes for a newer one, for the job "live"
         run: |
-          for a in arm64 x64; do bash tiny/pack/build.sh app $a; done
-      - name: The .dmg files
-        run: |
-          for a in arm64 x64; do
-            s=tiny/built/$a/swoopdive-speech; [ -f "$s" ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
-            node tiny/pack/pack.js mac --arch $a --program tiny/built/$a/SwoopDive --beside "$s"
-          done
-          cd dist-tiny && shasum -a 256 *.dmg | tee SHA256SUMS-mac.txt
+          a=${{ matrix.arch }}; b=tiny/built/$a; [ -f $b/swoopdive-speech ] || { echo "::error::swoopdive-speech is not in this source"; exit 1; }
+          node tiny/pack/pack.js mac --arch $a --program $b/SwoopDive --beside $b/swoopdive-speech
+          (cd dist-tiny && shasum -a 256 *.dmg | tee SHA256SUMS-mac-$a.txt)
+          [ $a != arm64 ] || node tiny/pack/pack.js mac --arch $a --trial --version 9.0.0 --program $b/SwoopDive --beside $b/swoopdive-speech --out live/new
       - uses: actions/upload-artifact@v4
         with:
-          name: tiny-mac
+          name: tiny-mac-${{ matrix.arch }}
           path: |
             dist-tiny/*.dmg
             dist-tiny/*.json
-            dist-tiny/SHA256SUMS-mac.txt
+            dist-tiny/SHA256SUMS-*.txt
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.arch == 'arm64' }}
+        with:
+          name: live-mac
+          path: live/new/*.dmg
+          retention-days: 2
       - name: What they weigh
         run: node tiny/pack/sizes.js --check dist-tiny/sizes-*.json
+  live:
+    needs: app
+    if: ${{ !cancelled() && github.ref_name != 'tiny-pack' }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: live-mac
+          path: live/new
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-mac-arm64
+          path: dist-tiny
       - name: 0.12.4 in Applications brings itself to this app (under a number that is newer for it), and back from one that does not start
         if: ${{ !cancelled() }}
         env:
           SWOOPDIVE_LIVE: this-computer-is-for-tests
         run: |
-          b=tiny/built/arm64; bash tiny/pack/build.sh trial; rm -rf live
-          node tiny/pack/pack.js mac --arch arm64 --trial --version 9.0.0 --program $b/SwoopDive --beside $b/swoopdive-speech --out live/new
+          b=tiny/built/arm64; bash tiny/pack/build.sh trial
           node tiny/pack/pack.js mac --arch arm64 --trial --version 9.9.9 --program $b/stand-in --out live/broken
           node tiny/pack/test/live.js --to 9.0.0 --packages live/new --published --real --broken live/broken --broken-to 9.9.9
       - name: The way to Apple, rehearsed without a certificate
@@ -150,7 +176,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: tiny-mac
+          name: tiny-mac-arm64
           path: dist-tiny
       - name: Put into Applications, opened, asked, and looked at from outside
         env:

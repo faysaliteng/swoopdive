@@ -665,7 +665,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
   an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows, a disk image for Macs with Apple or Intel chips, and an AppImage and a .deb package [for Linux](#on-linux). Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 4 to 8 MB.
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
 It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer; the installer fetches it from Microsoft when it is missing. On an older macOS version 0.12.4 is the last one that runs.
 The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. The installer for Windows
 is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
@@ -688,7 +688,7 @@ Get-FileHash $HOME\Downloads\SwoopDive-*.exe
 
 ### On Linux
 
-Less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors. Both need WebKitGTK 4.1, so Ubuntu 22.04, Debian 12, Fedora 36 or something newer; the .deb brings it along, and the AppImage says which line installs it:
+The newest version for Linux is [0.12.4](https://github.com/faysaliteng/swoopdive/releases/tag/v0.12.4); the small version follows. When SwoopDive tells you there that 0.13 is out, that one is for Mac and Windows only: yours stays as it is. It is less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors:
 
 ```bash
 sudo apt install ./SwoopDive-*-linux-*.deb
