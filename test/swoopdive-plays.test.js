@@ -111,6 +111,20 @@ test('program: it hears what is said since a moment, also a sentence that is not
 test('program: what is said reaches it through the loop, word by word', async () => {
   const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Do as the voice says'); const at = pc.now(); pc.loop.overheard({ began: at - 9000, at: at - 8000, text: 'Right' }); pc.loop.overheard({ began: at, at, text: 'Now' }); pc.loop.overheard({ began: at, at: at + 5000, text: 'Now left' }); const q = await pc.do('react', { when: 'program', ms: 60000, program: 'while (!heard().includes("left")) next()\nreturn heard()' }); assert.match(q.note, /it gave back now left/); await pc.end();
 });
+test('program: somebody looks along for it: it gets every answer with the moment of its picture, and never waits for one', async () => {
+  const w = world(); const asked = []; const film = (t) => (t >= 1000 && t < 1500 ? [2] : t >= 2000 && t < 2600 ? [1, 2] : []); // an answer to every picture, a new one each 250 ms, 900 ms later
+  const shows = (things, part) => { asked.push({ things, part, t: w.t }); const l = []; for (let at = 0; at + 900 <= w.t; at += 250) l.push({ at, has: film(at), ms: 900 }); return l; };
+  const e = await w.play('const t = 900\nlet s = null\nwhile (!s) { next(); s = shows(["a cat jumps", "a pot breaks"], 100, 50, 900, 500).find((x) => x.at > t && x.what.length) }\nconst late = now()\nconst two = until(() => shows(["a cat jumps", "a pot breaks"], 100, 50, 900, 500).find((x) => x.what.length === 2), 5000)\nreturn [s, late < 2000, two.what]', { shows }).run;
+  assert.strictEqual(e.why, 'it gave back [{at: 1000, what: [2], late: 900}, true, [1, 2]]'); assert.deepStrictEqual([asked[0].things, asked[0].part], [['a cat jumps', 'a pot breaks'], { x: 100, y: 50, w: 800, h: 450 }]); assert.ok(asked.length > 50, 'it goes on with every picture meanwhile');
+});
+test('program: without a quick AI that is said, and one that fails in the middle does not end the program', async () => {
+  const w = world(); assert.match((await w.play('shows(["a cat"])').run).why, /line 1: no quick AI can look along/); assert.match((await w.play('shows([])', { shows: () => [] }).run).why, /shows needs a list/);
+  let n = 0; const p = w.play('let k = 0\nwhile (now() < 500) { next(); k += shows(["a cat"]).length }\nreturn k > 0', { shows: () => (++n < 4 ? [{ at: 0, has: [1], ms: 5 }] : 'the quick look does not work now: no answer') }); assert.strictEqual((await p.run).why, 'it gave back true'); assert.strictEqual((p.report().match(/does not work now/g) || []).length, 1);
+});
+test('program: the quick eyes of the job reach it through the loop, and see nothing while something hidden stands there', async () => {
+  const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); const at = pc.now(); const got = []; pc.loop.looksAlong((things, part) => { got.push([things, part]); return [{ at: at + 5, has: [1], ms: 800 }]; });
+  const q = await pc.do('react', { when: 'program', ms: 60000, program: 'return shows(["a cat jumps"], 100, 100, 300, 200).map((s) => s.what)' }); assert.match(q.note, /it gave back \[\[1\]\]/); assert.deepStrictEqual(got[0][0], ['a cat jumps']); assert.ok(got[0][1].w > 0 && got[0][1].h > 0); await pc.end();
+});
 test('program: a fault in it is told with its line, an empty one is none, and on Linux it says that it is not there yet', async () => {
   const x = helper(); let pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', program: 'next()\npress("return")' }); assert.ok(!r.ok); assert.match(r.reason, /line 2: a program presses only plain keys/); assert.ok(!(await pc.do('react', { when: 'program', program: ' ' })).ok); await pc.end();
   pc = computer({ native: x.native, deps: { platform: 'linux' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.match(r.reason, /not run on Linux yet/); await pc.end();

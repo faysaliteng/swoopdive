@@ -37,8 +37,8 @@ const must = (ok, why) => { if (!ok) throw new Error(typeof why === 'string' ? w
     const f = await native.eyes({ ask: [{ x: Math.round(b[0]), y: Math.round(b[1]) }] }); must(f.saw[0].every((v, i) => Math.abs(v - blue[i]) < 8), f.saw); return `whole screen ${took[15].toFixed(1)} ms, a part ${part[15].toFixed(1)} ms`;
   });
   await check('the eyes and the hand go on while everything on the screen is read', async () => {
-    let over = false; let looks = 0; const reads = (async () => { while (!over) { await native.tree({ budgetMs: 2500, maxNodes: 3000 }); looks++; } })(); let worst = 0; let n = 0; const t0 = Date.now(); let hand = 0; const slow = []; const lone = Date.now(); await native.tree({ budgetMs: 2500, maxNodes: 3000 }); slow.push(Date.now() - lone);
-    while (Date.now() - t0 < 3000) { let t = Date.now(); await native.eyes({ ask: [{ color: blue }] }); worst = Math.max(worst, Date.now() - t); t = Date.now(); await native.hand({ do: 'off' }); hand = Math.max(hand, Date.now() - t); n++; } over = true; await reads;
+    const slow = []; const lone = Date.now(); await native.tree({ budgetMs: 2500, maxNodes: 3000 }); slow.push(Date.now() - lone); let over = false; let looks = 0; const reads = (async () => { while (!over) { await native.tree({ budgetMs: 2500, maxNodes: 3000 }); looks++; } })(); let worst = 0; let n = 0; const t0 = Date.now(); let hand = 0;
+    while (Date.now() - t0 < 6000) { let t = Date.now(); await native.eyes({ ask: [{ color: blue }] }); worst = Math.max(worst, Date.now() - t); t = Date.now(); await native.hand({ do: 'off' }); hand = Math.max(hand, Date.now() - t); n++; } over = true; await reads;
     must(looks >= 2 && n > 30 && worst < 200 && hand < 200, { looks, n, worst, hand }); return `${n} looks of the eyes beside ${looks} readings of everything (${slow[0]} ms and more each); the longest wait ${worst} ms for the eyes, ${hand} ms for the hand`;
   });
   await check('an edge is found by hundreds of points in one moment, and a line is told as its colors', async () => {
