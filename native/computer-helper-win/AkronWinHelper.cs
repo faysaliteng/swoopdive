@@ -215,21 +215,66 @@ public static class Helper {
   }
   static StreamReader Input() { return new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false), false, 65536); }
 
-  static void Serve() {
-    ReadMenu();
-    StreamReader input = Input(); string line; JavaScriptSerializer json = Json();
-    while ((line = input.ReadLine()) != null) {
-      if (line.Trim().Length == 0) continue;
-      Dictionary<string, object> req = null, res;
-      try { req = json.DeserializeObject(line) as Dictionary<string, object>; } catch (Exception) { }
-      if (req == null) { Send(D("ok", false, "code", "bad_json", "error", "request is not a JSON object")); continue; }
-      try { if (Array.IndexOf(ACTS, Str(req, "cmd")) >= 0) { lock (acting) res = Handle(req); } else res = Handle(req); }
-      catch (HelperError e) { res = D("ok", false, "code", e.Code, "error", e.Message); }
-      catch (ElementNotAvailableException) { res = D("ok", false, "code", "stale", "error", "the element is gone"); }
-      catch (Exception e) { res = D("ok", false, "code", "error", "error", e.Message); }
-      res["id"] = Get(req, "id");
-      Send(res);
+  /// What comes in, read by a thread of its own. The eyes of a program (`eyes`) are answered beside everything else, and a look that takes long goes aside too, so that the hand of a program does not wait for it.
+  /// All the rest keeps its order, and so does a look with what acts before and after it.
+  sealed class Inbox {
+    static readonly string[] LOOKS = { "ax_tree", "shapes" };
+    [ThreadStatic] static bool aside;
+    readonly object gate = new object(); bool over, byHand; int rings, hands, seen, seenHands, looking;
+    readonly List<Dictionary<string, object>> main = new List<Dictionary<string, object>>(), eyes = new List<Dictionary<string, object>>(), looks = new List<Dictionary<string, object>>();
+    static bool IsLook(Dictionary<string, object> r) { return Array.IndexOf(LOOKS, Str(r, "cmd")) >= 0; }
+    static void Begin(ThreadStart what) { Thread t = new Thread(what); t.SetApartmentState(ApartmentState.MTA); t.IsBackground = true; t.Start(); }
+    public Inbox() {
+      StreamReader input = Input(); SetStdHandle(-10, IntPtr.Zero); // a program that is opened from here must not get this pipe as its own: it would wait for as long as it is being read
+      Begin(delegate () { Lane(eyes, false); }); Begin(delegate () { Lane(looks, true); });
+      Begin(delegate () {
+        JavaScriptSerializer json = Json(); try { string line; while ((line = input.ReadLine()) != null) Came(line, json); } catch (IOException) { }
+        lock (gate) { over = true; System.Threading.Monitor.PulseAll(gate); }
+      });
     }
+    void Lane(List<Dictionary<string, object>> list, bool counted) {
+      Dpi(); aside = true;
+      for (;;) {
+        Dictionary<string, object> r; lock (gate) { while (list.Count == 0) System.Threading.Monitor.Wait(gate); r = list[0]; list.RemoveAt(0); }
+        Answer(r); if (counted) lock (gate) { looking--; System.Threading.Monitor.PulseAll(gate); }
+      }
+    }
+    /// One line. An empty one is no request: it only calls off what is going on.
+    void Came(string line, JavaScriptSerializer json) {
+      if (line.Trim().Length == 0) { lock (gate) { rings++; hands++; } return; }
+      Dictionary<string, object> r = null; try { r = json.DeserializeObject(line) as Dictionary<string, object>; } catch (Exception) { }
+      if (r == null) { Send(D("ok", false, "code", "bad_json", "error", "request is not a JSON object")); return; }
+      string cmd = Str(r, "cmd"); lock (gate) { if (cmd == "eyes") eyes.Add(r); else { main.Add(r); if (!IsLook(r)) rings++; if (cmd == "hand") hands++; } System.Threading.Monitor.PulseAll(gate); }
+    }
+    /// The next one for this thread, or null: whoever started this program is gone.
+    public Dictionary<string, object> Next() {
+      lock (gate) {
+        for (;;) {
+          while (main.Count == 0 && !over) System.Threading.Monitor.Wait(gate); if (main.Count == 0) return null;
+          Dictionary<string, object> r = main[0]; bool look = IsLook(r), hand = Str(r, "cmd") == "hand"; if (!hand) while (looking > 0) System.Threading.Monitor.Wait(gate);
+          main.RemoveAt(0); if (look) { looking++; looks.Add(r); System.Threading.Monitor.PulseAll(gate); continue; }
+          byHand = hand; seen = rings; seenHands = hands; foreach (Dictionary<string, object> w in main) { if (!IsLook(w)) seen--; if (Str(w, "cmd") == "hand") seenHands--; } return r;
+        }
+      }
+    }
+    public bool Calls { get { lock (gate) { return over || (!aside && (byHand ? hands > seenHands : rings > seen)); } } }
+  }
+  static Inbox post;
+  [DllImport("kernel32.dll")] static extern bool SetStdHandle(int n, IntPtr h);
+
+  static void Answer(Dictionary<string, object> req) {
+    Dictionary<string, object> res;
+    try { if (Array.IndexOf(ACTS, Str(req, "cmd")) >= 0) { lock (acting) res = Handle(req); } else res = Handle(req); }
+    catch (HelperError e) { res = D("ok", false, "code", e.Code, "error", e.Message); }
+    catch (ElementNotAvailableException) { res = D("ok", false, "code", "stale", "error", "the element is gone"); }
+    catch (Exception e) { res = D("ok", false, "code", "error", "error", e.Message); }
+    res["id"] = Get(req, "id");
+    Send(res);
+  }
+
+  static void Serve() {
+    ReadMenu(); post = new Inbox();
+    for (Dictionary<string, object> req; (req = post.Next()) != null; ) Answer(req);
     WatchStop(); lock (acting) { } // a click that a reflex has begun is brought to its end: no button stays down
     // A pointer that was cut off (see Badge) must not leave its arrow behind.
     Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0);
@@ -925,7 +970,7 @@ public static class Helper {
   [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int n);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool PeekNamedPipe(IntPtr h, IntPtr b, uint n, IntPtr read, out uint there, IntPtr left);
   /// Something came in (the user has stopped it), or the program that started this one is gone.
-  static bool Called() { uint n; IntPtr h = GetStdHandle(-10); if (PeekNamedPipe(h, IntPtr.Zero, 0, IntPtr.Zero, out n, IntPtr.Zero)) return n > 0; int e = Marshal.GetLastWin32Error(); return e == 109 || e == 233; }
+  static bool Called() { if (post != null) return post.Calls; uint n; IntPtr h = GetStdHandle(-10); if (PeekNamedPipe(h, IntPtr.Zero, 0, IntPtr.Zero, out n, IntPtr.Zero)) return n > 0; int e = Marshal.GetLastWin32Error(); return e == 109 || e == 233; }
   /// The wait of a long press or a rest: the mouse stays where it is, also when the person's hand moves it, and it ends early when it is called off.
   static void Stay(int x, int y, int ms, bool hold) {
     for (long end = clock.ElapsedMilliseconds + ms, left; (left = end - clock.ElapsedMilliseconds) > 0 && !Called();) {
