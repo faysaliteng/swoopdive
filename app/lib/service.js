@@ -599,7 +599,7 @@ function createService(o) {
     serviceModels: async (p = {}) => { const g = given(p); try { return { ok: true, models: await core.listModels({ baseUrl: g.url, apiKey: g.key, detail: true }) }; } catch (e) { const own = core.services.where(g.url); return { ok: false, error: keys.explain(e, core.services.nameOf(g.url) || 'The service', g.key, own) }; } },
     /** AI programs that run on this computer now. */
     /** Somebody has just installed or signed in to a program: the short memory of what is there is put away. */
-    findPlans: async () => { found = null; return { ok: true, found: Object.keys(agents()) }; },
+    findPlans: async () => { if (o.freshPath) await o.freshPath().catch(() => false); found = null; return { ok: true, found: Object.keys(agents()) }; },
     findLocal: async () => ({ ok: true, found: await core.services.findLocal(o.local) }),
     /** Address, key and model belong together: they are tried, then saved as one. A second model at the same address takes the place of the first. */
     saveService: async (p = {}) => {

@@ -128,6 +128,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
     if (m.kind === 'stop') { if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && aloneStop(m.text)) stop(m.text); return; }
+    if (m.kind === 'over') { if (speaking) emit({ kind: 'duck', on: !!m.on }); return; } // somebody speaks over us: our voice steps back at once, before it is known what they say
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
     if (m.kind === 'readings') { if (reads && reads.id === m.id) reads.done(Array.isArray(m.texts) ? m.texts : []); return; }
     if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice

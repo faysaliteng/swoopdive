@@ -104,7 +104,7 @@ function calledOwn(t) {
 /** Somebody else is called: "Hey David, …". The part that listens for the own name by its sound is generous; what the speech model wrote settles it. */
 function calledOther(text) {
   if (!own) return false; const t = String(text || ''); GREETS.lastIndex = 0; const g = GREETS.exec(t); GREETS.lastIndex = 0; const m = g && WORD.exec(t.slice(g.index + g[0].length)); if (!m) return false;
-  const w = flat(m[1]).replace(/'s?$/, ''); const s = sound(w); return NAMES.has(w) && !own.spelled.has(s) && apart(s, own.sound) > 0.5;
+  const w = flat(m[1]).replace(/'s?$/, ''); const s = sound(w); return NAMES.has(w) && !own.spelled.has(s) && apart(s, own.sound) > (s.length !== own.sound.length || /^(?:siri|alexa|cortana|google|bixby)$/.test(w) ? 0.5 : 1); // what listens by the sound has heard the own name already: "Gary" is how "Kiri" is written with some accents
 }
 const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b)/i;
 /** What only the name turns into when it was said too shortly: "Hey swoop dog. Open …". "Swooped down" and the like are plain English and stay out. */
@@ -162,5 +162,8 @@ function inRow(text, own) {
   return [a.length, ours];
 }
 /** What comes back of us may begin at the end of one sentence and go on with another: each half is looked for by itself too. */
+/** One word, said loudly over our own voice, that is nearly a stop word: the word it was meant to be, or ''. "তামু" is "থামো" with our English under it. */
+const CUT = ['stop', 'stopp', 'থামো', 'থামুন', 'থামাও', 'रुको', 'रोको', 'রুকো', 'стоп', 'توقف'].map((w) => [w, sound(w)]);
+function nearStop(text) { const w = flat(text).split(' ').filter(Boolean); if (w.length !== 1) return ''; const s = sound(w[0]); const c = s && s.length > 2 && CUT.find(([, x]) => apart(s, x) <= 0.5); return c ? c[0] : ''; }
 function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ours / n >= 0.6) return [n, ours]; const w = flat(text).split(' ').filter(Boolean); const h = w.length >> 1; return [n, Math.max(ours, inRow(w.slice(0, h).join(' '), own)[1] + inRow(w.slice(h).join(' '), own)[1])]; }
-module.exports = { echoes, notOurs, without, nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { echoes, notOurs, without, nearStop, nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };

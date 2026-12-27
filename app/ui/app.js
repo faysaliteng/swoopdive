@@ -238,7 +238,7 @@ function event(e) {
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { if (e.at) return putRight(e.at); if (e.set) return find.go({ e: $(e.set) }); page(e.page); if (e.record) own.record(); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open ? undefined : refresh();
   if (e.kind === 'mic') return mic(e.on);
-  if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
+  if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'duck') return softer(e.on); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
@@ -281,13 +281,15 @@ function speak({ text, lang }) {
   u.onend = u.onerror = () => { if (!speechSynthesis.pending) { quietAgain(); api.call('speaking', { text: '' }); } }; speechSynthesis.speak(u);
 }
 /** The natural voices come as sound, sentence by sentence, and are played one right after the other. */
-let out = null; let until = 0; let playing = [];
+let out = null; let until = 0; let playing = []; let loud = null;
+/** While somebody speaks over it our own voice is hardly heard, and comes back when it was nothing. */
+function softer(on) { if (loud) loud.gain.setTargetAtTime(on ? 0.1 : 1, out.currentTime, 0.03); if (on) speechSynthesis.pause(); else speechSynthesis.resume(); }
 function play({ samples, rate, last }) {
-  if (!samples || !samples.length) return; if (!out) out = new AudioContext(); out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
-  const s = out.createBufferSource(); s.buffer = b; s.connect(out.destination); const at = Math.max(out.currentTime + 0.03, until); s.start(at); until = at + b.duration + 0.12; playing.push(s);
+  if (!samples || !samples.length) return; if (!out) { out = new AudioContext(); loud = out.createGain(); loud.connect(out.destination); } out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
+  const s = out.createBufferSource(); s.buffer = b; s.connect(loud); const at = Math.max(out.currentTime + 0.03, until); s.start(at); until = at + b.duration + 0.12; playing.push(s);
   s.onended = () => { playing = playing.filter((x) => x !== s); if (last && !playing.length) { quietAgain(); api.call('speaking', { text: '' }); setTimeout(() => { if (!playing.length && out) out.suspend(); }, 500); } };
 }
-const quietAgain = () => { aloud = false; glow(); };
+const quietAgain = () => { aloud = false; softer(false); glow(); };
 function silence() { quietAgain(); for (const s of playing) { s.onended = null; try { s.stop(); } catch (_) {} } playing = []; until = 0; }
 let talking = false;
 function heard(e) {

@@ -118,3 +118,9 @@ test('own name: a site asked for in Bengali or Hindi, with "for me" before it, i
   for (const t of ['আমাকে ফেসবুক খুলে দাও।', 'আমার জন্য ফেসবুক খোলো', 'मुझे फेसबुक खोल दो', 'मेरे लिए फेसबुक खोलो।']) assert.strictEqual(JSON.stringify(parse(t, 'darwin')).includes('facebook.com'), true, t);
   for (const l of ['bn', 'hi', 'ar', 'ja']) assert.ok(namesIn(l).length > 1 && namesIn(l).length <= 12, l); assert.ok(namesIn('bn').includes('ফেসবুক')); assert.deepStrictEqual([namesIn('en'), namesIn('')], [[], []]);
 });
+test('own name: "Kiri" with a Bengali K is written "Gary", and is still the own name; Siri and Mary are somebody else', () => {
+  const w = require('../app/lib/words'); w.nameIs('kiri'); try {
+    for (const t of ['Hey, Gary', 'Hey Gary, open Facebook']) assert.strictEqual(w.calledOther(t), false, t); for (const t of ['Hey Siri', 'Hey Mary, how are you?', 'Hey David', 'Hey Harry']) assert.strictEqual(w.calledOther(t), true, t);
+    const { sounds } = require('../app/lib/spotter'); assert.ok(sounds('kiri').some((l) => l.startsWith('G ')), 'the part that listens by the sound knows the G as well');
+  } finally { w.nameIs('SwoopDive'); }
+});
