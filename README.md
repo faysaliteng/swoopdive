@@ -5,7 +5,7 @@
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
-**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
+**[swoopdive.com](https://swoopdive.com)** · **[Download](https://github.com/faysaliteng/swoopdive/releases/latest)** · **[Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
@@ -619,9 +619,11 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ## The app
 
+Get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest), for Windows also from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL). The Store opens it without a warning and keeps it up to date; Microsoft checks every version first, so a new one gets there a little later.
+
 ![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
-- **Eight pages.** Job, AI, Permissions, Look and voice, Skills and memory, Schedule and away, Wallet and passwords, General. Each setting stands in one place, with its explanation behind a "?". *Find a setting*, on top of the menu, finds it by its own words and by others people use for it, such as "token", "transparent" or "stop asking".
+- **Nine pages.** Job, Your jobs, AI, Permissions, Look and voice, Skills and memory, Schedule and away, Wallet and passwords, General. Each setting stands in one place, with its explanation behind a "?". *Find a setting*, on top of the menu, finds it by its own words and by others people use for it, such as "token", "transparent" or "stop asking".
 - **AI, API keys.** Press *Add an API key* and paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
 - **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. Known by name are
