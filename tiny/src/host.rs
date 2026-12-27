@@ -151,8 +151,9 @@ fn mouse_in(r: [f64; 4]) -> Option<(f64, f64)> { let (v, _) = call("screen.mouse
 fn near(a: &Value) -> Answer {
     let mine = { let mut n = NEAR.lock().unwrap(); *n += 1; *n }; let at = &a["at"]; if at.is_null() { return none(); }
     let r = ["x", "y", "width", "height"].map(|k| num(at, k).unwrap_or(0.0)); let said = |p: Option<(f64, f64)>| match p { Some((x, y)) => json!({ "x": x, "y": y }), None => Value::Null };
-    let first = mouse_in(r); let _ = std::thread::Builder::new().name("swoopdive-near".into()).spawn(move || { let mut last = first; loop {
-        std::thread::sleep(std::time::Duration::from_millis(40)); if *NEAR.lock().unwrap() != mine { return; }
+    let first = mouse_in(r); let _ = std::thread::Builder::new().name("swoopdive-near".into()).spawn(move || { let mut last = first; #[cfg(windows)] let mut mouse = sys::Pointer::new(); loop {
+        #[cfg(not(windows))] std::thread::sleep(std::time::Duration::from_millis(40)); #[cfg(windows)] std::thread::sleep(mouse.pause()); if *NEAR.lock().unwrap() != mine { return; }
+        #[cfg(windows)] { let rests = mouse.rests(); #[cfg(feature = "trial")] let rests = rests && MADE_UP.lock().unwrap()["mouse"].is_null(); if rests { continue; } } // on Windows the place in points is worked out from all screens; not while the mouse rests
         let now = mouse_in(r); if now != last { last = now; hub::engine(json!({ "k": "near", "n": mine, "p": said(now) })); }
     } });
     ok(json!({ "n": mine, "p": said(first) }))
