@@ -178,3 +178,10 @@ test('program: reading words does not hold up a loop; what was read before a cli
   const p = w.play('let most = 0\nlet last = null\nlet seen = null\nwhile (now() < 1500) { next(); const t = now(); if (last !== null && t - last > most) most = t - last; last = t; if (words("Go", 0, 0, 100, 100) && seen === null) seen = now(); if (t < 60) last = now() }\nconst before = now()\nclick(5, 5)\nconst x = words("Go", 0, 0, 100, 100)\nreturn [most < 60, seen > 880 && seen < 1200, now() - before >= 200, x.x]', { words, eyes: async (q) => { await new Promise(setImmediate); return w.eyes(q); } }); const e = await p.run;
   assert.strictEqual(e.why, 'it gave back [true, true, true, 20]'); assert.match(p.report(), /For \d\d\d ms at \d\.\d s it saw nothing new, since words\(…\) took that long\./);
 });
+
+test('program: on Windows the words come from the reader of the system, word by word; what is looked for may go over several, never inside a longer one', async () => {
+  const { places } = require('../src/part-words'); const l = (y, ...w) => ({ words: w.map((t, i) => ({ t, x: 100 + i * 50, y, w: 40, h: 12 })) });
+  assert.deepStrictEqual(places([l(40, 'Now', 'Play', 'now!'), l(20, 'play', 'nowhere'), l(10, 'Pläy', 'NOW')], 'play now'), [{ x: 100, y: 10, w: 90, h: 12 }, { x: 150, y: 40, w: 90, h: 12 }]);
+  assert.deepStrictEqual(places([l(5, 'Level', '12')], 'Level 1'), []); assert.deepStrictEqual(places([l(5, '开', '始', '游', '戏')], '开始'), [{ x: 100, y: 5, w: 90, h: 12 }]); assert.deepStrictEqual(places([], 'x'), []); assert.deepStrictEqual(places([l(5, 'a')], ' '), []);
+  const w = world(); const e = await w.play('return words("Go", 0, 0, 90, 90)', {}).run; assert.match(e.why, /words in the picture cannot be read on this computer/); // honest, instead of "not there"
+});
