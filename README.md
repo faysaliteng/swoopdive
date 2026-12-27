@@ -619,7 +619,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ## The app
 
-For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest); for Windows, from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), which keeps it up to date. Microsoft checks every version first, so a new one gets there a little later.
+For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest); for Windows, from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), where *Check for updates* brings every new version. Microsoft checks every version first, so a new one gets there a little later.
 
 ![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
