@@ -255,7 +255,9 @@ function barMenu() {
 const hid = () => !box.isVisible() || shape === 'small';
 function toggleBar() { if (!hid() && (writes || testFile)) hideBar(); else showBar(); }
 /** What opening the app shows: the bar; the window as long as something is missing for the first job, or when the bar is there already. */
-function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || v.access.some((x) => x.needed && !x.on) || (!hid() && !service.busy())) showWindow(); else showBar(rest() === 'voice'); }).catch(showWindow); }
+/** The first page is still to be shown: it asks for the name. */
+let asksName = !testFile; const greets = (s) => asksName && !((s && s.settings) || {}).welcomed;
+function open() { const s = service.call('state'); Promise.resolve(s).then((v) => { if (!v || !v.who || greets(v) || v.access.some((x) => x.needed && !x.on) || (!hid() && !service.busy())) showWindow(); else showBar(rest() === 'voice'); }).catch(showWindow); }
 /** Between jobs the bar stays, to write or talk to, unless the user wants it gone. In a talk it stays until they close it. */
 /**
  * The card at the top of the screen (lib/card.js, its window in lib/card-host.js): what is about to happen, "Don't" and "Allow". What it shows, the box and the bar need not show whole. Where the user wants the questions
@@ -472,7 +474,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((w, permission, cb, details) => cb(allowed(w, permission, details)));
     session.defaultSession.setPermissionCheckHandler((w, permission, _origin, details) => allowed(w, permission, details));
     if (linux) await linux.keyring.open({ state: () => linux.keyringState(CORE), show: linux.keyring.show({ BrowserWindow, ipcMain, screen, prefs, icon: path.join(CORE, 'assets', 'logo.png') }), ask: (how) => (how ? linux.keyring.helperAsks(linux.program(CORE)) : linux.keyring.appAsks({ main: app.isPackaged ? [] : [app.getAppPath()] })), leaving: (f) => app.once('will-quit', f) });
-    const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null;
+    const dir = app.getPath('userData'); const seal = cipher(); const fake = testFile ? require(path.resolve(testFile)) : null; if (fake && fake.hello) asksName = true;
     upkeep = require('./lib/upkeep').createUpkeep({ electron: require('electron'), dir, core: CORE, shop: SHOP, store: () => store, service: () => service, voice: () => voice, openAccess: access.open, send: (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); }, show: (page) => { showWindow(); win.webContents.send('event', { kind: 'goto', page }); } }); // before anything that may wait for the user: after an update it says that the new version runs
     store = require('./lib/store').createStore({ dir, cipher: seal, shop: SHOP });
     const models = require('./lib/models').createModels({ dir: path.join(dir, 'voice'), fetch: (url, o) => net.fetch(url, o) }); const ears = () => utilityProcess.fork(path.join(__dirname, 'lib', 'voice-worker.js'), [], { serviceName: 'SwoopDive voice', stdio: 'ignore' });
@@ -529,7 +531,7 @@ else {
       if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); if (op === 'updates' || op === 'repair') return upkeep.op(op, payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
-      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, greets: !(s.settings || {}).welcomed && (!fake || !!fake.hello), tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
+      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, greets: greets(s), tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
       const answer = service.call(op, payload); if (op === 'tell' || op === 'run') Promise.resolve(answer).then((r) => voice.reply(r)).catch(() => {}); return answer;
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's

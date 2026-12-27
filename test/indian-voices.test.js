@@ -67,3 +67,8 @@ test('the first page: only who is new sees it, or who has never said a name sinc
   const fs = require('fs'); const os = require('os'); const path = require('path'); const { createStore, DEFAULTS } = require('../app/lib/store'); const from = (was) => { const dir = fs.mkdtempSync(path.join(os.homedir(), 'hello-')); if (was) fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(was)); return createStore({ dir, cipher: null }).settings().welcomed; };
   assert.deepStrictEqual([from(null), from({ speed: 'fast' }), from({ welcomed: false }), from({ welcomed: true })], [false, true, false, true]); assert.deepStrictEqual([DEFAULTS.sends, DEFAULTS.payAsk, DEFAULTS.deleteAsk, DEFAULTS.approvals, DEFAULTS.systemQuestions], ['auto', 'never', 'never', 'task', true], 'everything is allowed from the first day');
 });
+
+test('the first page comes up by itself, also where an AI is there already and only the bar would be shown', () => {
+  const main = require('fs').readFileSync(require('path').join(__dirname, '../app/main.js'), 'utf8'); const m = /let asksName = !testFile; const greets = (\(s\) => [^;]+);/.exec(main); assert(m); const greets = new Function('asksName', `return ${m[1]};`)(true);
+  assert.deepStrictEqual([greets({ settings: { welcomed: false } }), greets({ settings: { welcomed: true } }), greets(null)], [true, false, true]); assert.match(main, /if \(!v \|\| !v\.who \|\| greets\(v\) \|\|.*showWindow\(\); else showBar/);
+});
