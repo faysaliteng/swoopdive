@@ -4479,7 +4479,7 @@ while let line = readLine(strippingNewline: true) {
         continue
     }
     // Words that are read for a program: the eyes and the hands go on meanwhile, so it stands aside.
-    if text(req["cmd"]) == "ocr", req["part"] != nil, (req["aside"] as? Bool) == true { aside.async { autoreleasepool { var r: [String: Any]; do { r = try readWords(req) } catch { r = ["ok": false, "code": "error", "error": "\(error)"] }; r["id"] = req["id"] ?? NSNull(); if beside { r["own"] = Int(ownApp) }; send(r) } }; continue }
+    if text(req["cmd"]) == "ocr", req["part"] != nil, (req["aside"] as? Bool) == true { aside.async { autoreleasepool { var r: [String: Any]; do { r = try readWords(req) } catch let e as HelperError { r = ["ok": false, "code": e.code, "error": e.message] } catch { r = ["ok": false, "code": "error", "error": "\(error)"] }; r["id"] = req["id"] ?? NSNull(); if beside { r["own"] = Int(ownApp) }; send(r) } }; continue }
     var res: [String: Any]
     do {
         let own = text(req["cmd"]).hasPrefix("react_st") && text(req["cmd"]) != "react_start" || ["spots_status", "eyes"].contains(text(req["cmd"]))
