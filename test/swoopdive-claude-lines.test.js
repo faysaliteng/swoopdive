@@ -48,6 +48,11 @@ test('it can ask for time to think, and gives it back: from its next answer on, 
   t.begin = () => ({ push(s) { did.push(s); }, end: async () => page(`Part ${++n} is new.`), drop: async () => {} }); const r = await make(f, t).run({ task: 'Win the game', onEvent() {} }); assert.equal(r.status, 'done', r.message); assert.deepEqual(did.map((s) => s.action), ['click', 'click', 'click']);
   assert.deepEqual(f.made[0].heard.map((m) => (m.type === 'user' ? 'asked' : m.request.settings.effortLevel)), ['asked', 'high', 'asked', 'asked', 'low', 'asked', 'high', 'asked']);
 });
+test('who asks for time to think hears once that a program can work it out; nobody else does', async () => {
+  const job = async (first) => { const f = fake([first, 'program again 9 s with state = "b"\n', 'done Finished | It is finished.\n']); const t = desk(['"Finished" text 9,9']); t.plays = true; const did = []; let n = 0; t.begin = () => ({ push(s) { did.push(s); }, end: async () => ({ content: [{ type: 'text', text: 'Done.' }], screen: `Part ${++n} is new.`, whole: false, rich: true }), drop: async () => {} });
+    const r = await make(f, t).run({ task: 'Find the best way through it', onEvent() {} }); assert.equal(r.status, 'done', r.message); return { did, told: JSON.stringify(f.made[0].heard).split('a small program works out for you').length - 1 }; };
+  const src = 'program 9 s\nlet state = "a"\nreturn state\nend program\n'; const x = await job(`think hard\n${src}`); assert.equal(x.told, 1); assert.deepEqual(x.did.map((s) => [s.when, s.change || '', s.program]), [['program', '', 'let state = "a"\nreturn state'], ['program', 'state = "b"', 'let state = "a"\nreturn state']]); assert.equal((await job(src)).told, 0);
+});
 test('while a program of its own is at work it has the time to think, before and after it answers at once', async () => {
   const f = fake(['click Next\n', 'click Next\n', 'click Next\n', 'done Finished | It is finished.\n']); const page = (s) => ({ content: [{ type: 'text', text: 'Done.' }], screen: s, whole: false, rich: true }); const t = desk(['"Next" button 5,5']); let n = 0; t.playing = () => n === 1 || n === 2;
   t.begin = () => ({ push() {}, end: async () => page(`Part ${++n} is new.`), drop: async () => {} }); const r = await make(f, t).run({ task: 'Go through it', onEvent() {} }); assert.equal(r.status, 'done', r.message);

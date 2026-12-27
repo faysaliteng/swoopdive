@@ -2,7 +2,7 @@
 require('./helpers/seal');
 /** Small programs of the AI that act by themselves on every new picture (plays.js), on a made-up screen with a made-up clock. */
 const { test } = require('node:test'); const assert = require('node:assert');
-const { createPlay, createTracks, pace, playedBefore, amiss, NAMES } = require('../src/plays'); const { createSlide } = require('../src/slide');
+const { HOW_RECKONS, createPlay, createTracks, pace, playedBefore, amiss, NAMES } = require('../src/plays'); const { createSlide } = require('../src/slide');
 
 /** A screen of 1000 x 600 points whose things go by a clock of its own; a picture every 16 ms, shown 20 ms before it can be looked at. */
 function world({ things = () => [], colors = () => [255, 255, 255], hand = null, step = 16 } = {}) {
@@ -216,4 +216,11 @@ test('program: on Windows the words come from the reader of the system, word by 
   assert.deepStrictEqual(places([l(5, 'Level', '12')], 'Level 1'), []); assert.deepStrictEqual(places([l(5, '开', '始', '游', '戏')], '开始'), [{ x: 100, y: 5, w: 90, h: 12 }]); assert.deepStrictEqual(places([], 'x'), []); assert.deepStrictEqual(places([l(5, 'a')], ' '), []);
   const w = world(); const e = await w.play('return words("Go", 0, 0, 90, 90)', {}).run; assert.match(e.why, /words in the picture cannot be read on this computer/); // honest, instead of "not there"
   const none = await world().play('return words("Go", 0, 0, 90, 90)', { words: async () => { throw new Error('Windows has no reader for text in pictures'); } }).run; assert.match(none.why, /cannot be read: Windows has no reader/);
+});
+test('program: what is told about reckoning runs as it stands there, and once more with a new value', async () => {
+  const src = /\nprogram 30 s\n([\s\S]*?)\nend program/.exec(HOW_RECKONS)[1]; const again = /program again 30 s with given = "[^"]*"/.exec(HOW_RECKONS)[0]; assert.ok(src && again);
+  const l = createLineReader({ played: () => src }); l.feed(`program 30 s\n${src}\nend program\n${again}\n`, true); assert.deepStrictEqual(l.odd, []); assert.deepStrictEqual(l.steps.map((s) => [s.ms, s.change || '', s.program === src]), [[30000, '', true], [30000, 'given = "the new state"', true]]);
+  const p = world().play(src.replace('"the best is …"', 'given'), { first: l.steps[1].change }); await p.run; assert.match(p.report(), /it gave back the new state/);
+  const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Work it out'); const r = await pc.do('react', { when: 'program', ms: 9000, program: src.replace('"the best is …"', 'given'), change: 'given = "b2"' }); assert.ok(r.ok, r.reason); assert.match(r.note, /it gave back b2/);
+  const bad = await pc.do('react', { when: 'program', ms: 9000, program: src, change: 'other = 1' }); assert.strictEqual(bad.ok, false); assert.match(bad.reason, /write let other = … as a line of its own/); await pc.end();
 });

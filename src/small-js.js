@@ -199,15 +199,17 @@ const NEW = { Map: (a) => new Map(a[0] ? list1(a[0]) : []), Set: (a) => new Set(
  * @param {string} src
  * @param {object} o
  * @param {Record<string, Function>} o.gives  what the program can call: (...args) → a value, or a promise that it waits for
- * @param {number} [o.most]   so many steps without waiting once are too many
+ * @param {string} [o.first]  `state = "b"`: with this value that name of the first row begins, instead of the one that stands in the program
+ * @param {number} [o.most]   so many steps without waiting once, or looking at the clock, are too many
  * @param {number} [o.breath] after so many steps the rest of SwoopDive has its turn
  */
-function program(src, { gives = {}, most = 4e6, breath = 3e4, rest = () => new Promise((r) => { setTimeout(r, 0); }) } = {}) {
+function program(src, { gives = {}, first = '', most = 4e6, breath = 3e4, rest = () => new Promise((r) => { setTimeout(r, 0); }) } = {}) {
   const tree = parse(String(src)); const base = new Env(null); const top = new Env(base); let steps = 0; let since = 0; let over = null; let wake = null; let deep = 0;
-  for (const [k, v] of Object.entries(BASE)) base.v.set(k, { v: k === 'Number' ? Object.assign(new Own((a) => (a.length ? Number(prim(a[0])) : 0)), { parts: v }) : v, fixed: true }); for (const [k, f] of Object.entries(gives)) base.v.set(k, { v: typeof f === 'function' ? new Own(null, function* own(args) { const r = f(...args.map((x) => outer(x))); if (!r || typeof r.then !== 'function') return inner(r); steps = 0; since = 0; const v = yield r; return inner(v); }) : inner(f), fixed: true });
+  const begins = new Map(); if (first) for (const n of parse(String(first)).list) { const e = n.t === 'do' ? n.e : null; const k = e && e.t === 'put' && !e.op && e.to.t === 'name' ? e.to.v : ''; if (!k || !tree.list.some((x) => x.t === 'names' && x.list.some((y) => y.to.t === 'name' && y.to.v === k))) throw wrong(`it does not begin with a name ${k ? `"${k}"` : 'like that'}: write let ${k || 'state'} = … as a line of its own in the program, outside of every function`); begins.set(k, e.e); }
+  for (const [k, v] of Object.entries(BASE)) base.v.set(k, { v: k === 'Number' ? Object.assign(new Own((a) => (a.length ? Number(prim(a[0])) : 0)), { parts: v }) : v, fixed: true }); for (const [k, f] of Object.entries(gives)) base.v.set(k, { v: typeof f === 'function' ? new Own(null, function* own(args) { const r = f(...args.map((x) => outer(x))); if (!r || typeof r.then !== 'function') { if (k === 'now') steps = 0; /* it minds the time by itself */ return inner(r); } steps = 0; since = 0; const v = yield r; return inner(v); }) : inner(f), fixed: true });
   const find = (env, k) => { for (let e = env; e; e = e.up) { const x = e.v.get(k); if (x) return x; } return null; };
   const read = (env, k, line) => { const x = find(env, k); if (!x) throw wrong(`there is no "${k}"`, line); if (x.unset) throw wrong(`"${k}" is used before it is there`, line); return x.v; };
-  function* tick() { if (over) throw over; if (++since > breath) { since = 0; yield rest(); if (over) throw over; } if (++steps > most) throw wrong('the program turns round without waiting: put next() or wait(ms) into the loop'); }
+  function* tick() { if (over) throw over; if (++since > breath) { since = 0; yield rest(); if (over) throw over; } if (++steps > most) throw wrong('the program turns round without waiting: put next() or wait(ms) into the loop, or now() where it only reckons'); }
   function* call(f, args, line) {
     yield* tick(); if (f instanceof Own) { try { return f.g ? yield* f.g(args, call) : f.f(args); } catch (e) { if (e instanceof Wrong && !e.line && line) throw wrong(e.message, line); if (e instanceof Wrong || e === over || e.thrown) throw e; throw wrong(String((e && e.message) || e), line); } }
     if (!(f instanceof Fn)) throw wrong(`${f === undefined ? 'undefined' : textOf(f).slice(0, 40)} is not a function`, line);
@@ -217,7 +219,7 @@ function program(src, { gives = {}, most = 4e6, breath = 3e4, rest = () => new P
   /** Puts a value where the left side says. `kind`: new names; otherwise into what is there already. */
   function* bind(to, v, env, kind) {
     if (to.t === 'or') { yield* bind(to.of, v === undefined ? yield* ev(to.or, env) : v, env, kind); return; }
-    if (to.t === 'name') { if (kind) { env.v.set(to.v, { v, fixed: kind === 'const' }); return; } const x = find(env, to.v); if (!x) throw wrong(`there is no "${to.v}": write let ${to.v} = …`, to.line); if (x.fixed) throw wrong(`"${to.v}" is a const and cannot be changed`, to.line); x.v = v; x.unset = false; return; }
+    if (to.t === 'name') { if (kind) { if (env === top && begins.has(to.v)) { const e = begins.get(to.v); begins.delete(to.v); v = yield* ev(e, env); } env.v.set(to.v, { v, fixed: kind === 'const' }); return; } const x = find(env, to.v); if (!x) throw wrong(`there is no "${to.v}": write let ${to.v} = …`, to.line); if (x.fixed) throw wrong(`"${to.v}" is a const and cannot be changed`, to.line); x.v = v; x.unset = false; return; }
     if (to.t === 'get') { put(yield* ev(to.o, env), yield* ev(to.k, env), v, to.line); return; }
     if (to.t === 'list') { const l = list1(v, to.line); let i = 0; for (const x of to.list) { if (x === null) i++; else if (x.t === 'rest') yield* bind(x.of, l.slice(i), env, kind); else yield* bind(x, l[i++], env, kind); } return; }
     if (v === null || v === undefined) throw wrong(`${v} has no parts`, to.line); const used = []; for (const x of to.list) { if (x.rest) { const o = thing(); for (const k of Object.keys(v)) if (!used.includes(k)) o[k] = v[k]; yield* bind(x.rest, o, env, kind); } else { const k = x.key.t === 'code' ? yield* ev(x.key.e, env) : x.key.v; used.push(String(k)); yield* bind(x.of, get(v, k, to.line), env, kind); } }
