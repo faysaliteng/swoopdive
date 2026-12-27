@@ -133,7 +133,8 @@ const OF_AI = /\b(?:ai|ki|ia|llm|model\w*|chat ?bot|chat ?gpt|gpt|claude|anthrop
  * @param {object} o.services                      names of services by their address (src/services.js)
  * @param {() => object|null} o.busy               the job that runs: { quick, task, words, ai }
  */
-function createAiSwitch({ store, call, who, claude, plans, services, busy, emit = () => {}, installed = async () => false, live = {}, platform = process.platform, listMs = 6000 }) {
+function createAiSwitch({ store, call, who, claude, plans, services, busy, emit = () => {}, installed = async () => false, live = {}, platform = process.platform, listMs = 6000, tries = null }) {
+  let pending = null; // what was taken from the list and has not answered yet
   const outs = new Map(); const lists = new Map(); const mid = () => { const b = busy(); return b && !b.quick ? b : null; };
   /** Everything that is set up, the plans first. `off`: why it cannot work now. */
   function all() {
@@ -147,7 +148,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
   const full = (x, m = x.short) => (!m || m === x.name ? x.name : flat(m).startsWith(flat(x.name).split(' ')[0]) ? m : `${m} (${x.name})`);
   const inUse = () => all().find((x) => x.on) || null; const shown = (x) => ({ id: x.id, name: x.name, about: x.about, on: x.on, off: x.off, model: x.model, short: x.short, more: x.more });
   /** For the list and the small button: what is there, what is in use, and what the running job works with. */
-  function list() { const xs = all(); const on = xs.find((x) => x.on); const b = mid(); return { ok: true, now: on ? { id: on.id, name: on.name, model: on.model, short: on.short, full: full(on) } : null, job: b && b.ai ? { short: b.ai.short, full: b.ai.full, same: !!on && b.ai.full === full(on) } : null, all: xs.map(shown) }; }
+  function list() { const xs = all(); const on = xs.find((x) => x.on); const b = mid(); return { ok: true, now: on ? { id: on.id, name: on.name, model: on.model, short: on.short, full: full(on) } : null, job: b && b.ai ? { short: b.ai.short, full: b.ai.full, same: !!on && b.ai.full === full(on) } : null, checks: pending ? pending.is : '', all: xs.map(shown) }; }
   /** The models of one of them, as the page AI lists them. They are asked for once in ten minutes. */
   async function models(id) {
     const x = all().find((y) => y.id === id); if (!x) throw new Error('This AI is not set up any more.'); if (x.kind === 'claude') return PACES.map(([p, name, about]) => ({ id: p, name, about, on: x.on && x.model === p })); if (x.kind === 'live') return [];
@@ -163,6 +164,25 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
       r = x.kind === 'claude' ? await call('set', { backend: 'claude', ...(model ? { speed: model } : {}) }) : x.kind === 'live' ? await call('set', { backend: id }) : x.kind === 'plan' ? await call('usePlan', model ? { id: x.key, model, sees: !m || m.sees } : { id: x.key }) : !model || model === x.model ? await call('useService', { id: x.key }) : await call('saveService', { id: x.key, model });
     } catch (e) { r = { ok: false, error: String((e && e.message) || e).slice(0, 300) }; }
     emit({ kind: 'ai' }); return r && r.ok ? { ok: true, full: is, blind: r.sees === false } : { ok: false, error: `${is} is not in use. ${(r && r.error) || 'That did not work.'}` };
+  }
+  /**
+   * From the list of the bar: what is chosen is in use at once, and nobody waits for it. Whether it answers is looked at meanwhile, which takes some seconds with most programs; only when it does not,
+   * the last one that did comes back, with the reason. Who chooses a third one before that is not disturbed by the second.
+   */
+  async function take({ id, model = '' } = {}) {
+    const x = all().find((y) => y.id === id); const other = x && model && model !== x.model; const slow = x && x.off !== 'No key' && (x.kind === 'plan' ? !x.on || other : x.kind === 'service' && other); if (!tries || !slow) { const r = await use({ id, model }); if (r.ok) pending = null; return r; }
+    let m = null; if (model) { let ms = []; try { ms = await models(id); } catch (e) { if (other) return { ok: false, error: e.message }; } m = ms.find((y) => y.id === model); if (!m && other) return { ok: false, error: `${x.name} has no model of this name.` }; }
+    const s = store.settings(); const was = { backend: s.backend, plan: s.plan, service: s.service, planModels: s.planModels, services: s.services }; const is = full(x, model ? short(model) : x.short); const me = { is, before: pending ? pending.before : was }; pending = me; const one = model ? { id: model, sees: !m || m.sees } : s.planModels[x.key]; let r;
+    if (x.kind === 'plan') { const all1 = { ...s.planModels }; if (one) all1[x.key] = one; r = await call('set', { backend: 'plan', plan: x.key, planModels: all1 }); } else { store.set({ services: s.services.map((y) => (y.id === x.key ? { ...y, model, sees: one.sees } : y)) }); r = await call('useService', { id: x.key }); }
+    if (!r || !r.ok) { if (pending === me) pending = null; return { ok: false, error: `${is} is not in use. ${(r && r.error) || 'That did not work.'}` }; } emit({ kind: 'ai' }); answers(x, one, me).catch(() => { if (pending === me) pending = null; }); return { ok: true, full: is, blind: !!one && one.sees === false };
+  }
+  async function answers(x, one, me) {
+    let error = ''; let t = null; try { t = x.kind === 'plan' ? await tries.plan(x.key, one) : await tries.service({ id: x.key, model: one.model || one.id }); if (t && t.ok === false) error = t.error || 'It did not answer.'; } catch (e) { error = String((e && e.message) || e).slice(0, 300); }
+    if (x.kind === 'plan') { if (!error) outs.delete(x.key); else if (OUT.test(error)) outs.set(x.key, 'Not signed in'); } const s = store.settings(); const kept = s.services.find((y) => y.id === x.key); const still = x.kind === 'plan' ? s.backend === 'plan' && s.plan === x.key && ((s.planModels[x.key] || {}).id || '') === ((one || {}).id || '') : s.backend === 'service' && s.service === x.key && !!kept && kept.model === one.id; const last = pending === me;
+    if (!error) { if (x.kind === 'service' && kept && kept.model === one.id) store.set({ services: s.services.map((y) => (y.id === x.key ? { ...y, url: t.base || y.url, format: t.format || y.format, sees: t.sees !== false } : y)) }); if (last) pending = null; else if (pending) pending.before = { ...me.before, ...(x.kind === 'plan' ? { backend: 'plan', plan: x.key, planModels: { ...me.before.planModels, ...(one ? { [x.key]: one } : {}) } } : { backend: 'service', service: x.key, services: store.settings().services }) }; emit({ kind: 'ai' }); return; }
+    if (!last || !still) { if (last) pending = null; emit({ kind: 'ai' }); return; } // something else was chosen since then
+    pending = null; const b = me.before; const old = b.services.find((y) => y.id === x.key); const plans1 = { ...s.planModels }; if (x.kind === 'plan') { if (b.planModels[x.key]) plans1[x.key] = b.planModels[x.key]; else delete plans1[x.key]; } store.set({ service: b.service, services: x.kind === 'service' && old ? s.services.map((y) => (y.id === x.key ? old : y)) : s.services }); await call('set', { backend: b.backend, plan: b.plan, planModels: plans1 });
+    const back = inUse(); emit({ kind: 'ai', failed: `${me.is} is not in use. ${error}${back ? ` ${full(back)} does your jobs again.` : ''}` });
   }
   /** What was tried is remembered, whoever tried it: a plan that is not signed in stands there grey. And whatever changes the AI is told to the bar and to the window. */
   function moved(op, p, r, was) { if (op === 'usePlan') { if (r.ok) outs.delete(p.id); else if (OUT.test(r.error || '')) outs.set(p.id, 'Not signed in'); } if (op === 'findPlans') outs.clear(); if (['saveService', 'removeService', 'saveKey', 'removeKey', 'reset', 'findPlans'].includes(op)) lists.clear(); if (state() !== was) emit({ kind: 'ai' }); }
@@ -198,7 +218,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
   }
   async function press({ action, id, model } = {}) {
     if (action === 'models') { try { return { ok: true, models: await models(String(id)) }; } catch (e) { return { ok: false, error: e.message }; } }
-    if (action === 'use') { const r = await use({ id: String(id), model: String(model || '') }); return r.ok ? { ...list(), why: r.same ? '' : `${after(r.full)}${r.blind ? ' It sees no pictures: it works from the words on the screen.' : ''}` } : r; }
+    if (action === 'use') { const r = await take({ id: String(id), model: String(model || '') }); return r.ok ? { ...list(), plain: !r.blind && !mid(), why: r.same ? '' : `${after(r.full)}${r.blind ? ' It sees no pictures: it works from the words on the screen.' : ''}` } : r; }
     return list();
   }
   /** What a program says itself about its sign-in; null: it cannot say. True: that is news. */

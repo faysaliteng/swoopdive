@@ -163,7 +163,7 @@ test('app: the floating bar lies on top of everything and stays put, SwoopDive w
 
 test('app: the bar grows with a long answer, so that the question at its end is seen', () => {
   const dir = path.join(__dirname, '..', 'app'); const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-  assert.match(read('ui/box.js'), /const fit = [^\n]*api\.call\('fit', \{ height: Math\.ceil\(\(b\.offsetHeight \+ 20\) \* size\) \}\)[^\n]*\nnew ResizeObserver\(fit\)\.observe\(\$\('box'\)\)/); assert.match(read('main.js'), /op === 'fit'.*payload && payload\.height.*set\(\{ \.\.\.b, height: h/); assert.match(read('ui/style.css'), /#box\.bar #now[^{]*\{[^}]*overflow: auto/);
+  assert.match(read('ui/box.js'), /const fit = [^\n]*const need = Math\.ceil\(\(b\.offsetHeight \+ 20\) \* size\); inside\(b, need, size\); api\.call\('fit', \{ height: need \}\)[^\n]*\nnew ResizeObserver\(fit\)\.observe\(\$\('box'\)\)/); assert.match(read('main.js'), /op === 'fit'.*payload && payload\.height.*set\(\{ \.\.\.b, height: h/); assert.match(read('ui/style.css'), /#box\.bar #now[^{]*\{[^}]*overflow: auto/);
 });
 
 test('app: a password in a job goes to the job only; the ones SwoopDive made are copied, never shown', async () => {
