@@ -115,7 +115,7 @@ Windows 11 computer without a virtual machine. It does one job at a time, and it
 - **An API key.** Press *Add an API key* and paste it.
 - **A model on your own computer**, with Ollama, LM Studio or another: SwoopDive looks for it by itself.
 
-**4. Talk to it.** Say "Hey" and its name, and what should happen. It understands 49 languages and finds out by itself which one you speak. For any of the others, such as Gujarati, Marathi, Punjabi, Tamil, Telugu or Urdu, tell it once: "set the listening language to Tamil". 83 languages can be chosen. It answers with a natural voice in 41 languages, among them English, Arabic, Hindi, Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Turkish, Indonesian, Vietnamese, Japanese and Korean; in others, such as Chinese or Urdu, with the voice of your computer. You can turn listening and talking off under *Look and voice, Voice*.
+**4. Talk to it.** Say "Hey" and its name, and what should happen. It understands 49 languages and finds out by itself which one you speak. For any of the others, such as Gujarati, Marathi, Punjabi, Tamil, Telugu or Urdu, tell it once: "set the listening language to Tamil". 82 languages can be chosen. It answers with a natural voice in 41 languages, among them English, Arabic, Hindi, Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Turkish, Indonesian, Vietnamese, Japanese and Korean; in others, such as Chinese or Urdu, with the voice of your computer. You can turn listening and talking off under *Look and voice, Voice*.
 
 **5. Try something small.** "Open the calculator and work out 63 times 27." "Open YouTube." "What is on my screen?" Then something real.
 
