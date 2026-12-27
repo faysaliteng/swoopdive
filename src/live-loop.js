@@ -242,7 +242,7 @@ function createLiveLoop(deps = {}) {
   const arrive = async () => { const left = thereAt - now(); if (hud.cursor && left > 4) await sleep(Math.min(200 * Math.max(1, slower()), left)); };
   const log = (e) => { try { journal && journal.append({ at: now(), ...e }); } catch (_) {} };
   const auditSoft = (e) => { try { audit(e); } catch (_) {} };
-  let current = null;
+  let current = null; let reel = null;
   /** What the wallet types, and which card stands in a form that is not paid yet (wallet-hand.js). Nothing of it without a wallet, as over the MCP server. */
   const purse = wallet ? createWalletHand({ wallet, shut: walletShut, native, cover: (d) => { try { engine && engine.cover && engine.cover(d); } catch (_) {} }, now, sleep, platform }) : null;
   const mailSvc = mail || createTempMail();
@@ -1976,7 +1976,7 @@ function createLiveLoop(deps = {}) {
           eyes: (q) => native.eyes({ ...q, mask: veiled() }), hand: (q) => clears(q).then(() => native.hand({ ...q, pid, never: neverWords() })).catch((e) => ({ ok: false, code: e && e.code, error: String((e && e.message) || e).slice(0, 160) })), moving: () => r.moving(), words: typeof native.ocr === 'function' || typeof native.readPart === 'function' ? (o) => r.standing(o) : null, voices: () => r.voices || [], shows: r.along ? (things, part) => (blind() ? [] : r.along(things, part)) : null, picture: async (part) => { const g = await r.glimpse({ region: part || { x: frameMeta.originX, y: frameMeta.originY, w: frameMeta.pointsWidth, h: frameMeta.pointsHeight }, long: part ? 420 : 640 }); return g ? g.jpeg : null; },
           paused: () => r.paused || r.held, over: () => (!stillGood() || r.endWith ? 'the job is over' : r.dark ? 'the screen is dark' : purse && purse.typed() ? CARD_STANDS : ''),
           onDeed: (d) => { if (d.x != null && (d.do !== 'move' || now() - drawn > 40)) { drawn = now(); cursor(d.x, d.y, '', d.do === 'click' || d.do === 'down', d.do === 'move' ? 0 : undefined); } if (d.do === 'move') return; pulse(); r.actions++; r.actedAt = now(); auditSoft({ actor: 'swoopdive', runId: r.runId, action: d.what, decision: 'allowed', detail: { rule: 'program', under, mode: 'live' } }); } });
-        log({ kind: 'program', lines: String(a.program).split('\n').length, ms: a.ms, waited });
+        reel = r.plays; log({ kind: 'program', lines: String(a.program).split('\n').length, ms: a.ms, waited });
       }
       const p = r.plays; const t0 = now(); label('Here: Playing by itself'); while (!p.ended && !p.speaks && stillGood() && !r.endWith && !(r.cutAt >= t0) && now() - t0 < 15000) await p.news(50);
       if (p.shots) shotsOf(p); const e = p.ended; const note = p.report(); if (e) r.plays = null; label(''); if (e) log({ kind: 'program_over', why: e.why, ms: e.ms, looks: p.looks }); return e && !e.ok ? { ok: false, reason: note.replace(/\.$/, ''), under } : { ok: true, via: 'program', under, note };
@@ -1984,7 +1984,7 @@ function createLiveLoop(deps = {}) {
     /** What a program did that ended while the AI was thinking, or what it calls for. */
     /** What is said while the job runs, word by word: a program may listen as well (`heard`). */
     /** Somebody who looks along quickly, for a program that asks what is to be seen (`shows`); never while something hidden stands there. */
-    r.along = null; r.looksAlong = (f) => { r.along = f; };
+    r.along = null; r.looksAlong = (f) => { r.along = f; }; reel = null; // what the last program of this job saw and pressed, when: asked for after its end
     r.voices = []; r.overheard = (x) => { const l = r.voices; const i = l.findIndex((v) => v.began === x.began); if (i >= 0) l[i] = x; else l.push(x); if (l.length > 60) l.shift(); };
     r.playing = () => !!(r.plays && !r.plays.ended); r.shots = async () => { if (r.plays && r.plays.shots) shotsOf(r.plays); const l = r.shotsLeft || []; r.shotsLeft = null; return (await Promise.all(l)).flat().slice(-8); };
     r.playNews = (all = false) => { const p = r.plays; if (!p || !(all || p.ended || p.speaks)) return ''; if (p.shots) shotsOf(p); const t = p.report(); if (p.ended) r.plays = null; return t; };
@@ -2296,6 +2296,7 @@ function createLiveLoop(deps = {}) {
   /** What was made ready with `react … armed` is done now: { ok, ms }, or null when it has to be done like any other step. */
   function fire(id) { const r = current; return r && r.status === 'running' && r.fire ? r.fire(id) : Promise.resolve(null); }
   /** Something was heard that calls off what is under way: a wait, a reflex, a long press or a pull ends where it is; the job goes on. */
+  const film = () => (reel ? reel.film() : '');
   const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const playNews = (all) => of('playNews', '')(all); const playing = () => of('playing', false)(); const shots = () => of('shots', null)(); const overheard = (x) => of('overheard')(x); const looksAlong = (f) => of('looksAlong')(f); const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const rest = (o) => of('rest')(o); const presses = () => of('presses', [])(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on)); const areaOf = (b) => of('areaOf')(b); const glimpse = (o) => Promise.resolve(of('glimpse')(o)); const standing = (o) => Promise.resolve(of('standing', [])(o)); const moving = () => Promise.resolve(of('moving', [])());
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
   /** The user's answer to the seconds before a step, and whether somebody speaks just now: then they stand still. False: there are none. */
@@ -2307,7 +2308,7 @@ function createLiveLoop(deps = {}) {
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, end, steer, spoke, fire, cut, halt, playNews, playing, shots, overheard, looksAlong, wentOff, following, rest, presses, unready, moment, keepPast, areaOf, glimpse, standing, moving, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, end, steer, spoke, fire, cut, halt, playNews, film, playing, shots, overheard, looksAlong, wentOff, following, rest, presses, unready, moment, keepPast, areaOf, glimpse, standing, moving, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
