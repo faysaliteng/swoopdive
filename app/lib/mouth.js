@@ -9,7 +9,7 @@ const VOICES = [ // in the order of the file; what they are like is what their m
   ['F5', 4, 'Female', 'Gentle', 'kind, soft'], ['F2', 1, 'Female', 'Bright', 'cheerful, lively'], ['F1', 0, 'Female', 'Calm', 'steady, a little deeper'], ['F3', 2, 'Female', 'Clear', 'like a presenter'], ['F4', 3, 'Female', 'Crisp', 'confident'],
   ['M5', 9, 'Male', 'Warm', 'soft, calm'], ['M1', 5, 'Male', 'Lively', 'upbeat'], ['M2', 6, 'Male', 'Deep', 'calm, serious'], ['M3', 7, 'Male', 'Polished', 'assured'], ['M4', 8, 'Male', 'Friendly', 'soft, youthful'],
 ].map(([id, sid, sex, name, about]) => ({ id, sid, sex, name, about }));
-const { SPEAKERS, LENT, prepared } = require('./indian-voices');
+const { SPEAKERS, LENT, prepared, manner } = require('./indian-voices');
 /** The first part knows these by itself. */
 const KNOWS = new Set(['en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi']);
 /** Every language with a natural voice; those of the second part need that one, too. */
@@ -39,9 +39,9 @@ function createMouth({ store, models, spawn, emit, idleMs = 5 * 60000, waitMs = 
   /** Which part speaks a language, and how; null when none that is here does. */
   function way(lang) {
     if (KNOWS.has(lang) || LENT[lang]) return models.has('talk') ? { part: 'talk', lang: LENT[lang] || lang, text: LENT[lang] ? (t) => prepared(t, lang) : (t) => t } : null; if (!SPEAKERS[lang] || !models.has('india')) return null;
-    return { part: 'india', lang, text: (t) => prepared(t, lang), sid: SPEAKERS[lang][voice().sex === 'Male' ? 1 : 0] };
+    return { part: 'india', lang, text: (t) => prepared(t, lang), sid: SPEAKERS[lang][voice().sex === 'Male' ? 1 : 0], get style() { return manner(this.sid); } };
   }
-  const voice = () => VOICES.find((x) => x.id === s().talkVoice) || VOICES[0]; const parts = (w, text) => pieces(text).map(w.text).filter((p) => /[\p{L}\p{N}]/u.test(p)); const order = (w, id, list) => ({ op: 'say', id, pieces: list, lang: w.lang, sid: w.sid === undefined ? voice().sid : w.sid, speed: (w.part === 'talk' ? 1.05 : 1) * s().talkSpeed * TONES[s().talkTone][1] });
+  const voice = () => VOICES.find((x) => x.id === s().talkVoice) || VOICES[0]; const parts = (w, text) => pieces(text).map(w.text).filter((p) => /[\p{L}\p{N}]/u.test(p)); const order = (w, id, list) => ({ op: 'say', id, pieces: list, lang: w.lang, sid: w.sid === undefined ? voice().sid : w.sid, ...(w.style ? { style: w.style } : {}), speed: (w.part === 'talk' ? 1.05 : 1) * s().talkSpeed * TONES[s().talkTone][1] });
   let stays = false; const quit = () => { clearTimeout(idle); const all = [...engines.values()]; engines.clear(); for (const e of all) e.kill(); };
   const rest = () => { clearTimeout(idle); if (stays) return; idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); };
   /** What the voices could not say, the computer's own voice says. */

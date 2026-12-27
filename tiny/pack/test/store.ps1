@@ -29,6 +29,7 @@ if (-not @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { $fa
 function Row([string]$like, [int]$seconds = 30) { $to = (Get-Date).AddSeconds($seconds); do { foreach ($x in @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { foreach ($d in $x.FindAll('Descendants', $any)) { if ($d.Current.Name -like $like) { return $d } } }; Start-Sleep 1 } until ((Get-Date) -gt $to) }
 function Press([string]$like) { $r = Row $like; if (-not $r) { return "`"$like`" is not there" }; $o = $null; foreach ($k in [System.Windows.Automation.InvokePattern]::Pattern, [System.Windows.Automation.SelectionItemPattern]::Pattern) { if ($r.TryGetCurrentPattern($k, [ref]$o)) { if ($o -is [System.Windows.Automation.InvokePattern]) { $o.Invoke() } else { $o.Select() }; Start-Sleep 2; return } }; "`"$like`" cannot be pressed" }
 foreach ($step in @(
+  @{ press = 'Start without voices*' },
   @{ press = 'Yes, my AI may see my screen*' },
   @{ press = 'Permissions'; there = 'Let SwoopDive answer what the computer itself asks*', 'Take it back*'; gone = '*CAPTCHA*' },
   @{ press = 'General'; there = 'Keep this computer awake*', 'Factory settings*'; gone = '*when I sign in*' })) {

@@ -31,11 +31,18 @@ test('own settings: the natural voices are downloaded and used because somebody 
   answer = '{"set": {"naturalVoices": false}}'; await s.wished('use the plain voice'); assert.strictEqual(now.talkVoice, 'system');
 });
 test('own settings: every setting that the window has is known here, or it is known why not', () => {
-  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'approvals', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'welcomed', 'voiceAll', 'agreed', 'voiceAt', 'smallAt']; // which AI: ai-switch.js; keys, the tick for robot checks and what no person sets stay in the window
+  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'approvals', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'heard', 'welcomed', 'voiceAll', 'agreed', 'voiceAt', 'smallAt']; // which AI: ai-switch.js; keys, the tick for robot checks and what no person sets stay in the window
   assert.deepStrictEqual(Object.keys(DEFAULTS).filter((k) => !ALL[k] && !not.includes(k)), []);
 });
 
 test('own settings: the sign-in to a plan is opened by a sentence; a website is a job', async () => {
   for (const [s, id] of [['sign in to Codex', 'codex'], ['log me in to my ChatGPT plan', 'codex'], ['Sign in to Claude Code', 'claude']]) assert.deepStrictEqual(understand(s, {}), { all: { signInTo: id } }, s); for (const s of ['sign in to facebook', 'log in to ChatGPT and ask it for a poem', 'sign in to my bank']) assert.strictEqual(understand(s, {}), null, s);
   const got = []; const s = createOwnSettings({ settings: () => ({}), set: async () => { throw new Error('nothing is set'); }, signIn: (id) => { got.push(id); return { ok: true, why: 'A window opens.' }; } }); assert.strictEqual((await s.said('sign in to Codex')).why, 'A window opens.'); assert.deepStrictEqual(got, ['codex']);
+});
+
+test('own settings: every language that can be listened for can be chosen by its name, in English and by those who speak it', () => {
+  const { understand } = require('../app/lib/own-settings'); const { LANGUAGES } = require('../app/lib/voice'); const name = new Intl.DisplayNames(['en'], { type: 'language' });
+  for (const l of LANGUAGES.filter(Boolean)) { const n = { bn: 'Bengali', bn1: 'Bangla', nb: 'Norwegian', zh: 'Chinese' }[l] || name.of(l).replace(/ \(.*\)$/, ''); assert.deepStrictEqual(understand(`set the listening language to ${n}`), { hear: l }, `${l} ${n}`); assert.deepStrictEqual(understand(`talk to me in ${n}`), { say: l }, `${l} ${n}`); }
+  for (const [n, l] of [['ગુજરાતી', 'gu'], ['தமிழ்', 'ta'], ['తెలుగు', 'te'], ['ਪੰਜਾਬੀ', 'pa'], ['मराठी', 'mr'], ['اردو', 'ur'], ['עברית', 'he'], ['ქართული', 'ka'], ['Tagalog', 'fil']]) assert.deepStrictEqual(understand(`set the listening language to ${n}`), { hear: l }, n);
+  assert.deepStrictEqual(understand('मुझसे गुजराती में बात करो'), { say: 'gu' }); assert.deepStrictEqual(understand('আমার সাথে উর্দু ভাষায় কথা বলো'), { say: 'ur' });
 });

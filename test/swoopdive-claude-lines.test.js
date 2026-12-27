@@ -122,3 +122,8 @@ test('a result that was never seen on the screen is not told as if it had been: 
   const f = fake(['click Next\n', 'done Finished | It is finished.\n']); const t = desk(['"Next" button 5,5', '"Nothing" text 9,9']); const call = t.call; t.call = async (name, a) => (name === 'swoopdive_finish' ? { content: [{ type: 'text', text: 'Job ended (done): Finished (not confirmed: Finished was not found on the screen) [1 actions, 0.1 s]' }] } : call(name, a));
   const seen = []; const r = await make(f, t).run({ task: 'Go on', onEvent: (e) => { if (e.kind === 'not_seen') seen.push(e.what); } }); assert.deepEqual([r.status, r.message, seen], ['done', 'It is finished.', ['Finished']]);
 });
+
+test('every AI is told where the passwords lie: in SwoopDive itself, and not in the browser', () => {
+  const lines = require('../src/line-driver'); const text = Object.values(lines).filter((x) => typeof x === 'string').join('\n') + require('fs').readFileSync(require('path').join(__dirname, '../src/claude-driver.js'), 'utf8') + require('fs').readFileSync(require('path').join(__dirname, '../src/live-loop.js'), 'utf8');
+  assert.strictEqual((text.match(/own password manager, which opens by itself in the password field/g) || []).length >= 2, true); assert.match(text, /unless the user names that one/);
+});

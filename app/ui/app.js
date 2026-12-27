@@ -136,7 +136,8 @@ function greet(s) {
 const hey = () => { const n = $('hello-name').value.trim().replace(/^hey\s+/i, '') || 'SwoopDive'; $('hello-how').textContent = `Then you say “Hey ${n}”, and tell me what to do.`; };
 const comingText = (v) => { const g = v.getting; const p = g && v.whole.left.includes(g.id) ? ` ${Math.round(g.part * 100)} % of this part.` : ''; return `Listening and talking: ${v.whole.left.length === 1 ? 'the last part is' : `${v.whole.left.length} parts are`} being fetched (${MB(v.whole.bytes)}).${p} You can work with me meanwhile.`; };
 async function hello(voices) {
-  const r = await api.call('hello', { name: $('hello-name').value, voices }); if (!r.ok) return note(r.error, true); await refresh(); if (!S) return undefined;
+  const best = voices && S && S.voice ? suits(S.voice.models, (S.tongues || []).slice(0, 1)) : null; // a computer that is set to Telugu: the part that most people have does not know it, so the other one comes too
+  const r = await api.call('hello', { name: $('hello-name').value, voices, language: best && best.id === 'world' ? best.language : '' }); if (!r.ok) return note(r.error, true); await refresh(); if (!S) return undefined;
   if (voices && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then((m) => m.getTracks().forEach((t) => t.stop())).catch(() => {}); // the computer asks for the microphone now, not in the middle of something else
   const lacks = S.access.some((a) => a.needed && !a.on); return page(!S.who && S.agreed ? 'ai' : lacks ? 'access' : 'job');
 }
@@ -192,6 +193,8 @@ function may() {
 /** The ring around the sign, as on the bar. */
 let aloud = false; let ear = {};
 function glow() { const on = { talks: aloud, hears: !aloud && !!ear.listening && !!ear.hearing, listens: !aloud && !!ear.listening && !ear.hearing, busy: !aloud && !ear.listening && !!(S && S.busy), ears: !!(S && S.voice && S.voice.handsFree) }; for (const k of Object.keys(on)) $('brand').classList.toggle(k, on[k]); }
+/** So many languages are found by their letter; “by itself” stays on top. */
+const sorted = (all, name) => [...all].sort((x, y) => (!x ? -1 : !y ? 1 : name.of(x).localeCompare(name.of(y), 'en')));
 /** The speech model for the languages this computer is set to: the first of them that is not among the languages of "Quick" decides. */
 function suits(models, tongues) {
   const quick = models.find((m) => m.id === 'quick'); const precise = models.find((m) => m.id === 'precise'); if (!quick || !precise) return null;
@@ -208,8 +211,8 @@ function drawVoice(s, v) {
   $('mic-on-text').textContent = `Microphone on. Say “Hey ${s.callName}”.`; $('voice-wake-text').textContent = `Always on standby: answer when I say “Hey ${s.callName}”`; if (document.activeElement !== $('callName')) $('callName').value = s.callName; $('voiceOnly').checked = s.voiceOnly && v.knowsMe; $('teach').textContent = v.knowsMe ? 'Teach it again' : 'Teach it my voice'; $('teach').disabled = !v.usable || !!v.teaching; $('forget-voice').hidden = !v.knowsMe; if (!v.teaching) $('teach-box').hidden = true;
   const how = s.callName === 'SwoopDive' ? '' : !v.hearsName ? (v.getting && v.getting.id === 'spot' ? `The small part that hears “${s.callName}” is being downloaded.` : `The small part that hears “${s.callName}” well (33 MB) is not here yet. It is fetched the next time SwoopDive starts with an internet connection.`) : !s.voiceWake ? 'Tick “Always on standby” above, then call it.' : `Now say “Hey ${s.callName}”: the bar comes up and listens.`; if ($('name-how').textContent !== how) $('name-how').textContent = how;
   $('voice-how').textContent = s.shortcut ? `Hold ${pretty(s.shortcut)} and talk, or press it once and stop talking when you are done. Say “stop” to stop a job.` : 'Hold the microphone button and talk, or click it once and stop talking when you are done. Say “stop” to stop a job.';
-  if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
-  if (!$('answerLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('answerLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'The one you speak' }))); }
+  if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...sorted(v.languages, name).map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
+  if (!$('answerLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('answerLanguage').append(...sorted(v.languages, name).map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'The one you speak' }))); }
   $('voiceLanguage').value = s.voiceLanguage; $('answerLanguage').value = s.answerLanguage;
   const best = suits(v.models, S.tongues); const named = best ? new Intl.DisplayNames(['en'], { type: 'language' }).of(best.language) : ''; const title = (id) => (v.models.find((m) => m.id === id) || {}).name || '';
   $('voice-which').textContent = `${best ? `This computer also uses ${named}: take ${title(best.id)} for it. ` : ''}For Hindi and Bengali take Precise, and then choose yours under “Language you speak”. For a language that neither Quick nor Precise knows, take Worldwide.`;

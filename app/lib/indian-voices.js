@@ -6,6 +6,8 @@
  */
 /** In that part: the woman and the man of each language; where there is only one, it speaks for both. */
 const SPEAKERS = { as: [0, 1], bn: [2, 3], brx: [4, 5], doi: [6, 7], kn: [8, 9], mai: [10, 10], ml: [11, 11], mr: [12, 13], ne: [14, 14], pa: [15, 16], sa: [17, 17], ta: [18, 18], te: [19, 19] };
+/** Each voice was recorded in several manners; the engine calls them "emotion". This is the one of each that sounds most natural and is understood best (measured on 27 December 2026: Bengali 5.4 % of the letters wrong before, 0.6 % now). */
+const MANNER = { 2: 5, 3: 15, 8: 2, 9: 5, 12: 5, 14: 10, 15: 5, 19: 15 }; const manner = (sid) => ({ emotion_id: MANNER[sid] === undefined ? 16 : MANNER[sid] });
 const LENT = { gu: 'hi', or: 'hi' };
 const BLOCK = { hi: 0, mr: 0, ne: 0, brx: 0, doi: 0, mai: 0, sa: 0, bn: 1, as: 1, pa: 2, gu: 3, or: 4, ta: 5, te: 6, kn: 7, ml: 8 }; const FIRST = 0x0900; const SIZE = 0x80; const SOUTH = new Set(['ta', 'te', 'kn', 'ml']);
 /** Signs that a script has not, or that mean another sound there, by their place in the block. */
@@ -49,4 +51,4 @@ function prepared(text, lang) {
   t = t.replace(/([\p{L}\p{M}])\.(?=\p{L})/gu, '$1 '); t = t.normalize('NFD').replace(/([A-Za-z])\p{M}+/gu, '$1').normalize('NFC').replace(/[A-Za-z]+(?:['’][a-z]+)?/g, (w) => (w.replace(/['’]/g, '').match(/[A-Z]{2,}(?![a-z])|[A-Z]?[a-z]+|[A-Z]/g) || [w]).length > 1 && !NAMES[w.toLowerCase()] ? w.match(/[A-Z]{2,}(?![a-z])|[A-Z]?[a-z]+|[A-Z]/g).map((x) => lettersOf(said(x), lang)).join(' ') : lettersOf(said(w.replace(/['’]/g, '')), lang));
   return t.replace(/[\u200b-\u200f]/g, '').replace(/[\s:/\\_*#"“”()[\]{}<>|=+~^@&-]+/g, ' ').replace(/[।॥.!?…,;\s]+$/u, '').trim();
 }
-module.exports = { SPEAKERS, LENT, prepared, lettersOf, asHindi, said };
+module.exports = { SPEAKERS, LENT, manner, prepared, lettersOf, asHindi, said };

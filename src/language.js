@@ -36,4 +36,8 @@ const SHORTER = new RegExp([String.raw`(?<!\p{L})(?:shorter|shorten|more concise
   'छोटा कर|छोटी कर|और छोट|संक्षिप्त', 'ছোট কর|আরও ছোট|আরো ছোট|সংক্ষিপ্ত|সংক্ষেপ', 'குறுக்|சுருக்', 'مختصر|أقصر|اقصر|اختصر|کوتاه‌?تر|مختصر کر', 'קצר יותר|יותר קצר|תקצר|לקצר', '短一点|短一點|短点|短些|更短|缩短|縮短|精简|精簡|簡短|简短', '短く|もっと短|短め', '짧게|더 짧|줄여', 'สั้นลง|สั้นกว่า|สั้นๆ'].join('|'), 'iu');
 const wantsShorter = (words) => SHORTER.test(String(words || ''));
 
-module.exports = { langOf, wantsShorter };
+/** How many words of a text are small everyday words of this language, or have letters that only it has. */
+const known = (text, lang) => { const t = String(text || '').normalize('NFC'); const set = COMMON[lang]; return (set ? (t.toLowerCase().match(/\p{L}+/gu) || []).filter((w) => set.has(w)).length : 0) + LETTERS.filter(([re, l]) => l.includes(lang) && re.test(t)).length; };
+/** Languages so near to each other that a short sentence of the one is taken for the other. */
+const KIN = ['it pt es ca gl ro', 'da nb no sv', 'cs sk pl', 'hr sl sr bs', 'id ms', 'ru uk bg mk', 'nl de af', 'ar fa ur', 'fi et'].map((x) => x.split(' ')); const kin = (a, b) => a !== b && KIN.some((l) => l.includes(a) && l.includes(b));
+module.exports = { langOf, wantsShorter, known, kin };
