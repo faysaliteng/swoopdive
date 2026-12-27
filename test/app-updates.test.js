@@ -27,7 +27,7 @@ test('updates: only a later version is a new one; numbers are compared as number
 
 test('updates: the file for this computer goes by system and processor, with the names the release really has', () => {
   const f = (platform, arch, image) => fileFor({ platform, arch, image, version: '0.12.3' }).replace('SwoopDive-0.12.3-', '');
-  assert.deepStrictEqual([f('darwin', 'arm64'), f('darwin', 'x64'), f('win32', 'x64'), f('win32', 'arm64'), f('linux', 'x64'), f('linux', 'arm64'), f('linux', 'x64', true), f('linux', 'arm64', true)], ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64.exe', 'win-x64.exe', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage']);
+  assert.deepStrictEqual([f('darwin', 'arm64'), f('darwin', 'x64'), f('win32', 'x64'), f('win32', 'arm64'), f('linux', 'x64'), f('linux', 'arm64'), f('linux', 'x64', true), f('linux', 'arm64', true)], ['mac-arm64.dmg', 'mac-x64.dmg', '', '', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage']);
   assert.deepStrictEqual([f('freebsd', 'x64'), f('linux', 'ia32')], ['', '']);
 });
 

@@ -77,6 +77,20 @@ test('voice: the app’s own voice is no command; a stop word cuts in while it t
   const b = room(); b.ears.wake(true); b.ears.speaking('Say stop when you like'); await b.play('Say', 'stop', 'when', 'you', 'like', 1000); assert.deepStrictEqual(b.events, [], 'our own "stop" is not the user’s');
 });
 
+// The owner, 27 Dec 2026: "while it is talking back why it cannot take commands?" Until then only a stop word cut in.
+test('voice: called by its name while it talks, it falls silent and takes the order; without the name nothing begins', async () => {
+  const says = 'I have opened the browser and the page is there now, shall I open the first one or look for another one';
+  const a = room(); a.ears.wake(true); a.ears.speaking(says); await a.play('page', 'is', 'there', 'Hey', 'SwoopDive,', 'open', 'Notes', 1500); assert.strictEqual(a.of('wake').length, 1); assert.deepStrictEqual(a.of('final').map((e) => e.text), ['open Notes']); assert.strictEqual(a.of('final')[0].id, a.of('wake')[0].id);
+  const b = room(); b.ears.wake(true); b.ears.speaking(says); await b.play('please', 'open', 'the', 'calendar', 'for', 'me', 1500); assert.deepStrictEqual(b.events, [], 'no talk is going on: without the name it is not for us');
+  const c = room(); c.ears.wake(true); c.ears.speaking('Say Hey SwoopDive, open Notes, and I do it'); await c.play('Say', 'Hey', 'SwoopDive,', 'open', 'Notes,', 'and', 'I', 'do', 'it', 1500); assert.strictEqual(c.of('wake').length, 0, 'our own words are no call');
+  const d = room({ who: () => [0, 1] }); d.ears.owner([1, 0]); d.ears.wake(true); d.ears.speaking(says); await d.play('Hey', 'SwoopDive,', 'open', 'Notes', 1500); assert.strictEqual(d.of('wake').length, 0, 'not the voice it answers to');
+});
+
+test('voice: is it our own voice that comes back? A row of our words is, also with a word misheard', () => {
+  const { echoes } = require('../app/lib/words'); const own = 'I have opened the browser and the page is there now. The first result is a video about gardens.';
+  for (const x of ['the page is there now the first result', 'I have open the browser in the page is there now', 'gardens', '']) assert.ok(echoes(x, own), x); for (const x of ['no close it and open the calendar', 'what is the weather like tomorrow', 'আমাকে ইউটিউব খুলে দাও']) assert.ok(!echoes(x, own), x);
+});
+
 test('voice: the windows get sound only, for the main window’s own page, while the microphone is meant to be on', () => {
   const ok = { permission: 'media', details: { mediaTypes: ['audio'], requestingUrl: 'file:///x/index.html', isMainFrame: true }, ours: true, on: true };
   assert.ok(mayListen(ok)); assert.ok(mayListen({ ...ok, details: { mediaType: 'audio', securityOrigin: 'file:///' } }));

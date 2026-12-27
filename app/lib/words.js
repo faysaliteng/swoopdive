@@ -55,7 +55,7 @@ function hasStop(text) { const t = ` ${flat(text)} `; for (const s of STOPS) if 
 const SWOOP = "(?:k?s[wvu]?(?:oo|o|u|ou|uo|ee|eo|a|i)(?:p+|b)e?d?|s[lchtn]+oo?[pt]|s[lh]?oo[pt]|sloop|slope|sleep|swoo|wh?oops?|super|suop|swimm?[tp]?|smooth|свуп|суп|суип|сўп|сув|سووب|سوب|سوووب|स्वूप|सूप|स्वुप|সুপ|সোয়ুপ|স্যুপ|সোয়াপ|スウープ|スープ|スワップ|스웁|스우프|수프|스쿱)";
 const DIVE = "(?:d(?:ive|ives|ived|iver|ife|yve|aive|ay|rive|ie|ied|ies|ime|eif|ave|iev|ite)|дайв|даив|даиф|дайф|دايف|डाइव|ডাইভ|ダイブ|다이브)";
 const END = '(?=$|[\\s,.!?…:;"”、。，！？،؟।-])';
-const HEY = '(?:hey|hei|hay|hi|ey|he|ok|okay|hé|hello|hallo|эй|хей|окей|هاي|हे|হে|嘿|ヘイ|ねえ|헤이|オーケー)';
+const HEY = '(?:hey|hei|hay|hi|ey|he|ok|okay|hé|hello|hallo|эй|хей|окей|هاي|هيه|هلو|हे|हेय|हाय|हैलो|हेलो|ओके|হে|হেই|হেয়|হেয়|এই|ওহে|ওই|হাই|হায়|হায়|হ্যালো|হেলো|ওকে|嘿|ヘイ|ねえ|헤이|オーケー)';
 const WAKE = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])${HEY}[\\s,.!、，،-]*${SWOOP}[\\s,.-]*${DIVE}${END}[\\s,.!?…:;"”、。，！？،؟।-]*`, 'iu');
 /** The same in any other script, by its sound: "हे सूपदायव", "হে শুব দাযই", "헤이스우 다이프", "Эй, Свобдев". Only where the text has letters that are not Latin, and only at its beginning. */
 const SAID = /^[^a-z]*(?:h+[aei]+[yi]*|e[yi]|oi|ok[aei]*[yi]?|hello|halo)[^a-z]*s+h?(?:[eu]*(?:[aeiou]?[wvb]+)?[uoaw][aeiou]*[ \-]*[pbfv]+h?[aeiou]*t?[aeiou]*[ \-]*d+h?(?:a+h?[iye]+|e+[iyv]|i+[vfb]|aev)[aeiouy]*[vfbpgw]*[aeu]{0,2}|[eu]*[wu]*[ou]+[ \-]*o?[ \-]*[dt]+a[iy]+[aeu]*[vbfp]+[aeiou]{0,2})(?![a-z])/;
@@ -91,7 +91,7 @@ const WORD = /^[\s,.!-]*([\p{L}\p{M}\p{N}'’]+)/u;
 /** Does a text begin with the name? { d: how far it is off, rest, halt: a pause was heard after it }, the closest reading of its first words. Written as more words than it has ("my new") it is off by a little. */
 function begins(t) {
   let end = 0; let said = ''; let best = null;
-  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, halt: /^\s*[,.!?…:;-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”-]+/, '') }; }
+  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, halt: /^\s*[,.!?…:;।、。，！？،؟-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”।、。，！？،؟-]+/, '') }; }
   return best;
 }
 const GREETS = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])(${HEY}|hej|ei)(?=[\\s,.!-])`, 'giu');
@@ -146,4 +146,21 @@ function spelling(text, after) {
   const m = new RegExp(`^\\W*(?:${HEY})[\\s,.!-]+(.{2,30}?)[\\s,.!?-]+${after}\\b`, 'iu').exec(String(text || '')); if (!m || !own) return ''; const s = sound(m[1]);
   return s.length > 1 && flat(m[1]).split(' ').length <= own.words + 2 && !/^(?:you|there|man|guys|girl|boy|mom|mum|dad|it|the|what|how|so|and|or|no|yes|we|i|can|please|well|look|listen|wait|everyone|everybody|all|honey|baby|dude|bro)$/.test(flat(m[1])) && apart(s, own.sound) <= Math.max(1.5, own.sound.length * 0.5) ? flat(m[1]) : '';
 }
-module.exports = { nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+/** Is what was heard our own voice, come back out of the room? Its words stand in what we say, one after the other; the speech model writes some of them a little differently. A sentence of the user's may share a word or two with ours, not a row of them. Fewer than two words say nothing for certain: they count as ours. */
+function echoes(text, own) { const [n, ours] = shared(text, own); return n < 2 || ours / n >= 0.6 || n - ours < 2; }
+/** How many of these words are not our own: 0 when most of them are, or when it could be ours misheard. */
+function notOurs(text, own, most = 0.5) { const [n, ours] = shared(text, own); return !n || ours / n >= most ? 0 : n - ours; }
+/** Somebody cut in: what stands before their words, and is ours, goes. Three of our words in a row at least, so that "open the second one" stays whole after our "Shall I open the first one?". */
+function without(text, own) {
+  const w = String(text || '').split(/\s+/).filter(Boolean); let cut = 0; for (let k = 3; k < w.length; k++) { const [n, ours] = shared(w.slice(0, k).join(' '), own); if (n > 2 && ours / n >= 0.7 && ours > 2 && shared(`${w[k - 1]} ${w[k - 1]}`, own)[1]) cut = k; else if (cut) break; }
+  return cut ? w.slice(cut).join(' ') : String(text || '');
+}
+function inRow(text, own) {
+  const cut = (s) => flat(s).split(' ').filter(Boolean).map((w) => sound(w) || w); const a = cut(text); const b = cut(own); if (!a.length || !b.length) return [0, 0];
+  const same = (x, y) => x === y || (Math.min(x.length, y.length) > 2 && apart(x, y) <= Math.max(0.5, Math.min(x.length, y.length) * 0.25)); const wide = Math.ceil(a.length * 1.4) + 1; let ours = 0;
+  for (let from = 0; from === 0 || from + wide <= b.length + 2; from++) { let row = new Array(a.length + 1).fill(0); for (const w of b.slice(from, from + wide)) { const was = row; row = [0]; a.forEach((x, i) => row.push(same(x, w) ? was[i] + 1 : Math.max(was[i + 1], row[i]))); } ours = Math.max(ours, row[a.length]); }
+  return [a.length, ours];
+}
+/** What comes back of us may begin at the end of one sentence and go on with another: each half is looked for by itself too. */
+function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ours / n >= 0.6) return [n, ours]; const w = flat(text).split(' ').filter(Boolean); const h = w.length >> 1; return [n, Math.max(ours, inRow(w.slice(0, h).join(' '), own)[1] + inRow(w.slice(h).join(' '), own)[1])]; }
+module.exports = { echoes, notOurs, without, nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };

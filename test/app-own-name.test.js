@@ -103,3 +103,18 @@ test('the name in every script: what the speech models write for "Hey SwoopDive"
   for (const t of ['हे भगवान, ये क्या हो गया', 'हे सुप्रिया, दादी को बुलाओ', 'हे शिव, दया करो', 'हैलो शुभम, देव कहाँ है', 'হে শুভ, দাও আমাকে', 'হে শুভ, দয়া করো', 'হাই সবাই, দেখা হবে', 'হে সুপ্রিয় বন্ধু, কেমন আছো', '헤이 수지, 다시 전화해', 'ヘイ、すぐ出して', 'Эй, Света, дай мне это', 'Эй, Софа, девочка моя', 'Эй, собака, дай лапу', 'هاي سوسن، ديري بالك', '嘿，小宝，带我去']) assert.strictEqual(called(t), null, t);
   nameIs('Diva'); assert.strictEqual(called('हे दीवा, मेरे बेटे को फोन करो'), 'मेरे बेटे को फोन करो'); assert.strictEqual(called('হে দিভা, আমার ছেলেকে ফোন করো'), 'আমার ছেলেকে ফোন করো'); nameIs('SwoopDive'); assert.strictEqual(latin('नमस्ते').text, 'namaste');
 });
+
+// The owner, 27 Dec 2026: "Hey Kiri", then an order in Bengali. The model writes the greeting in Bengali too, in several ways, and only one of them was known.
+test('own name: called in Bengali and Hindi letters, with every greeting people use there', () => {
+  try {
+    W.nameIs('Kiri'); for (const hey of ['হে', 'হেই', 'এই', 'ওহে', 'হ্যালো', 'হাই']) assert.strictEqual(W.called(`${hey} কিরি, আমাকে ইউটিউব খুলে দাও।`), 'আমাকে ইউটিউব খুলে দাও।', hey);
+    for (const hey of ['हे', 'हेय', 'हैलो', 'हाय']) assert.strictEqual(W.called(`${hey} किरी, यूट्यूब खोलो।`), 'यूट्यूब खोलो।', hey); assert.strictEqual(W.called('হেই কিরি।'), '', 'the name alone: a full stop of that script is no order');
+    for (const t of ['আজকে আকাশটা খুব সুন্দর, চলো বাইরে যাই।', 'এই কথাটা কি ঠিক?', 'হেই মিরা, দরজা খোলো।']) assert.strictEqual(W.called(t), null, t);
+  } finally { W.nameIs('SwoopDive'); }
+});
+
+test('own name: a site asked for in Bengali or Hindi, with "for me" before it, is opened without an AI; the speech model is told the well-known names in those letters', () => {
+  const { parse } = require('../app/lib/quick'); const { namesIn } = require('../app/lib/wording');
+  for (const t of ['আমাকে ফেসবুক খুলে দাও।', 'আমার জন্য ফেসবুক খোলো', 'मुझे फेसबुक खोल दो', 'मेरे लिए फेसबुक खोलो।']) assert.strictEqual(JSON.stringify(parse(t, 'darwin')).includes('facebook.com'), true, t);
+  for (const l of ['bn', 'hi', 'ar', 'ja']) assert.ok(namesIn(l).length > 1 && namesIn(l).length <= 12, l); assert.ok(namesIn('bn').includes('ফেসবুক')); assert.deepStrictEqual([namesIn('en'), namesIn('')], [[], []]);
+});

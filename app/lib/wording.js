@@ -20,8 +20,8 @@ const LEAD = [
   'будь ласка|(?:чи )?(?:можеш|можете|міг би|не міг би|не могли б)(?: (?:ти|ви|будь ласка))*|(?:я )?хочу(?:,? щоб ти)?', // uk
   'lütfen|bana|benim için', // tr
   'من فضلك|لو سمحت|رجاء|هل (?:يمكنك|تستطيع|ممكن)(?: ان)?|ممكن|اريد(?:ك)?(?: منك)?(?: ان)?', // ar
-  'कृपया|प्लीज|क्या (?:आप|तुम)|(?:आप|तुम)|जरा|मेरे लिए', // hi
-  'দয়া করে|প্লিজ|(?:তুমি|আপনি|তুই)(?: কি)?|আমার জন্য|একটু', // bn
+  'कृपया|प्लीज|क्या (?:आप|तुम)|(?:आप|तुम)|जरा|मेरे लिए|मुझे', // hi
+  'দয়া করে|প্লিজ|(?:তুমি|আপনি|তুই)(?: কি)?|আমার জন্য|আমাকে|আমারে|একটু', // bn
 ].join('|');
 /** And after it. */
 const TAIL = [
@@ -52,8 +52,12 @@ const APPS = [
 /** Names of apps people say with any verb ("switch to Slack"), and in the languages where a name is not always written large. */
 const NAMES = new Set('safari,chrome,google chrome,firefox,edge,microsoft edge,brave,opera,vivaldi,arc,slack,discord,spotify,whatsapp,telegram,signal,zoom,teams,microsoft teams,word,microsoft word,excel,microsoft excel,powerpoint,microsoft powerpoint,outlook,onenote,mail,finder,photos,music,reminders,maps,preview,terminal,xcode,vs code,visual studio code,visual studio,figma,notion,obsidian,photoshop,illustrator,blender,steam,vlc,keynote,pages,numbers,facetime,messages,imovie,garageband,textedit,notepad,paint,evernote,skype,viber,line,wechat,claude,chatgpt'.split(','));
 /** Written in the user's own letters: the name the system knows. */
-const LOCAL = { সাফারি: 'Safari', ক্রোম: 'Chrome', 'গুগল ক্রোম': 'Google Chrome', ফায়ারফক্স: 'Firefox', ইউটিউব: 'YouTube', জিমেইল: 'Gmail', গুগল: 'Google', ফেসবুক: 'Facebook', হোয়াটসঅ্যাপ: 'WhatsApp', सफारी: 'Safari', क्रोम: 'Chrome', 'गूगल क्रोम': 'Google Chrome', यूट्यूब: 'YouTube', जीमेल: 'Gmail', गूगल: 'Google', फेसबुक: 'Facebook', व्हाट्सएप: 'WhatsApp', سفاري: 'Safari', كروم: 'Chrome', يوتيوب: 'YouTube', جيميل: 'Gmail', جوجل: 'Google', غوغل: 'Google', 'فيس بوك': 'Facebook', فيسبوك: 'Facebook', واتساب: 'WhatsApp', сафари: 'Safari', сафарі: 'Safari', хром: 'Chrome', ютуб: 'YouTube', ютюб: 'YouTube', гугл: 'Google', телеграм: 'Telegram', サファリ: 'Safari', クローム: 'Chrome', ユーチューブ: 'YouTube', グーグル: 'Google', ライン: 'LINE', 사파리: 'Safari', 크롬: 'Chrome', 유튜브: 'YouTube', 구글: 'Google', 지메일: 'Gmail', 谷歌: 'Google', 油管: 'YouTube', 微信: 'WeChat' };
+const LOCAL = { সাফারি: 'Safari', ক্রোম: 'Chrome', 'গুগল ক্রোম': 'Google Chrome', ফায়ারফক্স: 'Firefox', ইউটিউব: 'YouTube', জিমেইল: 'Gmail', গুগল: 'Google', ফেসবুক: 'Facebook', হোয়াটসঅ্যাপ: 'WhatsApp', ইনস্টাগ্রাম: 'Instagram', মেসেঞ্জার: 'Messenger', টেলিগ্রাম: 'Telegram', নোটস: 'Notes', सफारी: 'Safari', क्रोम: 'Chrome', 'गूगल क्रोम': 'Google Chrome', यूट्यूब: 'YouTube', जीमेल: 'Gmail', गूगल: 'Google', फेसबुक: 'Facebook', व्हाट्सएप: 'WhatsApp', इंस्टाग्राम: 'Instagram', टेलीग्राम: 'Telegram', नोट्स: 'Notes', سفاري: 'Safari', كروم: 'Chrome', يوتيوب: 'YouTube', جيميل: 'Gmail', جوجل: 'Google', غوغل: 'Google', 'فيس بوك': 'Facebook', فيسبوك: 'Facebook', واتساب: 'WhatsApp', сафари: 'Safari', сафарі: 'Safari', хром: 'Chrome', ютуб: 'YouTube', ютюб: 'YouTube', гугл: 'Google', телеграм: 'Telegram', サファリ: 'Safari', クローム: 'Chrome', ユーチューブ: 'YouTube', グーグル: 'Google', ライン: 'LINE', 사파리: 'Safari', 크롬: 'Chrome', 유튜브: 'YouTube', 구글: 'Google', 지메일: 'Gmail', 谷歌: 'Google', 油管: 'YouTube', 微信: 'WeChat' };
 const local = new Map(Object.entries(LOCAL).map(([k, v]) => [key(k), v]));
+/** Those of these names that are written in the letters of a language: what a speech model may expect to hear, or it writes "Facebook" in Bengali in ever new ways. A dozen at most. */
+const LETTERS_OF = { bn: /\p{Script=Bengali}/u, hi: /\p{Script=Devanagari}/u, ar: /\p{Script=Arabic}/u, fa: /\p{Script=Arabic}/u, ru: /\p{Script=Cyrillic}/u, uk: /\p{Script=Cyrillic}/u, ja: /\p{Script=Katakana}/u, ko: /\p{Script=Hangul}/u, zh: /\p{Script=Han}/u };
+const MOST_SAID = ['facebook', 'youtube', 'google', 'chrome']; // with these four alone "Facebook" was written right 6 times of 6, with twelve names 2 of 6: a long list pulls other words towards it
+const namesIn = (lang) => { const l = LETTERS_OF[lang]; return l ? MOST_SAID.map((n) => Object.keys(LOCAL).find((k) => l.test(k) && String(LOCAL[k]).toLowerCase() === n)).filter(Boolean) : []; };
 /** Web sites people open by name. An app of that name goes first when there is one. */
 const SITES = {
   youtube: ['YouTube', 'youtube.com'], 'you tube': ['YouTube', 'youtube.com'], gmail: ['Gmail', 'mail.google.com'], 'google mail': ['Gmail', 'mail.google.com'], google: ['Google', 'google.com'], 'google maps': ['Google Maps', 'google.com/maps'], 'google docs': ['Google Docs', 'docs.google.com'], 'google sheets': ['Google Sheets', 'sheets.google.com'], 'google slides': ['Google Slides', 'slides.google.com'], 'google drive': ['Google Drive', 'drive.google.com'], 'google calendar': ['Google Calendar', 'calendar.google.com'], 'google translate': ['Google Translate', 'translate.google.com'], 'google photos': ['Google Photos', 'photos.google.com'],
@@ -113,4 +117,4 @@ function opening(text, platform = process.platform) {
   return BIG.test(x.name) && !x.said && !WEAK.test(t) && x.name.split(/\s+/).length <= 3 && !LAST[0].test(t) && !LAST[1].test(t) ? { app: x.name } : null;
 }
 const isBrowserName = (n) => /^(?:browser|safari|(?:google )?chrome|firefox|(?:microsoft )?edge|brave|opera|vivaldi|arc)$/i.test(String(n || ''));
-module.exports = { lead, tail, opening, thing, isBrowserName, SITES };
+module.exports = { namesIn, lead, tail, opening, thing, isBrowserName, SITES };

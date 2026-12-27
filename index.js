@@ -278,7 +278,7 @@ module.exports = {
   services: require('./src/services'), // the services known by name, whose key it is, AI servers on this computer
   ...(({ createCliLines, askAgent, findAgent, agentModels, NAMES }) => ({ createCliLines, askAgent, findAgent, agentModels, AGENTS: NAMES }))(require('./src/cli-lines')), // jobs through Codex, Grok, Copilot, Cursor, Kimi or OpenCode, with the plan the user has there
   createAsker: require('./src/ask').createAsker, // short questions beside the jobs, with Claude Code's own search in the web where it is asked for
-  createClaudeDriver: require('./src/claude-driver').createClaudeDriver, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
+  createClaudeDriver: require('./src/claude-driver').createClaudeDriver, claudeInApp: require('./src/claude-driver').claudeInApp, // createClaudeDriver, findClaude: jobs without a key, through the Claude Code of this computer
   desktopFiles: require('./src/simple').desktopFiles, // the programs in the menu of a Linux desktop
   createAgent, files: require('./src/files'), defaultOpenApp, createRealtime: providers.createRealtime, createProvider: providers.createProvider, providerFromEnv: providers.providerFromEnv, providers,
   createManagers, createChoice, oneWindow: require('./src/one-window'), whichScreen: require('./src/which-screen'), // the one window, or the one screen, that the person has given to the AI

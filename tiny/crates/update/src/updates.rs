@@ -24,6 +24,7 @@ pub mod says {
     pub const ODD: &str = "GitHub gave an answer that SwoopDive does not understand. Try again later.";
     pub const STRANGE: &str = "The way to the file leads to a place that is not GitHub’s, so nothing was downloaded.";
     pub const NONE: &str = "This version has no file for this computer.";
+    pub const WINDOWS: &str = "On Windows new versions come only from the Microsoft Store: apps.microsoft.com/detail/9PF7ZT6XZHSL. Install SwoopDive from there once, and the Store keeps it up to date.";
     pub const SUMS: &str = "The file cannot be checked, because its SHA-256 is not beside it or does not agree. So it was not downloaded.";
     pub const WRONG: &str = "What was downloaded is not the file it should be, so it was deleted. Your SwoopDive is as it was.";
     pub const BROKE: &str = "The download broke off. Try again.";
@@ -189,7 +190,7 @@ impl Updates {
 
     /// Which file, and what it has to be: named in SHA256SUMS.txt of that release, and by GitHub's own number for it where there is one. The number is in `digest` afterwards.
     fn wanted(&self, r: &Release, w: &Wait) -> Result<Item, Fault> {
-        let names = release::file_for(&self.o.platform, &self.o.arch, &r.version, self.o.swap.image()); let item = names.iter().find_map(|n| r.files.iter().find(|f| &f.name == n)).ok_or_else(|| Fault::said(says::NONE))?; let list = r.files.iter().find(|f| f.name == SUMS).ok_or_else(|| Fault::said(says::SUMS))?;
+        let names = release::file_for(&self.o.platform, &self.o.arch, &r.version, self.o.swap.image()); let item = names.iter().find_map(|n| r.files.iter().find(|f| &f.name == n)).ok_or_else(|| Fault::said(if self.o.platform == "win32" { says::WINDOWS } else { says::NONE }))?; let list = r.files.iter().find(|f| f.name == SUMS).ok_or_else(|| Fault::said(says::SUMS))?;
         let sum = release::sum_of(&self.text(&list.url, &|u| u == list.url || https(u, &STORES), 100_000, &[], w)?, &item.name); if sum.is_empty() || (!item.digest.is_empty() && item.digest != sum) { return Err(Fault::said(says::SUMS)); } Ok(Item { digest: sum, ..item.clone() })
     }
 
