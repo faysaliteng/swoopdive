@@ -106,6 +106,8 @@ function calledOther(text) {
   if (!own) return false; const t = String(text || ''); GREETS.lastIndex = 0; const g = GREETS.exec(t); GREETS.lastIndex = 0; const m = g && WORD.exec(t.slice(g.index + g[0].length)); if (!m) return false;
   const w = flat(m[1]).replace(/'s?$/, ''); const s = sound(w); return NAMES.has(w) && !own.spelled.has(s) && apart(s, own.sound) > (s.length !== own.sound.length || /^(?:siri|alexa|cortana|google|bixby)$/.test(w) ? 0.5 : 1); // what listens by the sound has heard the own name already: "Gary" is how "Kiri" is written with some accents
 }
+/** The same where nobody has given it a name of their own. */
+function calledSomebody(text) { if (own) return calledOther(text); const t = String(text || ''); GREETS.lastIndex = 0; const g = GREETS.exec(t); GREETS.lastIndex = 0; const m = g && WORD.exec(t.slice(g.index + g[0].length)); return !!m && NAMES.has(flat(m[1]).replace(/'s?$/, '')); }
 const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b)/i;
 /** What only the name turns into when it was said too shortly: "Hey swoop dog. Open …". "Swooped down" and the like are plain English and stay out. */
 const BROKEN = new RegExp(`^[\\s.…"“-]*(?:hey|hei|hay|hi|ey|he|a|okay|ok)[\\s,.!-]*s[pw]oop[\\s,.-]*(?:${DIVE}|(?!down)d\\p{L}{0,3}|guide)[\\s,.!?…-]+(.*)$`, 'isu');
@@ -173,4 +175,4 @@ const HANGS = new Set(('the a and or but because if to of from with for my your 
   + ' থেকে এবং আর কিন্তু কারণ যদি যে জন্য জন্যে দিয়ে সাথে সঙ্গে আমার তোমার আপনার আমাদের একটা একটি এই সেই মধ্যে তারপর তাহলে' + ' और लेकिन क्योंकि अगर कि से का की के को लिए मेरा मेरी मेरे तुम्हारा तुम्हारी तुम्हारे आपका आपकी आपके अपना अपनी अपने एक फिर').split(' ').map((w) => flat(w)));
 function hangs(text) { const raw = String(text || '').trim(); if (!raw) return false; if (/(?:[,،、:;-]|\.\.\.|…)$/u.test(raw)) return true; const w = flat(raw).split(' ').filter(Boolean); return w.length > 1 && !/[?!？！]$/.test(raw) && HANGS.has(w[w.length - 1]); }
 function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ours / n >= 0.6) return [n, ours]; const w = flat(text).split(' ').filter(Boolean); const h = w.length >> 1; return [n, Math.max(ours, inRow(w.slice(0, h).join(' '), own)[1] + inRow(w.slice(h).join(' '), own)[1])]; }
-module.exports = { echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
