@@ -194,7 +194,7 @@ api.on((e) => {
   if (e.kind === 'files') { lies(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
   if (e.kind === 'sends') { sending(e.sends); return; }
-  if (e.kind === 'facts') { facts(e); return; } if (e.kind === 'listens') { say('heard', !e.on ? '' : e.text ? `Heard: “${e.text}”` : 'I am listening to what this computer plays. Nothing of it is kept.'); return; }
+  if (e.kind === 'camera') { eye(e); return; } if (e.kind === 'facts') { facts(e); return; } if (e.kind === 'listens') { say('heard', !e.on ? '' : e.text ? `Heard: “${e.text}”` : 'I am listening to what this computer plays. Nothing of it is kept.'); return; }
   if (e.kind === 'talks' || e.kind === 'speak' || e.kind === 'hush') { aloud = e.kind === 'speak' || (e.kind === 'talks' && !!e.on); ring(); return; }
   if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'noted') { noted(e.text); return; } else if (e.kind === 'skills') { if (e.use && working) say('skill', e.from === 'online' ? `From the internet: ${e.use}` : `Skill: ${e.use}`); return; }
   else if (e.kind === 'rests') resting(!!e.on);
@@ -216,6 +216,8 @@ api.on((e) => {
 /** The window is as tall as what stands in it. On a small screen, or with large letters, the oldest steps make room, then the thoughts, then the older steps too: what it does now stays. What is still too tall then can be scrolled. All of it is counted as at 100 %, and told in the size the user has chosen. */
 $('tiny').addEventListener('click', (e) => { if (!e.detail) api.call('near', { open: true }); }); // from a screen reader; the mouse is looked after where the whole thing is dragged
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!big) api.call('menu'); });
+/** While the camera is on, the box shows what it sees, the way a mirror does; a moment after the picture was taken it is gone. */
+let eyeGone = 0; function eye(e) { clearTimeout(eyeGone); const f = $('eye'); if (e.on) { if (e.frame) $('eye-now').src = e.frame; else { $('eye-now').removeAttribute('src'); $('eye-says').textContent = 'The camera is on'; } $('eye-now').hidden = !e.frame && !$('eye-now').hasAttribute('src'); f.hidden = false; f.classList.remove('off'); return; } f.classList.add('off'); $('eye-says').textContent = e.took ? 'Picture taken. The camera is off.' : 'The camera is off'; eyeGone = setTimeout(() => { f.hidden = true; $('eye-now').removeAttribute('src'); }, e.took ? 1800 : 600); }
 let flop = false; /** Another AI was chosen: why the last job did not work with the one before says nothing any more. */ const putAway = () => { if (!flop || working || talking) return; flop = false; done = ''; say('now', ''); mood(''); };
 let tooLow = 0; let later = 0;
 /** The window gets its new size a moment after the card. Until then the card of the bar stays inside the window: otherwise its edge is cut off for a moment, or it jumps. When the window cannot grow, it is not waited for. */

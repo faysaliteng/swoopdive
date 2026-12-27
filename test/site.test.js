@@ -15,7 +15,7 @@ const links = (dir, read, pages) => {
 };
 
 test('the website is built with the version of the package, and no link in it is dead', () => built({}, (dir, read, pages) => {
-  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html', 'first-steps.html', 'story.html', 'films.html', 'paper.html']) assert.ok(pages.includes(f), f);
+  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html', 'first-steps.html', 'skills.html', 'story.html', 'films.html', 'paper.html']) assert.ok(pages.includes(f), f);
   for (const f of fs.readdirSync(dir).filter((n) => /\.(html|css|js)$/.test(n))) assert.ok(!/\{\{|<!--\/?(?:next|now)-->/.test(read(f)), f);
   assert.deepEqual(links(dir, read, pages), []);
   // The pages for privacy and help, whose addresses stand in the app and at the Microsoft Store, work without any script.

@@ -99,7 +99,7 @@ Windows 11 computer without a virtual machine. It does one job at a time, and it
 
 **2. Give it a name.** The first thing SwoopDive asks is what you want to call it. Type a name, such as Kiri or Alex, and press *Start*. From then on all it needs to listen and to talk comes by itself, once, about 830 MB, while you go on; it says so when it is ready. *Start without voices* leaves that out.
 
-**Allow it (only on a Mac).** macOS asks for three things: to see the screen, to use the mouse and the keyboard, and the microphone. No program can give these to itself. The page *Permissions* shows what is missing and opens the right page of the settings. Turn SwoopDive on there; when macOS wants to start it again, let it. Everything SwoopDive decides itself is allowed from the start.
+**Allow it (only on a Mac).** macOS asks for three things: to see the screen, to use the mouse and the keyboard, and the microphone. No program can give these to itself. The first time you ask it to look at you, macOS also asks for the camera. The page *Permissions* shows what is missing and opens the right page of the settings. Turn SwoopDive on there; when macOS wants to start it again, let it. Everything SwoopDive decides itself is allowed from the start.
 
 **3. Choose the AI.** Open the page *AI*. There are three ways:
 
@@ -942,6 +942,20 @@ A game is played to win and to its end; after a loss it starts again if you want
 - **It does not get round a game's protection against programs.** When that stops it, it leaves it alone and tells you.
 - **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three.
 
+### The camera
+
+Say "Look at me", "What is this?" with something in your hand, or "Read this recipe and make a shopping list", in any language. SwoopDive takes one picture through the camera of your computer, turns it off again and does what you asked for with what it saw.
+
+- **You see it.** While the camera is on, its picture stands in the box beside the work.
+- **Only when you ask.** It never looks by itself. When a web page or a mail speaks of the camera and you did not, it asks you first.
+- **Nothing is kept.** The picture goes to your AI with the job, as a picture of your screen does, and is not saved. One tick on the page *Permissions* turns the camera off for good.
+- Your AI has to be one that can see pictures.
+- **Tested** on 27 December 2026 on a Mac with a test picture in the place of the camera and Claude Sonnet 5.6: the answer was right and came after 6.2 seconds. Real rooms, small handwriting and bad light we have not measured.
+
+### How hard it thinks
+
+By itself SwoopDive lets the AI think little before each step, because that is quick, and more where a step did not work. That is *Recommended*. For a hard job choose *High*, for the quickest pace *Low*: in the list of AIs in the bar, in the settings, or say "think harder" or "think less".
+
 ### Memory
 
 SwoopDive remembers three things: what you tell it ("Remember that I sign my mails with Best, Sam"), what it found out about your apps when something took more than one try, and the steps of jobs that went well. What fits a new job is given to your AI together with it. That is how it learns: it keeps notes,
@@ -958,7 +972,7 @@ The talk of the last 8 hours is remembered as well, as a part of the history: "i
 
 ### Skills
 
-A skill is a note that says how you want a kind of job done: a name, when it is meant, and what to do, in your own words and in any language.
+A skill is a note that says how you want a kind of job done: a name, when it is meant, and what to do, in your own words and in any language. **[How to make your own, step by step, with examples to copy](docs/skills.md)**
 
 - **Say it:** "Skill: my invoices: open Numbers, take the sheet Invoice, the number is one higher than the last." Or, after a job: "Make a skill of what you just did."
 - **Or add a file:** a `SKILL.md` as Claude's skills have it, a folder or a zip with one, a `.md` or a `.txt`. SwoopDive shows you the whole text first, where it came from, and which lines are worth a look: hidden characters, addresses, and lines that want to send something away, skip a question or get at a password. It is added when you press Add.

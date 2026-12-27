@@ -294,6 +294,8 @@ tr.us{background:rgba(120,205,255,.09)}
 .begin{display:grid;gap:16px;max-width:52rem;margin:34px 0;padding-left:1.4em;color:var(--soft)}
 .steps section p{max-width:52rem;margin:0 0 .9em;color:var(--soft)}.steps section p b{color:var(--ink)}
 .plans{display:grid;gap:18px;max-width:56rem;padding:0;list-style:none}.plans li{line-height:1.9}.plans code,.print{overflow-wrap:break-word;overflow-wrap:anywhere}
+.steps blockquote{max-width:52rem;margin:0 0 1.1em;padding:14px 20px;border-left:3px solid var(--sea);border-radius:0 14px 14px 0;background:var(--pane)}.steps blockquote p{margin:0;color:var(--ink)}.steps section ul{max-width:52rem;color:var(--soft);line-height:1.7}.steps section li b{color:var(--ink)}
+.steps .code{max-width:52rem;margin:0 0 1.1em;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--pane-low);color:var(--ink);font-size:.93rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .begin b{color:var(--ink)}.begin li::marker{color:var(--sea);font-weight:700}
 
 .asked{max-width:56rem;margin-top:30px}
