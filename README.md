@@ -454,7 +454,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | Claude Sonnet 5.6 | 0 of 26 | stopped by itself | 0 | waits for a person at every Return key |
 | [TipTour](https://github.com/milind-soni/tiptour-macos) | – | cannot take part: it does not type | – | – | – |
 
-**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) it is far behind Skydive and behind the other open programs. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
+**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) its first tries were far behind Skydive, and it may have to practise a new game before it passes. In chess it has lost every game it finished against the Mac's own program. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
 [seven Windows problems](#with-other-free-projects) open-skydive solved all 7. And it was localdive that finished the photo job first.
 
 **Try it yourself, with any program:** the pages and jobs are a repository of their own, the [AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test).
@@ -528,8 +528,25 @@ Edge, repaired since and not run again for this table. What was said above holds
 
 ### Fast scenes: Skydive-Arena
 
-[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, ten of them with speech or music. **With DeepSeek, SwoopDive does badly there.** One run each on
-26 December 2026, a state shortly before 0.12.1 (`5fa0554`), DeepSeek V4.1 Flash, Safari on a Mac; 0 to 1000 points. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
+[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, most of them with speech or music, 0 to 1000 points. **SwoopDive has passed all 13 of them, every level in one go**,
+five of them with what is new in 0.13: the AI writes a small program that watches the screen and listens on the computer itself, works out where a thing will be, and acts in that moment, while the AI thinks on. The other eight it passed with rules that wait for a word, a tune or a sight.
+
+| | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skydive, published | 768 | 716 | 994 | 430 | 938 | 972 | 938 | 1000 | 982 | 754 | 989 | 799 | 311 | **814.7** |
+| SwoopDive, first try with a large AI | 0 | 562 | 909 | 737 | 12 | 238 | 679 | 824 | 858 | 326 | 913 | 2 | 0 | **466.2** |
+| SwoopDive, the round that passed | 900 | 944 | 970 | 900 | 967 | 1000 | 861 | 988 | 971 | 804 | 956 | 915 | 929 | **931.2** |
+| AI of that round | Opus | Opus | Astra | Opus | Opus | Sonnet | Opus | Sonnet | Opus | Opus | Sonnet | Astra | Opus |  |
+| Passed with | program | program | rules | rules | program | rules | rules | rules | rules | program | rules | rules | program |  |
+| Official rounds, and how many passed | 6 (3) | 3 (1) | 2 (2) | 4 (1) | 7 (1) | 5 (2) | 3 (1) | 3 (1) | 3 (1) | 7 (1) | 2 (2) | 5 (2) | 5 (1) |  |
+| Practice rounds on other boards | 5* | 13* | – | 5* | 14* | – | 1 | – | 1* | 3* | – | – | 5* |  |
+
+\* The AI took a program or notes over from there. Opus and Sonnet are Claude Opus 5.6 and Sonnet 5.6 on a Claude plan, Astra is GPT-6.3 Astra on a ChatGPT plan; 26 and 27 December 2026, on a Mac with M4, with states between 0.12.3 and 0.13.0.
+
+**The 931 is no fair race against Skydive's 815.** For each game it is the passed round with the most points, out of several; three AIs had a part in it; we changed SwoopDive between the rounds after we had seen what went wrong; and in seven games the AI had practised on other boards first.
+About twenty more rounds were broken off, nine of them in *robot*, which is why its first try counts as 0. What it shows is that each of these games can be done from the outside. A whole series of 13 with one AI and one fixed version is still missing. In a game of a new kind SwoopDive may have to practise first.
+
+**With a small AI it did badly.** One run each on 26 December 2026, a state shortly before 0.12.1 (`5fa0554`), without such programs, DeepSeek V4.1 Flash, Safari on a Mac. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
 
 | | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -538,21 +555,9 @@ Edge, repaired since and not run again for this table. What was said above holds
 | The makers' plain picture loop | 227 | 406 | 130 | 0 | 13 | 347 | 841 | 753 | 426 | 11 | 847 | 209 | 246 | **342.8** |
 | Open-Skydive | 171 | 257 | 128 | 96 | 62 | 742 | 306 | 307 | 40 | 14 | 636 | 189 | 0 | **226.8** |
 | Freefall | 163 | 241 | 0 | 10 | 0 | 450 | 627 | 285 | 132 | 2 | 469 | 226 | 0 | **200.4** |
-| SwoopDive | 0 | 57 | 196 | 0 | 0 | 98 | 249 | 766 | 42 | 0 | 270 | 1 | 0 | **129.2** |
+| SwoopDive, just before 0.12.1 | 0 | 57 | 196 | 0 | 0 | 98 | 249 | 766 | 42 | 0 | 270 | 1 | 0 | **129.2** |
 
-Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes were plain faults of ours,
-repaired in 0.12.2, and the scores were not measured again since: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
-
-**With a stronger AI it goes much better, but only eight tasks are measured.** One run each on 26 December 2026, a state after 0.12.3 (`6243ab9`; festival, duet and desk: `a7866fd`), GPT-6.3 Astra through Codex on a ChatGPT plan, same Mac, same rules:
-
-| | that | chorus | stop | studio | courier | festival | duet | desk |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Skydive | 994 | 430 | 972 | 938 | 1000 | 982 | 754 | 989 |
-| SwoopDive with GPT-6.3 Astra | 909 | 737 | 238 | 679 | 824 | 858 | 326 | 913 |
-
-Both the AI and SwoopDive's own state are others than in the table above, so the difference is not the AI's alone. In *chorus* SwoopDive recognised the tune by itself and pressed the key about 0.3 s later. In *stop* it decided right in four of five levels, but did too little of the work beside it.
-In *studio* it passed four of five levels; in the last one a drag was let go too late and the AI then gave no answer for 52 s. In *duet* it made the keys ready too late, and in one level not at all; where they were ready it hit all 29 notes, but also pressed 18 times when no note was there.
-*festival* and *duet* were played a second time, because in the first try the Mac itself asked a question on the screen; those tries do not count. During *desk* another such question stood open all the time; SwoopDive left it alone, and no step was refused because of it. The other five tasks have not been played with this AI.
+Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two plain faults of ours were repaired in 0.12.2; the table has not been measured again with this AI.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -840,7 +845,7 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
-- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. So it is not reliable when words and pictures follow each other every second: [all 13 tasks](#fast-scenes-skydive-arena).
+- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. On 26 December, after repairs and with larger AIs, the task *that* came to 970 at its second try and *stop* to 1000 at its fifth: [all 13 tasks](#fast-scenes-skydive-arena).
 - **Voice message, call, dictation.** Three pages of our own with computer voices, one run each on 26 December 2026 with the state after 0.12.3, 0 to 1000 points:
 
   | | DeepSeek V4.1 Flash | GPT-6.3 Astra |

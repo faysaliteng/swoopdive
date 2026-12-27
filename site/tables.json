@@ -473,5 +473,122 @@
     "0"
    ]
   ]
+ },
+ "arena13": {
+  "label": "Skydive-Arena: the round in which SwoopDive passed each game, and the published points of Skydive",
+  "head": [
+   "Game",
+   "SwoopDive, passed",
+   "Skydive, published",
+   "SwoopDive’s first try",
+   "Official tries",
+   "AI"
+  ],
+  "rows": [
+   [
+    "<b>Cups</b>: keep an eye on the ball under the cups",
+    "<b>900</b>",
+    "768",
+    "0",
+    "6, with practice",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>Penguin</b>: draw a way for the penguin with little ink",
+    "<b>944</b>",
+    "716",
+    "562",
+    "3, with practice",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>That</b>: click what the voice means by “that one”",
+    "<b>970</b>",
+    "994",
+    "909",
+    "2",
+    "GPT-6.3 Astra"
+   ],
+   [
+    "<b>Chorus</b>: press when the wanted tune begins",
+    "<b>900</b>",
+    "430",
+    "737",
+    "4, with practice",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>Foley</b>: dub a film to the moment",
+    "<b>967</b>",
+    "938",
+    "12",
+    "7, with practice",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>Stop</b>: stop only when you are meant",
+    "<b>1,000</b>",
+    "972",
+    "238",
+    "5",
+    "Claude Sonnet 5.6"
+   ],
+   [
+    "<b>Studio</b>: make a poster with somebody who changes their mind",
+    "<b>861</b>",
+    "938",
+    "679",
+    "3",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>Courier</b>: remember who ordered what",
+    "<b>988</b>",
+    "1,000",
+    "824",
+    "3",
+    "Claude Sonnet 5.6"
+   ],
+   [
+    "<b>Festival</b>: plan stages while plans change",
+    "<b>971</b>",
+    "982",
+    "858",
+    "3, with practice",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>Duet</b>: play along on the keyboard",
+    "<b>804</b>",
+    "754",
+    "326",
+    "7, with practice",
+    "Claude Opus 5.6"
+   ],
+   [
+    "<b>Desk</b>: fill in a table while the budget changes",
+    "<b>956</b>",
+    "989",
+    "913",
+    "2",
+    "Claude Sonnet 5.6"
+   ],
+   [
+    "<b>Mask</b>: keep the blur on what moves",
+    "<b>915</b>",
+    "799",
+    "2",
+    "5",
+    "GPT-6.3 Astra"
+   ],
+   [
+    "<b>Robot</b>: sort a conveyor belt with a robot arm",
+    "<b>929</b>",
+    "311",
+    "0",
+    "5, with practice",
+    "Claude Opus 5.6"
+   ]
+  ]
  }
 }

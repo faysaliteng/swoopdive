@@ -35,7 +35,7 @@
   #text(11pt)[How it works, where its time goes, and how close it comes to Skydive]
   #v(0.35em)
   #text(10pt)[AkronLogic] #h(1em) #text(10pt)[December 2026]\
-  #text(8.6pt)[Technical report, version 1. Not peer-reviewed. Written by the makers of SwoopDive, who also wrote most of the tests in it.]
+  #text(8.6pt)[Technical report, version 2 (27 December 2026). Not peer-reviewed. Written by the makers of SwoopDive, who also wrote most of the tests in it.]
   #v(0.5em)
   #block(width: 88%)[#set text(9.2pt); #set par(justify: true); #set align(left)
     *Abstract.* #C.abstract
@@ -132,6 +132,19 @@ Some things are too quick for a model on the other end of a line. For these the 
 - `press Record = 1500`, `drag … rest 800`, `stroke …`: holding, resting and drawing with a time.
 
 A reflex ends when its page is gone, when nothing more comes, after a given time, or when the person takes over. Before each click it makes sure that the page is still the one it was made for. We added this check after a reflex had gone on clicking on the next page and made up to 24 wrong tries there.
+
+== Small programs that the AI writes <programs>
+
+A reflex is one line and does one kind of thing. Since version 0.13 the AI can also write a small program for a stretch in which things move, sound or come up faster than it can be asked. An answer takes a second or more, a picture of the screen a sixtieth of one. So the model says once, as a program, what is to be done, and the computer runs it on every new picture.
+
+- *Where it runs.* In an interpreter of our own that reaches nothing but the eyes, ears and hands given to it: no file, no network, nothing of SwoopDive.
+- *What it can ask.* Where the areas of a color are; what moves by itself, whatever its color; how far the view has slid; what stands at a point or along a line; where some words are; what was said aloud.
+- *Being there in time.* The way of each thing is followed from picture to picture and its speed fitted over up to two seconds. The program can ask where the thing will be in so many milliseconds, and act at that moment instead of running after it.
+- *What no color tells apart.* A quick model can look along at one part of the screen about four times a second and says which of a few described things it sees. Its answer comes about a second after the picture. So the program finds the moment, and the model names the thing.
+- *Thinking on.* The slower model goes on thinking meanwhile. It is told when the program ends, fails or calls. It can change one value, write another program, or take the one before back.
+- *Practice.* After a job SwoopDive can think the program over and keep it with a note. In a later job of the same kind it is offered again, to be run as it stands or changed.
+
+A kept program helps where the next task looks alike. In one that looks different it does not, and the model has to write a new one, perhaps after a first try that fails.
 
 == Checks <checks>
 
@@ -311,6 +324,21 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 
 @tab-arena repeats the published scores on Skydive-Arena. They show how far the open systems tested there were behind Skydive on tasks with sound, rhythm and moving things: the highest of them has little more than half of its points. #if D.arena.show [SwoopDive has #f(C.arena.SwoopDive, d: 1) points on average. #D.arena.said] else [SwoopDive has not been measured on it in this version of the report. Several of the tasks need hearing (a voice, a rhythm), which the text mode of SwoopDive does not have, so nothing follows from our own pages for this test.]
 
+#if D.arenaLater.show [
+#let L = D.arenaLater
+*Later rounds.* From 26 to 27 December we repaired SwoopDive with this test in view and played on, with three large models, Claude Opus and Sonnet and GPT-6.3 Astra, most of them with little thinking. The states of SwoopDive lie between 0.12.3 and 0.13.0. All levels of a task were always played in one go. @tab-later shows for each task the first round on the official boards, and the one with most points in which all levels were passed.
+
+#figure(placement: top, scope: "parent", caption: [Skydive-Arena, later rounds. _First_: the first official round with a large model (robot: broken off after three levels, counted as 0). _Passed_: the official round with most points in which all levels were passed. _Official_: how many official rounds were played to the end, and how many of them passed all levels. _Practice_: rounds on other boards before; a star means that the model took a program or notes over from there.],
+  { set text(8pt); let star(i) = if L.practice.at(i) == 0 { [–] } else [#L.practice.at(i)#if L.kept.at(i) [\*]]
+  tab((10fr,) + D.arena.names.map(n => calc.max(4.4, n.len()) * 1fr) + (5fr,), align: (x, y) => if x == 0 { left } else { right }, H("", ..D.arena.names, "mean"), ..(([Skydive, published], ..D.arena.published.at(0).points.map(x => th(x)), [#f(C.arena.Skydive, d: 1)]), ([First], ..L.first.map(x => th(x)), [#f(C.later.first, d: 1)]), ([Passed], ..L.passed.map(x => th(x)), [*#f(C.later.passed, d: 1)*]), ([Model], ..L.model.map(m => text(6.6pt)[#m]), []), ([With], ..L.way.map(m => text(6.6pt)[#m]), []), ([Official], ..range(13).map(i => [#L.official.at(i) (#L.okay.at(i))]), []), ([Practice], ..range(13).map(star), [])).flatten()) }) <tab-later>
+
+The first rounds have #f(C.later.first, d: 0) points on average, the passed ones #f(C.later.passed, d: 0). The second figure must not be set beside the means of @tab-arena. It takes one round out of several for each task: #C.later.official official rounds were played to the end and #C.later.okay of them passed all levels, and about twenty more were broken off, nine of them in _robot_, because they went badly or something came in between. Three models had a part in it. SwoopDive was changed between the rounds after we had seen what went wrong in them. And in #C.later.kept tasks the model first practised on other boards of the same task, #C.later.practice rounds in all. What the model took over in the rounds shown came from the practice boards only.
+
+Two things carried the passed rounds. #C.later.programs tasks were passed with the programs of @programs: the ones where something falls, slides or rolls by, or a key has to meet a moment. The others were passed with rules that wait for a word, a tune or a sight and that the model writes down before it comes; SwoopDive had these before, and they were repaired. We did not play the same round with and without programs, so we cannot say how much either is worth.
+
+What the table shows is narrower. Every one of the 13 tasks can be done from the outside, with models that anybody can rent, once fitting rules or a fitting program are found; and it took between one and seven official rounds until a task was passed for the first time. A whole series of 13 rounds with one model and one fixed version is still missing, and so is a repetition by others.
+]
+
 #if D.duels.show [
   == Races with ZeroDive and MiniSkydive
   @tab-duels shows them. #D.duels.said
@@ -320,7 +348,7 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 == The answer
 
 - *On a level*, as far as one run can say: solved pages and total time on our 26 random pages, once SwoopDive had been repaired with pages of this kind.
-- *Skydive is ahead* at the first try on unknown pages of that test; on single quick pages (17 of 26); in acting while the person still speaks; and, by its published scores, far ahead in tasks with sound, rhythm and moving things#if D.arena.show [: #f(C.arena.Skydive, d: 0) points on average against #f(C.arena.SwoopDive, d: 0) (@tab-arena)] else [ on which SwoopDive has no result].
+- *Skydive is ahead* at the first try on unknown pages of that test; on single quick pages (17 of 26); in acting while the person still speaks; and, by its published scores, in tasks with sound, rhythm and moving things that are played once#if D.arena.show [: #f(C.arena.Skydive, d: 0) points on average against #f(C.arena.SwoopDive, d: 0) with a small model (@tab-arena) and #f(C.later.first, d: 0) in our first rounds with large ones (@tab-later)] else [ on which SwoopDive has no result].
 - *SwoopDive offers what Skydive’s page does not*: a free choice of the model, open source, and on macOS work beside the person with its own pointer.
 - *What cannot be known* from outside: how Skydive’s model is trained, how often it looks, what is decided on the computer and what on the server, and whether it has anything like our reflexes. Two programs can behave alike and be built differently. Nothing in this report is evidence about the inside of Skydive, and we used only public sources and our own run of the product.
 
@@ -343,7 +371,7 @@ Later runs used new draws (@fig-spread). The #C.big.runs whole runs of 0.9.0 to 
 = Limits <limits>
 
 - *Things that exist only as a picture.* Photos, drawings, games and programs that tell the system nothing about their controls need pictures, and there SwoopDive is slower and less sure.
-- *Hearing.* Since version 0.12 a job can listen to what the computer plays. It answers a single spoken signal in about 0.4 s, but it is not reliable when words and pictures follow each other every second: in three earlier runs each it had between 197 and 392 and between 0 and 313 of 1,000 points in the tasks _that_ and _stop_ of Skydive-Arena, and 196 and 98 in the run of @tab-arena.
+- *Hearing.* Since version 0.12 a job can listen to what the computer plays. It answers a single spoken signal in about 0.4 s, but it is not reliable when words and pictures follow each other every second: in three earlier runs each it had between 197 and 392 and between 0 and 313 of 1,000 points in the tasks _that_ and _stop_ of Skydive-Arena, and 196 and 98 in the run of @tab-arena. The later rounds of @tab-later are better, after repairs, with larger models and several tries. In a scene of a new kind the model may have to practise first.
 - *Long and hard thinking.* The least thinking is right for clicks and wrong for puzzles. The sliding puzzle is the page that failed most often in earlier versions.
 - *Small models.* They lose pages and click wrong (@tab-ai).
 - *Public tests.* SwoopDive has not been run through OSWorld or another large public test.
@@ -362,7 +390,7 @@ A program that clicks by itself can do harm: send to the wrong person, delete, p
 
 = Conclusion
 
-A computer-use agent can be made much quicker from the outside, without a model of one’s own. By our measurements and the simple model, the greatest gain comes from asking less often: several steps in one answer, and rules on the computer for what can be foreseen. Carrying out an answer while it is being written matters less than we had thought, and on our random test two thirds of the time is not the model’s. On a test of our own the result is of the same order as our one run of Skydive, which was better at the first try and quicker on most single pages. On the public tasks whose clock does not stop, SwoopDive is far behind Skydive and also behind the other open programs. Whether that holds elsewhere has to be shown by others, on tests that we did not write.
+A computer-use agent can be made much quicker from the outside, without a model of one’s own. By our measurements and the simple model, the greatest gain comes from asking less often: several steps in one answer, and rules on the computer for what can be foreseen. Carrying out an answer while it is being written matters less than we had thought, and on our random test two thirds of the time is not the model’s. On a test of our own the result is of the same order as our one run of Skydive, which was better at the first try and quicker on most single pages. On the public tasks whose clock does not stop, SwoopDive was far behind Skydive in its first rounds. After repairs, with larger models, practice and in five tasks small programs that the model writes, each of the 13 was passed at least once; one whole series with a fixed version has not been measured. Whether that holds elsewhere has to be shown by others, on tests that we did not write.
 
 = Reproducibility
 

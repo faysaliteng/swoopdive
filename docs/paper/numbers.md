@@ -56,6 +56,7 @@ Opened and read in December 2026. The addresses stand in [refs.bib](refs.bib).
 | Skydive: live video, voice into the model, first step while the person speaks, 17 and 26 times, 2 instead of 11 minutes on OSWorld 2.1 | OpenAI, “Meet Skydive” |
 | Skydive passes 462 of 589 tasks (78.4 %); response times could not be measured | DuplexCUA-Bench, arXiv 2612.32416 |
 | Scores on Skydive-Arena, 13 tasks, five systems | repository of MiniSkydive, commit `3979e60`; the means are computed |
+| Later rounds on Skydive-Arena (`arenaLater`) | our own records of every round, 26 December 2026, 06:15, to 27 December, 04:07 (UTC): model, points and levels of each, and whether the page said “Official set” or a seed of ours. The means and sums are computed |
 | 369 tasks; 18.9 %; 2 to 3 times; 1.27 times; 0.50 → 0.79; about 60 % | OSWorld; ScreenSpot-Pro; the two papers on speculative decoding; HybridSpec-CUA; AAPT; EchoPath |
 | 0.21 to 0.23 s for a simple reaction | Woods and others 2015: 213 ms after taking off the delay of the equipment, 231 ms with it |
 
