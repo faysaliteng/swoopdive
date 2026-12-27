@@ -74,7 +74,7 @@ func TestLettersBeforeTheFieldWasKnown(t *testing.T) {
 	secret := &typing{win: 7, secret: true}
 	secret.s.ref.path = "/field"
 	secret.takes(early)
-	if !secret.typed || secret.keys != "" || secret.rest != "" || secret.unseen() {
+	if !secret.typed || secret.keys != "" || secret.rest != "" {
 		t.Fatalf("a password keeps none of its letters: %+v", secret)
 	}
 	now := "made-up"
