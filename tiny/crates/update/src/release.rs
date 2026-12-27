@@ -18,12 +18,12 @@ pub fn parts(v: &str) -> Option<[u32; 3]> {
 /// Is `a` a later version than `b`? The same one is not, and neither is anything that is no version.
 pub fn newer(a: &str, b: &str) -> bool { matches!((parts(a), parts(b)), (Some(x), Some(y)) if x > y) }
 
-/// The files of a release that fit this computer, the best one first; empty for one there is no SwoopDive for, and for Windows, where new versions come only from the Microsoft Store. The names are those that every version so far looks for, and must stay.
-/// `image`: SwoopDive runs as an AppImage.
+/// The files of a release that fit this computer, the best one first; empty for one there is no SwoopDive for. The names are those that every version so far looks for, and must stay.
+/// `image`: SwoopDive runs as an AppImage. Windows on ARM takes the Intel one when there is no other: Windows runs it all the same.
 pub fn file_for(platform: &str, arch: &str, version: &str, image: bool) -> Vec<String> {
     let arm = arch == "arm64"; if !arm && arch != "x64" { return vec![]; }
     let ends: &[&str] = match (platform, arm, image) {
-        ("darwin", true, _) => &["mac-arm64.dmg"], ("darwin", false, _) => &["mac-x64.dmg"], 
+        ("darwin", true, _) => &["mac-arm64.dmg"], ("darwin", false, _) => &["mac-x64.dmg"], ("win32", true, _) => &["win-arm64.exe", "win-x64.exe"], ("win32", false, _) => &["win-x64.exe"],
         ("linux", true, true) => &["linux-arm64.AppImage"], ("linux", false, true) => &["linux-x86_64.AppImage"], ("linux", true, false) => &["linux-arm64.deb"], ("linux", false, false) => &["linux-amd64.deb"], _ => &[],
     };
     ends.iter().map(|e| format!("{}-{version}-{e}", crate::NAME)).collect()
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn the_files_have_the_names_that_every_version_looks_for() {
         let f = |p, a, i| file_for(p, a, "0.13.0", i).join(" ").replace("SwoopDive-0.13.0-", "");
-        assert_eq!([f("darwin", "arm64", false), f("darwin", "x64", false), f("win32", "x64", false), f("win32", "arm64", false)], ["mac-arm64.dmg", "mac-x64.dmg", "", ""]);
+        assert_eq!([f("darwin", "arm64", false), f("darwin", "x64", false), f("win32", "x64", false), f("win32", "arm64", false)], ["mac-arm64.dmg", "mac-x64.dmg", "win-x64.exe", "win-arm64.exe win-x64.exe"]);
         assert_eq!([f("linux", "x64", false), f("linux", "arm64", false), f("linux", "x64", true), f("linux", "arm64", true)], ["linux-amd64.deb", "linux-arm64.deb", "linux-x86_64.AppImage", "linux-arm64.AppImage"]); assert_eq!([f("freebsd", "x64", false), f("linux", "ia32", false)], ["", ""]);
     }
     #[test]

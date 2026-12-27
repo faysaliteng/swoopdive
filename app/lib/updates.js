@@ -12,7 +12,7 @@ const SUMS = 'SHA256SUMS.txt'; const HOUR = 3600000; const DAY = 24 * HOUR; cons
 const SAYS = {
   store: 'This copy comes from the Microsoft Store, and the Store keeps it up to date.', source: 'This copy runs from its source code, so there is nothing to install. “git pull” brings the newest state.',
   off: 'GitHub could not be reached. Is this computer online?', many: 'GitHub gets too many questions from this connection just now. Try again in an hour.', odd: 'GitHub gave an answer that SwoopDive does not understand. Try again later.',
-  strange: 'The way to the file leads to a place that is not GitHub’s, so nothing was downloaded.', none: 'This version has no file for this computer.', windows: 'On Windows new versions come only from the Microsoft Store: apps.microsoft.com/detail/9PF7ZT6XZHSL. Install SwoopDive from there once, and the Store keeps it up to date.', sums: 'The file cannot be checked, because its SHA-256 is not beside it or does not agree. So it was not downloaded.',
+  strange: 'The way to the file leads to a place that is not GitHub’s, so nothing was downloaded.', none: 'This version has no file for this computer.', windows: 'There is no installer for this Windows in the new version. Get SwoopDive from the Microsoft Store: apps.microsoft.com/detail/9PF7ZT6XZHSL. The Store keeps it up to date.', sums: 'The file cannot be checked, because its SHA-256 is not beside it or does not agree. So it was not downloaded.',
   wrong: 'What was downloaded is not the file it should be, so it was deleted. Your SwoopDive is as it was.', broke: 'The download broke off. Try again.', newest: 'You have the newest version.', busy: 'That is under way already.',
 };
 const fault = (text, more = {}) => Object.assign(new Error(text), { said: true, ...more });
@@ -24,7 +24,7 @@ function newer(a, b) { const x = parts(a); const y = parts(b); if (!x || !y) ret
 /** The file of a release for this computer, or ''. `image`: SwoopDive runs as an AppImage. */
 function fileFor({ platform, arch, version, image = false }) {
   const arm = arch === 'arm64'; if (!arm && arch !== 'x64') return '';
-  const end = { darwin: `mac-${arm ? 'arm64' : 'x64'}.dmg`, linux: image ? `linux-${arm ? 'arm64' : 'x86_64'}.AppImage` : `linux-${arm ? 'arm64' : 'amd64'}.deb` }[platform]; return end ? `${NAME}-${version}-${end}` : '';
+  const end = { darwin: `mac-${arm ? 'arm64' : 'x64'}.dmg`, win32: 'win-x64.exe', linux: image ? `linux-${arm ? 'arm64' : 'x86_64'}.AppImage` : `linux-${arm ? 'arm64' : 'amd64'}.deb` }[platform]; return end ? `${NAME}-${version}-${end}` : '';
 }
 
 /** The first lines of the release notes in plain words: the signs of Markdown and everything that is HTML are taken out. The page shows them as text besides, so nothing in them can do anything. */
