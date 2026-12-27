@@ -22,3 +22,8 @@ test('no pause: after an address the next step is about the page it leads to', a
   await pc.do('key', { combo: 'cmd+l' }); pc.due = pc.now() + 700; assert.strictEqual((await pc.do('type', { text: 'hub.example/petra/windhover/issues\n', quick: 'settle' })).ok, true); assert.strictEqual((await pc.do('click', { name: 'New issue' })).ok, true);
   const c = pc.calls.filter((x) => x[0] === 'click').pop()[1]; assert.deepStrictEqual([c.x, c.y], [400, 300], 'not the button of the page that was left'); await pc.end();
 });
+
+test('no pause: a wait for one of several words ends with whichever is there', async () => {
+  const run = async (text) => { const pc = await page([button('Issues', 100, 100)]); const r = await pc.do('wait', { text }); await pc.end(); return r; };
+  assert.strictEqual((await run('Discussions OR Issues')).ok, true); assert.strictEqual((await run('"Discussions" | "Issues"')).ok, true); assert.strictEqual((await run('Discussions OR Wiki')).ok, false); assert.strictEqual((await run('Issues or more')).ok, false, 'a small "or" belongs to the words');
+});
