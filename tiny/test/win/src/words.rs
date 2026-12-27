@@ -35,7 +35,7 @@ pub fn press(pid: u32, name: &str) -> Value {
     let find = |there: &mut Vec<String>| -> windows::core::Result<Option<Value>> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED); let a: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?; let every = a.ControlViewCondition()?; there.clear();
-            for w in crate::look::windows(&[pid]).as_array().cloned().unwrap_or_default().into_iter().filter(|w| w["visible"] == true) {
+            for w in crate::look::windows(&[pid]).as_array().cloned().unwrap_or_default().into_iter().filter(|w| w["visible"] == true && w["small"] != true) { // a window made small lies far outside the screen, and so would the click
                 let Ok(all) = a.ElementFromHandle(HWND(w["h"].as_u64().unwrap_or(0) as usize as *mut _)).and_then(|e| e.FindAll(TreeScope_Descendants, &every)) else { continue };
                 for i in 0..all.Length()? {
                     let e = all.GetElement(i)?; let Ok(kind) = e.CurrentControlType() else { continue }; if !kinds.contains(&kind) { continue } let said = e.CurrentName().map(|n| n.to_string()).unwrap_or_default(); if said.trim() != name { if !said.trim().is_empty() { there.push(said); } continue }
