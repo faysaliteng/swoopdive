@@ -1,0 +1,29 @@
+'use strict';
+/** Signing in to a plan from the page AI: the maker's own program does it, in a terminal of its own. Here made-up programs stand in for them; nobody signs in to anything. */
+require('./helpers/seal'); const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { EventEmitter } = require('events');
+const { createSignIn, script, openers, lineOf, LOGIN, SETS } = require('../app/lib/sign-in'); const { AGENTS } = require('../index'); const win = process.platform === 'win32'; const { execFileSync } = require('child_process');
+const kid = (code, error) => { const c = new EventEmitter(); c.kill = () => {}; setImmediate(() => (error ? c.emit('error', new Error(error)) : c.emit('exit', code))); return c; };
+
+test('sign-in: every program with a plan has its command, and the lines that install them are the makers’ own', () => {
+  assert.deepStrictEqual(Object.keys(LOGIN).sort(), ['claude', ...Object.keys(AGENTS)].sort()); for (const [id, both] of Object.entries(SETS)) for (const l of both) assert.ok(/^(?:irm|curl) .*https:\/\/(?:claude\.ai|chatgpt\.com|x\.ai|code\.kimi\.com|cursor\.com|gh\.io)\/|^winget install GitHub\.Copilot$/.test(l), `${id}: ${l}`);
+  assert.match(lineOf('claude', 'win32'), /^irm /); assert.match(lineOf('claude', 'darwin'), /^curl /); assert.strictEqual(lineOf('opencode', 'darwin'), '');
+});
+test('sign-in: what runs in the window is the program with its own command; nothing is installed unless that was asked for', () => {
+  const a = script({ id: 'codex', name: 'Codex', command: '/x/it\'s here/codex', platform: 'darwin', done: '/t/done' }); assert.match(a, /'\/x\/it'\\''s here\/codex' login\necho \$\? > '\/t\/done'/); assert.doesNotMatch(a, /curl/); const b = script({ id: 'claude', name: 'Claude Code', command: '', platform: 'win32', done: 'C:\\T\\100% me\\done', setUp: true });
+  assert.match(b, /-Command "irm https:\/\/claude\.ai\/install\.ps1 \| iex"\r\n/); assert.match(b, /install\.ps1 \^\| iex\r\n/, 'the line is shown, not run twice'); assert.match(b, /call "claude" auth login\r\n>"C:\\T\\100%% me\\done" echo %errorlevel%/); assert.strictEqual(script({ id: 'codex', name: 'Codex', command: '', platform: 'darwin', done: '/t' }), '', 'not here, and nobody asked to install it'); assert.strictEqual(script({ id: 'opencode', name: 'OpenCode', command: '', platform: 'darwin', done: '/t', setUp: true }), '');
+  assert.deepStrictEqual(openers('win32', 'C:\\Users\\A & B\\T\\sign-in.cmd', 'Codex')[0][1].slice(-1), ['sign-in.cmd'], 'no path goes through the command window');
+});
+test('sign-in: it goes on when the program has ended, says when it did not end well, and a newer one or a stop ends the waiting', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-si-')); const ran = []; const s = (says) => createSignIn({ platform: 'darwin', every: 5, tmp, longest: 400, spawn: (exe, args, o) => { ran.push([exe, args[0], args[1]]); if (says !== null) setTimeout(() => fs.writeFileSync(path.join(o.cwd, 'done'), says), 30); return kid(0); } });
+  assert.deepStrictEqual(await s('0\n').begin({ id: 'codex', name: 'Codex', command: '/x/codex' }), { ok: true }); assert.deepStrictEqual(ran[0], ['/usr/bin/open', '-a', 'Terminal']); assert.match((await s('1\n').begin({ id: 'codex', name: 'Codex', command: '/x/codex' })).error, /did not finish/);
+  assert.match((await s(null).begin({ id: 'codex', name: 'Codex', command: '/x/codex' })).error, /Nobody signed in/); const x = s(null); const one = x.begin({ id: 'codex', name: 'Codex', command: '/x/codex' }); setTimeout(() => x.stop(), 40); assert.strictEqual((await one).over, true);
+  const tried = []; const l = createSignIn({ platform: 'linux', every: 5, tmp, longest: 400, spawn: (exe) => { tried.push(exe); return kid(0, exe === 'xterm' ? '' : 'ENOENT'); } }); l.begin({ id: 'codex', name: 'Codex', command: '/x/codex' }); await new Promise((r) => { setTimeout(r, 80); }); l.stop(); assert.deepStrictEqual(tried, ['x-terminal-emulator', 'gnome-terminal', 'konsole', 'xterm']); await new Promise((r) => { setTimeout(r, 30); }); fs.rmSync(tmp, { recursive: true, force: true });
+});
+test('sign-in: only a clear no counts as signed out', async () => {
+  const s = (...k) => createSignIn({ spawn: () => kid(...k) }); const ask = (x, id = 'claude') => x.signedIn({ id, command: '/x/y' }); assert.deepStrictEqual([await ask(s(0)), await ask(s(1)), await ask(s(127)), await ask(s(0, 'gone')), await ask(s(1), 'grok')], [true, false, null, null, null]);
+});
+test('sign-in: the file really runs on this computer, and its end is told', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive it is-')); const command = path.join(dir, win ? 'my codex.cmd' : 'my codex'); fs.writeFileSync(command, win ? '@echo off\r\necho %1> "%~dp0args"\r\nexit /b 0\r\n' : '#!/bin/bash\necho "$1" > "$(dirname "$0")/args"\n', { mode: 0o755 }); const done = path.join(dir, 'done'); const file = path.join(dir, win ? 's.cmd' : 's.command');
+  fs.writeFileSync(file, script({ id: 'codex', name: 'Codex', command, platform: process.platform, done }), { mode: 0o755 }); execFileSync(win ? 'cmd.exe' : '/bin/bash', win ? ['/d', '/c', path.basename(file)] : [file], { cwd: dir, env: { TERM: 'dumb', ...process.env }, stdio: 'ignore' }); assert.strictEqual(fs.readFileSync(done, 'utf8').trim(), '0'); assert.strictEqual(fs.readFileSync(path.join(dir, 'args'), 'utf8').trim(), 'login');
+  if (win) { fs.rmSync(done); const s = createSignIn({ every: 100, longest: 30000 }); assert.deepStrictEqual(await s.begin({ id: 'codex', name: 'Codex', command }), { ok: true }, 'in a window of its own'); assert.strictEqual(await s.signedIn({ id: 'codex', command }), true); } fs.rmSync(dir, { recursive: true, force: true });
+});

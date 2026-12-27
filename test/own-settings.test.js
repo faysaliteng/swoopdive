@@ -21,3 +21,21 @@ test('own settings: a language that has to be fetched first is said; the AI gets
   const r = await s.said('set listening language to Bengali'); assert.deepStrictEqual(heard, [['bn', false]]); assert.match(r.why, /Bengali.*downloaded/); await s.said('বাংলায় কথা বলো'); assert.strictEqual(now.answerLanguage, 'bn'); assert.strictEqual(now.talks, 'always', 'who is to speak must not be silent'); assert.deepStrictEqual(heard[1], ['bn', true]);
   assert.strictEqual(await s.meant('open facebook'), null); assert.strictEqual(asked.length, 0, 'an ordinary job loses no time'); const g = await s.meant('make your colours green'); assert.strictEqual(now.theme, 'forest'); assert.strictEqual(g.why, 'Green now.'); assert.match(asked[0][0], /make your colours green/);
 });
+
+test('own settings: the natural voices are downloaded and used because somebody says so, in one sentence or in a job', async () => {
+  for (const s of ['download the natural voices', 'Download the natural language pack', 'hey alex, turn on natural talkback', 'talk to me like a human']) assert.deepStrictEqual(understand(s, { callName: 'alex' }), { all: { naturalVoices: true } }, s); for (const s of ['get better', 'download the photos of the natural park', 'use a real address']) assert.strictEqual(understand(s, {}), null, s);
+  assert.ok(suspects('তোমার সেটিং থেকে ন্যাচারাল ল্যাঙ্গুয়েজ প্যাক ডাউনলোড করো', 'alex')); let now = { callName: 'alex', talks: 'off', talkVoice: 'F5' }; const got = []; const asked = []; let answer = '{"set": {"naturalVoices": true}, "say": "হচ্ছে।"}';
+  const s = createOwnSettings({ settings: () => now, set: async (p) => { now = { ...now, ...p }; return { ok: true }; }, brings: async (w) => { got.push(w); return { ok: true, why: 'I am downloading them.' }; }, natural: () => false, think: () => ({ ask: async (t, p) => { asked.push([t, p.rules]); return { text: answer }; } }) });
+  assert.match((await s.said('download the natural voices')).why, /downloading/); assert.deepStrictEqual(got, ['talk']); const w = await s.wished('হে অ্যালেক্স, তুমি তোমার সেটিং থেকে।\nন্যাচারাল টকব্যাক সেট করো'); assert.deepStrictEqual(got, ['talk', 'talk']); assert.match(w, /^Done, without any window: হচ্ছে। If/); assert.match(asked[0][0], /সেটিং থেকে[\s\S]*টকব্যাক/, 'what was said later in the job belongs to it');
+  answer = '{}'; assert.match(await s.wished('open the page and do what it says'), /^Nothing was changed/); answer = '{"set": {"captcha": true}}'; assert.match(await s.wished('x'), /^Nothing was changed/); answer = '{"set": {"voiceModel": "precise"}, "say": "Precise now."}'; await s.wished('hear better'); assert.strictEqual(got[2], 'precise');
+  answer = '{"set": {"naturalVoices": false}}'; await s.wished('use the plain voice'); assert.strictEqual(now.talkVoice, 'system');
+});
+test('own settings: every setting that the window has is known here, or it is known why not', () => {
+  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'approvals', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'welcomed', 'voiceAll', 'agreed', 'voiceAt', 'smallAt']; // which AI: ai-switch.js; keys, the tick for robot checks and what no person sets stay in the window
+  assert.deepStrictEqual(Object.keys(DEFAULTS).filter((k) => !ALL[k] && !not.includes(k)), []);
+});
+
+test('own settings: the sign-in to a plan is opened by a sentence; a website is a job', async () => {
+  for (const [s, id] of [['sign in to Codex', 'codex'], ['log me in to my ChatGPT plan', 'codex'], ['Sign in to Claude Code', 'claude']]) assert.deepStrictEqual(understand(s, {}), { all: { signInTo: id } }, s); for (const s of ['sign in to facebook', 'log in to ChatGPT and ask it for a poem', 'sign in to my bank']) assert.strictEqual(understand(s, {}), null, s);
+  const got = []; const s = createOwnSettings({ settings: () => ({}), set: async () => { throw new Error('nothing is set'); }, signIn: (id) => { got.push(id); return { ok: true, why: 'A window opens.' }; } }); assert.strictEqual((await s.said('sign in to Codex')).why, 'A window opens.'); assert.deepStrictEqual(got, ['codex']);
+});

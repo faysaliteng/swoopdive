@@ -144,6 +144,7 @@ function reach() {
   if (passes) return; if (on && !opened && t - since >= 400) opens(true); else if (!on && opened && t - since >= 700) opens(false); clocks(true);
 }
 /** The wave on the voice button shows how loud the microphone is, while it listens. */
+const said = (samples) => { voice.hear(samples); wave(samples); }; // the microphone
 function wave(samples) { if (!(samples instanceof Float32Array) || !samples.length || samples.length > 16000) return; const level = loudness.hear(samples); if (level === null) return; if (cards && cards.id()) paper.send({ kind: 'level', level }); if (shape !== 'voice' || !box.isVisible()) return; const v = voice.status(); if (v.listening && v.from !== 'win') toBoxWindow({ kind: 'level', level }); }
 /**
  * The user has chosen another look, or tries one while a slider moves: the window and what the system draws in it follow at once, and the bar or the box, where it stands. How see-through it is
@@ -203,7 +204,7 @@ function askLoud(on) {
 async function write(on, gone = false) {
   if (on === writes || (on && asked)) return; writes = on; if (box.keepOnTop) stayOnTop();
   if (on) { clearTimeout(hiding); if (shape === 'voice') become('bar'); else if (shape === 'small') become(service.busy() ? 'box' : 'bar'); await service.writing(true); if (!writes || box.isDestroyed()) return; wroteAt = Date.now(); const may = keysFor(true, () => box.focus()); if (may) await may; toBoxWindow({ kind: 'bar', write: true }); return; }
-  if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !linux && !gone && box.isVisible(); /* on Linux the shell gives the keyboard back itself, and a window that goes in the middle of a press never hears the button come up: the next press would count for nothing */ if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
+  if (!box.isDestroyed()) { toBoxWindow({ kind: 'bar', wrote: true }); const back0 = !gone && box.isVisible(); if (back0) box.hide(); const may = keysFor(false, () => { if (back0) box.showInactive(); }); if (may) await may; if (!gone && !win.isVisible()) await handBack(); }
   await service.writing(false); hideSoon(service.busy() ? 3000 : 8000);
 }
 function toBox(e) {
@@ -364,7 +365,9 @@ const { controlName } = require('./lib/permission-names');
 const PANES = { screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', control: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility', mic: mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone' : 'ms-settings:privacy-microphone' };
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
 function micSwitch() {
-  let want = false; let asks = null; let last = false; const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on }); return gone; }; // closing is over when the window says so
+  let want = false; let asks = null; let last = false; const page = (on, was = !on) => { if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on }); return gone; }; // closing is over when the window says so
+  const own = linux && linux.microphone ? linux.microphone({ hear: said, failed: (error) => voice.micFailed(error), page }) : null; // where the app hears by itself, the window is asked only when that does not work
+  const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); return own ? own(on) : page(on, was); };
   return async (on) => {
     want = on; if (!on || !mac) return send(on);
     let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); asks = asks || systemPreferences.askForMediaAccess('microphone').catch(() => false); s = (await asks) ? 'granted' : 'denied'; asks = null; } else await null;
@@ -480,7 +483,7 @@ else {
     awake = require('./lib/awake').createAwake({ blocker: require('electron').powerSaveBlocker, mode: store.settings().awake });
     absent = require('./lib/absent-host').createAbsentHost({ electron: require('electron'), ear: hears.line('call'), mouth: () => mouth, voice: () => voice, service: () => service });
     owns = require('./lib/own-window').createOwnWindow({ electron: require('electron'), win: () => win, service: () => service, tell: (e) => tell(e), show: (page) => { showWindow(); win.webContents.send('event', { kind: 'goto', page }); }, record: () => { showWindow(); win.webContents.send('event', { kind: 'goto', page: 'jobs', record: true }); }, ours: (k) => Object.keys(KEYS).some((x) => store.settings()[x] === k), taken: (k) => taken(k), busy: async (f) => { if (picking) return { ok: true, none: true }; picking = true; try { return await f(); } finally { picking = false; } }, changed: () => { setKeys(); menus(); } });
-    const readsWords = process.platform === 'win32' && require('electron').shell.readWords; service = require('./lib/service').createService({ freshPath: require(CORE).freshPath, hears: (lang, least) => (voice ? voice.learns(lang, least) : Promise.resolve(null)), ...(readsWords ? { agentOptions: { readPart: (p) => readsWords(p) } } : {}), absent: absent.options, schedule: absent.plans, ...owns.options,
+    const readsWords = process.platform === 'win32' && require('electron').shell.readWords; service = require('./lib/service').createService({ freshPath: require(CORE).freshPath, hears: (lang, least) => (voice ? voice.learns(lang, least) : Promise.resolve(null)), brings: (what, more) => (voice ? voice.brings(what, more) : Promise.resolve({ ok: false, error: 'The voice is not ready yet. Say it once more in a moment.' })), natural: () => !!voice && voice.natural(), ...(readsWords ? { agentOptions: { readPart: (p) => readsWords(p) } } : {}), absent: absent.options, schedule: absent.plans, ...owns.options,
       hear: hears.line('facts'), ears: hears.line('job'), reader, core: require(CORE), store, shop: SHOP, cipher: seal, dir, peek: require('./lib/peek').createPeek({ BrowserWindow, session, nativeImage }), emit: tell, away, back, makeWay, ask: askHere, cards: Object.assign(() => atTop(), { holds: () => paper.near() || !!(voice && voice.on() && voice.speaking()) }), bundle: mac ? (app.isPackaged ? 'com.akronlogic.swoopdive' : 'com.github.Electron') : '', voice: () => voice && voice.info(), access: (fake && fake.access) || access, onSettings, version: `${app.getVersion()}${testFile ? ' (test build)' : ''}`,
       tools: { ...require(path.join(CORE, 'src', 'mcp')), ...require(path.join(CORE, 'src', 'badge')), ...require(path.join(CORE, 'src', 'dialog')) },
       copy: (t) => { clipboard.writeText(t); setTimeout(() => { if (clipboard.readText() === t) clipboard.clear(); }, 60000).unref(); },
@@ -497,9 +500,9 @@ else {
     });
     const talk = {
       listen: (p) => voice.begin({ mode: p.mode, from: p.from }), held: () => voice.hold(), release: () => voice.release(), done: () => voice.done(), unlisten: () => voice.cancel(), micFailed: (p) => voice.micFailed(p.error), micClosed: () => { if (closedMic) closedMic(); }, micChanged: () => { if (!voice.status().mic) voice.reopen(); }, speaking: (p) => { if (!p.text) { toBoxWindow({ kind: 'talks', on: false }); hears.own(false); } if (p.none) voiceless(String(p.none)); return voice.spoken(p.text || ''); },
-      getModel: (p) => voice.get(String(p.id), { calls: !!p.calls }), stopGet: (p) => voice.stopGet(p && p.id ? String(p.id) : ''), dropModel: (p) => voice.drop(String(p.id)), teach: () => voice.teach(), stopTeach: () => voice.stopTeach(), forgetVoice: () => voice.forgetVoice(), sampleVoice: () => voice.sample(),
+      getModel: (p) => voice.get(String(p.id), { calls: !!p.calls }), stopGet: (p) => voice.stopGet(p && p.id ? String(p.id) : ''), dropModel: (p) => voice.drop(String(p.id)), teach: () => voice.teach(), stopTeach: () => voice.stopTeach(), forgetVoice: () => voice.forgetVoice(), sampleVoice: () => voice.sample(), hello: (p) => voice.hello(p),
     };
-    ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) { voice.hear(samples); wave(samples); } });
+    ipcMain.on('sound', (e, samples) => { if (win && !win.isDestroyed() && e.sender === win.webContents) said(samples); });
     ipcMain.handle('swoopdive', (e, op, payload) => {
       if (paper && paper.is(e.sender)) return Object.prototype.hasOwnProperty.call(paper.ops, op) ? paper.ops[op](payload || {}) : { ok: false, error: 'not allowed' }; // the card answers its question, and nothing else
       const theirs = !!win && !win.isDestroyed() && e.sender === win.webContents; const float = !!box && !box.isDestroyed() && e.sender === box.webContents; if (!theirs && !float) return { ok: false, error: 'not allowed' };
@@ -526,8 +529,8 @@ else {
       if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); if (op === 'updates' || op === 'repair') return upkeep.op(op, payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
-      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
-      return service.call(op, payload);
+      if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, greets: !(s.settings || {}).welcomed && (!fake || !!fake.hello), tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
+      const answer = service.call(op, payload); if (op === 'tell' || op === 'run') Promise.resolve(answer).then((r) => voice.reply(r)).catch(() => {}); return answer;
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
     if (linux) { await Promise.race([desk.look(), new Promise((r) => setTimeout(r, 3000))]); seeThrough = !!(desk.last() && desk.last().composited); }
@@ -538,7 +541,7 @@ else {
     await new Promise((r) => (win.webContents.isLoading() ? win.webContents.once('did-finish-load', r) : r()));
     barTo(kept1('smallAt')); if (!process.argv.includes('--hidden')) { if (!testFile) open(); else if (!fake.unseen) win.showInactive(); } else if (floats.trace(worn, free())) become('small'); // started with the computer: it is there to be found
     { const f = [...early, ...(testFile ? [] : process.argv.slice(1))]; early = []; jobFile(f); }
-    voice.apply(); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
+    voice.apply(); setTimeout(() => { if (voice) voice.fill(); }, 8000); for (const e of ['resume', 'unlock-screen']) require('electron').powerMonitor.on(e, () => voice.reopen()); // a stream that was open before the sleep often stays silent
     win.webContents.on('render-process-gone', () => { if (!quitting) { win.webContents.once('did-finish-load', () => voice.reopen()); win.webContents.reload(); } }); // the microphone lives in it
     absent.begin(); upkeep.begin(); if (!testFile) setTimeout(() => owns.boot().catch(() => {}), 12000).unref(); /* a computer that has just started opens its own things first */ if (error) tell({ kind: 'note', text: `${error} (Look and voice, Keyboard shortcuts)` });
     if (!testFile) setTimeout(() => service.ready(), process.argv.includes('--hidden') ? 8000 : 600).unref(); // a computer that is still signing in has enough to do

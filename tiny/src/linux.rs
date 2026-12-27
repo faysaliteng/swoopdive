@@ -20,10 +20,16 @@ pub fn early() {
     // Said before GTK begins, and before there is a second thread.
     if std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() { std::env::set_var("GDK_BACKEND", "x11"); }
     // Without a graphics card, or with NVIDIA's own driver, WebKit's newer way of handing over a picture is slower or shows nothing at all: measured on a computer without a card with a third of the processor's work for the older one, and half the memory.
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); }
+    // From 2.53 on the older one draws a page that is partly see-through wrongly (it empties the whole picture and paints only what has changed: on Kali the bar was gone but for its cursor), so there only the card is left out of it.
+    // The page is then painted by the processor itself and not by a card that is only made up. With that one the box kept the picture of its first moment, cut off, when it had grown out of the bar (WebKitGTK 2.54.5 on Kali; why is not known); painted by the processor it was whole each time, and all of it took 571 MB instead of 725.
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && !card() {
+        if !newer() { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1"); } else { std::env::set_var("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1"); if std::env::var_os("WEBKIT_SKIA_ENABLE_CPU_RENDERING").is_none() { std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"); } }
+    }
     // An AppImage puts its own folders into the search paths; the programs that SwoopDive opens would look there for their libraries.
     if let Ok(own) = std::env::var("APPDIR") { let inside = format!("{own}/"); for k in OWN { if let Ok(v) = std::env::var(k) { let v: Vec<&str> = v.split(':').filter(|d| !d.is_empty() && *d != own && !d.starts_with(&inside)).collect(); if v.is_empty() { std::env::remove_var(k) } else { std::env::set_var(k, v.join(":")) } } } }
 }
+/// WebKitGTK 2.53 or later: it draws only what has changed.
+fn newer() -> bool { unsafe { webkit2gtk::ffi::webkit_get_minor_version() >= 53 } }
 /// Is there a graphics card that Mesa draws with? The nodes of cards that only show a picture (most virtual machines) have no "renderD".
 fn card() -> bool { !std::path::Path::new("/proc/driver/nvidia/version").exists() && std::fs::read_dir("/dev/dri").is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"))) }
 /// WebKitGTK does not slow the process of a page that nobody sees, and the clock of the engine is Rust's.
@@ -47,7 +53,7 @@ pub fn float(w: &WebviewWindow) {
 pub fn made(w: &WebviewWindow) {
     // Electron puts a new window into the middle of the screen; without a word some desktops lay it into a corner. A place that is asked for goes before this.
     let own = w.clone(); let _ = on_main(move |_| if let Ok(g) = gw(&own) { if !asked(own.label(), |a| a.floats) { g.set_position(gtk::WindowPosition::Center); } });
-    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); without(&s); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); } } });
+    let label = w.label().to_string(); let _ = w.with_webview(move |v| { use webkit2gtk::{SettingsExt, WebViewExt}; v.inner().connect_web_process_terminated(move |_, _| hub::engine(json!({ "k": "win", "w": label, "e": "broke" }))); /* the app loads its page again */ if let Some(s) = WebViewExt::settings(&v.inner()) { s.set_enable_media_stream(true); s.set_enable_mediasource(true); without(&s); if crate::traces() { s.set_enable_write_console_messages_to_stdout(true); eprintln!("web view {}.{}, draws {:?}", unsafe { webkit2gtk::ffi::webkit_get_major_version() }, unsafe { webkit2gtk::ffi::webkit_get_minor_version() }, s.hardware_acceleration_policy()); } } });
 }
 /// Rules of WebKit that do not suit an app which lives in a small bar. A page that nobody sees waits with its microphone until it is seen: the one that hears is the window of the settings, and mostly that is closed.
 /// And since 2.54 only what has changed is drawn anew: a window that lets the desktop shine through then lacks everything that has no layer of its own, seen on Kali. Older versions do not have the calls for it, and draw everything.
@@ -97,7 +103,7 @@ pub fn act(w: &WebviewWindow, what: &str, a: &Value) -> Result<Value, Fault> {
             let now = state(w)?; let old = |k: &str| now[k].as_f64().unwrap_or(0.0); let get = |k: &str| num(a, k).unwrap_or_else(|| old(k)).round() as i32; let moves = num(a, "x").is_some() || num(a, "y").is_some(); let sizes = num(a, "width").is_some() || num(a, "height").is_some(); let floats = asked(w.label(), |x| { if moves { x.at = Some((get("x"), get("y"))); } if sizes { x.size = Some((get("width").max(1), get("height").max(1))); } x.when = Some(Instant::now()); x.floats });
             if sizes { let (wide, tall) = (get("width").max(1), get("height").max(1)); if floats || !g.is_resizable() { g.set_size_request(wide, tall); } g.resize(wide, tall); } if moves { g.move_(get("x"), get("y")); }
         }
-        "focusable" => { asked(w.label(), |x| x.keys = on); if !on { give_back(w, &g); } g.set_accept_focus(on); }
+        "focusable" => { asked(w.label(), |x| x.keys = on); g.set_accept_focus(on); }
         // One point in the corner is left to it, since a window without any is one that takes everything on some X servers.
         "through" => { if on { give_back(w, &g); } g.realize(); if let Some(x) = g.window() { if on { x.input_shape_combine_region(&gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(0, 0, 1, 1)), 0, 0); } else { g.input_shape_combine_region(None); } } }
         "handle" => { g.realize(); return Ok(json!(g.window().and_then(|x| x.downcast::<gdkx11::X11Window>().ok()).map_or(0, |x| x.xid() as u32))); } _ => return Err(Fault::new("ENOSYS", format!("window.{what}"))),

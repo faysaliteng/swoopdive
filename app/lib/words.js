@@ -165,5 +165,12 @@ function inRow(text, own) {
 /** One word, said loudly over our own voice, that is nearly a stop word: the word it was meant to be, or ''. "তামু" is "থামো" with our English under it. */
 const CUT = ['stop', 'stopp', 'থামো', 'থামুন', 'থামাও', 'रुको', 'रोको', 'রুকো', 'стоп', 'توقف'].map((w) => [w, sound(w)]);
 function nearStop(text) { const w = flat(text).split(' ').filter(Boolean); if (w.length !== 1) return ''; const s = sound(w[0]); const c = s && s.length > 2 && CUT.find(([, x]) => apart(s, x) <= 0.5); return c ? c[0] : ''; }
+/**
+ * Words after which nobody has finished: "you, from your settings …", "open the …", "তুমি তোমার সেটিং থেকে …". The speaker is thinking, so there is more time than after a whole sentence. Only words that
+ * hardly ever stand at the end of one; "on", "auf" or "में" can.
+ */
+const HANGS = new Set(('the a and or but because if to of from with for my your our their which than into about between could would i we' + ' und oder aber weil wenn dass der den dem des eine einen einem von für meine meinen deine deinen kannst könntest' + ' et ou mais parce que un une des du de pour avec mon ma mes ton ta tes dans' + ' y o pero porque el una del para con mi en' + ' e ma perché il lo gli di per nel nella mio mia tuo tua' + ' и или но потому что если в на с для из мой твой' + ' و أو لكن من إلى في على'
+  + ' থেকে এবং আর কিন্তু কারণ যদি যে জন্য জন্যে দিয়ে সাথে সঙ্গে আমার তোমার আপনার আমাদের একটা একটি এই সেই মধ্যে তারপর তাহলে' + ' और लेकिन क्योंकि अगर कि से का की के को लिए मेरा मेरी मेरे तुम्हारा तुम्हारी तुम्हारे आपका आपकी आपके अपना अपनी अपने एक फिर').split(' ').map((w) => flat(w)));
+function hangs(text) { const raw = String(text || '').trim(); if (!raw) return false; if (/(?:[,،、:;-]|\.\.\.|…)$/u.test(raw)) return true; const w = flat(raw).split(' ').filter(Boolean); return w.length > 1 && !/[?!？！]$/.test(raw) && HANGS.has(w[w.length - 1]); }
 function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ours / n >= 0.6) return [n, ours]; const w = flat(text).split(' ').filter(Boolean); const h = w.length >> 1; return [n, Math.max(ours, inRow(w.slice(0, h).join(' '), own)[1] + inRow(w.slice(h).join(' '), own)[1])]; }
-module.exports = { echoes, notOurs, without, nearStop, nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };

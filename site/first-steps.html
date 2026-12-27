@@ -26,15 +26,16 @@
   <p><b>On Windows</b> 10 or 11: <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL">the Microsoft Store</a> is the easiest way, and keeps it up to date. Or take <a href="#windows">the installer</a>.</p>
 </section>
 
-<section id="allow">
-  <h2>2. Allow it, on a Mac</h2>
-  <p>macOS asks for two things: to see the screen, and to use the mouse and the keyboard. The page “Permissions” in SwoopDive shows what is missing and opens the right page. Turn SwoopDive on there. When macOS wants to start it again, let it. Windows does not ask for this.</p>
+<section id="name">
+  <h2>2. Give it a name</h2>
+  <p>The first thing SwoopDive asks is what you want to call it. Type a name, such as Kiri or Alex, and press “Start”. All it needs to listen and to talk then comes by itself, once, about 830 MB, while you go on. It says so when it is ready.</p>
+  <p id="allow"><b>On a Mac</b> macOS asks for three things: to see the screen, to use the mouse and the keyboard, and the microphone. No program can give these to itself. The page “Permissions” shows what is missing and opens the right page. Turn SwoopDive on there. When macOS wants to start it again, let it. Everything SwoopDive decides itself is allowed from the start.</p>
 </section>
 
 <section id="ai">
   <h2>3. Choose the AI</h2>
   <p>Open the page “AI”. There are three ways: a plan you already pay for, an API key, or a model on your own computer, which SwoopDive looks for by itself.</p>
-  <p><b>For a plan</b> SwoopDive uses the maker’s own command-line program. The chat apps alone, such as Claude or ChatGPT for the desktop, are not enough. Copy the line into PowerShell on Windows or Terminal on a Mac. Then start the program once by its name and sign in. After that it stands under “Your plans”: press “Use”.</p>
+  <p><b>For a plan</b> SwoopDive uses the maker’s own command-line program and finds the ones on your computer. The chat apps alone, such as Claude or ChatGPT for the desktop, are not enough. What is missing has a button: “Install and sign in”, or “Sign in”. You sign in with the maker’s own program; SwoopDive never sees your password. Then press “Use”. In the copy from the Microsoft Store you put the program in yourself, with one of these lines in PowerShell:</p>
   <ul class="plans">
     <li><b>Claude</b>, program <code>claude</code><br>Windows: <code>irm https://claude.ai/install.ps1 | iex</code><br>Mac: <code>curl -fsSL https://claude.ai/install.sh | bash</code></li>
     <li><b>ChatGPT</b>, program <code>codex</code><br>Windows: <code>irm https://chatgpt.com/codex/install.ps1 | iex</code><br>Mac: <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code></li>
@@ -46,9 +47,10 @@
 </section>
 
 <section id="voice">
-  <h2>4. Talk to it, if you like</h2>
-  <p>Under “Look and voice, Voice” turn talking on, and choose what is downloaded. “Quick” knows 25 European languages. For Bengali, Hindi, Arabic, Chinese, Japanese, or a mix, take “Precise”: it knows 49 and finds out by itself which one you speak. What you say is turned into text on your computer.</p>
-  <p>Say “Hey SwoopDive” and what should happen, or give it a name of your own. You can also talk while it talks, and “stop” ends it. So far this is tested with computer voices; in a room with loud speakers a headset is safer.</p>
+  <h2>4. Talk to it</h2>
+  <p>Say “Hey” and its name, and what should happen. It understands 49 languages and finds out by itself which one you speak. What you say is turned into text on your computer.</p>
+  <p>It answers with a natural voice in 41 languages, among them English, Arabic, Hindi, Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Turkish, Indonesian, Vietnamese, Japanese and Korean. In others, such as Chinese or Urdu, the voice of your computer reads. You can talk while it talks, and “stop” ends it.</p>
+  <p>So far this is tested mostly with computer voices; in a room with loud speakers a headset is safer. Listening and talking can be turned off under “Look and voice, Voice”.</p>
 </section>
 
 <section id="try">
@@ -59,7 +61,7 @@
 <section id="know">
   <h2>6. Good to know</h2>
   <p><b>Escape twice stops it at once.</b> From the start it does the whole job by itself. Choose “Ask first” under the writing field, and it waits for your yes before it sends or orders something.</p>
-  <p><b>You can change its settings by telling it</b>, spoken or written: “answer in Bengali”, “talk slower”, “make your letters bigger”, “your name is Kiri”.</p>
+  <p><b>You can change its settings by telling it</b>, spoken or written: “answer in Bengali”, “talk slower”, “make your letters bigger”, “your name is Kiri”, “sign me in to ChatGPT”. Nothing has to be clicked for that.</p>
 </section>
 
 <section id="windows">

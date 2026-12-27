@@ -289,7 +289,7 @@ tr.us{background:rgba(120,205,255,.09)}
 @media (min-width:820px){.files{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .begin{display:grid;gap:16px;max-width:52rem;margin:34px 0;padding-left:1.4em;color:var(--soft)}
 .steps section p{max-width:52rem;margin:0 0 .9em;color:var(--soft)}.steps section p b{color:var(--ink)}
-.plans{display:grid;gap:18px;max-width:56rem;padding:0;list-style:none}.plans li{line-height:1.9}.plans code,.print{overflow-wrap:anywhere}
+.plans{display:grid;gap:18px;max-width:56rem;padding:0;list-style:none}.plans li{line-height:1.9}.plans code,.print{overflow-wrap:break-word;overflow-wrap:anywhere}
 .begin b{color:var(--ink)}.begin li::marker{color:var(--sea);font-weight:700}
 
 .asked{max-width:56rem;margin-top:30px}

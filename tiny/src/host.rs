@@ -30,7 +30,7 @@ fn colour(c: &str) -> Option<tauri::window::Color> { let h = c.trim_start_matche
 /// Only our own pages are shown, and all they need is the microphone. Whether the user lets this app have it is asked elsewhere.
 fn allows(k: tauri::webview::PermissionKind) -> tauri::webview::PermissionResponse { use tauri::webview::{PermissionKind::Microphone, PermissionResponse::{Allow, Deny}}; #[cfg(all(feature = "trial", target_os = "macos"))] if crate::unseen() && std::env::var_os("SWOOPDIVE_MOCK_MIC").is_none() { return Deny; } /* a run that nobody sees does not listen to the room */ if matches!(k, Microphone) { Allow } else { Deny } }
 const PAGE: &str = include_str!("../js/page.js");
-#[cfg(target_os = "macos")] const MIC: &str = include_str!("../js/mic.js");
+#[cfg(target_os = "macos")] const MIC: &str = include_str!("../js/mic.js"); #[cfg(target_os = "linux")] const MIC: &str = include_str!("../js/mic-linux.js");
 #[cfg(target_os = "macos")] pub fn asks_mic(label: &str, on: bool) { use tauri::Manager; if let Some(w) = app().get_webview_window(label) { let _ = on_main(move |_| sys::asks(&w, on)); } }
 /// How the windows are addressed: each system's web view has its own way to write an address of ours.
 pub fn address(rest: &str) -> String { if cfg!(windows) { format!("http://ui.localhost/{rest}") } else { format!("ui://localhost/{rest}") } }
@@ -43,6 +43,7 @@ fn make(a: Value) -> Answer {
     if let (Some(w), Some(h)) = (num(&a, "minWidth"), num(&a, "minHeight")) { b = b.min_inner_size(w, h); }
     if !clear { if let Some(c) = colour(text(&a, "backgroundColor")) { b = b.background_color(c); } }
     b = if text(&a, "preload").ends_with("app/preload.js") { b.initialization_script(PAGE) } else { b.initialization_script(format!("window.__alone = true;{PAGE}")) };
+    #[cfg(target_os = "linux")] { b = b.initialization_script(MIC); }
     #[cfg(target_os = "macos")] { b = b.initialization_script(MIC); if text(&a, "titleBarStyle").starts_with("hidden") { b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true); } if text(&a, "vibrancy") == "under-window" { use tauri::window::{Effect, EffectState, EffectsBuilder}; b = b.effects(EffectsBuilder::new().effect(Effect::UnderWindowBackground).state(EffectState::Active).build()); } }
     #[cfg(not(target_os = "macos"))] if text(&a, "titleBarStyle") == "hidden" { b = b.decorations(false); }
     #[cfg(windows)] if !float { b = b.center().prevent_overflow(); } // the app's window: in the middle and never larger than the room above the taskbar. Windows itself puts each new window a little lower, until its buttons lie under the taskbar. What floats says its place itself

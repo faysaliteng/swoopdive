@@ -2,7 +2,7 @@
 require('./helpers/seal');
 /** The emergency mode with a made-up clock and made-up people: every way through it, and that nothing goes out where it must not. */
 const { test } = require('node:test'); const assert = require('node:assert'); const { clock, world, core } = require('./helpers/chat');
-const { createHands } = require('../app/lib/hands'); const { createWatchOver, theText } = require('../app/lib/watch-over'); const { WORDS, means } = require('../app/lib/help-words'); const { isPublic, namesPublic, publicOf } = require('../app/lib/public-lines'); const { SPEAKS } = require('../app/lib/mouth');
+const { createHands } = require('../app/lib/hands'); const { createWatchOver, theText } = require('../app/lib/watch-over'); const { WORDS, means } = require('../app/lib/help-words'); const { isPublic, namesPublic, publicOf } = require('../app/lib/public-lines'); const { SPEAKS, needsIndia } = require('../app/lib/mouth');
 const PLACE = { app: 'Safari', page: '127.0.0.1:4791' }; const PEOPLE = ['Rahul Mehra', 'Priya', 'Dr. Anjali Rao'];
 /** `dial(name, w)`: what happens after somebody is called. */
 function desk({ dial = null, set = {}, kept = null, sounds = null, help = null } = {}) {
@@ -86,8 +86,8 @@ test('emergency: the number for the user to call is only shown, in their languag
   const x = desk({ dial: on(), set: { lang: 'de', line: ' 112<b> ' } }); assert.strictEqual(x.s.setup().config.line, '112'); x.s.start(); await x.go(905000); assert.strictEqual(x.s.state().ask.self, 'Oder ruf selbst 112 an.'); await x.go(400000); assert.strictEqual(x.phase(), 'over'); assert.strictEqual(x.s.state().ask.self, 'Oder ruf selbst 112 an.'); assert.deepStrictEqual(x.w.dialled, PEOPLE); assert.ok(!x.said.some((s) => /112/.test(s.text)));
   const y = desk(); y.s.start(); await y.go(905000); assert.strictEqual(y.s.state().ask.self, '');
 });
-test('emergency: it is there in every language the voices speak, and always says that a machine calls', () => {
-  for (const l of [...SPEAKS, 'bn', 'zh']) { const w = WORDS[l]; assert.ok(w, l); for (const k of ['ok', 'any', 'loud', 'call', 'again', 'address', 'glad']) assert.ok(w[k], `${l} ${k}`); assert.ok(w.self.includes('{n}'), l); const t = theText({ lang: l, name: 'Meera', text: '', address: 'X 1', helpers: '' }); assert.ok(t.includes('Meera') && !/[{}]/.test(t), t); assert.strictEqual(means(w.fine), 'fine', `${l}: ${w.fine}`); assert.strictEqual(means(w.help), 'help', `${l}: ${w.help}`); } assert.ok(theText({ lang: 'en', name: 'Meera', text: 'My heart is weak.', address: '', helpers: '' }).startsWith('This is an automatic call.'));
+test('emergency: it is there in every language the ten voices speak, and in Bengali and Chinese, and always says that a machine calls', () => {
+  for (const l of [...[...SPEAKS].filter((x) => !needsIndia(x) && !['gu', 'or'].includes(x)), 'bn', 'zh']) { const w = WORDS[l]; assert.ok(w, l); for (const k of ['ok', 'any', 'loud', 'call', 'again', 'address', 'glad']) assert.ok(w[k], `${l} ${k}`); assert.ok(w.self.includes('{n}'), l); const t = theText({ lang: l, name: 'Meera', text: '', address: 'X 1', helpers: '' }); assert.ok(t.includes('Meera') && !/[{}]/.test(t), t); assert.strictEqual(means(w.fine), 'fine', `${l}: ${w.fine}`); assert.strictEqual(means(w.help), 'help', `${l}: ${w.help}`); } assert.ok(theText({ lang: 'en', name: 'Meera', text: 'My heart is weak.', address: '', helpers: '' }).startsWith('This is an automatic call.'));
 });
 
 test('hands: beside the person the message is written although another app is in front; without that, nothing is typed into a strange window', async () => {

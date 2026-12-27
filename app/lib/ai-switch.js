@@ -138,7 +138,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
   /** Everything that is set up, the plans first. `off`: why it cannot work now. */
   function all() {
     const s = store.settings(); const w = who(); const keys = store.keyInfo(); const r = []; const add = (x) => r.push({ off: '', ...x, names: [...new Set([x.name, ...x.names])] });
-    if (claude()) add({ id: 'claude', kind: 'claude', name: 'Claude Code', names: ALSO.claude, about: `on ${ON.claude}`, on: w === 'claude', model: s.speed, short: (PACES.find((p) => p[0] === s.speed) || PACES[1])[1], more: true });
+    if (claude()) add({ id: 'claude', kind: 'claude', name: 'Claude Code', names: ALSO.claude, about: `on ${ON.claude}`, on: w === 'claude', model: s.speed, short: (PACES.find((p) => p[0] === s.speed) || PACES[1])[1], more: true, off: outs.get('claude') || '' });
     for (const p of plans()) { const m = (s.planModels[p.id] || {}).id || ''; add({ id: `plan:${p.id}`, kind: 'plan', key: p.id, name: p.name, names: ALSO[p.id] || [], about: `on ${ON[p.id] || 'its plan'}`, on: w === 'plan' && s.plan === p.id, model: m, short: m ? short(m) : p.name, more: true, off: outs.get(p.id) || '' }); }
     for (const [id, name] of [['openai', 'OpenAI'], ['gemini', 'Google Gemini']]) if (keys[id] && keys[id].saved) add({ id, kind: 'live', name, names: ALSO[id], about: 'your API key, live video', on: w === id, model: '', short: name, more: false, runs: s.models[id] || live[id] || '' });
     const near = (x) => (services.runsAt(x.url, x.model) ? 1 : 0); for (const x of [...s.services].sort((a, b) => near(a) - near(b))) { const name = services.nameOf(x.url); const own = services.runsAt(x.url, x.model); const listed = services.SERVICES.some((y) => y.url && y.name === name); const has = !!(keys[`service:${x.id}`] || {}).saved; const parts = name.split(/[()]/).map((p) => p.trim()).filter((p) => p && p !== 'chat models'); add({ id: `service:${x.id}`, kind: 'service', key: x.id, name, names: [...parts, ...parts.map((p) => p.replace(/ (?:AI|AI Gateway)$/, ''))], about: own === 'cloud' ? 'on Ollama’s servers' : own ? 'on this computer or in your network' : 'your API key', on: w === 'service' && s.service === x.id, model: x.model, short: short(x.model), more: true, off: listed && !own && !has ? 'No key' : '' }); }
@@ -201,7 +201,9 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
     if (action === 'use') { const r = await use({ id: String(id), model: String(model || '') }); return r.ok ? { ...list(), why: r.same ? '' : `${after(r.full)}${r.blind ? ' It sees no pictures: it works from the words on the screen.' : ''}` } : r; }
     return list();
   }
-  return { list, models, use, said, press, moved, state, off: (id) => outs.get(id) || '', /** The one that does the jobs now, or `by` when that one took a job over: what a job is called by for as long as it runs. */
+  /** What a program says itself about its sign-in; null: it cannot say. True: that is news. */
+  function known(id, is) { if (is === null || is === undefined || outs.has(id) === !is) return false; if (is) outs.delete(id); else outs.set(id, 'Not signed in'); emit({ kind: 'ai' }); return true; }
+  return { list, models, use, said, press, moved, state, known, off: (id) => outs.get(id) || '', /** The one that does the jobs now, or `by` when that one took a job over: what a job is called by for as long as it runs. */
     of: (by = '') => { const xs = all(); const x = (by === 'claude' && xs.find((y) => y.id === by)) || xs.find((y) => y.on); return x ? { id: x.id, short: x.short, full: full(x) } : null; } };
 }
 module.exports = { createAiSwitch, understand, short, fits, meant, PACES };

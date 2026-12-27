@@ -85,7 +85,7 @@ function createAbsent(o) {
   const names = () => [standby.state().config.me, watch.setup().config.name]; const one = (f) => { const was = names(); const r = f(); const is = names(); if (is[0] !== was[0]) { if (is[1] !== is[0]) watch.set({ name: is[0] }); } else if (is[1] !== was[1] && is[0] !== is[1]) standby.set({ me: is[1] }); return r; };
   { const [me, name] = names(); if (me && !name) watch.set({ name: me }); else if (name && !me) standby.set({ me: name }); }
   /** What has to be there before it can speak and hear in calls: offered when it is set up, never in the middle of a call. */
-  const needs = () => { const v = mouth && mouth.has ? mouth.has() : false; const lang = watch.setup().config.lang; return { voices: v, natural: v && SPEAKS.has(lang), hears: ear.able(), note: SPEAKS.has(lang) ? '' : 'For this language there is no natural voice yet; the voice of this computer reads the text.' }; };
+  const needs = () => { const v = mouth && mouth.has ? mouth.has() : false; const lang = watch.setup().config.lang; return { voices: v, natural: v && (mouth.can ? mouth.can(lang) : SPEAKS.has(lang)), hears: ear.able(), note: v && mouth.can && SPEAKS.has(lang) && !mouth.can(lang) ? 'The natural voice for this language comes with the Indian voices, on the page Look and voice. Until they are here, the voice of this computer reads the text.' : SPEAKS.has(lang) ? '' : 'For this language there is no natural voice yet; the voice of this computer reads the text.' }; };
   const state = () => ({ standby: standby.state(), watch: watch.state(), setup: watch.setup(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS });
   return {
     standby, watch, state, hands, help, ask, speak: (x) => speaker.say(x),

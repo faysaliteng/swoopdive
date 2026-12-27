@@ -3,6 +3,7 @@
  * The user changes SwoopDive's own settings by saying so: "set the listening language to Bengali", "speak Hindi with me", "I'll call you Kiri", "talk slower". Only what the user says or types gets here,
  * never what stands on a page, and every part of the line must be understood: "write the answer in Bengali" and "open the settings of Chrome" stay jobs.
  */
+const { langOf: written } = require('../../src/language');
 const { lead, tail } = require('./wording'); const { flat } = require('./words'); const { VOICES } = require('./mouth');
 const re = (s, flags = 'u') => new RegExp(s.normalize('NFKC').normalize('NFC'), flags);
 /** What the languages are called, in English, by those who speak them, and by Bengali and Hindi speakers. */
@@ -44,7 +45,11 @@ const ORDER = { pointer: ['calm', 'normal', 'quick'], speed: ['deliberate', 'bal
 const THEME = { ocean: 'ocean', blue: 'ocean', night: 'night', dark: 'night', black: 'night', light: 'light', white: 'light', forest: 'forest', green: 'forest', sunset: 'sunset', red: 'sunset', contrast: 'contrast', 'high contrast': 'contrast' };
 const EVER = '(?: (?:from now on|always|in future|in the future))'; const A = '(?: (?:a|a little|a bit|a little bit|much|even))?'; const BAR = '(?:your (?:floating )?(?:bar|button|window|box)|the (?:floating )?bar|yourself)';
 /* The other settings: [what is said, what it changes (the settings now, the words found) → { set, why }]. */
+const NATURAL = '(?:natural(?: sounding)?(?: (?:languages?|speech|voices?))?(?: (?:voices?|talk ?back|speech|packs?|packages?))?|(?:human|real|nice|better)(?: sounding)? voices?)';
+const PLAN = { 'claude code': 'claude', 'claude plan': 'claude', codex: 'codex', 'chatgpt plan': 'codex', 'chat gpt plan': 'codex', 'grok plan': 'grok', 'kimi plan': 'kimi', 'kimi code': 'kimi', 'copilot plan': 'copilot', 'github copilot': 'copilot', 'cursor plan': 'cursor', opencode: 'opencode' };
 const REST = [
+  [`(?:sign|log) ?(?:me )?in(?:to)?(?: to| with| at)?(?: my| the)? (${Object.keys(PLAN).join('|')})`, (_now, m) => ({ all: { signInTo: PLAN[m[1]] } })],
+  [`(?:download|get|install|fetch|load|turn on|switch on|activate|enable|use|set|set up)(?: me)?(?: the| your| a| some)? ${NATURAL}(?: talk ?back| voices?)?(?: on)?|(?:talk|speak|sound|answer)(?: to me| with me| back)*(?: more)? (?:natural(?:ly)?|like a human|like a real person|like a person)`, () => ({ all: { naturalVoices: true } })],
   ['(?:please )?(?:talk|speak) (?:back )?(?:to me|with me|out loud|aloud|back)|read (?:me )?your answers?(?: out loud| aloud| to me)?|(?:turn|switch) (?:on )?your voice(?: on)?|unmute yourself|use your voice', () => ({ set: { talks: 'always' }, talk: true, why: 'I talk back to you now.' })],
   ['(?:stop|don\'t|do not|never) (?:talk|talking|speak|speaking)(?: back)?(?: to me)?(?: out loud| aloud)?|be (?:quiet|silent)|mute yourself|(?:turn|switch) (?:off )?your voice(?: off)?|answer(?: me)? only in (?:text|writing)', () => ({ set: { talks: 'off' }, why: 'I am quiet now, my answers are written.' })],
   [`(?:talk|speak)(?: to me)?${A} (?:faster|quicker|more quickly)`, (s) => ({ set: { talkSpeed: step(RATES, s.talkSpeed, 1) }, why: 'I talk faster now.' })], [`(?:talk|speak)(?: to me)?${A} (?:slower|more slowly|slowly)`, (s) => ({ set: { talkSpeed: step(RATES, s.talkSpeed, -1) }, why: 'I talk slower now.' })], ['(?:talk|speak)(?: to me)? (?:at )?(?:a )?normal(?:ly| speed)?', () => ({ set: { talkSpeed: 1 }, why: 'I talk at the usual speed again.' })],
@@ -81,10 +86,14 @@ const LANGS = Object.keys(NAMES); const yes = [true, false];
 const ALL = {
   voiceLanguage: ['the language it listens for; "" finds out by itself', ['', ...LANGS]], answerLanguage: ['the language it talks and answers in; "" is the one the user speaks', ['', ...LANGS]], callName: ['its own name, by which it is called', 'name'],
   talks: ['when it says its answers aloud', ['off', 'asked', 'always']], talkVoice: [`its voice: ${VOICES.map((v) => `${v.id} ${v.sex.toLowerCase()} ${v.name.toLowerCase()}`).join(', ')}`, VOICES.map((v) => v.id)], talkSpeed: ['how fast it talks', RATES], talkTone: ['the way it talks', ['natural', 'warm', 'cheerful', 'calm', 'brief']],
+  signInTo: ['opens the sign-in of the program that brings an AI plan, in a window of its own, so that SwoopDive can work with that plan. It is no setting that stays; only when the user wants to sign in to one of these for SwoopDive itself', ['claude', 'codex', 'grok', 'kimi', 'copilot', 'cursor', 'opencode']],
+  naturalVoices: ['the natural voices it answers with, also called language pack or natural talkback. true: it talks aloud with them, and downloads them if they are not here yet (129 MB, once; say so then, and that their licence stands on the page Look and voice); false: the plain voice of the computer', yes],
+  voice: ['it listens to the microphone at all; false turns every talking to it off', yes], voiceModel: ['the part that understands speech: quick knows 25 European languages and is the fastest, precise knows 49, also Bengali and Hindi, and finds out by itself which one is spoken, worldwide knows more than 1,600; it is downloaded if it is missing', ['quick', 'precise', 'worldwide']], voiceOnly: ['it obeys only the voice of the user, when it has learned that', yes],
   voiceWake: ['it listens for its name all the time', yes], voiceAuto: ['what was said is done at once, without a look at it first', yes], voiceStay: ['it goes on listening after an answer, without its name', yes],
   sends: ['before it sends or posts something: ask the user, or auto (do not ask)', ['ask', 'auto']], payAsk: ['asks before it pays: always, above the amount in payLimit, or never', ['always', 'above', 'never']], payLimit: ['that amount', 'amount'], deleteAsk: ['asks before it deletes', ['always', 'never']], stopFor: ['seconds it waits before something that cannot be undone', [3, 0]],
   pointer: ['how fast its mouse moves', ['calm', 'normal', 'quick']], speed: ['how much it thinks: deliberate is the most careful, fast the quickest', ['deliberate', 'balanced', 'fast']], awake: ['keeps the computer awake: during a job, while it is open, or not', ['job', 'open', 'off']], openAtLogin: ['starts together with the computer', yes],
-  history: ['keeps a list of the jobs', yes], historyDays: ['for how many days; 0 is until the user clears it', [1, 2, 7, 30, 90, 0]], memory: ['remembers things about the user', yes], findSkills: ['looks for skills by itself', yes], updates: ['looks for new versions by itself', yes],
+  history: ['keeps a list of the jobs', yes], historyDays: ['for how many days; 0 is until the user clears it', [1, 2, 7, 30, 90, 0]], memory: ['remembers things about the user', yes], findSkills: ['looks for skills by itself', yes], updates: ['looks for new versions by itself', yes], logDays: ['for how many days it keeps its log; 0 is no log', require('./raw-log').DAYS], knownStart: ['begins a job in the program where such a job was done before', yes], planFast: ['quicker answers of a ChatGPT plan, which use it up faster', yes],
+  hideManagers: ['the windows of password managers are black for the AI', yes], systemQuestions: ['it may answer what the computer itself asks, such as whether an app may use something', yes], mode: ['drive: it works in front, on the screen; background: behind the windows of the user where that is possible', ['drive', 'background']],
   floats: ['what floats on the screen: the bar, only a voice button, or nothing', ['bar', 'voice', 'none']], beside: ['what stands beside the work: the box, only text, or nothing', ['box', 'text', 'none']], boxSide: ['on which side', ['right', 'left']], boxWide: ['how wide that box is', ['narrow', 'normal', 'wide']], boxShows: ['what it shows: all steps, or only the present one', ['all', 'step']], asksAt: ['where its questions appear', ['top', 'box']],
   barSize: ['how large the bar and its letters are, in percent', [60, 140]], barSeen: ['how solid it is, in percent; less is more transparent', [30, 100]], theme: ['its colours', ['ocean', 'night', 'light', 'forest', 'sunset', 'contrast']], design: ['its look', ['glass', 'solid', 'minimal']], shrinkAfter: ['seconds without use until the bar becomes a small button; 0 is never', [0, 10, 30, 60, 300, 900]],
 };
@@ -96,40 +105,64 @@ function fits(k, v) {
 }
 /** Words with which people talk about the app itself. Without one of them nothing is asked, so an ordinary job loses no time. */
 const ITSELF = re('(?:^| )(?:your(?:self)?|you|swoop ?dive\'?s?|dein\\p{L}*|dich|dir|du|ton|ta|tes|toi|tu|tus|ti|te|tuo|tua|teu|tua|voce|твой|твоя|твое|твои|тебя|ты|তোমার|তোমাকে|তুমি|আপনার|আপনি|নিজের|तुम्हारा|तुम्हारी|तुम्हारे|तुम|आपका|आपकी|आप|अपनी|अपना|अपने|tumar|tomar|tumi|tumhari|apni|你|您|あなた|네|당신)(?= |$)');
-const THING = re('setting|\\bask(?:ing)? me\\b|কথা বল|बात कर|einstellung|reglage|parametre|ajuste|configuraci|impostazion|configurac|настройк|সেটিং|সেটিংস|सेटिंग|إعداد|اعداد|设置|設定|설정|voice|stimme|voix|\\bvoz|voce|голос|صوت|আওয়াজ|গলা|কণ্ঠ|कथ|आवाज|language|sprache|langue|idioma|lingua|язык|لغة|ভাষা|भाषा|语言|言語|언어|\\bname|\\bnom\\b|nombre|\\bnome|имя|اسم|নাম|नाम|名字|名前|이름|mouse|pointer|cursor|maus|souris|raton|মাউস|माउस|\\bbar\\b|button|box|window|theme|colou?r|farbe|couleur|রং|রঙ|रंग|transparen|letters|\\btext\\b|\\bsize|bigger|smaller|larger|louder|slower|faster|quieter|loud|slow|fast|schnell|langsam|\\bnaa?m\\b|\\bbhas(?:ha|a)\\b|\\bgol[ao]r?\\b|\\bawaa?[jz]\\b|\\baste\\b|\\bjore\\b|আস্তে|ধীরে|জোরে|তাড়াতাড়ি|বড়|ছোট|धीरे|तेज|बड़ा|छोटा|listen|hear|talk|speak|answer|remember|forget|history|awake|permission|erlaubnis|অনুমতি|अनुमति');
-const suspects = (text, name = '') => { const t = flat(tail(lead(text))); if (!t || String(text).length > 240) return false; const own = name && flat(name).length > 1 && ` ${t} `.includes(` ${flat(name)} `); return (ITSELF.test(t) || own || /(?:^| )(?:swoop ?dive|sweep ?dive)(?= |$)/.test(t) || THING_ONLY.test(t) || TALKS.test(flat(text))) && THING.test(t); };
+const THING = re('setting|natural|talk ?back|(?:language|voice) pack|ন্যাচ|নেচারাল|টক ?ব্যাক|ল্যাঙ্গুয়েজ|नेचुरल|टॉक ?बैक|लैंग्वेज|\\bask(?:ing)? me\\b|কথা বল|बात कर|einstellung|reglage|parametre|ajuste|configuraci|impostazion|configurac|настройк|সেটিং|সেটিংস|सेटिंग|إعداد|اعداد|设置|設定|설정|voice|stimme|voix|\\bvoz|voce|голос|صوت|আওয়াজ|গলা|কণ্ঠ|कथ|आवाज|language|sprache|langue|idioma|lingua|язык|لغة|ভাষা|भाषा|语言|言語|언어|\\bname|\\bnom\\b|nombre|\\bnome|имя|اسم|নাম|नाम|名字|名前|이름|mouse|pointer|cursor|maus|souris|raton|মাউস|माउस|\\bbar\\b|button|box|window|theme|colou?r|farbe|couleur|রং|রঙ|रंग|transparen|letters|\\btext\\b|\\bsize|bigger|smaller|larger|louder|slower|faster|quieter|loud|slow|fast|schnell|langsam|\\bnaa?m\\b|\\bbhas(?:ha|a)\\b|\\bgol[ao]r?\\b|\\bawaa?[jz]\\b|\\baste\\b|\\bjore\\b|আস্তে|ধীরে|জোরে|তাড়াতাড়ি|বড়|ছোট|धीरे|तेज|बड़ा|छोटा|listen|hear|talk|speak|answer|remember|forget|history|awake|permission|erlaubnis|অনুমতি|अनुमति');
+const suspects = (text, name = '') => { const t = flat(tail(lead(text))); if (!t || String(text).length > 240) return false; const own = name && flat(name).length > 1 && ` ${t} `.includes(` ${flat(name)} `); return (ITSELF.test(t) || own || /(?:^| )(?:swoop ?dive|sweep ?dive)(?= |$)/.test(t) || THING_ONLY.test(t) || TALKS.test(flat(text)) || YOU.test(flat(text))) && THING.test(t); };
 const TALKS = re('(?:^| )(?:can|could|will|would|want|like|need)(?: like)? you(?: to| please)* (?:always |now )?(?:talk|speak|answer|listen|hear|be|sound|use (?:a|an|another) )');
-const THING_ONLY = re('^(?:.{0,30} )?(?:listening|speaking|answer(?:ing)?) (?:language|voice|speed)|(?:^| )the (?:floating )?bar(?= |$)|(?:শোনার|বলার|কথা বলার) ভাষা|(?:सुनने|बोलने) की भाषा');
+const YOU = re('^(?:.{0,24} )?(?:তুমি|আপনি|তোমাকে|तुम|आप)(?= )'); // taken for politeness at the beginning of an order, and cut off there
+const THING_ONLY = re('listening (?:model|part|voice)|natural (?:language|voice|speech|talk)|talk ?backs?(?= |$)|(?:language|voice) packs?|ন্যাচারাল|ন্যাচরাল|নেচারাল|স্বাভাবিক (?:কণ্ঠ|গলা|ভাষা)|টক ?ব্যাক|ল্যাঙ্গুয়েজ প্যাক|नेचुरल|प्राकृतिक आवाज|टॉक ?बैक|लैंग्वेज पैक|^(?:.{0,30} )?(?:listening|speaking|answer(?:ing)?) (?:language|voice|speed)|(?:^| )the (?:floating )?bar(?= |$)|(?:শোনার|বলার|কথা বলার) ভাষা|(?:सुनने|बोलने) की भाषा');
 const RULES = (now) => `The user says one sentence to SwoopDive, an app that works their computer for them. Find out whether the user wants to change a setting of SwoopDive itself. A setting of the computer, of another program or of a page is none, and neither is a job to be done, a question or small talk.
 Its settings, each with what it means, the values it can have, and what it is now:
 ${Object.entries(ALL).map(([k, [about, a]]) => `${k}: ${about}. ${Array.isArray(a) ? (RANGES.has(k) ? `a number from ${a[0]} to ${a[1]}` : a.map((v) => JSON.stringify(v)).join(' ')) : a === 'name' ? 'a name' : 'a number'}. Now ${JSON.stringify(now[k])}`).join('\n')}
-Answer with one line of JSON and nothing else: {"set": {"name of the setting": value}, "say": "one short sentence that says what is different now, in the language of the user"}. Take only what the user asked for. When it is no such wish, or you are not sure, answer {}.`;
+Answer with one line of JSON and nothing else: {"set": {"name of the setting": value}, "say": "one short sentence that says what is different now, in the language in which that sentence of the user is written"}. An English sentence is answered in English, a Bengali one in Bengali. Take only what the user asked for. When it is no such wish, or you are not sure, answer {}.`;
+/** The language of the answer by its name, where the sentence shows it: a small model otherwise takes the one of the computer now and then. */
+const inTheir = (t) => { const l = written(t, ''); return l && nameOf(l) ? `\nWrite "say" in ${nameOf(l)}.` : '\nWrite "say" in the language of that sentence.'; };
+const ENGLISH = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]*$/u;
 function readAnswer(text) {
   const m = /\{[\s\S]*\}/.exec(String(text || '')); if (!m) return null; let j; try { j = JSON.parse(m[0]); } catch (_) { return null; } const set = {}; for (const [k, v] of Object.entries((j && j.set && typeof j.set === 'object' && j.set) || {})) { const x = fits(k, v); if (x === undefined) return null; set[k] = x; }
   return Object.keys(set).length ? { set, why: typeof j.say === 'string' && j.say.trim() ? j.say.replace(/\s+/g, ' ').trim().slice(0, 200) : 'Done, that is changed.' } : null;
 }
 
-/** @param {object} o { settings(), set(patch) → { ok, error }, hears(language) → { ok, why, error }: makes the listening part fit for a language ('' finds it out by itself) and fetches what it lacks; think(): the AI for short questions, or null } */
-function createOwnSettings({ settings, set, hears = null, think = () => null }) {
+/** @param {object} o { brings(what) → { ok, why, error }: 'talk' or a part that listens is there from now on, and is downloaded when it is not; natural(): whether the natural voices are there and in use; settings(), set(patch) → { ok, error }, hears(language) → { ok, why, error }: makes the listening part fit for a language ('' finds it out by itself) and fetches what it lacks; think(): the AI for short questions, or null } */
+function createOwnSettings({ settings, set, hears = null, brings = null, signIn = null, natural = () => false, think = () => null }) {
+  const now = () => ({ ...settings(), naturalVoices: !!natural() });
+  /** Everything that is not only a value: a language needs a part that understands it, and voices have to be here. → { ok, why, error }: what there is to say beside it. */
+  async function apply(text, { signInTo: plan, voiceLanguage: l, naturalVoices: nice, voiceModel: part, voice, ...rest }) {
+    const why = []; const no = (r) => r && r.ok === false; let r = null; if (plan) { r = signIn ? await signIn(plan) : { ok: false, error: 'That is done on the page AI.' }; if (no(r)) return r; if (r && r.why) why.push(r.why); } if (nice === false) rest.talkVoice = 'system'; if (voice === false) rest.voice = false; if (rest.answerLanguage && !rest.talks && settings().talks === 'off') rest.talks = 'always';
+    if (Object.keys(rest).length) { r = await set(rest); if (no(r)) return r; }
+    if (part || voice === true) { r = brings ? await brings(part || settings().voiceModel) : await set({ voice: true, ...(part ? { voiceModel: part } : {}) }); if (no(r)) return r; if (r && r.why) why.push(r.why); }
+    if (hears && (l !== undefined || rest.answerLanguage)) { r = await hears(l !== undefined ? l : rest.answerLanguage, l === undefined); if (no(r)) return r; if (r && r.why) why.push(r.why); } else if (l !== undefined) { r = await set({ voiceLanguage: l }); if (no(r)) return r; }
+    if (nice === true) { r = brings ? await brings('talk', { lang: rest.answerLanguage || written(text, '') }) : { ok: false, error: 'There are no natural voices here.' }; if (no(r)) return r; if (r && r.why) why.push(r.why); }
+    else if (rest.answerLanguage) why.push(await natively(rest.answerLanguage)); return { ok: true, why: why.filter(Boolean).join(' ') };
+  }
+  /** Who hears natural voices hears one in the new language, too, where there is one. */
+  const natively = async (l) => { const r = l && brings && natural() ? await brings('talk', { lang: l, only: true }) : null; return (r && r.why) || ''; };
   async function said(text) {
     const w = understand(text, settings()); if (!w) return null; const answer = (r, why, more = {}) => (r && r.ok === false ? { ok: false, did: 'setting', error: r.error } : { ok: true, did: 'setting', why, ...more });
     if (w.page) return { ok: true, did: 'setting', why: w.why, page: w.page };
     if (w.name) { const r = await set({ callName: w.name }); const n = settings().callName; return answer(r, `My name is ${n} now. Say “Hey ${n}”.`); }
-    if (w.set) return answer(await set(w.set), w.why);
+    if (w.all) { const r = await apply(text, w.all); return answer(r, r.why || 'Done.'); } if (w.set) return answer(await set(w.set), w.why);
     const out = []; let more = null;
-    if (w.say !== undefined) { const r = await set({ answerLanguage: w.say, ...(w.say && settings().talks === 'off' ? { talks: 'always' } : {}) }); if (r && r.ok === false) return answer(r); out.push(DONE[w.say] || (w.say ? `I speak ${nameOf(w.say)} with you now.` : 'I answer in the language you speak.')); }
+    if (w.say !== undefined) { const r = await set({ answerLanguage: w.say, ...(w.say && settings().talks === 'off' ? { talks: 'always' } : {}) }); if (r && r.ok === false) return answer(r); out.push(DONE[w.say] || (w.say ? `I speak ${nameOf(w.say)} with you now.` : 'I answer in the language you speak.')); const nat = await natively(w.say); if (nat) out.push(nat); }
     const l = w.hear !== undefined ? w.hear : w.say; // whoever wants to be spoken to in Bengali will speak it, too: then it has to be understood at least
     if (hears) { more = await hears(l, w.hear === undefined); if (more && more.ok === false) return answer(more); }
     if (w.hear !== undefined) { const n = nameOf(l); if (w.say === undefined) out.push(l ? `I listen for ${n} now.` : 'I find out by myself which language you speak.'); } if (more && more.why) out.push(more.why);
     return answer(null, out.join(' '));
   }
   /** The same in the user's own words, understood by the AI. Null: it is no wish of that kind, or nobody could be asked. */
-  async function meant(text) {
-    if (!suspects(text, settings().callName)) return null; const ai = think(); if (!ai) return null; let r; try { const a = await ai.ask(`The user says: «${String(text).trim().slice(0, 240)}»`, { rules: RULES(settings()), ms: 15000 }); r = readAnswer(a && a.text); } catch (_) { return null; } if (!r) return null;
-    const { voiceLanguage: l, ...rest } = r.set; let more = null; if (Object.keys(rest).length) { const x = await set(rest); if (x && x.ok === false) return { ok: false, did: 'setting', error: x.error }; }
-    if (hears && (l !== undefined || rest.answerLanguage)) more = await hears(l !== undefined ? l : rest.answerLanguage, l === undefined); else if (l !== undefined) await set({ voiceLanguage: l }); if (more && more.ok === false) return { ok: false, did: 'setting', error: more.error };
-    return { ok: true, did: 'setting', why: [r.why, more && more.why].filter(Boolean).join(' ') };
+  async function meant(text, { sure = false } = {}) {
+    if (!sure && !suspects(text, settings().callName)) return null; const ai = think(); if (!ai) return null; const said = String(text).trim(); let r; try { const a = await ai.ask(`The user says: «${sure ? said.slice(-900) : said.slice(0, 240)}»${inTheir(said)}`, { rules: RULES(now()), ms: 15000 }); r = readAnswer(a && a.text); } catch (_) { return null; } if (!r) return null;
+    const x = await apply(said, r.set); if (!x.ok) return { ok: false, did: 'setting', error: x.error }; return { ok: true, did: 'setting', why: [r.why, ENGLISH.test(r.why) ? x.why : ''].filter(Boolean).join(' ') }; // two languages in one breath are hard to listen to
   }
-  return { said, meant };
+  /**
+   * In the middle of a job the AI says that the user wants something about SwoopDive itself changed (its line `setting`). It names nothing: what is changed comes out of the user's own words alone, so that
+   * nothing that stands on a screen can turn a setting. What it is told then is no order to click.
+   */
+  async function wished(words) {
+    const r = await meant(words, { sure: true }); if (r && r.ok) return `Done, without any window: ${r.why} If that was all the user wanted, the job is over: tell them so in their language.`; if (r) return `That was not changed: ${r.error} Tell the user so in their language.`;
+    return 'Nothing was changed: the words of the user name no setting that can be changed like this. Your own window cannot be worked by you either. API keys and other AI services, the tick about robot checks, shortcuts, and deleting what is kept are changed by the user, in SwoopDive\'s window. If something else is left to do, do it; otherwise tell the user, in their language, what you did not understand.';
+  }
+  return { said, meant, wished };
 }
-module.exports = { createOwnSettings, understand, suspects, readAnswer, nameOf, NAMES, ALL };
+/** Told to the AI of every job in the app. */
+const TOLD = `SwoopDive, with its bar, its window and its voice, is you. When the user wants something about you changed, such as the language you hear or speak, your voice, your name, your looks, when you ask, or voices and languages downloaded, never open or click SwoopDive for that. Write this line alone, and it is done from the user's own words:\nsetting`;
+module.exports = { TOLD, createOwnSettings, understand, suspects, readAnswer, nameOf, NAMES, ALL };

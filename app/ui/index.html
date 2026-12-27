@@ -11,6 +11,16 @@
 <script src="older.js"></script>
 </head>
 <body>
+<main id="hello" hidden><form id="hello-form" aria-labelledby="hello-title">
+  <span class="orb" aria-hidden="true"><img src="logo.svg" alt=""></span>
+  <h1 id="hello-title">Hello. What do you want to call me?</h1>
+  <input id="hello-name" dir="auto" maxlength="24" autocomplete="off" spellcheck="false" aria-label="My name" aria-describedby="hello-how" placeholder="SwoopDive">
+  <p id="hello-how"></p>
+  <button class="main" id="hello-go">Start</button>
+  <p class="soft" id="hello-voices"></p>
+  <p class="soft">The voices come with <a id="hello-licence" href="#" target="_blank" rel="noreferrer">a licence that has rules</a>: do not use them to break the law, to harm, deceive or harass people, or to pretend to be somebody without their consent. By pressing Start you agree to it.</p>
+  <button type="button" id="hello-quiet">Start without voices</button>
+</form></main>
 <nav aria-label="Pages">
   <div class="brand" id="brand"><span class="orb" aria-hidden="true"><img src="logo.svg" alt=""></span><span>SwoopDive</span></div>
   <button id="pages" aria-expanded="false" aria-controls="page-list">Job</button>
@@ -252,10 +262,15 @@
         <div class="row"><button id="sample">Listen</button><button id="talk-drop" hidden>Remove the natural voices</button></div>
         </div>
         <div id="talk-get" hidden>
-          <p><b>Natural voices</b>: five female and five male ones, in 31 languages. Until they are here, the computer’s own voice reads.</p>
+          <p><b>Natural voices</b>: five female and five male ones, in 31 languages, and in Gujarati. Until they are here, the computer’s own voice reads.</p>
           <p class="soft">They come with <a id="talk-licence" href="#" target="_blank" rel="noreferrer">a licence that has rules</a>. In short: do not use them to break the law, to harm, deceive or harass people, to pretend to be somebody without their consent, or to pass the voice off as a real person’s. By downloading them you agree to it.</p>
           <button id="talk-load" class="main"></button>
           <p id="talk-wait" class="soft" role="status" hidden></p>
+        </div>
+        <div id="india" class="more-voices" data-words="bengali, bangla, india, tamil, telugu, marathi" hidden>
+          <p><b>More languages of India</b>: natural voices for Bengali, Assamese, Marathi, Nepali, Punjabi, Tamil, Telugu, Kannada and Malayalam.</p>
+          <button id="india-load"></button>
+          <p id="india-wait" class="soft" role="status" hidden></p>
         </div>
       </div>
       <details class="about"><summary>Where the voices come from</summary><p id="voice-credit"></p><p id="talk-credit"></p></details>

@@ -3,7 +3,7 @@
  * The speech engine in a process of its own (Electron's utilityProcess): the app never waits for it, and its memory is
  * given back when it ends. Samples come in, text goes out; nothing is written to disk and nothing goes to a network.
  */
-const { createEars, RATE } = require('./ears');
+const { createEars, RATE } = require('./ears'); const { oneScript } = require('./one-script');
 const port = process.parentPort; const say = (m) => port.postMessage(m);
 const LANG = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', bn: 'Bengali', zh: 'Chinese', ja: 'Japanese', ko: 'Korean', sv: 'Swedish', da: 'Danish', fi: 'Finnish', cs: 'Czech', el: 'Greek', ro: 'Romanian', hu: 'Hungarian', id: 'Indonesian', vi: 'Vietnamese', th: 'Thai', fa: 'Persian' };
 let ears = null; let language = ''; let code = ''; let elsewhere = false; let waiting = []; let early = 0; let writing = 0; // since when a sentence is being written down
@@ -27,7 +27,7 @@ async function load({ model, precise, vad, platform, lang, pieces, quick }) {
   ears = (pieces ? require('./hear').createPieces : createEars)({
     platform, emit: say, who, spot: () => spotter, ...(pieces && quick ? { breath: 0.4, least: 0.2, soon: 100, notes: require('./sounds').createSounds({ emit: say }) } : {}),
     vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
-    write: async (samples) => { writing = Date.now(); long = Math.round((samples.length * 1000) / RATE); try { const s = recogniser.createStream(); if (language && !elsewhere) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); const { text } = await recogniser.decodeAsync(s); failed = 0; return text; } catch (e) { failed++; throw e; } finally { writing = 0; } },
+    write: async (samples) => { writing = Date.now(); long = Math.round((samples.length * 1000) / RATE); try { const s = recogniser.createStream(); if (language && !elsewhere) s.setOption('language', language); s.acceptWaveform({ sampleRate: RATE, samples }); const { text } = await recogniser.decodeAsync(s); failed = 0; return oneScript(text, code); } catch (e) { failed++; throw e; } finally { writing = 0; } },
   });
   say({ kind: 'ready', ms: Date.now() - t0 }); const all = waiting; waiting = []; early = 0; all.forEach(on);
 }

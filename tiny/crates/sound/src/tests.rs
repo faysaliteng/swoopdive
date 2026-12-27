@@ -141,11 +141,12 @@ fn awake_for_real() {
 #[cfg(unix)]
 mod server {
     use super::*;
+    use pulse::What;
     use pulseaudio::protocol::{self as p, Command, SubscriptionEvent, SubscriptionEventFacility::Server, SubscriptionEventType};
     use std::io::{BufReader, Write};
     use std::os::unix::net::UnixStream;
     pub fn feed() -> (Feed, mpsc::Receiver<super::super::Piece>, impl Fn() -> Option<String>) { let (to, from) = mpsc::sync_channel(512); let word: Arc<Mutex<Option<(u64, Word)>>> = Arc::default(); (Feed { to, word: word.clone(), turn: 1, lost: Arc::default() }, from, move || lock(&word).as_ref().map(|(_, w)| match w { Word::Changed => "changed".into(), Word::Ended(e) => e.clone() })) }
-    fn names(sink: &str) -> p::ServerInfo { p::ServerInfo { default_sink_name: std::ffi::CString::new(sink).ok(), ..Default::default() } }
+    fn names(sink: &str) -> p::ServerInfo { p::ServerInfo { default_sink_name: std::ffi::CString::new(sink).ok(), default_source_name: std::ffi::CString::new(if sink == "speakers" { "microphone" } else if sink == "headphones" { "headset" } else { "speakers.monitor" }).ok(), ..Default::default() } }
     /// Answers until the recording is there; `sink`: the usual loudspeakers.
     fn serve(line: UnixStream, sink: &str) -> (UnixStream, BufReader<UnixStream>, p::RecordStreamParams) {
         let (mut to, mut from) = (line.try_clone().unwrap(), BufReader::new(line)); let v = 32;
@@ -159,7 +160,8 @@ mod server {
         }
     }
     fn event() -> Command { Command::SubscribeEvent(SubscriptionEvent { event_facility: Server, event_type: SubscriptionEventType::Changed, index: None }) }
-    fn both(sink: &'static str) -> (Result<pulse::Held, Fail>, (UnixStream, BufReader<UnixStream>, p::RecordStreamParams), mpsc::Receiver<super::super::Piece>, impl Fn() -> Option<String>) { let (a, b) = UnixStream::pair().unwrap(); let t = thread::spawn(move || serve(b, sink)); let (f, got, word) = feed(); let r = pulse::open(a, b"cookie".to_vec(), f); (r, t.join().unwrap(), got, word) }
+    fn both(sink: &'static str) -> (Result<pulse::Held, Fail>, (UnixStream, BufReader<UnixStream>, p::RecordStreamParams), mpsc::Receiver<super::super::Piece>, impl Fn() -> Option<String>) { all(sink, What::Played) }
+    fn all(sink: &'static str, what: What) -> (Result<pulse::Held, Fail>, (UnixStream, BufReader<UnixStream>, p::RecordStreamParams), mpsc::Receiver<super::super::Piece>, impl Fn() -> Option<String>) { let (a, b) = UnixStream::pair().unwrap(); let t = thread::spawn(move || serve(b, sink)); let (f, got, word) = feed(); let r = pulse::open(a, b"cookie".to_vec(), what, f); (r, t.join().unwrap(), got, word) }
     fn sound(to: &mut UnixStream, b: &[u8]) { p::write_descriptor(to, &p::Descriptor { length: b.len() as u32, channel: 0, offset: 0, flags: p::DescriptorFlags::empty() }).unwrap(); to.write_all(b).unwrap(); }
 
     #[test]
@@ -170,6 +172,14 @@ mod server {
         p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("headphones"), 32).unwrap(); until("headphones", || word().as_deref() == Some("changed")); drop(held);
     }
     #[test]
+    fn it_takes_the_usual_microphone() {
+        let (r, (mut to, mut from, asked), got, word) = all("speakers", What::Said); let held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"microphone")); assert_eq!(asked.props.get(p::Prop::MediaName), Some(&b"Microphone\0"[..]));
+        let b: Vec<u8> = [0.5f32, 0.25].iter().flat_map(|v| v.to_le_bytes()).collect(); sound(&mut to, &b); assert_eq!(got.recv_timeout(Duration::from_secs(5)).unwrap().2, [0.375]);
+        p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("speakers"), 32).unwrap(); sound(&mut to, &b); assert_eq!(got.recv_timeout(Duration::from_secs(5)).unwrap().2, [0.375]); assert!(word().is_none(), "the same one");
+        p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("headphones"), 32).unwrap(); until("a headset", || word().as_deref() == Some("changed")); drop(held);
+        let (r, (mut to, mut from, _), _got, word) = all("speakers", What::Said); let _held = r.unwrap(); p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("only a monitor"), 32).unwrap(); until("it was unplugged", || word().as_deref() == Some("changed"));
+    }
+    #[test]
     fn its_loudspeakers_or_the_server_go_away() {
         let (r, (mut to, _from, _), _got, word) = both("speakers"); let _held = r.unwrap(); p::write_command_message(&mut to, u32::MAX, &Command::RecordStreamKilled(0), 32).unwrap(); until("they are gone", || word().as_deref() == Some("changed"));
         let (r, (to, from, _), _got, word) = both("speakers"); let _held = r.unwrap(); drop((to, from)); until("the server is gone", || word().is_some_and(|w| w != "changed"));
@@ -177,12 +187,12 @@ mod server {
     }
     #[test]
     fn it_says_why_it_does_not_begin_and_ends_at_once() {
-        let (r, ..) = both("no"); assert!(matches!(r, Err(Fail::Other(w)) if w.contains("NoEntity"))); let (a, b) = UnixStream::pair().unwrap(); drop(b); assert!(pulse::open(a, vec![], feed().0).is_err()); let (r, _keep, _got, _) = both("speakers"); let t = Instant::now(); drop(r.unwrap()); assert!(t.elapsed() < Duration::from_secs(1), "a line on which nothing comes does not hold it up");
+        let (r, ..) = both("no"); assert!(matches!(r, Err(Fail::Other(w)) if w.contains("NoEntity"))); let (a, b) = UnixStream::pair().unwrap(); drop(b); assert!(pulse::open(a, vec![], What::Played, feed().0).is_err()); let (r, _keep, _got, _) = both("speakers"); let t = Instant::now(); drop(r.unwrap()); assert!(t.elapsed() < Duration::from_secs(1), "a line on which nothing comes does not hold it up");
     }
     #[test]
     fn without_loudspeakers_or_an_answer() {
         let (a, b) = UnixStream::pair().unwrap(); let t = thread::spawn(move || { let mut from = BufReader::new(b.try_clone().unwrap()); let mut to = b; for i in 0..4 { let (n, _) = p::read_command_message(&mut from, if i == 0 { p::MAX_VERSION } else { 32 }).unwrap(); match i { 0 => p::write_reply_message(&mut to, n, &p::AuthReply { version: 32, use_memfd: false, use_shm: false }, 32).unwrap(), 1 => p::write_reply_message(&mut to, n, &p::SetClientNameReply { client_id: 7 }, 32).unwrap(), 2 => p::write_ack_message(&mut to, n).unwrap(), _ => p::write_reply_message(&mut to, n, &p::ServerInfo::default(), 32).unwrap() } } });
-        assert!(matches!(pulse::open(a, vec![], feed().0), Err(Fail::Other(w)) if w == "no loudspeakers")); t.join().unwrap(); let (a, _b) = UnixStream::pair().unwrap(); let t = Instant::now(); assert!(matches!(pulse::open(a, vec![], feed().0), Err(Fail::Other(w)) if w.contains("did not answer"))); assert!(t.elapsed() < Duration::from_secs(8));
+        assert!(matches!(pulse::open(a, vec![], What::Played, feed().0), Err(Fail::Other(w)) if w == "no loudspeakers")); t.join().unwrap(); let (a, _b) = UnixStream::pair().unwrap(); let t = Instant::now(); assert!(matches!(pulse::open(a, vec![], What::Played, feed().0), Err(Fail::Other(w)) if w.contains("did not answer"))); assert!(t.elapsed() < Duration::from_secs(8));
     }
 }
 

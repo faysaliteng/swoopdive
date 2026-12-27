@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { VOICES, TONES } = require('./mouth'); const { MODELS } = require('./models'); const { LOOK, CHOICES, RANGE } = require('./look');
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, deleteAsk: 'never', stopFor: 3, mode: 'drive', speed: 'balanced', pointer: 'normal', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, voice: false, voiceModel: 'quick', voiceLanguage: '', answerLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, agreed: false, voiceAt: '', smallAt: '', shrinkAfter: 60, ...LOOK, updates: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, deleteAsk: 'never', stopFor: 3, mode: 'drive', speed: 'balanced', pointer: 'normal', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, voice: false, voiceModel: 'quick', voiceLanguage: '', answerLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, voiceAll: false, agreed: false, voiceAt: '', smallAt: '', shrinkAfter: 60, ...LOOK, updates: true };
 /**
  * From the first day everything is allowed (the owner's decision of 26 December 2026), and the user can change it. Up to version 0.12.4 it asked before sending and above an amount: whoever has a
  * settings file from then in which that does not stand, or one that cannot be read, goes on being asked. Nothing turns "Ask first" into "Auto" but the user.
@@ -51,6 +51,8 @@ function createStore({ dir, cipher = null, shop = false }) {
     if (was.voice !== true && !('captcha' in was)) delete was.voiceWake;
     // Up to version 0.10.0 there were two ticks for reading aloud. Whoever heard it answer goes on hearing it.
     if (!('talks' in was)) was.talks = was.speak ? 'always' : was.voice === true && was.voiceWhy !== false ? 'asked' : 'off';
+    // The first page asks for a name. A file that knows nothing of it is from somebody who has used SwoopDive for long.
+    if (!('welcomed' in was)) was.welcomed = true;
     // Up to version 0.12.4 two ticks said whether the bar stays, and whether the box is there beside a job.
     if (!('floats' in was) && was.boxStays === false) was.floats = 'none'; if (!('beside' in was) && was.box === false) was.beside = 'none';
     // Up to version 0.12.4 the bar turned invisible after three seconds, or stayed for good where that tick was taken away: there it goes on staying.
@@ -116,7 +118,7 @@ function createStore({ dir, cipher = null, shop = false }) {
     absent: { read: (k) => (away[k] === undefined ? (away[k] = readSealed(AWAY[k], null)) : away[k]), write: (k, v) => { away[k] = v; if (v) writeSealed(AWAY[k], v); else { unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } }, clear: () => { for (const k of Object.keys(AWAY)) { away[k] = null; unread.delete(AWAY[k]); fs.rmSync(at(AWAY[k]), { force: true }); } } },
     /** Every setting as on the first day. The AI that was set up stays, with its key, unless `all`: then keys, jobs, history and voice go as well. The caller clears the memory and the skills. */
     reset({ all = false } = {}) {
-      const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed'].map((k) => [k, settings[k]]));
+      const ai = all ? {} : Object.fromEntries(['backend', 'models', 'services', 'service', 'plan', 'planModels', 'agreed', 'welcomed', 'voiceAll'].map((k) => [k, settings[k]]));
       const next = clean({ ...DEFAULTS, ...ai }); write('settings.json', `${JSON.stringify(next, null, 2)}\n`, true); settings = next;
       if (all) { keys = {}; jobs = { saved: [], past: [] }; print = null; for (const f of ['keys.bin', 'jobs.bin', 'voice.bin', 'own.bin']) { unread.delete(f); fs.rmSync(at(f), { force: true }); } for (const f of fs.readdirSync(dir)) if (/^[a-z]+\.(?:bin|json)\.(?:unread|new)$/.test(f)) fs.rmSync(at(f), { force: true }); lost = false; } // what was put aside because nobody could read it goes too
       return this.settings();

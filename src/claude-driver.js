@@ -102,7 +102,7 @@ const describe = (s = {}) => ({
 /** What went wrong, for a person. */
 function plain(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
-  if (/\/login|not logged in|invalid (?:api key|authentication)|oauth|authentication_error|\b401\b/i.test(t)) return 'Claude Code is not signed in on this computer. Open a terminal, type claude and sign in, then try again.';
+  if (/\/login|not logged in|invalid (?:api key|authentication)|oauth|authentication_error|\b401\b/i.test(t)) return 'Claude Code is not signed in on this computer. Press “Sign in” on the page AI, or type claude in a terminal and sign in there, then try again.';
   if (/(?:usage|session|weekly|rate|hour) limit|limit reached|\b429\b/i.test(t)) return `Your Claude plan has reached its limit. ${t.slice(0, 160)}`;
   if (/credit balance/i.test(t)) return 'The Claude account has no credit left.';
   return t.slice(0, 300);

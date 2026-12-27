@@ -10,7 +10,7 @@ bridge.on('speech-get', (e) => { const w = waits.get(e.id); if (!w) return; if (
 module.exports = (M) => ({
   ...M,
   createModels(o) {
-    const { dir, models = M.MODELS, vad = M.VAD, who = M.WHO, spot = M.SPOT, talk = M.TALK, host = M.HOST, library = '' } = o; const own = M.createModels(o); const all = { ...models, spot, talk }; let job = null; let queue = [];
+    const { dir, models = M.MODELS, vad = M.VAD, who = M.WHO, spot = M.SPOT, talk = M.TALK, india = M.INDIA, host = M.HOST, library = '' } = o; const own = M.createModels(o); const all = { ...models, spot, talk, india }; let job = null; let queue = [];
     const ask = () => bridge.now('speech.library', { dir }).v; const size = ask().bytes || 0; let there = false; const has = () => there || (there = !!ask().has);
     const noVad = () => { const m = own.list()[0]; return !!m && m.bytes !== models[m.id].bytes; };
     const quit = (j) => { bridge.go('speech.get-stop', { id: j.at }).catch(() => {}); }; const stopped = () => Object.assign(new Error('The download was stopped.'), { stopped: true });
@@ -30,7 +30,7 @@ module.exports = (M) => ({
     const file = (x, to) => ({ url: (x.host || host) + x.file, bytes: x.bytes, sha256: x.sha256, to }); const engine = () => (has() ? [] : [{ what: 'library', bytes: size, ...(library ? { address: library } : {}) }]);
     const more = (m, there = has()) => (there ? m : { ...m, has: false, bytes: (m.has ? 0 : m.bytes) + size });
     return {
-      ...own, has: (id) => own.has(id) && has(), hasWho: () => own.hasWho() && has(), list: () => { const h = has(); return own.list().map((m) => more(m, h)); }, talk: () => more(own.talk()),
+      ...own, has: (id) => own.has(id) && has(), hasWho: () => own.hasWho() && has(), list: () => { const h = has(); return own.list().map((m) => more(m, h)); }, talk: () => more(own.talk()), india: () => more(own.india()),
       busy: () => job && { id: job.id, part: job.part }, waits: () => queue.map((w) => w.id),
       stop: (id) => { for (const w of queue.filter((x) => !id || x.id === id)) { queue = queue.filter((x) => x !== w); w.no(stopped()); } if (job && (!id || job.id === id)) { job.stopped = true; quit(job); } },
       async get(id, step = () => {}) {
