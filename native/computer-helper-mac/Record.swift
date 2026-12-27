@@ -66,13 +66,13 @@ final class Recorder {
         var f: AXUIElement? = leaf; for _ in 0..<4 { guard let x = f else { break }; if let u = axAttr(x, kAXURLAttribute) as? URL, u.isFileURL { s.file = u.path; break }; f = up(x) }
         return s
     }
-    /// Which one of several with the same name, counted as one reads: from the top, then from the left.
+    /// Which one of several with the same name, counted as one reads: from the top, then from the left. The only control among mere words is the only one: a display shows "7" as soon as the key "7" is pressed.
     private func nth(_ s: Seen) -> Int {
         guard !s.name.isEmpty, let el = s.el, let b = s.box, !["AXMenuItem", "AXMenuBarItem", "AXDockItem"].contains(s.role), let w = axAttr(el, kAXWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() else { return 0 }
-        var queue = [w as! AXUIElement], head = 0, all: [CGRect] = []; let end = Date().addingTimeInterval(0.25); let want = s.name.lowercased()
+        var queue = [w as! AXUIElement], head = 0, all: [CGRect] = [], works: [CGRect] = []; let end = Date().addingTimeInterval(0.25); let want = s.name.lowercased()
         while head < queue.count, head < 3000 { if Date() > end { return 0 }; let n = readNode(queue[head]); head += 1; queue.append(contentsOf: n.children.prefix(400)); guard let f = n.frame, f.width > 0, f.height > 0, [n.title, n.desc, n.role == "AXStaticText" ? n.value : ""].contains(where: { one($0).lowercased() == want }) else { continue }
-            if !all.contains(where: { abs($0.midX - f.midX) < 14 && abs($0.midY - f.midY) < 14 }) { all.append(f) } }
-        guard all.count > 1 else { return 0 }
+            if !["AXStaticText", "AXGroup", "AXImage", "AXHeading"].contains(n.role) { works.append(f) }; if !all.contains(where: { abs($0.midX - f.midX) < 14 && abs($0.midY - f.midY) < 14 }) { all.append(f) } }
+        guard all.count > 1, !(works.count == 1 && works[0].intersects(b)) else { return 0 }
         let l = all.sorted { a, c in let over = Swift.min(a.maxY, c.maxY) - Swift.max(a.minY, c.minY); return over >= Swift.min(a.height, c.height) * 0.5 ? a.minX < c.minX : a.minY < c.minY }
         return (l.firstIndex { $0.intersects(b) } ?? -1) + 1
     }

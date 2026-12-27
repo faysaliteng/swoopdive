@@ -22,3 +22,7 @@ test('own hands: a file whose program is covered at once is called once more, an
   const e = desk({ front: 'Safari', opens: () => {} }); const t = Date.now(); await e.do({ kind: 'open', what: 'file', to: '/x/Chair.html' }); assert.deepStrictEqual(e.opened, ['/x/Chair.html'], 'the browser was there already'); assert.ok(Date.now() - t < 700, `${Date.now() - t} ms`);
   const u = desk({ usual: '', opens: () => {} }); await u.do({ kind: 'open', what: 'file', to: '/x/a.xyz' }); assert.strictEqual(u.opened.length, 1, 'a program nobody knows by name is not guessed');
 });
+test('own hands: a step without a number takes the key of a calculator, and not the display that shows the same', async () => {
+  const k = require('./helpers/world')();
+  for (const y of [60, 300]) { const w = k.screen([{ kind: 'text', label: '7', x: 700, y }, { kind: 'button', label: '7', x: 100, y: 200 }]); await w.tools.call('swoopdive_start', { task: 'Sum' }); await w.tools.call('swoopdive_steps', { steps: [{ action: 'click', name: '7' }] }); assert.deepStrictEqual(w.did.map((d) => [d[0], d[2].x, d[2].y]), [['click', 100, 200]]); await w.tools.close(); }
+});
