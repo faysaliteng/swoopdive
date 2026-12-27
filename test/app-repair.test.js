@@ -36,3 +36,8 @@ test('repair: in the whole app tccutil stands in one place, and only the window 
   const lib = path.join(__dirname, '../app/lib'); const all = ['main.js', ...fs.readdirSync(lib).filter((f) => f.endsWith('.js')).map((f) => `lib/${f}`)]; assert.deepStrictEqual(all.filter((f) => /\/tccutil'/.test(read(`app/${f}`))), ['lib/repair.js']); assert.strictEqual((read('app/lib/repair.js').match(/'\/usr\/bin\/tccutil'/g) || []).length, 1); assert.match(read('app/lib/repair.js'), /run\('\/usr\/bin\/tccutil', \['reset', SERVICES\[id\], OWN\], 15000\)/);
   assert.deepStrictEqual(all.filter((f) => /\.mend\(/.test(read(`app/${f}`))), ['lib/upkeep.js']); const ui = read('app/ui/updates.js'); assert.strictEqual((ui.match(/api\.call\('repair'/g) || []).length, 1); assert.match(ui, /button\('Remove the old entry', \(e\) => go\(a, e\.target\)/);
 });
+test('repair: after an update from a version that had the permission, the button that helps is the only one on that line, and it says first what it does', () => {
+  const x = world(); fs.writeFileSync(path.join(x.dir, 'permissions.json'), '{"screen":"0.12.4"}'); const a = x.make().mark(line('screen', false)); over(x); assert.deepStrictEqual([a.before, a.mend], ['0.12.4', 'big']);
+  const ui = read('app/ui/updates.js'); const at = ui.indexOf('if (!a.on && a.before)'); assert.ok(at > 0); const row = ui.slice(at, ui.indexOf('\n', at)); assert.ok(row.indexOf('removes SwoopDive’s own old entry') > 0 && row.indexOf('removes SwoopDive’s own old entry') < row.indexOf("button('Remove the old entry', (e) => go(a, e.target), 'main')"));
+  assert.match(read('app/ui/app.js'), /a\.before && a\.mend === 'big' \? '' : button\('Turn on'/);
+});
