@@ -460,7 +460,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   function begin(name, head = {}) {
     // Who watches the job sees the next moves too; described, never with the text that is typed.
     const list = createLiveList(head, (l) => { try { onEvent({ kind: 'next', commands: l.slice(0, 5).map(require('./claude-driver').describe) }); } catch (_) {} }); const t0 = Date.now(); const done = call(name, { ...head, steps: list }); done.catch(() => {});
-    return { push: list.push, begun: () => list.begun, t0, end: (args) => { list.end(args); return done; }, drop: () => { list.drop(); return done; } };
+    return { push: list.push, begun: () => list.begun, past: (n) => Promise.race([list.past(n), done.then(() => false, () => false)]), t0, end: (args) => { list.end(args); return done; }, drop: () => { list.drop(); return done; } };
   }
   /** Started when the client connects, so that the first job does not wait for it. Nothing is looked at; one that gets no job in ten minutes ends again and comes back with the first. */
   let ahead = null;
