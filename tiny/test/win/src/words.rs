@@ -41,7 +41,7 @@ pub fn press(pid: u32, name: &str) -> Value {
                     let e = all.GetElement(i)?; let Ok(kind) = e.CurrentControlType() else { continue }; if !kinds.contains(&kind) { continue } let said = e.CurrentName().map(|n| n.to_string()).unwrap_or_default(); if said.trim() != name { if !said.trim().is_empty() { there.push(said); } continue }
                     if let Ok(p) = e.GetCurrentPatternAs::<IUIAutomationScrollItemPattern>(UIA_ScrollItemPatternId) { let _ = p.ScrollIntoView(); std::thread::sleep(std::time::Duration::from_millis(300)); }
                     let r = e.CurrentBoundingRectangle()?; if r.right - r.left < 4 || r.bottom - r.top < 4 || !e.CurrentIsEnabled()?.as_bool() { there.push(format!("{said} (cannot be pressed)")); continue }
-                    let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2); let below = crate::look::at(x, y); if below["title"] == "SwoopDive bar" && w["title"] != "SwoopDive bar" { there.push(format!("{said} (the bar lies over it)")); continue } crate::hand::click(x, y, ""); return Ok(Some(json!({ "ok": true, "at": [x, y], "window": w["title"], "lies there": below["title"] })));
+                    let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2); let below = crate::look::at(x, y); if below["pid"] != w["pid"] || (below["title"] == "SwoopDive bar" && w["title"] != "SwoopDive bar") { there.push(format!("{said} (something else lies over it at {x}, {y}: {} {})", below["title"], below["class"])); continue } crate::hand::click(x, y, ""); return Ok(Some(json!({ "ok": true, "at": [x, y], "window": w["title"], "lies there": below["title"] })));
                 }
             }
             Ok(None)
