@@ -41,7 +41,6 @@ func send(_ obj: [String: Any]) {
     sending.lock(); FileHandle.standardOutput.write(data + Data("\n".utf8)); sending.unlock()
 }
 let sending = NSLock() // an answer that was worked out aside may come in the middle of another one
-let aside = DispatchQueue(label: "aside", qos: .userInitiated)
 
 func sleepMs(_ ms: Double) { if ms > 0 { usleep(useconds_t(ms * 1000)) } }
 func num(_ v: Any?, _ d: Double = 0) -> Double {
@@ -127,11 +126,38 @@ func glide(_ req: [String: Any]) {
 }
 /// The wait of a long press or a rest. It ends early when anything comes in (the user has stopped it) or when the program that started this one is gone, so the button never stays down.
 func holdOn(_ ms: Double) {
+    if let i = inbox { i.rest(Swift.min(ms, 10000)); return }
     var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0)
     _ = poll(&p, 1, Int32(Swift.min(ms, 10000)))
 }
 /// The same, asked between two points of a long line or a long turn.
-func calledOff() -> Bool { var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0); return poll(&p, 1, 0) > 0 }
+func calledOff() -> Bool { if let i = inbox { return i.calls }; var p = pollfd(fd: 0, events: Int16(POLLIN), revents: 0); return poll(&p, 1, 0) > 0 }
+/// What comes in, read by a thread of its own. The eyes of a program (`eyes`) and words that are read for it (`aside`) are answered beside everything else; a look that takes long goes aside too, so that the hand of a program
+/// does not wait for it. All the rest keeps its order, and so does a look with what acts before and after it.
+var inbox: Inbox? = nil
+final class Inbox {
+    static let looks: Set<String> = ["ax_tree", "shapes", "ocr"]
+    private let c = NSCondition(); private var list: [[String: Any]] = [], over = false, rings = 0, hands = 0, seen = 0, seenHands = 0, byHand = false
+    private static let lane = DispatchSpecificKey<Bool>()
+    let eyes = DispatchQueue(label: "eyes", qos: .userInteractive), aside = DispatchQueue(label: "aside", qos: .userInitiated), looking = DispatchQueue(label: "looking", qos: .userInitiated), looks = DispatchGroup()
+    init() { for q in [eyes, aside, looking] { q.setSpecific(key: Inbox.lane, value: true) } }
+    /// One line. An empty one is no request: it only calls off what is going on.
+    func came(_ line: String, _ answer: @escaping ([String: Any]) -> Void) {
+        if line.trimmingCharacters(in: .whitespaces).isEmpty { c.lock(); rings += 1; hands += 1; c.broadcast(); c.unlock(); return }
+        guard let data = line.data(using: .utf8), let req = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { send(["ok": false, "code": "bad_json", "error": "request is not a JSON object"]); return }
+        let cmd = text(req["cmd"]); if cmd == "eyes" { eyes.async { autoreleasepool { answer(req) } }; return }; if cmd == "ocr", req["part"] != nil, (req["aside"] as? Bool) == true { aside.async { autoreleasepool { answer(req) } }; return }
+        c.lock(); list.append(req); if !Inbox.looks.contains(cmd) { rings += 1 }; if cmd == "hand" { hands += 1 }; c.broadcast(); c.unlock()
+    }
+    func ends() { c.lock(); over = true; c.broadcast(); c.unlock() }
+    /// The next one for the main thread, or nil: whoever started this helper is gone.
+    func next() -> [String: Any]? {
+        c.lock(); defer { c.unlock() }; while list.isEmpty && !over { c.wait() }; guard !list.isEmpty else { return nil }; let r = list.removeFirst(); byHand = text(r["cmd"]) == "hand"
+        seen = rings - list.filter { !Inbox.looks.contains(text($0["cmd"])) }.count; seenHands = hands - list.filter { text($0["cmd"]) == "hand" }.count; return r
+    }
+    private var rung: Bool { over || (byHand ? hands > seenHands : rings > seen) }
+    var calls: Bool { c.lock(); defer { c.unlock() }; return DispatchQueue.getSpecific(key: Inbox.lane) == true ? over : rung }
+    func rest(_ ms: Double) { let end = Date().addingTimeInterval(ms / 1000), side = DispatchQueue.getSpecific(key: Inbox.lane) == true; c.lock(); defer { c.unlock() }; while !(side ? over : rung), c.wait(until: end) {} }
+}
 /// When a file, a picture or a card is dragged, macOS runs the drag itself, and it follows the person's real arrow as well: what lies under that one comes to the front, and the
 /// thing falls in there. So from the moment such a drag has begun the real arrow comes along to the drop, and goes back after it. Not while the person moves it.
 final class DragEscort {
@@ -3848,6 +3874,21 @@ func runMonitor() -> Never {
 // MARK: - Dispatch
 
 let HANDS: Set<String> = ["click", "drag", "down", "scroll", "turn", "type", "paste", "key", "react_start", "ax_press", "activate", "hand"]
+/// Beside the person, in an app of its own, or with their pointer: as the request says.
+func takesSide(_ req: [String: Any]) {
+    let cmd = text(req["cmd"])
+    if let b = req["beside"] as? NSNumber { hostPid = pid_t((req["host"] as? NSNumber)?.int32Value ?? 0); if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
+    if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
+}
+/// What moves and what is drawn on the screen: it only looks, and sets nothing of the hand's.
+func shapesFor(_ req: [String: Any]) throws -> [String: Any] {
+    if let q = req["page"] as? [String: Any] { steeredPage = num(q["pid"]) > 0 ? Reflex.pageAt(pid_t(Int(num(q["pid"]))), CGPoint(x: num(q["x"]), y: num(q["y"]))) : nil }
+    if let boxes = req["cuts"] as? [Any] { return try cutsNow(boxes) }
+    var seen = try shapesNow((req["all"] as? Bool) == true, marks: (req["marks"] as? Bool) == true)
+    if req["page"] != nil { seen["page"] = steeredPage != nil } // false: the browser did not say; it can be asked again
+    if (req["stays"] as? Bool) == true, let p = steeredPage, Reflex.isGone(p) { seen["gone"] = true }
+    return seen
+}
 func handle(_ req: [String: Any]) throws -> [String: Any] {
     let cmd = text(req["cmd"])
     if HANDS.contains(cmd) || (cmd == "ax_node" && !["refresh", "show", "text"].contains(text(req["action"]))), darkLately() == "locked" { throw bad("locked", "the screen is locked") } // whatever was meant for a program would go to the field for the password
@@ -3858,8 +3899,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
     // `beside`: the app SwoopDive worked in, for a helper that has just taken over from another; 0 is the one in front.
     aimed = nil; defer { if cmd != "down", !player.down { arrow.back() } }
     var pointerWas: CGPoint? = nil; defer { if let p = pointerWas { sleepMs(40); CGWarpMouseCursorPosition(p) } } // the person's own arrow goes back to where it was
-    if let b = req["beside"] as? NSNumber { hostPid = pid_t((req["host"] as? NSNumber)?.int32Value ?? 0); if !beside { beside = true; ownApp = pid_t(b.intValue) } } else if beside, cmd != "ping" { if let a = awake { sleepAgain(a.pid, a.win); awake = nil }; beside = false; ownApp = 0; raised = 0; away = false }
-    if beside, ownApp <= 0 || NSRunningApplication(processIdentifier: ownApp)?.isTerminated ?? true { ownApp = realFront()?.processIdentifier ?? 0 }
+    takesSide(req)
     Asker.leave = req["leave"] as? Bool == true; Asker.barred = false; try Asker.may(cmd, req)
     var onBar = false // a click at a point of the menu bar, while that is the one of SwoopDive's app
     if cmd == "type", req["back"] as? Bool == true { Stay.goBack(text(req["into"])) }
@@ -3946,12 +3986,7 @@ func handle(_ req: [String: Any]) throws -> [String: Any] {
         }
         return ["ok": true]
     case "shapes":
-        if let q = req["page"] as? [String: Any] { steeredPage = num(q["pid"]) > 0 ? Reflex.pageAt(pid_t(Int(num(q["pid"]))), CGPoint(x: num(q["x"]), y: num(q["y"]))) : nil }
-        if let boxes = req["cuts"] as? [Any] { return try cutsNow(boxes) }
-        var seen = try shapesNow((req["all"] as? Bool) == true, marks: (req["marks"] as? Bool) == true)
-        if req["page"] != nil { seen["page"] = steeredPage != nil } // false: the browser did not say; it can be asked again
-        if (req["stays"] as? Bool) == true, let p = steeredPage, Reflex.isGone(p) { seen["gone"] = true }
-        return seen
+        return try shapesFor(req)
     case "react_start":
         try requireTrust()
         if text(req["to"]) == "follow" { if text(req["keep"]).isEmpty { reflex.end("another one began") }; return try follow.start(req) }
@@ -4471,30 +4506,22 @@ if let i = CommandLine.arguments.firstIndex(of: "--web") { if i + 1 < CommandLin
 // Ctrl-C in the terminal reaches this process too: it ends when its input is closed, with no button left down.
 Darwin.signal(SIGINT, SIG_IGN); Darwin.signal(SIGHUP, SIG_IGN)
 setvbuf(stdout, nil, _IOLBF, 0)
-while let line = readLine(strippingNewline: true) {
-    if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
-    guard let data = line.data(using: .utf8),
-          let req = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-        send(["ok": false, "code": "bad_json", "error": "request is not a JSON object"])
-        continue
-    }
-    // Words that are read for a program: the eyes and the hands go on meanwhile, so it stands aside.
-    if text(req["cmd"]) == "ocr", req["part"] != nil, (req["aside"] as? Bool) == true { aside.async { autoreleasepool { var r: [String: Any]; do { r = try readWords(req) } catch let e as HelperError { r = ["ok": false, "code": e.code, "error": e.message] } catch { r = ["ok": false, "code": "error", "error": "\(error)"] }; r["id"] = req["id"] ?? NSNull(); if beside { r["own"] = Int(ownApp) }; send(r) } }; continue }
-    var res: [String: Any]
-    do {
-        let own = text(req["cmd"]).hasPrefix("react_st") && text(req["cmd"]) != "react_start" || ["spots_status", "eyes"].contains(text(req["cmd"]))
-        if text(req["cmd"]) == "hand", Player.waits(req) { send(["ok": true, "early": true, "id": req["id"] ?? NSNull()]); continue }
-        if !own { acting.lock() }; defer { if !own { acting.unlock() } }
-        res = try autoreleasepool { text(req["cmd"]) == "eyes" ? try player.eyes(req) : text(req["cmd"]) == "spots_status" ? lookouts.status(Int(num(req["after"]))) : own ? (text(req["cmd"]) == "react_stop" ? { reflex.end("stopped"); follow.end("stopped"); return follow.mine ? follow.status() : reflex.status() }() : follow.mine ? follow.status() : reflex.status()) : try ruled(req) }
-    } catch let e as HelperError {
-        res = ["ok": false, "code": e.code, "error": e.message]
-    } catch {
-        res = ["ok": false, "code": "error", "error": "\(error)"]
-    }
+func answered(_ req: [String: Any], _ work: () throws -> [String: Any]) {
+    var res: [String: Any]; do { res = try autoreleasepool { try work() } } catch let e as HelperError { res = ["ok": false, "code": e.code, "error": e.message] } catch { res = ["ok": false, "code": "error", "error": "\(error)"] }
     if res["ok"] as? Bool == true, HANDS.contains(text(req["cmd"])), Asker.barred { res = ["ok": false, "code": "system_asks", "error": Asker.why] } // a question opened while it was being done
-    res["id"] = req["id"] ?? NSNull()
-    if beside { res["own"] = Int(ownApp) }
-    send(res)
+    res["id"] = req["id"] ?? NSNull(); if beside { res["own"] = Int(ownApp) }; send(res)
+}
+let post = Inbox(); inbox = post
+Thread.detachNewThread { while let line = readLine(strippingNewline: true) { post.came(line) { q in answered(q) { text(q["cmd"]) == "eyes" ? try player.eyes(q) : try readWords(q) } } }; post.ends() }
+while let req = post.next() {
+    let cmd = text(req["cmd"])
+    // A look needs no aim, so the hand goes on beside it. With one window only everything keeps to one after the other.
+    if Inbox.looks.contains(cmd), kept == nil, req["onlyWindow"] == nil, req["cuts"] == nil { post.looks.wait(); turnRunLoop(); acting.lock(); takesSide(req); acting.unlock(); Asker.leave = req["leave"] as? Bool == true; Asker.barred = false; post.looks.enter(); post.looking.async { answered(req) { return cmd == "ax_tree" ? try axTree(req) : cmd == "ocr" ? try watchText(req) : try shapesFor(req) }; post.looks.leave() }; continue }
+    if cmd != "hand" { post.looks.wait() }
+    let own = cmd.hasPrefix("react_st") && cmd != "react_start" || cmd == "spots_status"
+    if cmd == "hand", Player.waits(req) { send(["ok": true, "early": true, "id": req["id"] ?? NSNull()]); continue }
+    if !own { acting.lock() }; defer { if !own { acting.unlock() } }
+    answered(req) { cmd == "spots_status" ? lookouts.status(Int(num(req["after"]))) : own ? (cmd == "react_stop" ? { reflex.end("stopped"); follow.end("stopped"); return follow.mine ? follow.status() : reflex.status() }() : follow.mine ? follow.status() : reflex.status()) : try ruled(req) }
 }
 player.letGo()
 exit(0)
