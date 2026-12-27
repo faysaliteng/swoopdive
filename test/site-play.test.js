@@ -56,18 +56,19 @@ test('the visitor’s mouse stops nothing: the other pointer says so and works o
 
 /** The downloads as they stand on the page, and a release of GitHub. */
 async function downloads({ ua, sizes, chip }) {
-  const p = page(); const get = p.add('get', 'a'); get.textContent = 'Download'; const list = p.add('list', 'ul'); const names = ['mac-arm64.dmg', 'win-x64.exe', 'mac-x64.dmg', 'linux-amd64.deb', 'linux-arm64.deb'];
+  const p = page(); const get = p.add('get', 'a'); get.textContent = 'Download'; const list = p.add('list', 'ul'); const names = ['mac-arm64.dmg', 'mac-x64.dmg', 'linux-amd64.deb', 'linux-arm64.deb'];
   for (const n of names) { const li = new p.El('li'); const a = new p.El('a'); a.dataset.file = n; a.href = `https://github.com/faysaliteng/swoopdive/releases/download/v1.0.0/SwoopDive-1.0.0-${n}`; a.append(new p.El('b'), new p.El('span')); li.append(a); list.append(li); }
+  { const li = new p.El('li'); const a = new p.El('a'); a.dataset.file = 'store'; a.dataset.own = 'store'; a.href = 'https://apps.microsoft.com/detail/9PF7ZT6XZHSL'; a.append(new p.El('b'), new p.El('span')); li.append(a); list.append(li); }
   Object.assign(p.w.navigator, { userAgent: ua, ...(chip ? { userAgentData: { getHighEntropyValues: async () => ({ architecture: chip }) } } : {}) });
   p.w.fetch = async () => ({ ok: !!sizes, json: async () => ({ tag_name: 'v9.8.7', assets: names.map((n, i) => ({ name: `SwoopDive-9.8.7-${n}`, size: sizes[i], browser_download_url: `https://github.com/faysaliteng/swoopdive/releases/download/v9.8.7/SwoopDive-9.8.7-${n}` })) }) });
   p.run('page.js'); await p.pass(1000); return { get, size: (n) => { const a = list.querySelectorAll('a').find((x) => x.dataset.file === n); const s = a.querySelector('.size'); return s ? s.textContent : ''; }, count: () => list.querySelectorAll('.size').length };
 }
 
 test('beside each download stands how large it is, as the release says it', async () => {
-  const sizes = [131_400_000, 98_700_000, 137_600_000, 104_200_000, 101_900_000]; const win = await downloads({ ua: 'Windows NT 10.0', sizes });
-  assert.deepEqual(['mac-arm64.dmg', 'win-x64.exe', 'mac-x64.dmg', 'linux-amd64.deb', 'linux-arm64.deb'].map(win.size), ['131 MB', '99 MB', '138 MB', '104 MB', '102 MB']); assert.match(win.get.textContent, /^Download for Windows\s*99 MB$/); assert.equal(win.count(), 5);
+  const sizes = [131_400_000, 137_600_000, 104_200_000, 101_900_000]; const win = await downloads({ ua: 'Windows NT 10.0', sizes });
+  assert.deepEqual(['mac-arm64.dmg', 'store', 'mac-x64.dmg', 'linux-amd64.deb', 'linux-arm64.deb'].map(win.size), ['131 MB', '', '138 MB', '104 MB', '102 MB']); assert.equal(win.get.textContent, 'Get it from the Microsoft Store'); assert.equal(win.get.href, 'https://apps.microsoft.com/detail/9PF7ZT6XZHSL'); assert.equal(win.count(), 4);
   assert.match((await downloads({ ua: 'Macintosh; Intel Mac OS X', chip: 'arm', sizes })).get.textContent, /^Download for Mac\s*131 MB$/); assert.equal((await downloads({ ua: 'Macintosh; Intel Mac OS X', sizes })).get.textContent, 'Download for Mac', 'which Mac it is nobody knows');
-  const none = await downloads({ ua: 'Windows NT 10.0' }); assert.equal(none.count(), 0, 'without an answer no size, and never a made-up one'); assert.equal(none.get.textContent, 'Download for Windows');
+  const none = await downloads({ ua: 'Windows NT 10.0' }); assert.equal(none.count(), 0, 'without an answer no size, and never a made-up one'); assert.equal(none.get.textContent, 'Get it from the Microsoft Store');
 });
 
 test('no size of a download is written into the page by hand', () => {

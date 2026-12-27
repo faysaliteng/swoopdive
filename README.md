@@ -5,7 +5,7 @@
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
-**[swoopdive.com](https://swoopdive.com)** · **[Download](https://github.com/faysaliteng/swoopdive/releases/latest)** · **[Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
+**[swoopdive.com](https://swoopdive.com)** · **[Download for Mac](https://github.com/faysaliteng/swoopdive/releases/latest)** · **[For Windows: Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
 browsers, in one go, with a pointer of its own beside yours. And you choose the AI.
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
@@ -619,7 +619,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ## The app
 
-Get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest), for Windows also from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL). The Store opens it without a warning and keeps it up to date; Microsoft checks every version first, so a new one gets there a little later.
+For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest); for Windows, from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), which keeps it up to date. Microsoft checks every version first, so a new one gets there a little later.
 
 ![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
@@ -668,14 +668,13 @@ Get it from [the newest release](https://github.com/faysaliteng/swoopdive/releas
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
 - **When the computer itself asks something.** SwoopDive answers there like anywhere else on your screen: whether an app may use something, or the password for an installation, if you gave it one. It can also press a button in a question that has nothing to do with your job. A tick in the settings, on from the start, turns that off (`--leave-system-questions` on the command line). Then such a window is yours: SwoopDive presses nothing in it, tells you once ("macOS asks you something. That answer is yours."), and goes on in its own window. When the question lies over the button it needs, it waits for you, 30 minutes at most. It knows such a window by the program that it belongs to. **Not known** are the question whether to open an app from the internet, the one about notifications, passkeys, and on Linux what GNOME and the portal ask themselves.
 - **Updates.** The page shows the version you have, the newest one and what is new in it. *Look for a new version once a day* is on from the start and can be turned off; GitHub then sees your internet address, as with every connection, and nothing else about you. A dot in the window says that there is a new one, and nothing is downloaded or installed before you press *Install*.
-  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows the installer opens;
+  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows the Microsoft Store does it;
   an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
-It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer; the installer fetches it from Microsoft when it is missing. On an older macOS version 0.12.4 is the last one that runs.
-The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. The installer for Windows
-is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has a disk image for Macs with Apple or Intel chips. For Windows it comes from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL). Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
+It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer. On an older macOS version 0.12.4 is the last one that runs.
+The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. On either system you can also start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
 
 ```bash
 npm run app
@@ -685,12 +684,6 @@ Take it from this page or from [swoopdive.com](https://swoopdive.com) only. Besi
 
 ```bash
 shasum -a 256 ~/Downloads/SwoopDive-*.dmg
-```
-
-On Windows, in PowerShell:
-
-```powershell
-Get-FileHash $HOME\Downloads\SwoopDive-*.exe
 ```
 
 ### On Linux

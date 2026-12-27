@@ -9,7 +9,7 @@
   const choose = (kind, name) => { const a = files.find((f) => f.dataset.file === kind); if (!a) return; files.forEach((f) => f.classList.toggle('yours', f === a)); a.parentNode.parentNode.prepend(a.parentNode); get.href = a.href; get.textContent = name; if (a.dataset.size) get.append(make('small', { textContent: a.dataset.size })); };
   const own = async () => {
     if (small) return;
-    if (/Windows/.test(ua)) return choose('win-x64.exe', 'Download for Windows');
+    if (/Windows/.test(ua)) return choose('store', 'Get it from the Microsoft Store');
     if (/Linux/.test(ua)) return choose(/aarch64|arm64/i.test(ua) ? 'linux-arm64.deb' : 'linux-amd64.deb', 'Download for Linux');
     if (!/Mac/.test(ua)) return;
     // Browsers do not say which chip a Mac has, except those that can be asked. Without an answer you choose below.

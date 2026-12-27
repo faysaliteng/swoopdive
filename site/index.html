@@ -32,7 +32,7 @@
     <div class="offer">
       <p class="lead">Your AI gets a mouse and a keyboard. SwoopDive works in your real apps and browsers, on a Mac, a Windows PC or Linux, with a pointer of its own.</p>
       <p class="get"><a class="button" id="get" href="#download">Download</a> <a class="quiet" href="#how">Try the bar</a></p>
-      <p class="fine">Version <span data-version>{{version}}</span>. Free and open source. On Windows also <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL">in the Microsoft Store</a>.</p>
+      <p class="fine">Version <span data-version>{{version}}</span>. Free and open source. On Windows <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL">from the Microsoft Store</a>.</p>
     </div>
   </div>
   {{film highlights first}}
@@ -323,15 +323,14 @@
   </div>
   <ul class="files">
     <li><a data-file="mac-arm64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-arm64.dmg"><b>Mac with an Apple chip</b><span>M1 and later</span></a></li>
-    <li><a data-file="win-x64.exe" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-x64.exe"><b>Windows, 64-bit</b><span>Tested on Windows Server 2022 and 2025 and on Windows 11 in a virtual machine, not yet on Windows 10</span></a></li>
-    <li><a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><b>Windows, from the Microsoft Store</b><span>No warning at the first start, and the Store keeps it up to date. For 64-bit and ARM. Microsoft checks every version first, so a new one gets there a little later</span></a></li>
+    <li><a data-file="store" data-own="store" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><b>Windows, from the Microsoft Store</b><span>For Windows 10 and 11, 64-bit and ARM. The Store installs it and keeps it up to date. Microsoft checks every version first, so a new one gets there a little later</span></a></li>
     <li><a data-file="mac-x64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-x64.dmg"><b>Mac with an Intel chip</b><span>Not yet tried by us on such a Mac</span></a></li>
     <li><a data-file="linux-amd64.deb" data-own="{{linux}}" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{linux}}/SwoopDive-{{linux}}-linux-amd64.deb"><b>Linux, Intel or AMD</b><span>Version {{linux}}. For Ubuntu and Debian, on a desktop with X11, not Wayland</span></a></li>
     <li><a data-file="linux-arm64.deb" data-own="{{linux}}" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{linux}}/SwoopDive-{{linux}}-linux-arm64.deb"><b>Linux, ARM</b><span>Version {{linux}}. Tested on Ubuntu 24.04 with GNOME on Xorg</span></a></li>
   </ul>
   <p class="fine">The small version for Linux follows; until then {{linux}} is the newest one there. For other kinds of Linux there is an AppImage among <a href="https://github.com/faysaliteng/swoopdive/releases/tag/v{{linux}}">all files of that version</a>. Ubuntu starts with Wayland: choose “Ubuntu on Xorg” when you sign in.</p>
   <ol class="begin">
-    <li><b>Open it.</b> The Mac app is signed and notarized, so it opens like any other. The installer for Windows is not signed with a certificate yet, so Windows warns at the first start: More info, Run anyway.</li>
+    <li><b>Open it.</b> The Mac app is signed and notarized, so it opens like any other. On Windows it comes from the Microsoft Store and opens from the Start menu.</li>
     <li><b>Allow it.</b> A Mac asks once for the screen and for the control of the computer. The app shows what is missing and opens the right page.</li>
     <li><b>Choose your AI.</b> With Claude Code, Codex, Grok or OpenCode on the computer it runs on the plan you are signed in to there. Otherwise paste a key, or let it look for a model on your computer.</li>
   </ol>
