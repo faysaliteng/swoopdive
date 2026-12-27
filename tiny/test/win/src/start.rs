@@ -30,7 +30,7 @@ pub fn time(exe: &str, args: &[String]) -> Value {
     let (mut seen, mut read, mut changed) = (None, None, 0u64); let mut last: Vec<u32> = vec![]; let mut most = 0; let mut what = Value::Null; let mut message: Option<u64> = None;
     while t0.elapsed() < Duration::from_secs(40) {
         if let Ok(Some(c)) = child.try_wait() { return json!({ "pid": child.id(), "ended": c.code(), "after": ms() }); }
-        if let Some((h, r)) = window(child.id(), false) { if what.is_null() || read.is_none() { what = look::about(h); } if seen.is_none() { seen = Some(ms()); } let d = dots(r); let n = letters(&d); most = most.max(n); if read.is_none() && n >= 25 { read = Some(ms()); } if d != last { changed = ms(); last = d; } if read.is_some() && ms() - changed > 1000 { break; } }
+        if let Some((h, r)) = window(child.id(), false) { if what.is_null() || read.is_none() { what = look::about(h); } if seen.is_none() { seen = Some(ms()); } let d = dots(r); let n = letters(&d); most = most.max(n); if read.is_none() && n >= if r.right - r.left < 600 { 10 } else { 25 } { /* the bar is small, and has few words */ read = Some(ms()); } if d != last { changed = ms(); last = d; } if read.is_some() && ms() - changed > 1000 { break; } }
         else if window(child.id(), true).is_some() { let since = *message.get_or_insert(ms()); if ms() - since > 1500 { return json!({ "at": at, "pid": child.id(), "message": since, "says": crate::words::of(child.id()) }); } }
         std::thread::sleep(Duration::from_millis(if seen.is_some() { 8 } else { 3 }));
     }
