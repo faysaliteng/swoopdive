@@ -57,7 +57,9 @@ const local = new Map(Object.entries(LOCAL).map(([k, v]) => [key(k), v]));
 /** Those of these names that are written in the letters of a language: what a speech model may expect to hear, or it writes "Facebook" in Bengali in ever new ways. A dozen at most. */
 const LETTERS_OF = { bn: /\p{Script=Bengali}/u, hi: /\p{Script=Devanagari}/u, ar: /\p{Script=Arabic}/u, fa: /\p{Script=Arabic}/u, ru: /\p{Script=Cyrillic}/u, uk: /\p{Script=Cyrillic}/u, ja: /\p{Script=Katakana}/u, ko: /\p{Script=Hangul}/u, zh: /\p{Script=Han}/u };
 const MOST_SAID = ['facebook', 'youtube', 'google', 'chrome']; // with these four alone "Facebook" was written right 6 times of 6, with twelve names 2 of 6: a long list pulls other words towards it
-const namesIn = (lang) => { const l = LETTERS_OF[lang]; return l ? MOST_SAID.map((n) => Object.keys(LOCAL).find((k) => l.test(k) && String(LOCAL[k]).toLowerCase() === n)).filter(Boolean) : []; };
+/** English words that stand in every second sentence about a computer there. Unknown to the model, “password” in Bengali became “five watt”. */
+const BORROWED = { bn: ['পাসওয়ার্ড', 'ম্যানেজার', 'সেটিংস'], hi: ['पासवर्ड', 'मैनेजर', 'सेटिंग्स'] };
+const namesIn = (lang) => { const l = LETTERS_OF[lang]; return l ? [...MOST_SAID.map((n) => Object.keys(LOCAL).find((k) => l.test(k) && String(LOCAL[k]).toLowerCase() === n)).filter(Boolean), ...(BORROWED[lang] || [])] : []; };
 /** Web sites people open by name. An app of that name goes first when there is one. */
 const SITES = {
   youtube: ['YouTube', 'youtube.com'], 'you tube': ['YouTube', 'youtube.com'], gmail: ['Gmail', 'mail.google.com'], 'google mail': ['Gmail', 'mail.google.com'], google: ['Google', 'google.com'], 'google maps': ['Google Maps', 'google.com/maps'], 'google docs': ['Google Docs', 'docs.google.com'], 'google sheets': ['Google Sheets', 'sheets.google.com'], 'google slides': ['Google Slides', 'slides.google.com'], 'google drive': ['Google Drive', 'drive.google.com'], 'google calendar': ['Google Calendar', 'calendar.google.com'], 'google translate': ['Google Translate', 'translate.google.com'], 'google photos': ['Google Photos', 'photos.google.com'],

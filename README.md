@@ -115,7 +115,7 @@ Windows 11 computer without a virtual machine. It does one job at a time, and it
 - **An API key.** Press *Add an API key* and paste it.
 - **A model on your own computer**, with Ollama, LM Studio or another: SwoopDive looks for it by itself.
 
-**4. Talk to it.** Say "Hey" and its name, and what should happen. It understands 49 languages and finds out by itself which one you speak. It answers with a natural voice in 41 languages, among them English, Arabic, Hindi, Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Turkish, Indonesian, Vietnamese, Japanese and Korean; in others, such as Chinese or Urdu, with the voice of your computer. You can turn listening and talking off under *Look and voice, Voice*.
+**4. Talk to it.** Say "Hey" and its name, and what should happen. It understands 49 languages and finds out by itself which one you speak. For any of the others, such as Gujarati, Marathi, Punjabi, Tamil, Telugu or Urdu, tell it once: "set the listening language to Tamil". 83 languages can be chosen. It answers with a natural voice in 41 languages, among them English, Arabic, Hindi, Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Turkish, Indonesian, Vietnamese, Japanese and Korean; in others, such as Chinese or Urdu, with the voice of your computer. You can turn listening and talking off under *Look and voice, Voice*.
 
 **5. Try something small.** "Open the calculator and work out 63 times 27." "Open YouTube." "What is on my screen?" Then something real.
 
@@ -284,7 +284,7 @@ Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
 
-| Versions 0.13.0, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the morning | Draw | Solved | Time for all | Wrong clicks |
+| Versions 0.13.0, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the afternoon | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
 | 0.13.0, a state from the afternoon before its release (26 December) | f100-12140662 | 30 of 30 | 172.5 s | 0 |
 | 0.12.4, as published except for the version number | f100-12140662 | 30 of 30 | 180.7 s | 1 |

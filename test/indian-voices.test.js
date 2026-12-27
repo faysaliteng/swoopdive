@@ -32,10 +32,10 @@ test('indian voices: without that part the computer’s own voice reads, and "sy
 
 /** The voice service with parts that are there or are "downloaded" at once. */
 function voice({ here = [], fails = [], stopped = false, ...settings } = {}) {
-  const x = { events: [], got: [], here: new Set(here) }; const s = { voice: false, talks: 'off', talkVoice: 'system', talkSpeed: 1, talkTone: 'natural', answerLanguage: '', voiceLanguage: '', voiceModel: 'precise', callName: 'SwoopDive', ...settings }; x.s = s;
+  const x = { events: [], got: [], sent: [], hears: () => {}, here: new Set(here) }; const s = { voice: false, talks: 'off', talkVoice: 'system', talkSpeed: 1, talkTone: 'natural', answerLanguage: '', voiceLanguage: '', voiceModel: 'precise', callName: 'SwoopDive', ...settings }; x.s = s;
   const part = (id, bytes) => () => ({ has: x.here.has(id), bytes, credit: id, licence: 'https://example.com' });
-  const models = { list: () => [{ id: 'precise', bytes: 560e6, has: x.here.has('precise'), name: 'Precise', languages: [] }], vadFile: '/none', config: () => ({}), has: (id) => x.here.has(id), talk: part('talk', 129e6), india: part('india', 117e6), busy: () => null, waits: () => [], stop() {}, drop: (id) => x.here.delete(id), hasWho: () => false, get: async (id) => { x.got.push(id); await rest(1); if (fails.includes(id)) throw new Error('The download broke off.'); if (stopped) throw Object.assign(new Error('stopped'), { stopped: true }); x.here.add(id); } };
-  const store = { settings: () => s, set: (p) => Object.assign(s, p), voice: () => null, setVoice() {} }; x.voice = createVoice({ store, models, service: { call: async (op, p) => { assert.strictEqual(op, 'set'); Object.assign(s, p); return { ok: true }; }, state: () => ({}), busy: () => false }, spawn: () => ({ postMessage() {}, on() {}, kill() {} }), emit: (e) => x.events.push(e), mic: () => {} });
+  const models = { list: () => [{ id: 'precise', bytes: 560e6, has: x.here.has('precise'), name: 'Precise', languages: ['en', 'bn', 'hi'] }, { id: 'world', bytes: 787e6, has: x.here.has('world'), name: 'Worldwide', languages: null }], vadFile: '/none', config: () => ({}), has: (id) => x.here.has(id), talk: part('talk', 129e6), india: part('india', 117e6), busy: () => null, waits: () => [], stop() {}, drop: (id) => x.here.delete(id), hasWho: () => false, get: async (id) => { x.got.push(id); await rest(1); if (fails.includes(id)) throw new Error('The download broke off.'); if (stopped) throw Object.assign(new Error('stopped'), { stopped: true }); x.here.add(id); } };
+  const store = { settings: () => s, set: (p) => Object.assign(s, p), voice: () => null, setVoice() {} }; x.voice = createVoice({ store, models, service: { call: async (op, p) => { assert.strictEqual(op, 'set'); Object.assign(s, p); return { ok: true }; }, state: () => ({}), busy: () => false, say: async () => ({ ok: true, did: 'nothing' }) }, spawn: () => ({ postMessage: (m) => x.sent.push(m), on: (k, f) => { if (k === 'message') x.hears = f; }, kill() {} }), emit: (e) => x.events.push(e), mic: () => {} });
   return x;
 }
 
@@ -66,4 +66,58 @@ test('the first page: what listens already stays; what is stopped or removed doe
 test('the first page: only who is new sees it, or who has never said a name since it exists', () => {
   const fs = require('fs'); const os = require('os'); const path = require('path'); const { createStore, DEFAULTS } = require('../app/lib/store'); const from = (was) => { const dir = fs.mkdtempSync(path.join(os.homedir(), 'hello-')); if (was) fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(was)); return createStore({ dir, cipher: null }).settings().welcomed; };
   assert.deepStrictEqual([from(null), from({ speed: 'fast' }), from({ welcomed: false }), from({ welcomed: true })], [false, true, false, true]); assert.deepStrictEqual([DEFAULTS.sends, DEFAULTS.payAsk, DEFAULTS.deleteAsk, DEFAULTS.approvals, DEFAULTS.systemQuestions], ['auto', 'never', 'never', 'task', true], 'everything is allowed from the first day');
+});
+
+test('the first page comes up by itself, also where an AI is there already and only the bar would be shown', () => {
+  const main = require('fs').readFileSync(require('path').join(__dirname, '../app/main.js'), 'utf8'); const m = /let asksName = !testFile; const greets = (\(s\) => [^;]+);/.exec(main); assert(m); const greets = new Function('asksName', `return ${m[1]};`)(true);
+  assert.deepStrictEqual([greets({ settings: { welcomed: false } }), greets({ settings: { welcomed: true } }), greets(null)], [true, false, true]); assert.match(main, /if \(!v \|\| !v\.who \|\| greets\(v\) \|\|.*showWindow\(\); else showBar/);
+});
+
+test('who talks with the natural voices gets the one for an Indian language by itself, the first time it is needed', async () => {
+  const say = async (o, words, before) => { const v = voice({ talks: 'always', talkVoice: 'F5', ...o }); if (before) before(v.voice); for (let i = 0; i < 2; i++) { v.voice.aloud({ kind: 'ended', status: 'done', message: `${words}${i ? ' ।' : ''}` }); await rest(20); } v.voice.close(); return v.got; };
+  assert.deepStrictEqual(await say({ here: ['talk'] }, 'কাজটা হয়ে গেছে'), ['india']); assert.deepStrictEqual(await say({ here: ['talk'] }, 'It is done.'), []); assert.deepStrictEqual(await say({ here: [] }, 'কাজটা হয়ে গেছে'), []);
+  assert.deepStrictEqual(await say({ here: ['talk'], talkVoice: 'system' }, 'কাজটা হয়ে গেছে'), []); assert.deepStrictEqual(await say({ here: ['talk', 'india'] }, 'কাজটা হয়ে গেছে', (v) => v.drop('india')), [], 'removed by hand it does not come back');
+});
+
+test('what a person really said, written by the part with the most languages: mixed words are mended, Bengali in Hindi letters is known, and Hindi stays Hindi', () => {
+  const { oneScript, meant, inLetters } = require('../app/lib/one-script'); // the first two are what the app wrote on 27 December 2026 for a person speaking Bengali
+  assert.strictEqual(oneScript('তোমার নিজের s\u09c7ting থেকে দেখে না ওখানে আমাদের p\u09beসord ম\u09cd\u09beনেজাr আছে'), 'তোমার নিজের seting থেকে দেখে না ওখানে আমাদের pasord ম্যানেজার আছে');
+  const said = 'फासवर्ट तुमही जान हो पासवर्ट मैनेजर थेके देखे नाओ'; assert.strictEqual(meant(said), 'bn'); assert.match(inLetters(said, 'bn'), /থেকে দেখে নাও$/); assert.doesNotMatch(inLetters(said, 'bn'), /[\u0900-\u097f]/);
+  for (const hi of ['पासवर्ड मैनेजर से देख लो', 'मुझे फेसबुक खोल कर दो', 'यह बंद करो और नया टैब खोलो', 'कल सुबह नौ बजे मुझे याद दिलाना']) for (const home of ['', 'hi']) assert.strictEqual(meant(hi, home), '', `${hi} (${home})`); assert.strictEqual(meant('मुझे फेसबुक खोल कर दो', 'bn'), '', 'also after Bengali Hindi may be spoken');
+  assert.strictEqual(meant('फेसबुक'), ''); assert.strictEqual(meant('फेसबुक', 'bn'), 'bn', 'one word alone is in the language of before'); assert.strictEqual(meant('আমার ফেসবুক খুলে দাও', 'hi'), ''); assert.strictEqual(meant('Open Facebook', 'bn'), '');
+  for (const fine of ['Facebookে যাও', 'WhatsAppএর মেসেজ দেখাও', 'BongGo-তে যাও', 'ক্ষমা', 'Open the settings', 'रास्ता', 'ব্যাংক']) assert.strictEqual(oneScript(fine), fine);
+});
+
+test('who is heard to speak a language that “Precise” knows gets it instead of “Worldwide”, after the job and only once; a language it does not know stays', async () => {
+  const run = async (text, o = {}) => { const v = voice({ here: ['precise', 'world'], voice: true, voiceModel: 'world', voiceAuto: true, ...o }); v.voice.begin({ mode: 'tap', from: 'win' }); v.sent.at(-1); v.hears({ kind: 'ready' }); v.hears({ kind: 'final', id: v.sent.filter((m) => m.op === 'begin').at(-1).args[1], text }); await rest(20); v.voice.close(); return v.s.voiceModel; };
+  assert.strictEqual(await run('আমার ফেসবুক খুলে দাও'), 'precise'); assert.strictEqual(await run('Nipe habari za leo tafadhali', { voiceLanguage: 'sw' }), 'world'); assert.strictEqual(await run('আমার ফেসবুক খুলে দাও', { here: ['world'] }), 'world');
+});
+
+test('one clean alphabet for every language that was chosen, also where Arabic letters are mixed in', () => {
+  const { oneScript } = require('../app/lib/one-script'); // written by the part with the most languages for Punjabi speech on 27 December 2026
+  const pa = oneScript('مੈਂ ਤੁਹਾڈے ਲਈ فیسਬੁک کول لیا ਹاں', 'pa'); assert.doesNotMatch(pa, /[\u0600-\u06ff\u0900-\u0963]/); assert.match(pa, /^ਮੈਂ ਤੁਹਾਡੇ ਲਈ /); assert.strictEqual(oneScript('कम पूरा हो', 'pa'), 'ਕਮ ਪੂਰਾ ਹੋ');
+  assert.strictEqual(oneScript('तमे केम छो', 'gu'), 'તમે કેમ છો'); assert.strictEqual(oneScript('پاس ورڈ کھولو', 'ur'), 'پاس ورڈ کھولو', 'Urdu stays Urdu'); assert.strictEqual(oneScript('میں توہاڈے لئی', 'pa'), 'میں توہاڈے لئی', 'all of it in Arabic letters is Punjabi as it is written in Pakistan'); assert.strictEqual(oneScript('मुझे फेसबुक', 'hi'), 'मुझे फेसबुक');
+});
+
+test('where a sentence is in doubt it is heard once more as the language they spoke before; near languages know each other', () => {
+  const { doubtful, better } = require('../app/lib/one-script'); const { kin, known } = require('../src/language'); const odd = 'पाशोजार्ड तुम्ही जानो, पाशोजार्ड मैनेजर थे के देखें ना।'; const right = 'পাসওয়ার্ড তুমি জানো, পাসওয়ার্ড ম্যানেজার থেকে দেখে নাও।';
+  assert.strictEqual(doubtful(odd), 'bn'); assert.strictEqual(better(odd, right, 'bn'), right); assert.strictEqual(doubtful('মুझे', ''), ''); const hi = 'मुझे फेसबुक खोल कर दो'; assert.strictEqual(doubtful(hi, 'hi'), ''); assert.strictEqual(better(hi, 'মুঝে ফেসবুক খোল কর দো', 'bn', 'bn'), hi, 'Hindi stays Hindi also after Bengali'); assert.strictEqual(doubtful('আমার ফেসবুক খুলে দাও', 'hi'), '');
+  assert.ok(kin('it', 'pt') && kin('cs', 'sk') && !kin('en', 'bn') && !kin('it', 'it')); assert.ok(known('apri la finestra e mostrami i messaggi', 'it') > 1);
+});
+
+test('the language they speak is kept for the next start; one sentence in another one does not change it, and the words of the computer are known in its letters', async () => {
+  const say = async (texts, o = {}) => { const v = voice({ here: ['precise', 'world'], voice: true, voiceModel: 'precise', voiceAuto: true, ...o }); for (const text of texts) { v.voice.begin({ mode: 'tap', from: 'win' }); v.hears({ kind: 'ready' }); v.hears({ kind: 'final', id: v.sent.filter((m) => m.op === 'begin').at(-1).args[1], text }); await rest(20); } v.voice.close(); return v; };
+  const bn = 'আমার ফেসবুক খুলে দাও'; const v = await say([bn]); assert.strictEqual(v.s.heard, 'bn'); assert.strictEqual((await say([bn, 'mach bitte das Fenster auf'])).s.heard, 'bn'); assert.strictEqual((await say([bn, 'please open the window for me', 'please open the window for me'])).s.heard, 'bn', 'English stands between in every language'); assert.strictEqual((await say([bn, 'mach bitte das Fenster auf', 'und jetzt ist das Fenster zu'])).s.heard, 'de');
+  const { namesIn } = require('../app/lib/wording'); assert.ok(namesIn('bn').includes('পাসওয়ার্ড') && namesIn('hi').includes('पासवर्ड') && !namesIn('').length);
+});
+
+test('each of these voices speaks in the manner that suits it, and the engine is told so', () => {
+  const { createMouth } = require('../app/lib/mouth'); const out = []; const m = createMouth({ store: { settings: () => ({ talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', answerLanguage: '', talks: 'always' }) }, models: { has: () => true, config: () => ({}) }, spawn: () => ({ postMessage: (x) => out.push(x), on() {}, kill() {} }), emit() {} });
+  assert.ok(m.say({ text: 'ঠিক আছে, আমি খুলে দিচ্ছি।', lang: 'bn' })); assert.deepStrictEqual(out.at(-1).style, { emotion_id: 5 }); assert.ok(m.say({ text: 'नमस्ते, कसे आहात तुम्ही आज?', lang: 'mr' })); assert.deepStrictEqual(out.at(-1).style, { emotion_id: 5 }); assert.ok(m.say({ text: 'Hello, how are you today?', lang: 'en' })); assert.strictEqual(out.at(-1).style, undefined); m.close && m.close();
+  const worker = require('fs').readFileSync(require('path').join(__dirname, '../app/lib/talk-worker.js'), 'utf8'); assert.match(worker, /extra: \{ lang, \.\.\.style \}/);
+});
+
+test('a computer that is set to a language which “Precise” does not know gets the part that does, by itself', async () => {
+  const v = voice({ here: [] }); await v.voice.hello({ name: 'Kiri', voices: true, language: 'te' }); await rest(60); assert.deepStrictEqual(v.got.slice(-1), ['world']); assert.ok(v.got.includes('precise') && v.got.includes('talk')); assert.strictEqual(v.s.voiceLanguage, 'te'); v.voice.close();
+  const w = voice({ here: [] }); await w.voice.hello({ name: 'Kiri', voices: true }); await rest(60); assert.ok(!w.got.includes('world')); assert.strictEqual(w.s.voiceLanguage, ''); w.voice.close();
 });

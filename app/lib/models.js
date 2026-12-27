@@ -55,7 +55,7 @@ const INDIA = {
   name: 'Indian voices', credit: 'Indian voices: vits_rasa_13 by AI4Bharat, IIT Madras (Ashwin Sankar and others), CC BY 4.0, made ready for this engine by Matias Lin', host: OWN, alone: true, licence: 'https://creativecommons.org/licenses/by/4.0/',
   file: 'swoopdive-india-1.tar.bz2', bytes: 116687874, sha256: '6966e44da7c6051a9f13d23d1bedd28fefbc22e7bfe151b42bcef851542b5e0e',
   files: under('swoopdive-india-1', { 'model.onnx': 123338635, 'tokens.txt': 9556, LICENSE: 682 }),
-  config: (d) => ({ vits: { model: path.join(d, 'model.onnx'), tokens: path.join(d, 'tokens.txt'), noiseScale: 0.667, noiseScaleW: 0.8, lengthScale: 1 } }),
+  config: (d) => ({ vits: { model: path.join(d, 'model.onnx'), tokens: path.join(d, 'tokens.txt'), noiseScale: 0.4, noiseScaleW: 0.5, lengthScale: 1 } }),
 };
 const size = (f) => { try { return fs.statSync(f).size; } catch (_) { return -1; } };
 
