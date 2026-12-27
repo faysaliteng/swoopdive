@@ -7,7 +7,8 @@
  * Standby (`voiceWake`): it listens for its name until the user turns that off. No silence ends it, and a speech engine
  * that ended, a microphone that was unplugged or a computer that slept only interrupts it: it comes back by itself.
  */
-const { VOICES } = require('./mouth');
+const { VOICES, SPEAKS } = require('./mouth'); const { nameOf: languageOf } = require('./own-settings');
+const HERE = { bn: 'স্বাভাবিক কণ্ঠগুলো এসে গেছে।', hi: 'प्राकृतिक आवाज़ें आ गई हैं। अब मैं ऐसे बोलता हूँ।', de: 'Die natürlichen Stimmen sind da. So klinge ich jetzt.', fr: 'Les voix naturelles sont là. Voilà comment je parle maintenant.', es: 'Las voces naturales ya están aquí. Así sueno ahora.' };
 const { isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear'); const { namesIn } = require('./wording');
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
@@ -268,6 +269,16 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       this.get(to.id).then((r) => { const why = r && r.ok ? `I am ready: ${lang ? 'I understand you in that language' : 'I understand 49 languages'} now.` : (r && r.error) || ''; if (why) emit({ kind: 'voice_did', from: 'win', ok: !!(r && r.ok), did: 'setting', ...(r && r.ok ? { why } : { error: why }) }); }).catch(() => {});
       return { ok: true, why: `For that I need the listening part “${to.name}”. It is being downloaded now, ${Math.round(to.bytes / 1e6)} MB, once.` };
     },
+    /** This part is there from now on and in use: 'talk', the natural voices, or one that listens. What is missing is downloaded meanwhile, and the user hears when it is here. */
+    async brings(id) {
+      const talk = id === 'talk' ? (models.talk ? models.talk() : null) : null; const m = id === 'talk' ? talk : models.list().find((x) => x.id === id) || models.list().find((x) => x.id === 'precise'); if (!m) return { ok: false, error: 'This version does not have that.' };
+      const tongue1 = s().answerLanguage; const plain = id === 'talk' && tongue1 && !SPEAKS.has(tongue1) ? ` In ${languageOf(tongue1)} the voice of this computer goes on reading, because the natural ones do not know it yet.` : '';
+      if (m.has) { const r = await service.call('set', id === 'talk' ? { ...(s().talks === 'off' ? { talks: 'always' } : {}), ...(s().talkVoice === 'system' ? { talkVoice: VOICES[0].id } : {}) } : { voice: true, voiceModel: m.id }); return r && r.ok === false ? r : { ok: true, why: id === 'talk' ? `I talk with a natural voice now.${plain}` : '' }; }
+      const key = id === 'talk' ? 'talk' : m.id; const mb = Math.round(m.bytes / 1e6); if ((models.busy() || {}).id === key || (models.waits && models.waits().includes(key))) return { ok: true, why: 'That is being downloaded already.' };
+      this.get(key).then((r) => { const why = r && r.ok ? (id === 'talk' ? HERE[tongue1] || 'The natural voices are here now. This is how I sound.' : `The listening part “${m.name}” is ready.`) : (r && r.error) || ''; if (why) emit({ kind: 'voice_did', from: 'win', ok: !!(r && r.ok), did: 'setting', ...(r && r.ok ? { why } : { error: why }) }); }).catch(() => {});
+      return { ok: true, why: id === 'talk' ? `I am downloading the natural voices now, ${mb} MB, once. Using them means that you agree to their licence; it stands on the page Look and voice.${plain}` : `I am downloading the listening part “${m.name}” now, ${mb} MB, once.` };
+    },
+    natural: () => !!(models.talk && models.talk().has && s().talkVoice !== 'system'),
     /** `calls`: the natural voice is wanted for calls only; whether it talks back otherwise stays as the user has it. */
     async get(id, { calls = false } = {}) {
       let told = 0; get = models.get(id, (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id, part }); } });

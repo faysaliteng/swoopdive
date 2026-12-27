@@ -35,6 +35,7 @@ test('voice: a tap ends soon after a whole command, later after a sentence, and 
   let f = a.of('final')[0]; assert.strictEqual(f.text, 'new tab'); assert.strictEqual(f.why, 'silence'); assert.ok(f.quiet >= 280 && f.quiet <= 340, `${f.quiet} ms`);
   const b = room(); b.ears.begin('tap', 1); await b.play(500, 'write', 'an', 'email', 700, 'to', 'Anna', 2000);
   f = b.of('final')[0]; assert.strictEqual(f.text, 'write an email to Anna'); assert.ok(f.quiet >= 1000 && f.quiet <= 1100, `${f.quiet} ms`); assert.strictEqual(b.of('final').length, 1);
+  const h = room(); h.ears.begin('tap', 1); await h.play(500, 'তুমি', 'তোমার', 'সেটিং', 'থেকে', 1500, 'ভাষা', 'বদলাও', 2500); assert.deepStrictEqual(h.of('final').map((x) => x.text), ['তুমি তোমার সেটিং থেকে ভাষা বদলাও'], 'after \u201cfrom\u201d nobody has finished');
   const c = room(); c.ears.begin('tap', 1); await c.play(300, 'open', 'Visual', 400, 'Studio', 1500); f = c.of('final')[0]; assert.strictEqual(f.text, 'open Visual Studio'); assert.ok(f.quiet >= 650 && f.quiet <= 740, `${f.quiet} ms`);
   const g = room(); g.ears.begin('tap', 1); await g.play(300, 'Hey', 'SwoopDive,', 'new', 'tab', 1500); assert.strictEqual(g.of('final')[0].text, 'new tab', 'the name is no part of it');
   const d = room({ slow: 200 }); d.ears.begin('tap', 1); await d.play(300, 'stop', 1500); f = d.of('final')[0]; assert.strictEqual(f.text, 'stop'); assert.ok(f.quiet <= 420, `the text is made during the pause: ${f.quiet} ms`);

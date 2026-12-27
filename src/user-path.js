@@ -5,7 +5,7 @@
  */
 const path = require('path'); const { execFile } = require('child_process'); const MARK = 'swoopdive-path';
 const ask = (file, args, { run = execFile, env, ms = 6000 }) => new Promise((yes) => {
-  let done = false; const end = (t) => { if (!done) { done = true; yes(String(t || '')); } }; const t = setTimeout(() => end(''), ms + 500); if (t.unref) t.unref();
+  let done = false; const end = (t) => { if (!done) { done = true; yes(String(t || '')); } }; const t = setTimeout(() => end(''), ms + 500);
   try { const c = run(file, args, { encoding: 'utf8', timeout: ms, windowsHide: true, env, maxBuffer: 1 << 20 }, (_e, out) => { clearTimeout(t); end(out); }); if (c && c.stdin) c.stdin.end(); } catch (_) { clearTimeout(t); end(''); }
 });
 /** Those folders, in their order. Windows keeps them in its registry; everywhere else the user's own shell is asked, as a new terminal would start it. */

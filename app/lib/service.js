@@ -8,7 +8,7 @@ const keys = require('./keys');
 const claude = require('./claude');
 const { isStop, isPause, isGoOn, wantsShown, langOf } = require('./words');
 const { isBrowserName, lead } = require('./wording');
-const { createOwnSettings, nameOf: nameOfLanguage } = require('./own-settings'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
+const { createSignIn, lineOf } = require('./sign-in'); const { createOwnSettings, nameOf: nameOfLanguage, TOLD: ITSELF } = require('./own-settings'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
 const { createAbsent, LAW, PAGES } = require('./absent'); const { createSchedule } = require('./schedule'); const { createOwnHost } = require('./own-host'); const { createKept } = require('./kept-way'); const { createJobFiles } = require('./job-files'); const { SAYS_AI } = require('./standby'); const { publicOf, namesPublic } = require('./public-lines'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
 const { createRawLog } = require('./raw-log'); const { createHeard, fromCall } = require('./log-words');
 
@@ -57,7 +57,7 @@ function createService(o) {
   const ledger = (j) => j && { ...j, append: (e) => { try { if (busy && ['deny', 'handover'].includes(e.kind)) busy.rule = e.rule || 'not allowed'; else if (['action_error', 'frame_error'].includes(e.kind)) jot('error', { text: e.cmd ? `This step broke off: ${inWords(e.cmd, { platform }) || String(e.cmd).split(' ')[0]}` : 'There was no picture of the screen', code: e.code, why: e.error }); } catch (_) {} return j.append(e); } };
   const asked1 = async (x, ...more) => { jot('question', { text: told(((x && x.lines) || []).join(' ')) }); const dialog = () => tools.askWithDialog(x, ...more); const yes = await (o.ask ? o.ask(x, dialog) : dialog()); jot('answer', { text: yes ? 'The user said yes' : 'The user said no, or nothing' }); return yes; }; let schedule = null; let own = null;
   /** What the AI hears about SwoopDive itself: how things are planned, and which two things are set up in the window. */
-  const ofItself = () => `${schedule ? `\n${schedule.how}` : ''}${core.people && core.fence && store.absent ? `\n${PAGES}` : ''}`;
+  const ofItself = () => `\n${ITSELF}${schedule ? `\n${schedule.how}` : ''}${core.people && core.fence && store.absent ? `\n${PAGES}` : ''}`;
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
@@ -173,6 +173,10 @@ function createService(o) {
   const noted = createNoted({ core, memory, thinks: () => thinks(), learns, hide: (t) => hide(t), emit: (e) => emit(e) });
   const saidBy = (task, mine) => [task, ...(mine ? mine.words : []), ...own1().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n');
   function skilled(task) {
+    if (!busy || busy.away) return null; const mine = busy; const base = skillsOf(task) || (core.guides && core.guides.NO_SKILLS); if (!base) return null; // the line `setting` comes the same way: its answer is told with the next screen
+    return { ...base, itself: true, waits: (k) => k.op === 'setting' || base.waits(k), take: async (k) => (k.op === 'setting' ? { say: await itself.wished([task, ...mine.words].join('\n')) } : base.take(k)) };
+  }
+  function skillsOf(task) {
     if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && (s.from === 'file' || s.from === 'online')) mine.careful = true; if (s && s.from === 'online') mine.strange = true; };
     const job = desk.forJob(task, { said: () => saidBy(task, mine), now1: () => ({ task: hide(task), words: mine.words, steps: mine.did }), used: careful }); careful(job.skill); const take = job.take.bind(job);
     return { ...job, take: async (k) => { const was = asking(); const r = await take(k); if (r && r.say && !was && asking()) r.say += `\n${sending.TOLD.ask}`; return r; } };
@@ -487,7 +491,10 @@ function createService(o) {
     const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) };
   }
   /** Its own settings, changed by what the user says or types (own-settings.js). */
-  const itself = createOwnSettings({ settings: () => store.settings(), set: (patch) => call('set', patch), hears: o.hears || null, think: () => (agreed() ? thinks() : null) });
+  const itself = createOwnSettings({ settings: () => store.settings(), set: (patch) => call('set', patch), hears: o.hears || null, brings: o.brings || null, signIn: (id) => {
+    const name = { claude: 'Claude Code', ...core.AGENTS }[id]; const here = id === 'claude' ? theClaude() : agents()[id]; if (!here) return { ok: false, error: `${name} is not on this computer yet. The page AI shows how to get it.` };
+    ops.signIn({ id }).then((r) => { if (!r.over) emit({ at: Date.now(), kind: 'voice_did', from: 'win', ok: !!r.ok, did: 'setting', ...(r.ok ? { why: `You are signed in. ${name} is in use.` } : { error: r.error }) }); }).catch(() => {}); return { ok: true, why: `A window of ${name} opens. Sign in there with your account; I do not see what you type.` };
+  }, natural: o.natural || (() => false), think: () => (agreed() ? thinks() : null) });
   /** Short questions beside the jobs, for the AI that does the jobs: Claude Code searches the web itself, for another one an encyclopedia is read. */
   let asker = null; let askerFor = '';
   function thinks() {
@@ -576,7 +583,7 @@ function createService(o) {
     no: () => leaveIt(),
     /** The plans: the page changes them, the bar answers for them. */
     schedule: (p) => (schedule ? schedule.press(p || {}) : { ok: false, error: 'There are no plans here.' }),
-    state: () => ({ lost: !!store.lost, schedule: schedule ? schedule.press({ action: 'state' }) : null, absent: absent ? absent.state() : null, facts: facts && facts.on() ? facts.list() : null, quiet: !!silent, skills: desk ? desk.list() : { list: [], draft: null }, memory: memory ? memory.list() : { facts: [], ways: [] }, shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), claudeInApp: inApp(), paces: PACES.map(([id, name, about]) => ({ id, name, about })), plans: Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id], model: (store.settings().planModels[id] || {}).id || '', out: !!ai.off(id), sees: (store.settings().planModels[id] || {}).sees !== false })), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: core.services.nameOf(chosen().url), model: chosen().model, own: core.services.runsAt(chosen().url, chosen().model) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.runsAt(x.url, x.model), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: seen(store.jobs()), files: files ? { files: files.list(), note: files.has() ? files.note() : '' } : null, logins: vault ? vault.list() : [], wallet: wallet ? wallet.list() : null, busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
+    state: () => ({ lines: Object.fromEntries(['claude', ...Object.keys(core.AGENTS || {})].map((id) => [id, lineOf(id, platform)])), claudeOut: !!ai.off('claude'), lost: !!store.lost, schedule: schedule ? schedule.press({ action: 'state' }) : null, absent: absent ? absent.state() : null, facts: facts && facts.on() ? facts.list() : null, quiet: !!silent, skills: desk ? desk.list() : { list: [], draft: null }, memory: memory ? memory.list() : { facts: [], ways: [] }, shop, agreed: agreed(), settings: store.settings(), who: who(), claudeCode: !!theClaude(), claudeInApp: inApp(), paces: PACES.map(([id, name, about]) => ({ id, name, about })), plans: Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id], model: (store.settings().planModels[id] || {}).id || '', out: !!ai.off(id), sees: (store.settings().planModels[id] || {}).sees !== false })), keys: store.keyInfo(), sealed: store.sealed, defaults: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, service: theService() ? { id: chosen().id, name: core.services.nameOf(chosen().url), model: chosen().model, own: core.services.runsAt(chosen().url, chosen().model) } : null, services: store.settings().services.map((x) => ({ ...x, name: core.services.nameOf(x.url), own: core.services.runsAt(x.url, x.model), key: store.keyInfo()[`service:${x.id}`] })), catalog: core.services ? core.services.SERVICES.map(({ key, ...x }) => x) : [], access: access.list(), claude: { ...claude.status(entered(), o.claudeFile), line: claude.commandLine(entered(), platform) }, jobs: seen(store.jobs()), files: files ? { files: files.list(), note: files.has() ? files.note() : '' } : null, logins: vault ? vault.list() : [], wallet: wallet ? wallet.list() : null, busy: busy && { task: hide(busy.task), at: busy.at, quick: busy.quick, by: busy.by }, platform, version: o.version || '', voice: o.voice ? o.voice() : null }),
     /** The jobs without an AI (own-host.js). */
     own: (p) => (own ? own.op(p || {}) : { ok: false, error: 'There are no jobs of this kind here.' }),
     run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || await itself.meant(p.task)); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
@@ -603,6 +610,17 @@ function createService(o) {
     /** AI programs that run on this computer now. */
     /** Somebody has just installed or signed in to a program: the short memory of what is there is put away. */
     findPlans: async () => { if (o.freshPath) await o.freshPath().catch(() => false); found = null; return { ok: true, found: Object.keys(agents()) }; },
+    /** Which of the plans here nobody is signed in to: those programs that can say so are asked, all at the same time. */
+    whoIsIn: async () => {
+      const all = [['claude', (theClaude() || {}).path], ...Object.entries(agents())]; const is = await Promise.all(all.map(async ([id, command]) => [id, await signs.signedIn({ id, command })])); let news = false; for (const [id, x] of is) news = ai.known(id, x) || news; return { ok: true, news };
+    },
+    /** The program of the maker asks for the account, in a window of its own, and the plan is taken into use when it has answered. `setUp`: the maker's own line that installs it runs before. The copy from the Store leaves that to the user: what it installs would land in its own corner of Windows. */
+    signIn: async ({ id, setUp = false, stop: off = false } = {}) => {
+      if (off) { signs.stop(); return { ok: true }; } const name = { claude: 'Claude Code', ...core.AGENTS }[id]; if (!name) return { ok: false, error: 'SwoopDive does not know this program.' }; if (setUp && shop) return { ok: false, error: 'In the copy from the Microsoft Store you install it yourself: the line stands beside it.' };
+      const where = () => (id === 'claude' ? (theClaude() || {}).path : agents()[id]) || ''; const command = where(); if (!command && !setUp) return { ok: false, error: `${name} is not on this computer.` };
+      const r = await signs.begin({ id, name, command, setUp: setUp && !command }); if (!r.ok) return r; await ops.findPlans(); if (!where()) return { ok: false, error: `${name} was not found afterwards. Its window says what happened.` };
+      ai.known(id, true); return id === 'claude' ? { ...ops.set({ backend: 'claude' }), name } : ops.usePlan({ id });
+    },
     findLocal: async () => ({ ok: true, found: await core.services.findLocal(o.local) }),
     /** Address, key and model belong together: they are tried, then saved as one. A second model at the same address takes the place of the first. */
     saveService: async (p = {}) => {
@@ -678,6 +696,7 @@ function createService(o) {
     const r1 = await (async () => { try { const r = await ops[op](payload || {}); if (files && files.has() && ['set', 'usePlan', 'useService', 'saveKey', 'saveService'].includes(op)) files.tell(); return r; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } })(); for (const x of fromCall(op, payload, r1)) jot(...x);
     if (!CHOOSES.has(op)) return r1; ai.moved(op, payload || {}, r1 || {}, was); return r1 && r1.ok && busy && !busy.quick && (op !== 'set' || 'backend' in (payload || {})) ? { ...r1, next: true } : r1;
   }
+  const signs = o.signs || createSignIn({ platform });
   const ai = createAiSwitch({ store, call, who, claude: () => !!theClaude(), plans: () => Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id] })), services: core.services || { SERVICES: [], nameOf: (u) => u, runsAt: () => '' }, busy: () => busy, emit: (e) => emit({ at: Date.now(), ...e }), installed, live: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, platform });
   return {
     run, call,
