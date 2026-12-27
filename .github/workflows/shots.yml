@@ -10,6 +10,7 @@ env:
   RUN: 52055045539
 jobs:
   pages:
+    if: ${{ !contains(github.event.head_commit.message, '[box]') }}
     runs-on: windows-2025
     timeout-minutes: 20
     steps:

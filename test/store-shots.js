@@ -86,7 +86,7 @@ exports.start = async ({ app, box, service, store }) => {
     const cover = await backdrop(); const server = await scripted(); box.setContentProtection(false);
     store.setKey('service:demo', 'none'); store.set({ history: false, agreed: true, services: [{ id: 'demo', url: `http://127.0.0.1:${server.address().port}/v1`, model: 'demo', format: 'openai', sees: false }], service: 'demo', backend: 'service' }); await sleep(1500);
     console.log(JSON.stringify(await service.call('run', { task: 'Put my packing list into Notepad: rain coat, boots, camera. Then the train at 9.40 from platform 4, and the hotel by the harbor' })).slice(0, 300));
-    for (let i = 0; i < 16 && (i < 3 || service.busy()); i++) { if (i === 1) await place('Notepad', 110, 70, 1180, 820); await shot('works'); console.log(JSON.stringify(box.getBounds()), box.isVisible()); }
+    for (let i = 0; i < 16 && (i < 3 || service.busy()); i++) { if (i === 1) await place('Notepad', 40, 40, 1490, 940); await shot('works'); console.log(JSON.stringify(box.getBounds()), box.isVisible()); }
     await sleep(1500); await shot('done'); server.close(); cover.kill(); await ps('Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force');
   } catch (e) { console.log(`FAIL ${e.stack}`); }
   await Promise.race([service.close(), sleep(3000)]).catch(() => {}); app.exit(0);
