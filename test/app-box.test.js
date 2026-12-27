@@ -67,3 +67,7 @@ test('box: an order written while simple commands still run gives the keyboard b
   };
   assert.deepStrictEqual(await play(false), { over: true, did: ['write false', 'tell click B'], left: '' }); assert.deepStrictEqual(await play(true), { over: true, did: ['tell click B', 'write false'], left: '' });
 });
+test('a late word about a step of its own way is no place where the user put it', () => {
+  const code = part("box.on('moved', ", ' // where the user put it'); const run = (gliding, ago, shape = 'box') => { const putAt = { bar: null, box: null }; let f; new Function('box', 'putAt', 'ROUND', 'gliding', 'stepped', 'shape', `let seat = 1; ${code}`)({ on: (_, g) => { f = g; }, getPosition: () => [165, 450] }, putAt, ['voice', 'small'], gliding, Date.now() - ago, shape); f(); return putAt[shape] || null; };
+  assert.deepStrictEqual(run(0, 500), [165, 450], 'the user moved it'); assert.strictEqual(run(0, 0), null, 'its own step'); assert.strictEqual(run(7, 900), null, 'its own step, told late: the box would stay in the middle of the screen'); assert.strictEqual(run(0, 500, 'small'), null);
+});
