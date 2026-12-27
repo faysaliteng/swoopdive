@@ -35,7 +35,8 @@ jobs:
           $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\x64\\' | Sort-Object FullName -Descending | Select-Object -First 1
           & $tool.FullName sign /fd SHA256 /sha1 $c.Thumbprint $pkg; Add-AppxPackage $pkg; $p = Get-AppxPackage $m.Package.Identity.Name; $p | Format-List Name, Version
           Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; Start-Sleep 12; Get-Process SwoopDive | Format-Table Id, MainWindowTitle
-      - run: node test/store-shots.js
+      - run: npm ci --omit=dev --ignore-scripts && node test/store-shots.js
+        shell: bash
         env:
           SHOTS: shots
       - uses: actions/upload-artifact@v4
@@ -45,6 +46,7 @@ jobs:
           path: shots
           retention-days: 3
   box:
+    if: ${{ !contains(github.event.head_commit.message, '[pages]') }}
     runs-on: windows-2025
     timeout-minutes: 30
     defaults:
