@@ -9,14 +9,14 @@ const aiMenu = (() => {
   const SEARCH = 8; // from so many entries on there is a field to search in
   const chip = attr(make('button', { type: 'button', id: 'ai', hidden: true }, make('span', { id: 'ai-mark' }), make('span', { id: 'ai-name', dir: 'ltr' }, make('span'), make('span'))), { 'aria-haspopup': 'tree', 'aria-expanded': 'false' }); by('sends').after(chip); const mini = make('button', { type: 'button', id: 'mini-ai', hidden: true, dir: 'auto' }); by('mini-write').after(mini);
   const find = attr(make('input', { type: 'text', id: 'ai-find', autocomplete: 'off', spellcheck: false, placeholder: 'Search', hidden: true }), { role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'ai-list', 'aria-autocomplete': 'list', 'aria-label': 'Search the AIs and their models' }); const list = attr(make('div', { id: 'ai-list', tabIndex: -1 }), { role: 'tree', 'aria-label': 'AI for your jobs' }); const says = make('p', { id: 'ai-says', hidden: true }); const menu = make('div', { id: 'ais', hidden: true }, find, says, list); by('f').after(menu);
-  let data = null; let rows = []; let at = -1; let turn = 0; let trying = ''; let above = false; let touched = false; let had = null; let voice = false; let away = 0; const wide = new Set(); const got = new Map(); const isOpen = () => !menu.hidden;
+  let data = null; let rows = []; let at = -1; let turn = 0; let trying = ''; let above = false; let touched = false; let had = null; let voice = false; let away = 0; let opening = false; let nth = 0; const wide = new Set(); const got = new Map(); const isOpen = () => !menu.hidden; const quiet = attr(make('span', { id: 'ai-quiet' }), { role: 'status' }); menu.after(quiet); // for who listens to the screen
 
   /** A long name loses its middle, not its end: that is where the models of a family differ. The whole of it is in the tip. */
   function cut(name) { const [a, b] = by('ai-name').children; const n = name.length > 14 ? 7 : 0; const from = name.length - n; const at = name[from - 1] === ' ' || name[from] === ' ' ? from - 1 : from; a.textContent = n ? name.slice(0, at) : name; b.textContent = n ? name.slice(at) : ''; }
   /** What the button says: who does the jobs; while a job runs with another one, which one is next. */
   function label() {
-    const d = data || {}; const next = d.job && !d.job.same && d.now; const name = trying ? 'One moment…' : d.now ? d.now.short : 'Add an AI'; cut(next && !trying ? `Next: ${name}` : name); mini.textContent = name; by('ai-mark').replaceChildren(...(d.now && !trying ? [brands.forModel(d.now.model, d.now.name)] : [])); chip.hidden = mini.hidden = !data; chip.classList.toggle('next', !!next);
-    const long = trying ? `Tries ${trying}` : !d.now ? 'No AI is set up yet. Add one' : next ? `This job is done by ${d.job.full}. From the next job on it is ${d.now.full}. Choose another AI` : `${d.now.full} does your jobs. Choose another AI`; for (const b of [chip, mini]) { b.title = long; b.setAttribute('aria-label', long); }
+    const d = data || {}; const next = d.job && !d.job.same && d.now; const name = d.now ? d.now.short : 'Add an AI'; cut(next ? `Next: ${name}` : name); mini.textContent = name; by('ai-mark').replaceChildren(...(d.now ? [brands.forModel(d.now.model, d.now.name)] : [])); chip.hidden = mini.hidden = !data; chip.classList.toggle('next', !!next); chip.classList.toggle('checks', !!(trying || d.checks)); // it goes on beside everything else: the button says who does the jobs, and can be pressed
+    const long = trying ? `Tries ${trying}` : !d.now ? 'No AI is set up yet. Add one' : next ? `This job is done by ${d.job.full}. From the next job on it is ${d.now.full}. Choose another AI` : `${d.now.full} does your jobs${d.checks ? ', and is asked just now whether it answers' : ''}. Choose another AI`; for (const b of [chip, mini]) { b.title = long; b.setAttribute('aria-label', long); }
   }
   async function look() { const d = await api.call('ai', { action: 'list' }); data = d && d.ok && Array.isArray(d.all) ? d : null; label(); if (isOpen()) { if (data) draw(); else close(); } }
 
@@ -47,9 +47,12 @@ const aiMenu = (() => {
   /** The list takes the room that there is, above the bar or below it, and never more; the bar itself stays where it is. */
   let room = 640; function size() { if (!isOpen()) return; const zoom = zoomOf(root); const rest = root.offsetHeight - list.offsetHeight; list.style.maxHeight = `${Math.round(Math.max(96, Math.min(330, room / zoom - rest - 24)))}px`; const r = rows[at]; if (r) r.node.scrollIntoView({ block: 'nearest' }); }
   async function open({ keys = true, look: seek = '', from = null } = {}) {
-    if (isOpen()) { if (seek && !find.hidden) { find.value = seek; draw(false); } return; } if (trying) return; await look(); if (!data) return; if (!data.all.length) { add(); return; } had = from || document.activeElement; voice = root.classList.contains('voice') || voice;
-    const r = await api.call('near', { list: true }); if (r && r.room) room = r.room; above = !!(r && r.up); document.body.classList.toggle('up', above); (above ? by('f') : null) ? by('f').before(menu) : by('f').after(menu); turn++; got.clear(); wide.clear(); find.value = ''; at = -1; rows = []; touched = false; const x = data.all.find((y) => y.on); if (x && x.more && !x.off) wide.add(x.id);
-    menu.hidden = false; root.classList.add('choosing'); chip.setAttribute('aria-expanded', 'true'); draw(false); says.hidden = !(data.job && !trying); says.textContent = data.job ? 'What you choose counts from the next job on.' : ''; size(); if (typeof fit === 'function') fit(); if (x) load(x); if (seek) { await Promise.all(data.all.map(load)); if (!isOpen()) return; if (count() >= SEARCH || data.all.some((y) => got.has(y.id) && (got.get(y.id).models || []).length >= SEARCH)) { find.hidden = false; find.value = seek; draw(false); } }
+    if (isOpen()) { if (seek && !find.hidden) { find.value = seek; draw(false); } return; } if (opening) return; opening = true; try { await show({ keys, seek, from }); } finally { opening = false; }
+  }
+  async function show({ keys, seek, from }) {
+    await look(); if (!data) return; if (!data.all.length) { add(); return; } had = from || document.activeElement; voice = root.classList.contains('voice') || voice;
+    const r = await api.call('near', { list: true }); if (r && r.room) room = r.room; above = !!(r && r.up); document.body.classList.toggle('up', above); (above ? by('f') : null) ? by('f').before(menu) : by('f').after(menu); turn++; got.clear(); wide.clear(); find.value = ''; at = -1; rows = []; touched = false; const x = data.all.find((y) => y.on); if (x && x.more && !x.off) { wide.add(x.id); await Promise.race([load(x), new Promise((f) => { setTimeout(f, 60); })]); } // most know their models at once: then the list opens once and does not grow a moment later
+    menu.hidden = false; root.classList.add('choosing'); chip.setAttribute('aria-expanded', 'true'); draw(false); says.hidden = !data.job; says.textContent = data.job ? 'What you choose counts from the next job on.' : ''; size(); if (typeof fit === 'function') fit(); if (seek) { await Promise.all(data.all.map(load)); if (!isOpen()) return; if (count() >= SEARCH || data.all.some((y) => got.has(y.id) && (got.get(y.id).models || []).length >= SEARCH)) { find.hidden = false; find.value = seek; draw(false); } }
     if (keys && !working) await api.call('write', { on: true }); if (isOpen() && (keys || writing)) focus(); clearInterval(away); away = setInterval(gone, 1000); idle = 0;
   }
   const focus = () => (find.hidden ? list : find).focus({ preventScroll: true });
@@ -61,8 +64,8 @@ const aiMenu = (() => {
   /** What is not there yet is set up in the window, on the page AI; what cannot work now is shown there, with the way to put it right. */
   function add(at = '') { close(false); api.call('window', { page: 'ai', at }); }
   async function choose(x, m = null) {
-    const name = m ? m.name || m.id : x.name; if (m ? m.on : x.on) { close(); return; } close(); trying = name; label(); told(`One moment, I try ${name}…`, false, 0); const r = await api.call('ai', { action: 'use', id: x.id, ...(m ? { model: m.id } : {}) }); trying = ''; await look();
-    told(r && r.ok ? r.why || `${name} is in use.` : (r && r.error) || 'That did not work.', !(r && r.ok), r && r.ok ? 8000 : 15000);
+    const name = m ? m.name || m.id : x.name; if (m ? m.on : x.on) { close(); return; } const mine = ++nth; close(); told(''); if (typeof putAway === 'function') putAway(); const r = await api.call('ai', { action: 'use', id: x.id, ...(m ? { model: m.id } : {}) }); if (mine !== nth) return; if (r && r.ok && Array.isArray(r.all)) { data = r; label(); } else await look();
+    if (r && r.ok && r.plain) quiet.textContent = r.why || `${name} is in use.`; else told(r && r.ok ? r.why || `${name} is in use.` : (r && r.error) || 'That did not work.', !(r && r.ok), r && r.ok ? 8000 : 15000); // the button says it already: a line of its own would only move everything twice
   }
 
   chip.addEventListener('click', (e) => (isOpen() ? close() : open({ from: e.detail ? by('t') : chip }))); // who came with the mouse writes on afterwards, who came with the keyboard is back where they were
@@ -80,7 +83,7 @@ const aiMenu = (() => {
 
   const ENDS = new Set(['confirm', 'confirm_pill', 'your_turn', 'system_asks', 'schedule']); const LOOKS = new Set(['started', 'switched', 'ended', 'idle', 'bar']);
   api.on((e) => {
-    if (e.kind === 'ai') { if ('trying' in e) { trying = e.trying; label(); return; } if (e.open) { open({ keys: e.keys !== false, look: e.find || '' }); return; } if (!isOpen()) trying = ''; look(); return; }
+    if (e.kind === 'ai') { if ('trying' in e) { trying = e.trying; label(); return; } if (e.open) { open({ keys: e.keys !== false, look: e.find || '' }); return; } trying = ''; if (e.failed) told(e.failed, true, 15000); look(); return; }
     if (isOpen() && ((e.kind === 'watch' && e.on && ['asks', 'loud'].includes(e.phase)) || (e.kind === 'shape' && ['voice', 'ask'].includes(e.shape)) || ENDS.has(e.kind) || (e.kind === 'ended' && (e.waits || e.question)) || (e.kind === 'bar' && e.wrote))) close(false); if (LOOKS.has(e.kind)) look(); // something that has to be answered goes first
   });
   look(); return { open, close, isOpen, look };

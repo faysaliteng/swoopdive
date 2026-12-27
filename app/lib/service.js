@@ -201,7 +201,7 @@ function createService(o) {
   }
   /** Another command-line program of this computer (Codex, Grok, …) with the plan the user has there. Like Claude Code it gives the steps and has nothing else in its hands. */
   let plan = null; let planFor = ''; let found = null;
-  const agents = () => { if (!core.findAgent) return {}; if (!found || Date.now() - found.at > 15000) found = { at: Date.now(), all: Object.fromEntries(Object.keys(core.AGENTS).map((k) => [k, core.findAgent(k, o.agentPlaces)]).filter(([, c]) => c)) }; return found.all; };
+  const agents = () => { if (!core.findAgent) return {}; if (!found || Date.now() - found.at > 15000) found = { at: Date.now(), all: Object.fromEntries(Object.keys(core.AGENTS).map((k) => [k, core.findAgent(k, core.versionSoon ? { version: (f) => core.versionSoon(f, () => { found = null; }), ...o.agentPlaces } : o.agentPlaces)]).filter(([, c]) => c)) }; return found.all; };
   function thePlan() {
     const { plan: kind, planModels, speed, captcha, planFast } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const effort = speed === 'deliberate' ? 'medium' : 'low'; const fast = planFast === true && kind === 'codex'; const want = JSON.stringify([kind, command, m, effort, captcha, fast]);
     if (plan && !plan.busy() && !holds(plan) && planFor !== want) { plan.close(); plan = null; }
@@ -634,12 +634,12 @@ function createService(o) {
       return { ok: true, id, name: core.services.nameOf(r.base), model: r.model, format: r.format, sees: one.sees, ms: r.ms, sealed: store.sealed };
     },
     testService: (p) => testService(p),
-    planModels: async ({ id } = {}) => { const command = agents()[id]; if (!command) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` }; try { return { ok: true, models: await core.agentModels({ ...(o.agentPlaces || {}), kind: id, command }) }; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } },
+    planModels: async ({ id } = {}) => { const command = agents()[id]; if (!command) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` }; try { if (core.versionsKnown) await core.versionsKnown(); return { ok: true, models: await core.agentModels({ ...(o.agentPlaces || {}), kind: id, command }) }; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } },
     /** Another program's plan does the jobs from now on: it has to answer first, and the one before stays when it does not. */
     usePlan: async ({ id, model, sees } = {}) => {
       if (!agents()[id]) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` };
       const s = store.settings(); const m = model === undefined ? s.planModels[id] : model ? { id: model, sees: sees !== false } : null; const t0 = Date.now();
-      try { await askPlan(id, m); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } const all = { ...s.planModels }; if (m) all[id] = m; else delete all[id];
+      try { if (core.versionsKnown) await core.versionsKnown(); await askPlan(id, m); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } const all = { ...s.planModels }; if (m) all[id] = m; else delete all[id];
       store.set({ backend: 'plan', plan: id, planModels: all }); return { ok: true, name: core.AGENTS[id], ms: Date.now() - t0 };
     },
     useService: ({ id } = {}) => { if (!savedAt({ id })) return { ok: false, error: 'This service is not saved any more.' }; store.set({ service: id, backend: 'service' }); return { ok: true }; },
@@ -700,7 +700,7 @@ function createService(o) {
     if (!CHOOSES.has(op)) return r1; ai.moved(op, payload || {}, r1 || {}, was); return r1 && r1.ok && busy && !busy.quick && (op !== 'set' || 'backend' in (payload || {})) ? { ...r1, next: true } : r1;
   }
   const signs = o.signs || createSignIn({ platform });
-  const ai = createAiSwitch({ store, call, who, claude: () => !!theClaude(), plans: () => Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id] })), services: core.services || { SERVICES: [], nameOf: (u) => u, runsAt: () => '' }, busy: () => busy, emit: (e) => emit({ at: Date.now(), ...e }), installed, live: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, platform });
+  const ai = createAiSwitch({ store, call, who, claude: () => !!theClaude(), plans: () => Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id] })), services: core.services || { SERVICES: [], nameOf: (u) => u, runsAt: () => '' }, busy: () => busy, emit: (e) => emit({ at: Date.now(), ...e }), installed, live: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, platform, tries: { plan: async (id, m) => { if (core.versionsKnown) await core.versionsKnown(); return askPlan(id, m); }, service: (p) => testService(p) } });
   return {
     run, call,
     /** For the other parts of the app: `log('schedule', { text, ok, why })`; an event of theirs as it is; the first line of a day's work; the log as a file. */
