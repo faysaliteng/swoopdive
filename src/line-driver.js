@@ -115,7 +115,7 @@ const goesByMoments = (t) => (String(t).match(/\b(?:press(?:es)?|hit|tap|catch|e
 async function lineJob(o) { const own = { along: null, sight: null }; try { return await theJob(o, own); } finally { if (own.sight) own.sight.stop(); if (own.along) await own.along.stop(); } }
 async function theJob({ ask, f, t, text, context = '', memory = null, skills = null, guides = ours(), plans = null, mine, files = null, humanChecks = false, sees = true, hint = '', known = null, did = () => {}, early = true, limit, maxRounds, now, onEvent, end: end0, clean, ears = null, glance = null }, own0) {
   // What is worth keeping for the next time is thought out when the job is over and the person has their answer (`afterwards`): that may take minutes, and nobody waits for it.
-  let after0 = ''; const end = (status, message, code) => { const q = status === 'done' && !mine.stopped && memory && !memory.shut ? after0 : ''; after0 = ''; return end0(status, message, code, q ? (signal) => afterwards(q, signal) : null); };
+  let after0 = ''; const end = (status, message, code) => { const q = status === 'done' && !mine.stopped && memory && !memory.shut ? after0 : ''; after0 = ''; return end0(status, message, code, q ? (signal) => afterwards(q + (lastSaid ? `\n\n(What your program said at the end: ${lastSaid})` : ''), signal) : null); }; let lastSaid = '';
   // The first steps of a way that went well more than once are done while the AI is asked (known.js), unless files or words came along, or it needs no AI at all.
   // How the program is used that this job is about: told once, when it is named or comes to the front (guides.js). Only that one, never all.
   const guide = guides ? guides.forJob(text) : null; if (guides) skills = withGuides(skills, guides); const named = guide ? guide.start() : ''; const met = new Set(); let inFront = ''; const newTo = (p) => { const a = String(p.app || '').trim(); if (!a || p.url || !skills || !skills.unknown || met.size || met.has(a) || guides.of(a) || SYSTEM.test(a)) return ''; met.add(a); return skills.unknown(a); }; const taught2 = (screen) => { const p = guide && placeOf(screen); if (p && p.app) inFront = p.app; return [p ? guide.front(p.app, p.url, p.title) || newTo(p) : '', guide && panelOn(screen) ? guide.panel() : ''].filter(Boolean).join('\n\n'); };
@@ -365,7 +365,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
     if (r.waiting) acted++; // what waits for the user was begun all the same: an end needs its proof
     const o = outcome(got.said);
     if (o && o.over) {
-      open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over !== 'done') return end('failed', o.message || plain(got.said)); // also when the keyboard is the user's now, an app is not allowed, or the time is over
+      open = false; if (r.played) lastSaid = r.played; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return end('stopped', 'You stopped it.'); if (o.over !== 'done') return end('failed', o.message || plain(got.said)); // also when the keyboard is the user's now, an app is not allowed, or the time is over
       const say = lastWord(name, a, text); if (say && !words.length) return over(say); told.push(words.length ? 'That is on the screen now.' : 'That is on the screen now. Write done with the answer itself in the sentence.');
     } else {
       if (o) { open = true; proven = null; } nudged = 0; noted = 0;
