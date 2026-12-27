@@ -209,7 +209,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   function say(text) {
     const t = String(text || '').replace(/https?:\/\/(?:www\.)?([^/\s]+)\S*/g, '$1').replace(/[*_`#✓✕⏸▶]+/g, '').trim().slice(0, 8000);
     if (!t || t === said) return; if (reader && reader.on() && service.hush) service.hush();
-    said = t; const lang = langOf(t, s().voiceLanguage || 'en'); tongue = lang; if (!mouth || !mouth.say({ text: t, lang })) emit({ kind: 'speak', text: t, lang }); spoken(speaking ? `${speaking} ${t}` : t);
+    said = t; const lang = langOf(t, s().voiceLanguage || 'en'); tongue = lang; if (!mouth || !mouth.say({ text: t, lang })) { emit({ kind: 'speak', text: t, lang }); lend(lang); } spoken(speaking ? `${speaking} ${t}` : t);
   }
 
   const comes = (k) => (models.busy() || {}).id === k || !!(models.waits && models.waits().includes(k));
@@ -219,7 +219,13 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   const lacks = () => ['talk', 'precise', 'india'].filter((id) => !models.has(id) && !(id === 'precise' && on())); const sizeOf = (id) => (id === 'talk' ? models.talk() : id === 'india' ? models.india() : models.list().find((m) => m.id === id) || { bytes: 0 }).bytes; let filling = null; let later = null; let failed = false;
   const fill = (api) => { if (!s().voiceAll || closed || !models.talk || !models.india) return Promise.resolve(); if (filling) return filling; clearTimeout(later); const heard = on(); filling = (async () => { if (!heard && models.has('precise') && !s().voice) await service.call('set', { voice: true, voiceModel: 'precise' }); for (const id of lacks()) { if (closed || !s().voiceAll) return; if (comes(id)) continue; const r = await api.get(id); if (r.ok) continue; if (!r.error) { store.set({ voiceAll: false }); return; } if (!failed) told({ ok: false, error: `The voices are not all here yet: ${r.error} I go on by myself.` }); failed = true; later = setTimeout(() => fill(api), RETRY); if (later.unref) later.unref(); return; } if (!closed && !heard && on()) told({ ok: true }, `I am ready. Say “Hey ${s().callName}”, and tell me what to do.`); })().catch((e) => note('The voices did not come', String((e && e.message) || e))).finally(() => { filling = null; }); return filling; };
 
-  return {
+  /** Who has the natural voices gets the one for a language of India by itself, the first time it is needed: until it is there the computer's own voice reads. Not again when it was stopped or removed. */
+  let gone = false; let lent = 0;
+  function lend(lang) {
+    if (closed || gone || filling || !models.india || !needsIndia(lang) || !models.has('talk') || models.has('india') || s().talkVoice === 'system' || comes('india') || (lent && now() - lent < RETRY)) return;
+    lent = now(); self.get('india').then((r) => { if (r.ok) told(r, 'My natural voice for this language is here now.'); else if (!r.error) gone = true; else note('The voice for a language did not come', r.error); }).catch(() => {});
+  }
+  const self = {
     status, act, aloud,
     /** A typed wish about itself is answered aloud, too, where it always talks. */
     reply(r) { const why = r && r.ok ? r.said || (r.did === 'setting' ? r.why : '') : ''; if (why && s().talks === 'always') say(why); },
@@ -308,13 +314,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     },
     stopGet(id) { models.stop(id || (models.busy() || {}).id); return { ok: true }; },
     drop(id) {
-      if (s().voiceAll) store.set({ voiceAll: false });
+      if (id === 'india') gone = true; if (s().voiceAll) store.set({ voiceAll: false });
       if (id === 'talk' || id === 'india') { quiet(); if (mouth) mouth.quit(); models.drop(id); return { ok: true }; }
       if (s().voiceModel === id) { this.cancel(); quit(); }
       models.drop(id); const other = models.list().find((m) => m.has); if (s().voiceModel === id) store.set(other ? { voiceModel: other.id } : { voice: false }); this.apply(); return { ok: true };
     },
     close() { closed = true; lesson = null; models.stop(); turn = null; quit(); if (mouth) mouth.close(); sound(); clearTimeout(later); clearTimeout(again); clearInterval(watch); clearTimeout(hush); clearTimeout(ended); },
   };
+  return self;
 }
 /** What the precise model may expect to hear. A few words only: a long list makes it hear them everywhere. */
 const HOTWORDS = 'SwoopDive, tab, Tab, Safari, Chrome';

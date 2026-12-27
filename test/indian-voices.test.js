@@ -72,3 +72,9 @@ test('the first page comes up by itself, also where an AI is there already and o
   const main = require('fs').readFileSync(require('path').join(__dirname, '../app/main.js'), 'utf8'); const m = /let asksName = !testFile; const greets = (\(s\) => [^;]+);/.exec(main); assert(m); const greets = new Function('asksName', `return ${m[1]};`)(true);
   assert.deepStrictEqual([greets({ settings: { welcomed: false } }), greets({ settings: { welcomed: true } }), greets(null)], [true, false, true]); assert.match(main, /if \(!v \|\| !v\.who \|\| greets\(v\) \|\|.*showWindow\(\); else showBar/);
 });
+
+test('who talks with the natural voices gets the one for an Indian language by itself, the first time it is needed', async () => {
+  const say = async (o, words, before) => { const v = voice({ talks: 'always', talkVoice: 'F5', ...o }); if (before) before(v.voice); for (let i = 0; i < 2; i++) { v.voice.aloud({ kind: 'ended', status: 'done', message: `${words}${i ? ' ।' : ''}` }); await rest(20); } v.voice.close(); return v.got; };
+  assert.deepStrictEqual(await say({ here: ['talk'] }, 'কাজটা হয়ে গেছে'), ['india']); assert.deepStrictEqual(await say({ here: ['talk'] }, 'It is done.'), []); assert.deepStrictEqual(await say({ here: [] }, 'কাজটা হয়ে গেছে'), []);
+  assert.deepStrictEqual(await say({ here: ['talk'], talkVoice: 'system' }, 'কাজটা হয়ে গেছে'), []); assert.deepStrictEqual(await say({ here: ['talk', 'india'] }, 'কাজটা হয়ে গেছে', (v) => v.drop('india')), [], 'removed by hand it does not come back');
+});

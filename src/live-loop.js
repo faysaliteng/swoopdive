@@ -139,7 +139,7 @@ function needs(v, cmd, task, { el = null, before = [], after = [], yes = false, 
   if (v.category === 'shell') return HARD_SHELL.test(String(cmd.text || '')) && !told(cmd.text, task) ? 'pause' : 'allow';
   // Sending goes on without a stop. Deleting for good and quitting too, when the task speaks of it. What nobody spoke of, or what the task forbids, gets a moment in which it can be stopped.
   if (v.category === 'delete') return lastWord('delete', [task, ...after]) === 'yes' ? 'allow' : 'pause'; // also what they said to the running job; the last word about it counts
-  if (!forbids(task, v.category) && (v.category === 'send' || (v.category === 'quit' && all.some((x) => endsIt(x, app, el) && !bans(x, 'quit'))))) return 'allow';
+  if (lastWord(v.category, [task, ...after]) !== 'no' && (v.category === 'send' || (v.category === 'quit' && all.some((x) => endsIt(x, app, el) && !bans(x, 'quit'))))) return 'allow';
   return PAUSE_WORDS[v.category] ? 'pause' : 'allow';
 }
 /** Do the user's own words want something bought or paid for? 'pause' (yes, with a moment to stop it), or 'refuse'. `after`: what they said to the running job. The last word about it counts. */
@@ -1605,7 +1605,7 @@ function createLiveLoop(deps = {}) {
         verdict = { ...verdict, verdict: 'allow', rule: r.fromVault ? 'vault' : 'given' }; r.fromVault = false;
         if (view && view.focus && view.focus.filled && !r.paused && stillGood()) await native.key({ combo: platform !== 'darwin' ? 'ctrl+a' : 'cmd+a', pid: r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined }); // in place of what stands there
       }
-      const against = (cat) => (cat === 'delete' ? lastWord(cat, [r.words, ...(saidNow ? saidNow() : [])]) === 'no' : forbids(r.words, cat)); // do the user's own words speak against it?
+      const against = (cat) => lastWord(cat, [r.words, ...(saidNow ? saidNow() : [])]) === 'no'; // do the user's own words speak against it?
       if (free() && !own1) {
         // "OK" alone says nothing: the window around it does.
         if (verdict.verdict === 'allow' && call.name === 'click' && !a.hover && el && YES.test(String(el.label || '').trim())) { const about = dialogWords(); const cat = about ? floorCategory(about) : null; if (cat === 'delete' || cat === 'pay') verdict = { ...verdict, verdict: 'confirm', rule: 'dialog', category: cat, reason: about.slice(0, 160) }; }

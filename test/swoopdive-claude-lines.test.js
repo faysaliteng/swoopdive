@@ -118,3 +118,7 @@ test('an answer that SwoopDive breaks off itself is told as such: the AI does no
   const r = await make(f, t).run({ task: 'go on' }); assert.equal(r.status, 'done', r.message); const c = f.made[0]; assert.ok(c.heard.some((m) => m.type === 'control_request' && m.request.subtype === 'interrupt'), 'it was broken off');
   const said = c.heard.filter((m) => m.type === 'user').map(text); assert.match(said[1], /^\(SwoopDive broke off your last answer itself.*The user has not interrupted anything/, 'nobody interrupted'); assert.ok(said.slice(2).every((x) => !/broke off your last answer itself/.test(x)), 'told once');
 });
+test('a result that was never seen on the screen is not told as if it had been: the app hears what was missing', async () => {
+  const f = fake(['click Next\n', 'done Finished | It is finished.\n']); const t = desk(['"Next" button 5,5', '"Nothing" text 9,9']); const call = t.call; t.call = async (name, a) => (name === 'swoopdive_finish' ? { content: [{ type: 'text', text: 'Job ended (done): Finished (not confirmed: Finished was not found on the screen) [1 actions, 0.1 s]' }] } : call(name, a));
+  const seen = []; const r = await make(f, t).run({ task: 'Go on', onEvent: (e) => { if (e.kind === 'not_seen') seen.push(e.what); } }); assert.deepEqual([r.status, r.message, seen], ['done', 'It is finished.', ['Finished']]);
+});

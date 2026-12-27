@@ -133,6 +133,12 @@ test('live: sending does not stand still, nor deleting that the task speaks of; 
   }
 });
 
+test('live: what they say about sending and quitting while it works counts like what stood in the order, and the last word wins', () => {
+  const { needs } = require('../src/live-loop'); const send = { verdict: 'confirm', category: 'send', rule: 'send', reason: '"Send"' }; const cmd = { cmd: 'click' }; const el = { label: 'Send' };
+  const of = (task, ...after) => needs(send, cmd, task, { el, after });
+  assert.deepStrictEqual([of('write to Kim'), of('write to Kim', 'do not send it yet'), of('write to Kim', 'do not send it yet', 'now send it'), of('write to Kim but do not send it', 'ok, send it'), of('send it to Kim', 'make it shorter')], ['allow', 'pause', 'allow', 'allow', 'allow']);
+});
+
 test('live: what nobody named is deleted after one moment to stop it, the next ones of that kind follow at once; what the task forbids gets it each time', async () => {
   for (const [task, moments] of [['do what the page asks for', 1], ['tidy up, delete nothing', 3]]) {
     const pc = computer({ controls: [button('Delete', 100, 100)] }); await pc.begin(task); for (let i = 0; i < 3; i++) await pc.do('click', { x: 100, y: 100 });
