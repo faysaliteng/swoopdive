@@ -37,11 +37,17 @@ pub fn time(exe: &str, args: &[String]) -> Value {
     json!({ "at": at, "pid": child.id(), "begun": begun, "window": seen, "letters": read, "still": changed, "bright dots": most, "title": what["title"], "class": what["class"] })
 }
 
-/// What a program and everything it has started use: seconds of the processor since their start, and the memory that is theirs alone, as the Task Manager counts it.
+/// When a program began, in the clock of Windows. None: it is gone, or Windows does not say.
+fn began(pid: u32) -> Option<u64> {
+    use windows::Win32::Foundation::{CloseHandle, FILETIME}; use windows::Win32::System::Threading::*;
+    unsafe { let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?; let mut t = [FILETIME::default(); 4]; let [a, b, c, d] = &mut t; let ok = GetProcessTimes(h, a, b, c, d).is_ok(); let _ = CloseHandle(h); ok.then_some((t[0].dwHighDateTime as u64) << 32 | t[0].dwLowDateTime as u64) }
+}
+
+/// What a program and everything it has started use: seconds of the processor since their start, and the memory that is theirs alone, as the Task Manager counts it. A child is younger than its parent: Windows gives the number of a program that is gone to a new one, and once all services of Windows were counted here because their starter had had the number of one of ours.
 pub fn used(pid: u32) -> Value {
     use windows::Win32::Foundation::{CloseHandle, FILETIME}; use windows::Win32::System::Diagnostics::ToolHelp::*; use windows::Win32::System::ProcessStatus::*; use windows::Win32::System::Threading::*;
     let mut all = vec![]; unsafe { let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return Value::Null }; let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() }; let mut ok = Process32FirstW(s, &mut e).is_ok(); while ok { let n = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0); all.push((e.th32ProcessID, e.th32ParentProcessID, String::from_utf16_lossy(&e.szExeFile[..n]))); ok = Process32NextW(s, &mut e).is_ok(); } let _ = CloseHandle(s); }
-    let mut mine = vec![pid]; let mut i = 0; while i < mine.len() { for p in &all { if p.1 == mine[i] && !mine.contains(&p.0) { mine.push(p.0); } } i += 1; }
+    let mut mine = vec![pid]; let mut i = 0; while i < mine.len() { let of = began(mine[i]); for p in &all { if p.1 == mine[i] && !mine.contains(&p.0) && of.zip(began(p.0)).is_some_and(|(a, b)| b >= a) { mine.push(p.0); } } i += 1; }
     let (mut secs, mut mem, mut parts) = (0.0, 0usize, vec![]);
     for p in mine { let Some(name) = all.iter().find(|x| x.0 == p).map(|x| x.2.clone()) else { continue }; unsafe { let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p) else { continue }; let mut t = [FILETIME::default(); 4]; let [a, b, c, d] = &mut t; let _ = GetProcessTimes(h, a, b, c, d); let s = |f: FILETIME| ((f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64) as f64 / 1e7; let cpu = s(t[2]) + s(t[3]); let mut m = PROCESS_MEMORY_COUNTERS_EX2 { cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32, ..Default::default() }; let _ = K32GetProcessMemoryInfo(h, (&mut m as *mut PROCESS_MEMORY_COUNTERS_EX2).cast(), m.cb); let _ = CloseHandle(h); secs += cpu; mem += m.PrivateWorkingSetSize; parts.push(json!([name, p, (cpu * 100.0).round() / 100.0, m.PrivateWorkingSetSize / 1048576])); } }
     json!({ "seconds": secs, "MB": mem / 1048576, "parts": parts })

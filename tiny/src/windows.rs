@@ -22,7 +22,7 @@ use windows_sys::Win32::System::SystemInformation::GetTickCount;
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, IsWindowEnabled, SetFocus, LASTINPUTINFO};
-use windows_sys::Win32::UI::Shell::{DragQueryFileW, ShellExecuteW};
+use windows_sys::Win32::UI::Shell::{DragQueryFileW, SHFileOperationW, ShellExecuteW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 fn to_wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
@@ -145,6 +145,36 @@ fn feel(w: &WebviewWindow, on: bool) {
     } FEELS.lock().unwrap().retain(|x| x != w.label()); });
 }
 
+/// The words in one piece of the screen, read by Windows itself, with the languages of the person or the first one that has a reader. Small letters are read better twice as large.
+pub fn words(x: i32, y: i32, w: i32, h: i32) -> Result<Value, Fault> {
+    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap}; use windows::Media::Ocr::OcrEngine; use windows::Storage::Streams::DataWriter;
+    if w < 4 || h < 4 || w > 20_000 || h > 20_000 { return Err(bad("this is no part of the screen")); }
+    let most = OcrEngine::MaxImageDimension().map_err(bad)? as i32; let k = if h < 40 { 3 } else { 2 }; let k = if w.max(h) * k <= most.min(4000) { k } else { 1 }; let (bw, bh) = ((w * k).min(most), (h * k).min(most));
+    let own = OcrEngine::TryCreateFromUserProfileLanguages(); let reader = match own { Ok(r) => r, Err(_) => { let l = OcrEngine::AvailableRecognizerLanguages().map_err(bad)?; if l.Size().map_err(bad)? == 0 { return Err(bad("Windows has no reader for text in pictures")); } OcrEngine::TryCreateFromLanguage(&l.GetAt(0).map_err(bad)?).map_err(bad)? } };
+    let dots = grab(x, y, w, h, bw, bh).ok_or_else(|| bad("the screen cannot be seen"))?;
+    let ink = DataWriter::new().map_err(bad)?; ink.WriteBytes(&dots).map_err(bad)?; let picture = SoftwareBitmap::CreateCopyFromBuffer(&ink.DetachBuffer().map_err(bad)?, BitmapPixelFormat::Bgra8, bw, bh).map_err(bad)?;
+    let got = reader.RecognizeAsync(&picture).map_err(bad)?.join().map_err(bad)?; let (fx, fy) = (w as f64 / bw as f64, h as f64 / bh as f64); let mut lines = vec![];
+    for l in got.Lines().map_err(bad)? {
+        let mut words = vec![]; for o in l.Words().map_err(bad)? { let (t, r) = (o.Text().map_err(bad)?.to_string_lossy(), o.BoundingRect().map_err(bad)?); words.push(json!({ "t": t, "x": x as f64 + r.X as f64 * fx, "y": y as f64 + r.Y as f64 * fy, "w": r.Width as f64 * fx, "h": r.Height as f64 * fy })); } lines.push(json!({ "words": words }));
+    }
+    Ok(json!({ "lines": lines }))
+}
+/// That piece as it stands on the screen, stretched to bw × bh; four bytes for each point: blue, green, red, and 255.
+fn grab(x: i32, y: i32, w: i32, h: i32, bw: i32, bh: i32) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Graphics::Gdi::{CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO, DIB_RGB_COLORS, HALFTONE, SRCCOPY};
+    unsafe {
+        let screen = GetDC(null_mut()); if screen.is_null() { return None; } let paper = CreateCompatibleDC(screen); let map = CreateCompatibleBitmap(screen, bw, bh); let before = SelectObject(paper, map); SetStretchBltMode(paper, HALFTONE);
+        let done = StretchBlt(paper, 0, 0, bw, bh, screen, x, y, w, h, SRCCOPY) != 0; SelectObject(paper, before);
+        let mut i: BITMAPINFO = std::mem::zeroed(); i.bmiHeader.biSize = std::mem::size_of_val(&i.bmiHeader) as u32; i.bmiHeader.biWidth = bw; i.bmiHeader.biHeight = -bh; i.bmiHeader.biPlanes = 1; i.bmiHeader.biBitCount = 32;
+        let mut dots = vec![0u8; bw as usize * bh as usize * 4]; let rows = if done { GetDIBits(paper, map, 0, bh as u32, dots.as_mut_ptr().cast(), &mut i, DIB_RGB_COLORS) } else { 0 };
+        DeleteObject(map); DeleteDC(paper); ReleaseDC(null_mut(), screen); if rows < bh { return None; } for p in dots.chunks_exact_mut(4) { p[3] = 255; } Some(dots)
+    }
+}
+/// Windows asks by itself when something is too large for the bin and would be gone for good.
+pub fn trash(p: &str) -> Result<(), Fault> {
+    let from: Vec<u16> = p.replace('/', "\\").encode_utf16().chain([0, 0]).collect(); let mut o: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() }; o.wFunc = FO_DELETE; o.pFrom = from.as_ptr(); o.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING) as u16;
+    let r = unsafe { SHFileOperationW(&mut o) }; if r == 0 && o.fAnyOperationsAborted == 0 && std::fs::symlink_metadata(p).is_err() { Ok(()) } else { Err(bad(format!("it could not be put into the bin ({r})"))) }
+}
 pub fn open(what: &str) -> Result<(), Fault> { let r = unsafe { ShellExecuteW(null_mut(), wide!("open"), to_wide(what).as_ptr(), null(), null(), SW_SHOWNORMAL) } as isize; if r > 32 { Ok(()) } else { Err(bad("it could not be opened")) } }
 pub fn reveal(p: &str) -> Result<(), Fault> { if p.contains('"') { return Err(bad("this is no path")); } let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()); quiet(Command::new(format!("{root}\\explorer.exe")).raw_arg(format!("/select,\"{}\"", p.replace('/', "\\")))).spawn()?; Ok(()) }
 

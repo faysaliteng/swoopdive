@@ -15,7 +15,7 @@ function made(answers, o = {}) {
   const tools = { call: async (name, a) => { if (name === 'swoopdive_finish') { return { content: [{ type: 'text', text: `Job ended (done): ${a.say || a.result} [1 actions, 1.0 s]` }] }; } return shown('Started.'); }, begin, moment: async () => '+ "Harbour" cell 40,60', ...(o.news ? { news: ({ ms }) => { let end = null; const done = new Promise((r) => { end = (v) => { if (look === mine) look = null; r(v); }; }); const mine = () => { if (kept == null) return; const text = kept; kept = null; end({ ...shown(''), screen: text, brings: true, whole: true }); }; look = mine; x.changes = (text) => { kept = text; if (look) look(); }; mine(); if (ms) setTimeout(() => end(null), ms).unref(); return { done, quiet: () => { end(null); return done; } }; } } : {}), fire: async (id) => { if (!armed.has(id)) return null; x.fired.push([id, Date.now()]); return { ok: true, ms: 1 }; }, cut: () => { x.cuts++; cutAt = Date.now(); } };
   x.said = (text, more = {}) => { x.ear.onSpeech(true); x.ear.onPartial({ text, pause: true, ...more }); x.ear.onPiece({ text, at: Date.now() }); x.ear.onSpeech(false); };
   const ears = o.deaf ? { able: () => false, start: async () => ({ ok: false, error: 'there is no speech model' }), stop: async () => {} } : { able: () => true, start: async (e) => { await rest(o.wakes || 0); x.ear = e; return { ok: true }; }, stop: async () => { x.stops++; } };
-  const d = createChatDriver({ baseUrl: 'https://ai.example.org/v1', apiKey: 'svc_0123456789', model: 'm', tools: () => tools, fetchFn, retryMs: 1, hands: 'lines' }); x.run = (task) => d.run({ task, ears: o.none ? null : ears, onEvent: (e) => x.events.push(e) }); x.stop = () => d.stop(); return x;
+  x.tools = tools; const d = createChatDriver({ baseUrl: 'https://ai.example.org/v1', apiKey: 'svc_0123456789', model: 'm', tools: () => tools, fetchFn, retryMs: 1, hands: 'lines' }); x.run = (task) => d.run({ task, ears: o.none ? null : ears, onEvent: (e) => x.events.push(e) }); x.stop = () => d.stop(); return x;
 }
 
 /** How long other programs held this one up from now on: the time a short timer came too late, without what this program computed itself. */
@@ -109,4 +109,18 @@ test('a job listens: without an ear it is said once, and the job goes on; with a
 
 test('a job listens: a word of the user ends the listening, and so does stop', async () => {
   const x = made(['listen\n', 'done | Fine.']); const run = x.run('Listen to the talk'); await until(() => x.ear && x.asked.length === 1, 'hears'); await rest(30); x.stop(); const r = await run; assert.strictEqual(r.status, 'stopped'); assert.strictEqual(x.stops, 1);
+});
+
+test('a job listens: what is pressed over and over rests in the moment the word is said, and before the line for it is done', async () => {
+  const x = made(['again Next until heard halt: key space\nlisten\n', 'listen\n', 'done Next | Done.']); const order = []; x.tools.rest = () => { order.push('rest'); }; x.tools.presses = () => (order.length ? [] : [{ what: 'click "Next"', count: 4 }]); const fire = x.tools.fire; x.tools.fire = (id) => { order.push('fire'); return fire(id); };
+  const run = x.run('Press Next over and over, listen, and press space when the voice says halt'); await until(() => x.ear && x.armed.size > 0, 'ready'); await rest(40); x.said('Nice weather today.'); await until(() => x.asked.length === 2, 'told'); assert.match(x.asked[1], /press by themselves, over and over[^)]*click \\*"Next\\*", 4 times so far/); assert.deepStrictEqual(order, []); await rest(40);
+  x.ear.onSpeech(true); x.ear.onPartial({ text: 'Halt now' }); await until(() => x.fired.length === 1, 'fired'); assert.deepStrictEqual(order, ['rest', 'fire']); x.ear.onPiece({ text: 'Halt now.' }); await run;
+});
+
+test('a job listens: a long order that is begun with nothing made ready is asked for once more before the first click, and only then', async () => {
+  const long = 'Listen to the voice in the page. It calls out what is to be shut: the gate, the door or the window, one after the other, and later it says that all may be open again. Shut only what is called, at once, and let go when it says so. Click Play once to begin.';
+  const ready = 'when heard gate always: click Halt\nwhen heard open again always: click Next\nclick Play\nlisten\n';
+  const x = made(['click Play\nlisten\n', ready, 'done Next | Done.'], { news: true }); const run = x.run(long); await until(() => x.done.includes('Play'), 'play'); assert.strictEqual(x.asked.length, 2, 'asked once more'); assert.match(x.asked[1], /Not one line of that was carried out yet/); assert.strictEqual(x.done.filter((d) => d === 'Play').length, 1); assert.strictEqual(x.armed.size, 2, 'both lines were ready before the click'); x.said('That is all.'); await run;
+  const y = made([ready, 'done Next | Done.'], { news: true }); const run1 = y.run(long); await until(() => y.done.includes('Play'), 'play at once'); assert.strictEqual(y.asked.length, 1, 'who has made it ready is not asked'); y.said('That is all.'); await run1;
+  const z = made(['click Play\nlisten\n', 'click Play\nlisten\n', 'done Next | Done.'], { news: true }); const run2 = z.run(long); await until(() => z.done.includes('Play'), 'play the second time'); assert.strictEqual(z.asked.length, 2, 'never asked twice'); z.said('That is all.'); await run2;
 });

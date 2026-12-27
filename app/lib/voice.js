@@ -8,7 +8,7 @@
  * that ended, a microphone that was unplugged or a computer that slept only interrupts it: it comes back by itself.
  */
 const { VOICES } = require('./mouth');
-const { isStop, isBye, nearlyStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear');
+const { isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear');
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
 const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
@@ -125,7 +125,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'alive') { lives(m); return; }
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
-    if (m.kind === 'stop') { quiet(); if (isBusy() && nearlyStop(m.text)) stop(m.text); return; }
+    if (m.kind === 'stop') { if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && aloneStop(m.text)) stop(m.text); return; }
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
     if (m.kind === 'readings') { if (reads && reads.id === m.id) reads.done(Array.isArray(m.texts) ? m.texts : []); return; }
     if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice
@@ -187,6 +187,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   let said = ''; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
+    if (e.kind === 'say' && e.aloud) { say(e.text); return; } // a step of the user's own job says it: that is what the step is for
     if (e.kind === 'schedule') { if (e.text && s().talks !== 'off' && !(service.quiet && service.quiet())) say(e.text); return; } // a reminder is said, unless they are talking with somebody
     if (e.kind === 'ended') { room = !!e.passed; asked = !e.passed && e.status === 'done' && /[?？؟]\W*$/.test(String(e.message || '')); if (e.quiet) { said = ''; return; } } // in a call nothing is said aloud: the other one would hear it
     if (e.kind === 'started' && reader) reader.look().catch(() => {}); if (e.kind === 'started') { said = ''; short = !!e.quick; quiet(); if (mouth && !short && (s().talks === 'always' || spokenJob)) mouth.warm(); return; }

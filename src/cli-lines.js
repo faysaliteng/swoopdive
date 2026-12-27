@@ -90,7 +90,9 @@ function dressed(c, { kind, startMs = 45000 }, talk) {
   c.on('error', (e) => face.emit('error', e)); c.on('close', (code) => face.emit('close', code)); return face;
 }
 
-function codex(c, { dir, rules, model, effort, servers, sees, fast = false, ...o }) {
+/** The quick looks (glances.js) want the shortest time to an answer: the large model takes 1.8 s for one, its smaller sister 1.2 s, and both saw the same things. → the newest of these on this plan, or ''. */
+const quickEyes = (list, model) => (/^$|astra/i.test(model) ? ((m) => (m ? m.model || m.id : ''))((list || []).find((m) => m && !m.hidden && /-sol$/i.test(m.model || m.id) && (!Array.isArray(m.inputModalities) || m.inputModalities.includes('image')))) : '');
+function codex(c, { dir, rules, model, effort, servers, sees, fast = false, quick = false, ...o }) {
   return dressed(c, o, (me) => {
     let thread = ''; let turn = ''; let done = null; let think = effort; let why = ''; let cut = false;
     const own = (x) => !thread || !x.threadId || x.threadId === thread;
@@ -116,8 +118,8 @@ function codex(c, { dir, rules, model, effort, servers, sees, fast = false, ...o
         const who = await ask('account/read', { refreshToken: false }).catch(() => null); if (who && who.requiresOpenaiAuth && !who.account) throw new Error('not signed in');
         const open = (m) => ask('thread/start', { ...(m ? { model: m } : {}), ...(fast ? { serviceTier: 'fast' } : {}), cwd: dir, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, baseInstructions: rules, config: codexConfig(servers) });
         // An older Codex may take a model of its own that the plan no longer has: then the one its list names for this plan.
-        const has = model ? null : ask('model/list', { limit: 100 }).then((x) => (x && x.data) || []).catch(() => []); let r = await open(model);
-        if (has && r.model) { const list = await Promise.race([has, new Promise((y) => { const t = setTimeout(() => y([]), 4000); if (t.unref) t.unref(); })]); const seen = list.filter((m) => m && !m.hidden); if (seen.length && !list.some((m) => (m.model || m.id) === r.model)) { const m = seen.find((x) => x.isDefault) || seen[0]; r = await open(m.model || m.id); } }
+        const has = model && !quick ? null : ask('model/list', { limit: 100 }).then((x) => (x && x.data) || []).catch(() => []); const soon = () => Promise.race([has, new Promise((y) => { const t = setTimeout(() => y([]), 4000); if (t.unref) t.unref(); })]); const eyes = quick ? quickEyes(await soon(), model) : ''; let r = await open(eyes || model);
+        if (has && !model && !eyes && r.model) { const list = await soon(); const seen = list.filter((m) => m && !m.hidden); if (seen.length && !list.some((m) => (m.model || m.id) === r.model)) { const m = seen.find((x) => x.isDefault) || seen[0]; r = await open(m.model || m.id); } }
         thread = (r.thread && r.thread.id) || '';
       },
       async send(content) {
@@ -240,7 +242,7 @@ async function agentModels({ kind, command, spawnFn = spawn, env = process.env, 
  */
 function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', fast = false, sees = true, startMs = 45000, spawnFn = spawn, env = process.env, home = os.homedir(), ...rest }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const name = NAMES[kind]; allowed(kind, model);
-  const open = ({ dir, rules }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, model, effort, kind, sees, fast, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
+  const open = ({ dir, rules, quick = false }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, quick, model, effort: quick ? 'low' : effort, kind, sees, fast, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
   return createClaudeLines({ ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
 }
 /** Does it answer, signed in and with this model? One word is asked for; nothing of the screen is sent. → what it said; throws what is wrong. */

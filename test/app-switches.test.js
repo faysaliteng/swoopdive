@@ -31,7 +31,7 @@ test('the engine\'s own log keeps to the shorter time of the two, also when it i
 });
 
 test('history off: the words of a plan and what came of it are not in the log', () => {
-  const { createSchedule } = require('../app/lib/schedule'); const { core } = require('./helpers/plans'); const said = []; let keeps = true; const s = createSchedule({ core, keep: { read: () => null, write() {} }, emit() {}, run: async () => ({ ok: false }), log: (d) => said.push(d), words: () => keeps, busy: () => false, asksFirst: () => false, publicOf: () => null, namesPublic: () => false, saysAI: () => '', asksBack: () => false, days: () => 2, timer: { set: () => 0, clear() {} } });
+  const { createSchedule } = require('../app/lib/schedule'); const { core } = require('./helpers/plans'); const said = []; let keeps = true; const s = createSchedule({ core, keep: { read: () => null, write() {} }, emit() {}, run: async () => ({ ok: false }), log: (d) => said.push(d), words: () => keeps, busy: () => false, asksFirst: () => false, publicOf: () => null, namesPublic: () => false, saysAI: () => '', asksBack: () => false, days: () => 2, now: () => new Date(2026, 11, 20, 12, 0).getTime(), timer: { set: () => 0, clear() {} } }); // at noon: after midnight it asks which day "tomorrow" is
   const add = () => assert.ok(s.press({ action: 'add', x: { kind: 'message', to: 'Anna Berg', by: 'Signal', words: 'The tests came back.', day: 'tomorrow', at: '08:00' } }).ok); add(); assert.match(said.pop().text, /Anna Berg/); keeps = false; add(); assert.strictEqual(said.pop().text, 'A planned job was written down'); s.close();
 });
 

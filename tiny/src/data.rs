@@ -14,7 +14,18 @@ impl Sum {
     fn end(self) -> Vec<u8> { match self { Sum::A(h) => h.finalize().to_vec(), Sum::B(h) => h.finalize().to_vec(), Sum::C(h) => h.finalize().to_vec() } }
 }
 fn sums() -> &'static Mutex<HashMap<u64, Sum>> { static S: OnceLock<Mutex<HashMap<u64, Sum>>> = OnceLock::new(); S.get_or_init(Default::default) }
+/// Job files with a password: the key out of the password (scrypt), and the content under that key (AES-256-GCM). `body` holds what the call needs, one after the other, each as long as `a` tells.
+fn locked(op: &str, a: &Value, body: &[u8]) -> Answer {
+    use aes_gcm::{aead::{Aead, Payload}, Aes256Gcm, KeyInit}; let mut rest = body; let mut take = |n: usize| -> Result<&[u8], Fault> { if n > rest.len() { return Err(bad("the length is not right")); } let (x, y) = rest.split_at(n); rest = y; Ok(x) }; let len = |k: &str| int(a, k) as usize;
+    if op == "scrypt" { // more than 1 GB for one key is no honest file
+        let (n, r, p, out) = (int(a, "log"), int(a, "r"), int(a, "p"), len("len")); if !(1..=20).contains(&n) || !(1..=64).contains(&r) || !(1..=16).contains(&p) || !(1..=1024).contains(&out) || (128u64 * r) << n > 1 << 30 { return Err(bad("these costs are not allowed")); }
+        let how = scrypt::Params::new(n as u8, r as u32, p as u32).map_err(bad)?; let salt = take(len("salt"))?.to_vec(); let word = take(len("word"))?; let mut key = vec![0; out]; scrypt::scrypt(word, &salt, &how, &mut key).map_err(bad)?; return Ok((json!({}), key));
+    }
+    let key = take(len("key"))?; let nonce = take(len("nonce"))?; let aad = take(len("aad"))?; let msg = take(len("msg"))?; if key.len() != 32 { return Err(bad("Invalid key length")); } let nonce: [u8; 12] = nonce.try_into().map_err(|_| bad("Invalid initialization vector"))?;
+    let c = Aes256Gcm::new_from_slice(key).map_err(bad)?; let p = Payload { msg, aad }; let r = if op == "seal" { c.encrypt(&nonce.into(), p) } else { c.decrypt(&nonce.into(), p) }; Ok((json!({}), r.map_err(|_| bad("Unsupported state or unable to authenticate data"))?))
+}
 pub fn crypto(op: &str, a: &Value, body: &[u8]) -> Answer {
+    if matches!(op, "scrypt" | "seal" | "unseal") { return locked(op, a, body); }
     let id = int(a, "id"); let mut all = sums().lock().unwrap(); let mut s = match all.remove(&id) { Some(s) => s, None => Sum::new(text(a, "kind"))? }; if op == "hash" { drop(all); s.add(body); return Ok((json!({}), s.end())); }
     let id = if id == 0 { all.keys().max().unwrap_or(&0) + 1 } else { id }; s.add(body); all.insert(id, s); Ok((json!(id), vec![]))
 }
@@ -53,5 +64,14 @@ fn shrink(px: &[u8], w: u32, h: u32, tw: u32, th: u32) -> Vec<u8> {
 #[cfg(test)] mod tests {
     use super::*;
     #[test] fn sums_and_packing() { let (_, b) = crypto("hash", &json!({ "kind": "sha256" }), b"abc").unwrap(); assert_eq!(b[..4], [0xba, 0x78, 0x16, 0xbf]); let (_, z) = zlib("deflate", &json!({}), &[7; 1000]).unwrap(); assert_eq!(zlib("inflate", &json!({}), &z).unwrap().1, vec![7; 1000]); assert_eq!(zlib("inflate", &json!({ "most": 10 }), &z).unwrap_err().code, "ERR_BUFFER_TOO_LARGE"); assert_eq!(zlib("inflate", &json!({}), &z[..z.len() - 6]).unwrap_err().code, "Z_BUF_ERROR"); }
+    #[test] fn job_files() { // the numbers of RFC 7914 and of the paper on GCM (test case 16)
+        let hex = |s: &str| (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect::<Vec<u8>>();
+        let (_, k) = crypto("scrypt", &json!({ "log": 10, "r": 8, "p": 16, "len": 64, "salt": 4, "word": 8 }), b"NaClpassword").unwrap(); assert_eq!(k, hex("fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b3731622eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640"));
+        let key = hex("feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308"); let nonce = hex("cafebabefacedbaddecaf888"); let aad = hex("feedfacedeadbeeffeedfacedeadbeefabaddad2");
+        let msg = hex("d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39"); let at = |m: usize| json!({ "key": 32, "nonce": 12, "aad": 20, "msg": m });
+        let (_, c) = crypto("seal", &at(msg.len()), &[&key[..], &nonce, &aad, &msg].concat()).unwrap(); assert_eq!(c[c.len() - 16..], hex("76fc6ece0f4e1768cddf8853bb2d551b")[..]); assert_eq!(c[..4], hex("522dc1f0")[..]);
+        assert_eq!(crypto("unseal", &at(c.len()), &[&key[..], &nonce, &aad, &c].concat()).unwrap().1, msg); let mut bent = c.clone(); bent[3] ^= 1; assert!(crypto("unseal", &at(c.len()), &[&key[..], &nonce, &aad, &bent].concat()).is_err());
+        assert!(crypto("scrypt", &json!({ "log": 20, "r": 64, "p": 1, "len": 32, "salt": 4, "word": 8 }), b"NaClpassword").is_err()); assert!(crypto("seal", &at(9000), b"short").is_err());
+    }
     #[test] fn pictures() { let px: Vec<u8> = (0..64).collect(); let p = write_png(4, 4, &px).unwrap(); assert_eq!(read_png(&p).unwrap(), (4, 4, px)); }
 }

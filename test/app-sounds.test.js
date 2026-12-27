@@ -31,3 +31,8 @@ test('sounds: a tune is heard and known again while drums, a bass or a held chor
 });
 
 test('sounds: what plays along alone is no tune', () => { for (const what of ['drum', 'chord']) assert.ok(leads(hears(along(new Float32Array(RATE * 5), 400, what)).map((x) => ({ at: x.from * 1000, tone: x.tone, size: x.size }))).length < 3, what); });
+
+test('sounds: a tone keeps its place in the tune when a softer bass strikes the same tone an octave below', () => {
+  const tune = [59, 64, 67, 59, 62, 66, 64]; const beat = 330; const x = new Float32Array(RATE * 4); const add = (at, tone, ms, vol) => { const f = 440 * 2 ** ((tone - 69) / 12); const n = Math.round(ms * 16); for (let i = 0; i < n; i++) { const t = i / RATE; const g = t < 0.025 ? 1e-4 * (vol / 1e-4) ** (t / 0.025) : vol * (1e-4 / vol) ** ((t - 0.025) / (ms / 1000 - 0.025)); x[Math.round(at * 16) + i] += g * Math.sin(2 * Math.PI * f * t); } };
+  tune.forEach((t, i) => { add(500 + i * beat, t, beat * 1.4, 0.18); add(500 + i * beat, t - 12, beat * 0.95, 0.09); }); const l = leads(hears(x).filter((s) => s.tone != null)); assert.deepStrictEqual(l.map((s) => Math.round(s.tone)), tune);
+});
