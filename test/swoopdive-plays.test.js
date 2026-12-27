@@ -23,6 +23,13 @@ test('program: where a thing is, how fast it goes, and when it is somewhere: the
   const p = w.play('let a\ndo { next(); a = area("red") } while (now() < 600)\nwait(msTo(a, 700))\npress("space")\nreturn Math.round(a.vx)');
   const e = await p.run; assert.strictEqual(e.why, 'it gave back 210'); const d = w.did.find((x) => x.do === 'keydown'); assert.strictEqual(d.key, 'space'); assert.ok(Math.abs(d.t - 2857) < 12, `pressed at ${d.t}`); assert.ok(w.did.some((x) => x.do === 'keyup'), 'and let go');
 });
+test('program: afterwards it can be told what was there from when to when, by the looks and by the words, and when what was pressed', async () => {
+  const w = world(); const has = (t) => [...(t >= 1000 && t < 2000 && t !== 1400 ? [1] : []), ...(t >= 1600 && t < 2600 ? [2] : []), ...(t === 3200 ? [2] : [])]; // one look that missed the first thing, and one that saw the second alone
+  const shows = () => { const l = []; for (let t = Math.max(0, Math.ceil((w.t - 9000) / 200) * 200); t <= w.t - 800; t += 200) l.push({ at: t, has: has(t), ms: 800 }); return l; };
+  const p = w.play('while (now() < 5000) { next(); shows(["a cat jumps", "a pot breaks"]); if (words("Play now")) { press("2", 40); wait(400) } }\nreturn "through"', { shows, words: async () => (w.t >= 2000 && w.t < 2700 ? [{ x: 10, y: 10, w: 50, h: 10 }, ...(w.t >= 2300 ? [{ x: 90, y: 10, w: 50, h: 10 }] : [])] : []) });
+  assert.strictEqual((await p.run).why, 'it gave back through'); const f = p.film(); assert.match(f, /"a cat jumps": 1\.00-1\.80; "a pot breaks": 1\.60-2\.40, 3\.20\./); assert.match(f, /Words: "Play now": 2\.0\d-2\.\d\d, 2 at once 2\.\d\d-2\.\d\d\./); assert.match(f, /Done: 2\.0\d press 2, 2\.\d\d press 2\.$/); assert.doesNotMatch(f, /from .* on/);
+  const short = p.film(260); assert.ok(short.length <= 330, short); assert.match(short, /, from \d+\.00 on/); const q = w.play('press("a")'); await q.run; assert.strictEqual(q.film(), '', 'nobody looked and nothing was read: there is nothing to compare');
+});
 test('program: a slow thing too, which goes only a few points a second', async () => {
   const w = world({ things: (t) => [box(RED, 400 + t * 0.0064, 300)] }); const p = w.play('let a\ndo { next(); a = area("red", 300, 200, 600, 400) } while (now() < 2500)\nconst b = ahead(a, 10000)\nreturn [Math.round(a.vx * 10) / 10, Math.round(b.x)]');
   assert.strictEqual((await p.run).why, 'it gave back [6.4, 480]');
