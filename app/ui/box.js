@@ -138,7 +138,9 @@ document.addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey ||
 // The keys of the shortcut were pressed before this window was in front; the first one let go ends a held sentence.
 document.addEventListener('keyup', (e) => { if (talking && !typed && e.key !== 'Escape') api.call('release'); }); window.addEventListener('blur', () => { if (talking) api.call('release'); });
 const down = () => { if (!voiceOn) { api.call('settings'); return; } api.call('listen', { from: 'bar' }); }; const up = () => { if (voiceOn) api.call('release'); };
-$('talk').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; $('talk').setPointerCapture(e.pointerId); write(false); down(); }); $('talk').addEventListener('pointerup', up); $('talk').addEventListener('pointercancel', up);
+// On Linux the bar goes for a moment when it gives the keyboard back (main.js, write). A window that goes while a button is pressed in it never hears that the button came up, and WebKit takes the next press for a mere movement: so there the keyboard goes back when the button is up.
+const lifted = () => new Promise((r) => { for (const n of ['pointerup', 'pointercancel']) $('talk').addEventListener(n, r, { once: true }); });
+$('talk').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; $('talk').setPointerCapture(e.pointerId); if (writing && /Linux/.test(navigator.platform)) lifted().then(() => write(false)); else write(false); down(); }); $('talk').addEventListener('pointerup', up); $('talk').addEventListener('pointercancel', up);
 $('talk').addEventListener('keydown', (e) => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (e.repeat) api.call('held'); else down(); });
 
 /** What goes on while the user is away stands under the field. When standby is over, what came of it stands there like the answer of a job. */

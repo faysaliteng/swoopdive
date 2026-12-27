@@ -64,9 +64,15 @@ pub struct Open { pub way: &'static str, pub own_out: bool, pub hold: Box<dyn st
 pub fn here() -> Arc<dyn System> {
     #[cfg(target_os = "macos")] return Arc::new(mac::Mac);
     #[cfg(windows)] return Arc::new(windows::Windows);
-    #[cfg(target_os = "linux")] return Arc::new(linux::Linux);
+    #[cfg(target_os = "linux")] return Arc::new(linux::Linux(pulse::What::Played));
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))] { struct None; impl System for None { fn open(&self, _: Feed) -> Result<Open, Fail> { Err(Fail::Other("no sound".into())) } } Arc::new(None) }
 }
+
+/// The microphone, only for Linux: the web view of the older systems hears nothing any more after some openings, and the one that hears is mostly hidden. On the Mac and on Windows the page opens it.
+#[cfg(target_os = "linux")]
+pub fn mic() -> Arc<dyn System> { Arc::new(linux::Linux(pulse::What::Said)) }
+#[cfg(target_os = "linux")]
+pub use pulse::NO_MIC;
 
 type Piece = (u64, u32, Vec<f32>);
 enum Word { Changed, Ended(String) }
