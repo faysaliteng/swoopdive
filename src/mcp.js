@@ -359,7 +359,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const swings = list.some((s) => s && s.action === 'key' && /^(cmd|command|meta|ctrl|control)\+[biu]$/i.test(String(s.combo || '').replace(/\s+/g, '')));
     if (String(expect || '').trim() && swings) return Object.assign(r, { look: true, content: [{ ...r.content[0], text: `${done} step${done === 1 ? '' : 's'} done${left}. A shortcut like cmd+b switches a format on or off, and expect cannot tell which: see in the picture whether it is as the task wants, put right what is not, then call swoopdive_finish. ${r.content[0].text}` }, ...r.content.slice(1)] });
     if (String(expect || '').trim() && !done) { const c = await holds({ if: String(expect) }, null); r.content[0].text = `0 steps done${left}. "${cutTo(expect, 60)}" is ${c.ok ? '' : 'not '}on the screen, but nothing was done for it in this call: look at the picture, and call swoopdive_finish if the task is complete. ${r.content[0].text}`; return r; }
+    // What a program of its own has said last stands in the answer to its step, and the answer to `done` takes the place of that one: it goes along, and one that is still at work is asked once more.
+    const played = String(expect || '').trim() ? (/Your program (?:ended after|goes on,)[^]*/.exec(r.content[0].text) || [''])[0].replace(/\s*Picture \d+, \d+×\d+ pixels[^]*$/, '') || (agent && job && typeof agent.playNews === 'function' ? agent.playNews(true) : '') : '';
     if (String(expect || '').trim()) r = await send('done', { text: String(expect), expect: String(expect), ...(live && !given ? { was: true } : {}) }, { last: true });
+    if (played) { r.played = played; if (job) r.content[0].text += ` ${played}`; }
     r.content[0].text = `${done} step${done === 1 ? '' : 's'} done${left}. ${r.content[0].text}`;
     return r;
   }

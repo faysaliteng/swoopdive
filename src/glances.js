@@ -33,7 +33,7 @@ function createGlances({ open, look, reads = async () => [], act, now = Date.now
   /** Things that are announced are looked for only then: until what was announced has been made out, and not for longer than it can last. */
   const heeds = () => { owed = owed.filter((t) => now() - t < heed); return owed.length > 0 || list().some((r) => !r.from); };
   const announced = () => { const t = now(); owed.push(t); for (const r of rules.values()) if (r.from && t - (r.seenAt || 0) > 500 && !waiting.some((x) => x.r === r)) { r.there = false; r.gone = 0; } wake(); };
-  const list = () => [...rules.values()].filter((r) => r.left > 0 && (!r.prog || asks())); const crew = () => (asks() ? Math.max(many, 4) : many);
+  const list = () => [...rules.values()].filter((r) => r.left > 0 && (!r.prog || asks())); const crew = () => (asks() ? Math.max(many, 6) : many); /* a program weighs several looks against each other: the more there are in a second, the sooner it is sure */ const pace = () => (asks() ? Math.min(every, 130) : every);
   let prog = null; let gen = 0; /** Does a program ask now and again? When it has stopped asking, nothing is looked for any more. */ const asks = () => !!prog && now() - prog.asked < 1500;
   const shut = () => { for (const t of talks) { t.shut = true; try { t.talk.close(); } catch (_) {} } talks = []; }; const begin = () => { const x = { talk: open(ABOUT), busy: false, n: 0, told: '', shut: false }; talks.push(x); return x; };
   /** A talk that is free and knows what is looked for; an old one is long and slow, so it is exchanged after `fresh` looks, and the new one is there before the old one goes. */
@@ -67,7 +67,7 @@ function createGlances({ open, look, reads = async () => [], act, now = Date.now
       if (p.id === last && now() - lastAt > 400) { await sleep(60); continue; } // nothing moves any more, and it has been looked at since
       const t = free(); if (!t) { await sleep(30); continue; } last = p.id; lastAt = now(); const about = asked; const k = ++n; t.busy = true; t.n++; const from = now();
       const words = t.told === told ? '' : told; t.told = told; const said = t.talk.ask(p.jpeg, words); const slow = setTimeout(() => { if (t.shut || over) return; t.shut = true; fault++; why = `no answer within ${Math.round(patience / 1000)} s; its service may allow only so many questions a minute`; const i = talks.indexOf(t); if (i >= 0) talks.splice(i, 1); try { t.talk.close(); } catch (_) {} }, patience); if (slow.unref) slow.unref(); said.catch(() => {}).then(() => clearTimeout(slow)); (t.talk.rest ? t.talk.rest() : said).catch(() => {}).then(() => { t.busy = false; }); said.then((x) => { fault = 0; took.push(now() - from); if (took.length > 40) took.shift(); const got = places(x, about.length); if (got && !over && about === asked) heard(got.seen, k, from, about, got.where, p.id); }, (e) => { if (t.shut) return; fault++; why = String((e && e.message) || e).slice(0, 160); const i = talks.indexOf(t); if (i >= 0) talks.splice(i, 1); try { t.talk.close(); } catch (_) {} });
-      if (fault > 4) { over = true; break; } const mid = took.length ? [...took].sort((a, b) => a - b)[took.length >> 1] : 800; await sleep(Math.max(0, Math.max(every, mid / crew()) - (now() - t0)));
+      if (fault > 4) { over = true; break; } const mid = took.length ? [...took].sort((a, b) => a - b)[took.length >> 1] : 800; await sleep(Math.max(0, Math.max(pace(), mid / crew()) - (now() - t0)));
     }
     running = false; if (over) shut(); told = ''; asked = null;
   };
