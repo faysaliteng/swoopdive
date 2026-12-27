@@ -15,7 +15,7 @@ test('user path: a shell that hangs, breaks or says nothing changes nothing', as
   for (const run of [() => ({}), () => { throw new Error('no such shell'); }, says(() => 'swoopdive-path'), says(() => null)]) { const env = { PATH: '/usr/bin' }; assert.strictEqual(await freshPath({ platform: 'linux', env, run, ms: 20 }), false); assert.strictEqual(env.PATH, '/usr/bin'); }
 });
 test('user path: this computer answers', async () => { const all = await userPath(); assert.ok(all.length > 1 && all.every((d) => require('path').isAbsolute(d)), JSON.stringify(all)); });
-test('user path: the programs of nvm are found also when the shell that is asked does not know it, the newest Node first', async () => {
+test('user path: the programs of nvm are found also when the shell that is asked does not know it, the newest Node first', { skip: process.platform === 'win32' && 'the folders of a Mac and of Linux' }, async () => {
   const fs = require('fs'); const path = require('path'); const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'home-')); for (const v of ['v9.1.0', 'v22.24.0', 'v22.3.0']) fs.mkdirSync(path.join(home, '.nvm/versions/node', v, 'bin'), { recursive: true });
   const all = await userPath({ platform: 'linux', env: { HOME: home, SHELL: '/bin/bash' }, run: says(() => '\nswoopdive-path\n/usr/bin\nswoopdive-path\n') }); assert.deepStrictEqual(all, ['/usr/bin', ...['v22.24.0', 'v22.3.0', 'v9.1.0'].map((v) => path.posix.join(home, '.nvm/versions/node', v, 'bin'))]);
   assert.deepStrictEqual(await userPath({ platform: 'win32', env: { HOME: home }, run: says(() => '') }), []); fs.rmSync(home, { recursive: true, force: true });
