@@ -58,12 +58,28 @@ function outcome(said) {
 /** A step that goes on while its answer is given, because it waits for the user: it is not done yet, and nothing after it was begun. */
 const goesOn = (said) => /^(?:Step \d+ of .*)?Still going: /.test(said);
 
-/** Where the command line of Claude Code usually is: an app started from the Dock or the Start menu has no shell PATH. */
-function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists } = {}) {
-  const p = platform === 'win32' ? path.win32 : path.posix;
-  const names = platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];
-  const dirs = [p.join(home, '.local', 'bin'), ...(platform === 'win32' ? [p.join(env.APPDATA || p.join(home, 'AppData', 'Roaming'), 'npm')] : ['/opt/homebrew/bin', '/usr/local/bin', p.join(home, '.claude', 'local'), p.join(home, '.volta', 'bin'), p.join(home, '.npm-global', 'bin'), p.join(home, '.bun', 'bin')]), ...String(env.PATH || env.Path || '').split(p.delimiter)];
-  const all = [...new Set(dirs)].filter((d) => d && p.isAbsolute(d)).flatMap((d) => names.map((n) => p.join(d, n))); return exists ? all.find(exists) || '' : firstFile(all);
+const listed = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } };
+const newest = (all) => { const n = (s) => (/(\d+)\.(\d+)\.(\d+)/.exec(s) || [0, 0, 0, 0]).slice(1).map(Number); return [...all].sort((a, b) => { const x = n(a); const y = n(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; }); };
+/** The folders of a user on Windows. */
+const foldersOf = (env, home, p) => ({ roaming: env.APPDATA || p.join(home, 'AppData', 'Roaming'), local: env.LOCALAPPDATA || p.join(home, 'AppData', 'Local') });
+/**
+ * Where Claude Code is on this computer; '' when it is not there. An app started from the Dock or the Start menu has no shell PATH, so every place is looked at where its installers put it: Anthropic's own, npm, WinGet,
+ * Homebrew, Bun, pnpm, Volta, Scoop. Last comes the copy that its extension for VS Code brings: it has the same saved sign-in. The Claude app's name in WindowsApps opens the app and is no command line.
+ */
+function findClaude({ env = process.env, home = os.homedir(), platform = process.platform, exists, names: inside = listed } = {}) {
+  const win = platform === 'win32'; const p = win ? path.win32 : path.posix; const names = win ? ['claude.exe', 'claude.cmd'] : ['claude']; const pick = (all) => (exists ? all.find(exists) || '' : firstFile(all)); const { roaming, local } = foldersOf(env, home, p); const winget = p.join(local, 'Microsoft', 'WinGet');
+  const dirs = [p.join(home, '.local', 'bin'), ...(win ? [p.join(roaming, 'npm'), p.join(winget, 'Links'), p.join(env.ProgramFiles || 'C:\\Program Files', 'WinGet', 'Links'), p.join(local, 'pnpm'), p.join(local, 'Volta', 'bin'), p.join(home, 'scoop', 'shims')] : ['/opt/homebrew/bin', '/usr/local/bin', p.join(home, '.volta', 'bin'), p.join(home, '.npm-global', 'bin'), p.join(home, 'Library', 'pnpm'), p.join(home, '.local', 'share', 'pnpm')]), p.join(home, '.claude', 'local'), p.join(home, '.bun', 'bin'),
+    ...String(env.PATH || env.Path || '').split(p.delimiter).filter((d) => !(win && /[\\/]Microsoft[\\/]WindowsApps[\\/]?$/i.test(d)))];
+  const first = pick([...new Set(dirs)].filter((d) => d && p.isAbsolute(d)).flatMap((d) => names.map((n) => p.join(d, n)))); if (first) return first;
+  const packed = win ? inside(p.join(winget, 'Packages')).filter((n) => /^Anthropic\.ClaudeCode_/i.test(n)).map((n) => p.join(winget, 'Packages', n, 'claude.exe')) : [];
+  const editors = newest(['.vscode', '.vscode-insiders', '.cursor', '.windsurf'].flatMap((x) => { const at = p.join(home, x, 'extensions'); return inside(at).filter((n) => /^anthropic\.claude-code-\d/i.test(n)).map((n) => p.join(at, n, 'resources', 'native-binary', names[0])); }));
+  return packed.length || editors.length ? pick([...packed, ...editors]) : '';
+}
+/** Is Claude Code here only inside the Claude app? That copy belongs to the app and has no sign-in of its own, so the window says what is missing instead of "Not installed". */
+function claudeInApp({ env = process.env, home = os.homedir(), platform = process.platform, names: inside = listed } = {}) {
+  const win = platform === 'win32'; const p = win ? path.win32 : path.posix; const { roaming, local } = foldersOf(env, home, p); const packages = p.join(local, 'Packages');
+  const at = win ? [p.join(roaming, 'Claude'), ...inside(packages).filter((n) => /^Claude_/i.test(n)).map((n) => p.join(packages, n, 'LocalCache', 'Roaming', 'Claude'))] : platform === 'darwin' ? [p.join(home, 'Library', 'Application Support', 'Claude')] : [p.join(env.XDG_CONFIG_HOME || p.join(home, '.config'), 'Claude')];
+  return at.some((d) => inside(p.join(d, 'claude-code')).some((n) => /^\d+\.\d+/.test(n)));
 }
 
 /** Its environment: ours, less what a Claude session around us left there (a nested one would report to that). */
@@ -191,4 +207,4 @@ function createClaudeDriver({ entry, tools = null, extra = '', hands = 'calls', 
 /** One step in a line of the terminal: when, what, and if it was not done, why. */
 const told = (e, ms) => `${(ms / 1000).toFixed(1).padStart(6)} s  ${e.ok ? '' : 'not done: '}${e.command}${!e.ok && e.why ? ` (${String(e.why).replace(/\s+/g, ' ').trim().slice(0, 200)})` : ''}`;
 
-module.exports = { answers, lastWord, outcome, goesOn, createClaudeDriver, findClaude, envFor, plain, describe, told, RULES };
+module.exports = { answers, lastWord, outcome, goesOn, createClaudeDriver, findClaude, claudeInApp, envFor, plain, describe, told, RULES };

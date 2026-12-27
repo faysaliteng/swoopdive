@@ -43,7 +43,7 @@ function createTracks() {
  */
 /** Waits for whatever a program can ask, looking at every picture; null when it did not come in time. In front of the program, in its own first line, so that a fault is told with the line that the AI wrote. */
 const UNTIL = 'function until(f, ms) { const t = now(); while (true) { const v = f(); if (v) return v; if (ms !== undefined && now() - t >= ms) return null; next() } } ';
-function createPlay({ source, ms = 60000, eyes, hand, toPoint, toSeen, scale = 1, moving = null, words = null, picture = null, shows = null, voices = () => [], over = () => '', paused = () => false, onDeed = () => {}, now = Date.now, sleep = (n) => new Promise((r) => { setTimeout(r, n); }) }) {
+function createPlay({ source, first = '', ms = 60000, eyes, hand, toPoint, toSeen, scale = 1, moving = null, words = null, picture = null, shows = null, voices = () => [], over = () => '', paused = () => false, onDeed = () => {}, now = Date.now, sleep = (n) => new Promise((r) => { setTimeout(r, n); }) }) {
   const began = now(); const until = began + Math.max(200, Math.min(LONGEST, Number(ms) || 60000)); const tracks = new Map(); const deeds = []; const notes = []; const shots = []; const said = []; const held = new Set(); let frame = -1; let down = false; let ended = null; let wake = null; let at = null; let looks = 0; let acts = 0;
   /** For whoever thinks the program over afterwards: every answer of the quick AI, every reading that found another number of its words, and what was pressed. */ const answers = new Map(); const signs = new Map(); const pressed = [];
   const clock = (t = now()) => Math.round(t - began); const bad = (t) => { throw new Error(t); }; const num = (v, what) => { const n = Number(v); if (v === null || v === undefined || !Number.isFinite(n)) bad(`${what} is ${v === undefined ? 'missing' : textOf(v)}: a number is needed`); return n; };
@@ -133,7 +133,7 @@ function createPlay({ source, ms = 60000, eyes, hand, toPoint, toSeen, scale = 1
   };
   // Which of its questions held it up the longest: whoever loses something in a loop has to know for how long nobody looked.
   let slow = null; for (const k of ['row', 'column', 'areas', 'area', 'color', 'is', 'moves', 'words', 'slid', 'click']) { const f = gives[k]; gives[k] = async (...a) => { const t = now(); const p0 = pausedFor; try { return await f(...a); } finally { const n = now() - t - (pausedFor - p0); if (n > 150 && (!slow || n > slow.ms)) slow = { what: k, ms: Math.round(n), at: clock(t), told: false }; } }; }
-  let busy = 0; let p = null; const start = () => { p = program(`${/\b(?:function|let|const|var)\s+until\b/.test(source) ? '' : UNTIL}${source}`, { gives, rest: () => sleep(0) }); return p.run(); };
+  let busy = 0; let p = null; const start = () => { p = program(`${/\b(?:function|let|const|var)\s+until\b/.test(source) ? '' : UNTIL}${source}`, { gives, first, rest: () => sleep(0) }); return p.run(); };
   const run = Promise.resolve().then(start).then((v) => ({ ok: true, why: v === undefined ? 'it was through' : `it gave back ${textOf(v).slice(0, 400)}` }), (e) => (ending ? { ok: ending === 'time', why: ending === 'time' ? 'its time was over' : ending } : { ok: false, wrong: true, why: String((e && e.message) || e).slice(0, 300) })).then(async (e) => { await off(); ended = { ...e, ms: clock() }; if (wake) wake(); return ended; });
   return {
     run, get ended() { return ended; }, stop: (why = 'it was stopped') => { if (!ended) { ending = ending || why; if (p) p.stop(why); } return run; }, change: async (t) => { if (ended || !p) return { ok: false, why: 'it does not run any more' }; try { await p.change(t); return { ok: true }; } catch (e) { return { ok: false, why: String((e && e.message) || e) }; } },
@@ -161,6 +161,14 @@ function createPlay({ source, ms = 60000, eyes, hand, toPoint, toSeen, scale = 1
     get free() { return !down && !held.size; }, get looks() { return looks; }, get speaks() { return said.length > 0; },
   };
 }
+/** Told once, when it has asked for time to think: a head goes wrong where many steps have to be gone through, a program does not. */
+const HOW_RECKONS = `(What takes many steps in the head, a small program works out for you, and more surely: every order that is possible, what can follow from each choice and what the other side can do then, a long sum. It is plain JavaScript without class, import and regular expressions, between these two lines, and ends by itself after the time you give it:
+program 30 s
+let given = "what stands on the screen now"
+// work it out from what is given; look at now() again and again, and stop in time with the best that is found so far
+return "the best is …"
+end program
+What it returns comes back to you, 400 characters at most. It goes through a few million small steps in a second. program again 30 s with given = "the new state" runs the same one once more with that value instead: so it is written only once. It works with what you write into it and does not see the screen by itself. Try it first on something whose answer you know. The choice stays yours: look at what it says before you act on it.)`;
 /** Told once, where things go by the moment. */
 const HOW_PLAYS = `(For a stretch in which things move, come up or go by too quickly for one line after the other, you may write a small program. The hands run it by themselves on every new picture, up to 60 a second, while you think on. It is plain JavaScript without class, import and regular expressions, between these two lines, and ends by itself after the time you give it:
 program 60 s
@@ -183,4 +191,4 @@ const playedBefore = (p) => `(You have done a job like this one before, and from
 /** What is wrong with the way it is written, or '': found before the one that runs is ended for it. */
 const NAMES = ['shows', 'slid', 'row', 'column', 'now', 'wait', 'next', 'areas', 'area', 'color', 'rgb', 'is', 'moves', 'heard', 'words', 'ahead', 'msTo', 'click', 'down', 'move', 'up', 'press', 'hold', 'release', 'picture', 'note', 'tell', 'until'];
 const amiss = (source) => { try { const l = strangers(source, NAMES); if (l.length) return `line ${l[0].line}: there is no "${l[0].name}" here${/^(?:Date|performance)$/.test(l[0].name) ? ', the time is now()' : /^set(?:Timeout|Interval)$/.test(l[0].name) ? ', use wait(ms)' : ''}${l.length > 1 ? `, and no ${l.slice(1, 5).map((x) => `"${x.name}" (line ${x.line})`).join(', ')}` : ''}`; program(`${/\b(?:function|let|const|var)\s+until\b/.test(source) ? '' : UNTIL}${source}`, { gives: {} }); return ''; } catch (e) { return String((e && e.message) || e).slice(0, 300); } };
-module.exports = { NAMES, amiss, playedBefore, HOW_PLAYS, HOW_SHOWS, createPlay, createTracks, pace, LONGEST };
+module.exports = { NAMES, amiss, playedBefore, HOW_RECKONS, HOW_PLAYS, HOW_SHOWS, createPlay, createTracks, pace, LONGEST };

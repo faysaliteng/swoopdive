@@ -128,7 +128,7 @@ function createClaudeLines({ command, tools, extra = '', humanChecks = false, mo
             for (const x of [soon, late]) if (x.unref) x.unref();
           };
           const begin = (who, what) => {
-            const r = { who, heard: false, over: false }; on.push(r); who.want = talk.hard ? harder : talk.deep ? deeper : effort;
+            const r = { who, heard: false, over: false }; on.push(r); who.want = talk.hard || talk.long ? harder : talk.deep ? deeper : effort;
             turn(who, what, signal, (x) => { take(r); if (won === r) grow(x); }, () => { r.heard = true; begins.push(now() - t1); if (begins.length > 15) begins.shift(); }, count)
               .then((m) => { take(r); if (won === r) yes(m); }, (e) => { r.over = true; if (won ? won !== r : !signal.aborted && on.some((o) => !o.over)) return; if (!won) take(on[0]); no(e); });
           };

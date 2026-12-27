@@ -131,6 +131,12 @@ const PARTS = {
       return { card: c, 'its secret is readable': true, key: store.key ? 'compared' : 'NOT compared: the store has no such question', history: past.past.length }; });
     await check('the wallet is emptied', async () => { const r = await service.call('wallet', { action: 'clear' }); const w = await service.call('wallet', {}); must(r.ok && !w.cards.length, [r, w]); });
   },
+  /** Every AI program that Windows itself finds stands on the page as found (find-ai.yml). Nobody is signed in there, so none of them is asked anything. */
+  async ais({ win, service }) {
+    await service.call('findPlans'); await js(win, `void document.querySelector('[data-page="ai"]').click()`); await sleep(2500); shot('ais'); const want = (process.env.EXPECT || '').split(' ').filter(Boolean);
+    await check('every AI program on this computer is found', async () => { const s = await service.call('state'); const has = [...(s.claudeCode ? ['claude'] : []), ...s.plans.map((p) => p.id)]; must(want.length && want.every((k) => has.includes(k)), { want, has }); return has; });
+    await check('the page says so', async () => { const rows = JSON.parse(await js(win, "JSON.stringify([...document.querySelectorAll('#plans li')].map((l) => [l.id.replace('plan:', ''), l.innerText.replace(/\\s+/g, ' ')]))")); must(want.every((k) => rows.some(([id, says]) => id === k && !/Not installed|One step missing/.test(says))), rows); return rows.map((r) => r[1].slice(0, 70)); });
+  },
 };
 exports.start = async (all) => {
   const errors = []; process.on('uncaughtException', (e) => { errors.push(e); console.log('ERROR', (e && e.stack) || e); }); const part = PARTS[process.env.PART]; try { await part(all); } catch (e) { console.log(`FAIL ${process.env.PART}: ${(e && e.stack) || e}`); }

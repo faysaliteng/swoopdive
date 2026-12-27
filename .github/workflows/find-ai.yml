@@ -1,0 +1,67 @@
+name: Every AI program is found
+# The makers' own programs are put on a fresh computer by each of the ways their makers name, nobody signs in, and then SwoopDive has to find every one that the computer itself finds.
+# The app is started with the PATH from before the installation, as an app from the Start menu or the Dock has it.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['tiny-1**']
+permissions:
+  contents: read
+concurrency:
+  group: find-ai-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, how: makers }
+          - { os: windows-2025, how: npm }
+          - { os: windows-2025, how: winget }
+          - { os: windows-2025, how: editor }
+          - { os: windows-11-arm, how: makers }
+    name: ${{ matrix.os }}, ${{ matrix.how }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installed (${{ matrix.how }})
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tiny/test/find-ai.ps1 ${{ matrix.how }}
+        timeout-minutes: 15
+      - name: The engine finds them
+        shell: bash
+        run: node tiny/test/find-ai.js
+      - name: The app itself finds them
+        if: ${{ !cancelled() && matrix.how != 'npm' }}
+        shell: bash
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          node tiny/build.js; cargo build --locked --manifest-path tiny/test/win/Cargo.toml
+          cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol
+          node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen ais
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: find-ai-${{ matrix.os }}-${{ matrix.how }}
+          path: seen
+          retention-days: 3
+          if-no-files-found: ignore
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installed (makers)
+        run: bash tiny/test/find-ai.sh
+      - run: node tiny/test/find-ai.js

@@ -51,3 +51,12 @@ test('it is quick enough for every picture', async () => {
   await run('while (next()) { const r = things().filter(t => t.color === "red" && t.x > 100).sort((a, b) => a.x - b.x); let best = null; for (const t of r) { const d = Math.hypot(t.x - 200, t.y - 90); if (!best || d < best.d) best = {d, t} } move(best.t.x, best.t.y) }', { next: async () => ++n < 100, things: () => things, move() {} });
   const per = (Date.now() - t) / 100; assert.ok(per < 12, `${per} ms for one picture`);
 });
+test('a program begins with a value from outside, once, and only for a name of its first row', async () => {
+  const src = 'let given = "a"\nconst more = given + "!"\nfunction f() { let given = "own"; return given }\nreturn given + more + f()';
+  assert.equal(await run(src), 'aa!own'); assert.equal(await run(src, {}, { first: 'given = "b"' }), 'bb!own'); assert.equal(await run('const n = 1, k = 2; return n + k', {}, { first: 'k = [3, 4].length * 5' }), 11);
+  for (const first of ['other = 1', 'given.x = 1', 'f()']) assert.throws(() => program(src, { first }), /write let \w+ = … as a line of its own/, first);
+});
+test('who only reckons may go on for as long as it minds the clock; who does not is stopped', async () => {
+  let t = 0; const now = () => ++t; assert.equal(await run('let n = 0; while (now() < 3000) n++; return n', { now }, { most: 500 }), 2999);
+  await assert.rejects(run('let n = 0; while (n < 3000) n++; return n', { now }, { most: 500 }), /turns round without waiting/);
+});

@@ -331,7 +331,7 @@ test('ready: "there" stands for the place where something was seen, in one line 
 test('ready: a color is watched for in a whole part of the screen, or anywhere on it', () => {
   const one = (l) => { const x = readLine(l); return x && x.steps && x.steps.map(({ color, within, combo, times, x2, y2 }) => [color, within, combo, times, x2, y2]); };
   assert.deepStrictEqual(one('when green in 520 400 > 400 300 always: key space'), [['green', [400, 300, 520, 400], 'space', 1000, 460, 350]]); assert.deepStrictEqual(one('when light green anywhere always: key space'), [['light green', 'all', 'space', 1000, undefined, undefined]]);
-  assert.strictEqual(one('when green 200 500 > 500 500 always: key a s d f').length, 4, 'without "in" it is a row of places'); assert.strictEqual(readLine('when change in 400 300 > 500 400: key a'), null); assert.ok(require('../src/hand-lines').HANDS.includes('when green in 400 300 > 520 400 always: key space'));
+  assert.strictEqual(one('when green 200 500 > 500 500 always: key a s d f').length, 4, 'without "in" it is a row of places'); assert.strictEqual(readLine('when change in 400 300 > 500 400: key a'), null); assert.strictEqual(require('../src/hand-lines').HANDS.includes('when green in 400 300 > 520 400 always: key space'), process.platform === 'darwin', 'the AI is told of it where the helper can do it');
 });
 test('ready: a thin sign that turns to the color somewhere in that part is caught at once, and a thing of that color that only moves in is not', { skip: !built }, async (t) => {
   const { createHelperClient } = require('../src/helper-client'); const { spawn } = require('child_process'); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

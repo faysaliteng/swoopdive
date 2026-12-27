@@ -4,7 +4,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPRO
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::Foundation::HWND;
 
-/// Texts and fields of every visible window of this program. A web view builds its tree only when somebody asks for it, so an empty answer is asked again for up to three seconds.
+/// Texts and fields of every visible window of this program. A web view builds its tree only when somebody asks for it, so an empty answer is asked again for up to three seconds; one that broke off as well, because the page drew itself anew meanwhile.
 pub fn of(pid: u32) -> Value {
     let windows: Vec<Value> = crate::look::windows(&[pid]).as_array().cloned().unwrap_or_default().into_iter().filter(|w| w["visible"] == true).collect();
     let ask = || -> windows::core::Result<Vec<Value>> {
@@ -21,12 +21,12 @@ pub fn of(pid: u32) -> Value {
                     }
                     Ok(out)
                 })();
-                json!({ "window": w["title"], "words": words.unwrap_or_else(|e| vec![format!("cannot be read: {e}")]) })
+                json!({ "window": w["title"], "whole": words.is_ok(), "words": words.unwrap_or_else(|e| vec![format!("cannot be read: {e}")]) })
             }).collect())
         }
     };
     let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop { let v = ask(); let some = matches!(&v, Ok(l) if l.iter().all(|w| w["words"].as_array().is_some_and(|x| !x.is_empty()))); if some || std::time::Instant::now() > end { return match v { Ok(l) => Value::Array(l), Err(e) => json!([{ "failed": e.to_string() }]) }; } std::thread::sleep(std::time::Duration::from_millis(250)); }
+    loop { let v = ask(); let some = matches!(&v, Ok(l) if l.iter().all(|w| w["whole"] == true && w["words"].as_array().is_some_and(|x| !x.is_empty()))); if some || std::time::Instant::now() > end { return match v { Ok(l) => Value::Array(l), Err(e) => json!([{ "failed": e.to_string() }]) }; } std::thread::sleep(std::time::Duration::from_millis(250)); }
 }
 
 /// A control by the words on it, in a visible window of this program: brought into view and clicked with the mouse, as a person does it. A web view needs a moment until it says what is there, so it is looked for up to three seconds.
