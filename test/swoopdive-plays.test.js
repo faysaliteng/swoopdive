@@ -2,7 +2,7 @@
 require('./helpers/seal');
 /** Small programs of the AI that act by themselves on every new picture (plays.js), on a made-up screen with a made-up clock. */
 const { test } = require('node:test'); const assert = require('node:assert');
-const { createPlay, createTracks, pace, playedBefore } = require('../src/plays');
+const { createPlay, createTracks, pace, playedBefore, amiss, NAMES } = require('../src/plays'); const { createSlide } = require('../src/slide');
 
 /** A screen of 1000 x 600 points whose things go by a clock of its own; a picture every 16 ms, shown 20 ms before it can be looked at. */
 function world({ things = () => [], colors = () => [255, 255, 255], hand = null, step = 16 } = {}) {
@@ -145,4 +145,36 @@ test('program: many points one after the other cost only a few looks, and a line
   // a helper from before knows no parts: it is asked point by point, and the answer is the same
   old = true; e = await w.play('return row(450, 100, 500).map((x) => x.color + " " + x.left + "-" + x.right).join(", ") + " " + color(200, 450) + color(200, 300) + color(204, 450) + color(208, 450) + color(212, 450)', { eyes }).run; assert.strictEqual(e.why, 'it gave back green 100-300, white 300-360, green 360-501 greenwhitegreengreengreen');
   old = false; e = await w.play('row(450)', { eyes }).run; assert.match(e.why, /the left end is missing/);
+});
+
+/** A long made-up world: ground with gaps, hills behind it that slide more slowly, and somebody who walks along in front. `cam`: how far the view has gone. */
+function land(k) {
+  let seed = k * 7919; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; const ground = []; for (let x = 0; x < 4000;) { const w = 180 + rnd() * 260; ground.push([x, x + w]); x += w + 80 + rnd() * 60; } const cracks = Array.from({ length: 90 }, () => rnd() * 4000); const hills = Array.from({ length: 40 }, () => [rnd() * 4000, 40 + rnd() * 90]);
+  return (sx, sy, cx, cy = 0, who = 0) => { const x = sx + cx; const y = sy + cy; if (who && Math.abs(sx - who) < 14 && sy > 320 && sy < 372) return [20, 20, 30]; if (y > 360) { if (ground.some(([a, b]) => x >= a && x <= b)) return cracks.some((c) => Math.abs(c - x) < 1.5) ? [230, 245, 255] : [120, 190 - (y - 360) * 0.2, 235]; } const hx = sx + cx * 0.3; const h = hills.find(([c, w]) => Math.abs(hx - c) < w); return h ? [120, 100 + (h[0] % 40), 160] : [60 + y * 0.2, 40, 110]; };
+}
+const partsOf = (at, w) => async ({ after = -1, wait = 0, ask = [] }) => { const end = w.t + wait; while (Math.floor(w.t / 16) <= after && w.t < end) w.t += Math.min(1, end - w.t); w.t += 0.4; return { ok: true, frame: Math.floor(w.t / 16), at: w.t, saw: ask.map((q) => { if (!q.part) return at(q.x, q.y); const b = Buffer.alloc(q.part.w * q.part.h * 3); for (let j = 0; j < q.part.h; j++) for (let i = 0; i < q.part.w; i++) b.set(at(q.part.x + i, q.part.y + j).map(Math.round), (j * q.part.w + i) * 3); return { ...q.part, rgb: b.toString('base64') }; }) }; };
+
+test('program: how far the picture has slid as a whole, so that the same place stays the same, whoever walks through it', async () => {
+  for (const k of [1, 2, 3, 4]) {
+    const w = world(); const l = land(k); const eyes = partsOf((x, y) => l(x, y, 50 + w.t * 0.1, 0, 300 + (w.t / 9) % 60), w); // the view goes 100 points a second to the right
+    const e = await w.play('let s\nlet worst = 0\nconst t0 = now()\nlet first = null\nwhile (now() < 4000) { next(); s = slid(0, 380, 1000, 599); if (first === null) first = s.t; const off = Math.abs(s.x + (s.t - first) * 0.1); if (off > worst) worst = off }\nreturn [worst < 3, Math.round(s.x / 10), Math.abs(s.y) < 1, s.cuts]', { eyes }).run; assert.match(e.why, /it gave back \[true, -(?:39|40), true, 0\]/, `world ${k}: ${e.why}`);
+  }
+});
+test('program: a page that is scrolled slides up; what stands still has not slid, whoever walks in it; another picture is another picture', () => {
+  const line = (n, f) => { const b = Buffer.alloc(n * 3); for (let i = 0; i < n; i++) b.set(f(i).map(Math.round), i * 3); return b; }; const share = [0.1, 0.3, 0.5, 0.7, 0.9];
+  const shot = (l, cx, cy, who) => ({ rows: share.map((s) => line(1000, (x) => l(x, 380 + 220 * s, cx, cy, who))), columns: share.map((s) => line(500, (y) => l(1000 * s, 100 + y, cx, cy, who))) });
+  const l = land(5); let s = createSlide(); s.feed(shot(l, 500, 0)); for (let y = 6; y <= 120; y += 6) { const r = s.feed(shot(l, 500, y)); assert.ok(Math.abs(r.y + y) < 2 && r.x === 0, `${y}: ${JSON.stringify(r)}`); }
+  s = createSlide(); for (const who of [310, 420, 520, 640]) assert.deepStrictEqual(s.feed(shot(l, 100, 0, who)), { x: 0, y: 0, cuts: 0 });
+  s = createSlide(); s.feed(shot(l, 100, 0)); s.feed(shot(l, 120, 0)); s.feed(shot(land(9), 2500, 0)); const r = s.feed(shot(land(9), 2500, 0)); assert.strictEqual(r.cuts, 1); assert.strictEqual(r.x, 0);
+});
+test('program: a name that nobody knows is found before it begins, with its line, and what it could be instead', async () => {
+  assert.match(amiss('let a = 1\nwhile (Date.now() < 5) next()'), /^line 2: there is no "Date" here, the time is now\(\)$/); assert.match(amiss('setTimeout(() => foo(), 5)\nnew Thing()'), /line 1: there is no "setTimeout" here, use wait\(ms\), and no "foo" \(line 1\), "new Thing" \(line 2\)/);
+  assert.strictEqual(amiss('const { a, b: [c = 2, ...d] } = { a: 1, b: [] }\nfunction f(p, { q }) { return g(p) + q }\nconst g = (x) => x + Math.max(...d, c)\nfor (const [k, v] of Object.entries({})) { try { f(k, { q: v }) } catch (e) { note(e.message, String(a), typeof zebra) } }\nfor (let i = 0; i < 2; i++) label = i\nlet label = new Set([1]).size\nuntil(() => slid(0, 0, 90, 90).x < -5, 100)'), '');
+  let l; const w = world(); const p = w.play('return 1', {}); await p.run; const all = require('fs').readFileSync(require.resolve('../src/plays'), 'utf8').split('const gives = {')[1].split('\n  };')[0]; l = NAMES.filter((n) => n !== 'until' && !new RegExp(`(?:^|[\\s,{])${n}[:,]`, 'm').test(all)); assert.deepStrictEqual(l, [], 'every name that is let through is there');
+});
+test('program: reading words does not hold up a loop; what was read before a click does not count after it; what took long is told', async () => {
+  // One reading takes 200 ms of the made-up clock; while the program waits for it, the clock goes on by itself.
+  const w = world(); const words = async () => { const at = w.t; for (let was = w.t; w.t < at + 200;) { for (let i = 0; i < 4; i++) await new Promise(setImmediate); if (w.t === was) w.t += 5; was = w.t; } return at >= 700 ? [{ x: 10, y: 10, w: 20, h: 10 }] : []; };
+  const p = w.play('let most = 0\nlet last = null\nlet seen = null\nwhile (now() < 1500) { next(); const t = now(); if (last !== null && t - last > most) most = t - last; last = t; if (words("Go", 0, 0, 100, 100) && seen === null) seen = now(); if (t < 60) last = now() }\nconst before = now()\nclick(5, 5)\nconst x = words("Go", 0, 0, 100, 100)\nreturn [most < 60, seen > 880 && seen < 1200, now() - before >= 200, x.x]', { words, eyes: async (q) => { await new Promise(setImmediate); return w.eyes(q); } }); const e = await p.run;
+  assert.strictEqual(e.why, 'it gave back [true, true, true, 20]'); assert.match(p.report(), /For \d\d\d ms at \d\.\d s it saw nothing new, since words\(…\) took that long\./);
 });

@@ -279,4 +279,18 @@ function program(src, { gives = {}, most = 4e6, breath = 3e4, rest = () => new P
     async change(line) { const t1 = parse(String(line)); const g = rows(t1.list.map((n) => (n.t === 'names' ? { t: 'block', list: n.list.filter((x) => x.e).map((x) => ({ t: 'do', e: { t: 'put', op: '', to: x.to, e: x.e, line: 1 }, line: 1 })), line: 1 } : n)), top); let give; for (;;) { const r = g.next(give); if (r.done) return; give = await r.value; } },
   };
 }
-module.exports = { program, parse, Wrong, textOf };
+/** Names that nobody has given a meaning, each with the first line where it stands: found before the program runs, not in the middle of it. */
+function strangers(src, known = []) {
+  const made = new Set([...Object.keys(BASE), ...known]); const used = new Map();
+  const names = (t) => { if (!t) return; if (t.t === 'name') made.add(t.v); else if (t.t === 'or') { names(t.of); walk(t.or); } else if (t.t === 'rest') names(t.of); else if (t.t === 'list' || t.t === 'thing') for (const x of t.list || []) { if (!x) continue; if (x.rest) names(x.rest); else if (x.of && x.key) { names(x.of); walk(x.key); } else names(x); } };
+  const walk = (n) => {
+    if (Array.isArray(n)) { n.forEach(walk); return; } if (!n || typeof n !== 'object') return;
+    if (n.t === 'id') { if (!used.has(n.v)) used.set(n.v, n.line); return; } if (n.t === 'one' && n.op === 'typeof' && n.e && n.e.t === 'id') return; if (n.t === 'new') { if (!has(NEW, n.what) && !used.has(`new ${n.what}`)) used.set(`new ${n.what}`, n.line); walk(n.args); return; }
+    if (n.t === 'def') made.add(n.v); if (n.t === 'fn') { if (typeof n.name === 'string') made.add(n.name); for (const x of n.list || []) names(x); walk(n.body); return; }
+    if (n.t === 'names') { for (const x of n.list) { names(x.to); walk(x.e); } return; } if (n.t === 'each' && n.kind) names(n.to); if (n.t === 'try' && n.to) names(n.to);
+    for (const [k, v] of Object.entries(n)) if (v && typeof v === 'object' && !(k === 'to' && (n.t === 'each' || n.t === 'try'))) walk(v);
+  };
+  walk(parse(src)); return [...used].filter(([k]) => !made.has(k)).map(([name, line]) => ({ name, line }));
+}
+
+module.exports = { program, parse, strangers, Wrong, textOf };

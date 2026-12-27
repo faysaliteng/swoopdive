@@ -38,9 +38,10 @@ func bad(_ code: String, _ message: String) -> HelperError { HelperError(code: c
 
 func send(_ obj: [String: Any]) {
     let data = (try? JSONSerialization.data(withJSONObject: obj, options: [])) ?? Data("{\"ok\":false,\"code\":\"encode\"}".utf8)
-    FileHandle.standardOutput.write(data)
-    FileHandle.standardOutput.write(Data("\n".utf8))
+    sending.lock(); FileHandle.standardOutput.write(data + Data("\n".utf8)); sending.unlock()
 }
+let sending = NSLock() // an answer that was worked out aside may come in the middle of another one
+let aside = DispatchQueue(label: "aside", qos: .userInitiated)
 
 func sleepMs(_ ms: Double) { if ms > 0 { usleep(useconds_t(ms * 1000)) } }
 func num(_ v: Any?, _ d: Double = 0) -> Double {
@@ -4477,6 +4478,8 @@ while let line = readLine(strippingNewline: true) {
         send(["ok": false, "code": "bad_json", "error": "request is not a JSON object"])
         continue
     }
+    // Words that are read for a program: the eyes and the hands go on meanwhile, so it stands aside.
+    if text(req["cmd"]) == "ocr", req["part"] != nil, (req["aside"] as? Bool) == true { aside.async { autoreleasepool { var r: [String: Any]; do { r = try readWords(req) } catch { r = ["ok": false, "code": "error", "error": "\(error)"] }; r["id"] = req["id"] ?? NSNull(); if beside { r["own"] = Int(ownApp) }; send(r) } }; continue }
     var res: [String: Any]
     do {
         let own = text(req["cmd"]).hasPrefix("react_st") && text(req["cmd"]) != "react_start" || ["spots_status", "eyes"].contains(text(req["cmd"]))
