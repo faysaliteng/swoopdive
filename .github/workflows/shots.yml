@@ -1,0 +1,74 @@
+name: Store pictures
+# Pictures for the Store's page, 1920x1080, with made-up text: the pages from the Store package of a run, the floating box from a trial build. Only for the test branch shots-try.
+on:
+  push:
+    branches: [shots-try]
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: 52055045539
+jobs:
+  pages:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-package-x64
+          path: pack
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+      - name: Signed on the spot, installed and opened
+        shell: powershell
+        run: |
+          $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'; New-Item $k -Force | Out-Null; Set-ItemProperty $k DisablePrivacyExperience 1 -Type DWord
+          Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
+          $pkg = (Get-ChildItem pack -Recurse -Filter *.msix | Select-Object -First 1).FullName; Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead($pkg); $r = New-Object IO.StreamReader ($z.GetEntry('AppxManifest.xml').Open()); [xml]$m = $r.ReadToEnd(); $r.Close(); $z.Dispose()
+          $c = New-SelfSignedCertificate -Type Custom -Subject $m.Package.Identity.Publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $c -FilePath "$env:RUNNER_TEMP\t.cer" | Out-Null; Import-Certificate "$env:RUNNER_TEMP\t.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter signtool.exe | Where-Object FullName -match '\\x64\\' | Sort-Object FullName -Descending | Select-Object -First 1
+          & $tool.FullName sign /fd SHA256 /sha1 $c.Thumbprint $pkg; Add-AppxPackage $pkg; $p = Get-AppxPackage $m.Package.Identity.Name; $p | Format-List Name, Version
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; Start-Sleep 12; Get-Process SwoopDive | Format-Table Id, MainWindowTitle
+      - run: node test/store-shots.js
+        env:
+          SHOTS: shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-pages
+          path: shots
+          retention-days: 3
+  box:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup update stable --no-self-update && rustup default stable && node tiny/build.js && cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol
+      - name: A larger screen
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force; exit 0
+      - run: mkdir -p data shots && timeout 240 tiny/target/release/swoopdive.exe > shots/app.txt 2>&1; tail -c 1500 shots/app.txt; ls -la shots
+        env:
+          SWOOPDIVE_APP_TEST: ${{ github.workspace }}/test/store-shots.js
+          SWOOPDIVE_APP_DATA: ${{ github.workspace }}/data
+          SWOOPDIVE_STORE: 1
+          SWOOPDIVE_SEEN: 1
+          SHOTS: ${{ github.workspace }}/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-box
+          path: shots
+          retention-days: 3

@@ -7,7 +7,7 @@ require('./helpers/by-hand');
  *   itself out of every picture of the screen, so it is taken from the source, where that can be switched off.
  */
 const fs = require('fs'); const path = require('path'); const { spawn } = require('child_process'); 
-const out = path.resolve(process.env.SHOTS || '.'); fs.mkdirSync(out, { recursive: true }); const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let n = process.versions.electron ? 5 : 0;
+const out = path.resolve(process.env.SHOTS || '.'); fs.mkdirSync(out, { recursive: true }); const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let n = process.env.SWOOPDIVE_APP_TEST ? 6 : 0;
 const NATIVE = `Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -54,12 +54,13 @@ Get-Process CalculatorApp, Calculator, Notepad, ApplicationFrameHost -ErrorActio
   await sleep(5000); const cover = await backdrop();
   const tools = createSwoopDiveTools({ createAgent }); const say = (r) => r.content.filter((c) => c.type === 'text').map((c) => c.text).join(' ');
   const job = async (steps) => { const r = await tools.call('swoopdive_start', { task: 'use SwoopDive', app: 'SwoopDive', steps }); await tools.call('swoopdive_stop', {}); if (r.isError) console.log(say(r).slice(0, 300)); await sleep(1500); };
-  await place('SwoopDive', 16, 24, 1400, 950); await sleep(1500);
-  await job([{ action: 'click', name: 'Job' }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Open the calendar and put the dentist on Friday at 10' }]); await shot('job');
+  await place('SwoopDive', 180, 40, 1560, 960); await sleep(1500);
+  await job([{ action: 'click', name: 'Job' }]); await shot('asks');
+  await job([{ action: 'click', name: 'Yes, my AI may see my screen while a job runs' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'The job' }, { action: 'key', combo: 'cmd+a' }, { action: 'type', text: 'Open the calendar and put the dentist on Friday at 10' }]); await shot('job');
   await job([{ action: 'click', name: 'AI' }]); await shot('ai');
-  await job([{ action: 'click', name: 'Permissions' }]); await shot('settings');
-  await job([{ action: 'click', name: 'General' }, { action: 'wait', ms: 500 }, { action: 'click', name: 'History' }]); await shot('history');
-  await job([{ action: 'click', name: 'Permissions' }, { action: 'wait', ms: 500 }, { action: 'scroll', dy: 30 }, { action: 'wait', ms: 500 }, { action: 'click', name: 'Take it back' }, { action: 'wait', ms: 6500 }, { action: 'click', name: 'Job' }]); await shot('asks');
+  await job([{ action: 'click', name: 'Permissions' }]); await shot('permissions');
+  await job([{ action: 'click', name: 'Look and voice' }]); await shot('look');
+  await job([{ action: 'click', name: 'Schedule and away' }]); await shot('away');
   await tools.close(); cover.kill(); await ps('Get-Process SwoopDive -ErrorAction SilentlyContinue | Stop-Process -Force');
 }
 
@@ -90,4 +91,4 @@ exports.start = async ({ app, box, service, store }) => {
   } catch (e) { console.log(`FAIL ${e.stack}`); }
   await Promise.race([service.close(), sleep(3000)]).catch(() => {}); app.exit(0);
 };
-if (!process.versions.electron) installed().then(() => process.exit(0), (e) => { console.log(`FAIL ${e.message}`); process.exit(1); });
+if (!process.env.SWOOPDIVE_APP_TEST) installed().then(() => process.exit(0), (e) => { console.log(`FAIL ${e.message}`); process.exit(1); });
