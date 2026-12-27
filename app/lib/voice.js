@@ -127,7 +127,8 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     const ms = theirs ? ANSWER : room ? till - now() : asked ? ANSWER : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
     till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
   }
-  function over() { clearTimeout(ended); turn = null; sound(); }
+  /** Right after an answer it listens for the next sentence, so “between two jobs” is mostly the moment when nobody said anything more. */
+  function over() { clearTimeout(ended); turn = null; sound(); if (better === 'now' || better === 'names') { const t = setTimeout(improve, 400); if (t.unref) t.unref(); } }
 
   function heard(m) {
     if (m.kind === 'alive') { lives(m); return; }
