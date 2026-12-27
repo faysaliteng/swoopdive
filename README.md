@@ -11,6 +11,8 @@ SwoopDive gives your AI a real mouse and a real keyboard. It opens your apps, cl
 
 **[Download for Mac](https://github.com/faysaliteng/swoopdive/releases/latest)** · **[Windows: Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)** or [installer](#windows-without-the-store) · **[Linux](#on-linux)** · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
 
+[![Download from the Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)
+
 ![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
 
 *Real time, version 0.10.1 with Claude Sonnet 5.6. The mail page and the people in it are made up.*
