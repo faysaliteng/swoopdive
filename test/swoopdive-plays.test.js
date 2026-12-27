@@ -184,4 +184,5 @@ test('program: on Windows the words come from the reader of the system, word by 
   assert.deepStrictEqual(places([l(40, 'Now', 'Play', 'now!'), l(20, 'play', 'nowhere'), l(10, 'Pläy', 'NOW')], 'play now'), [{ x: 100, y: 10, w: 90, h: 12 }, { x: 150, y: 40, w: 90, h: 12 }]);
   assert.deepStrictEqual(places([l(5, 'Level', '12')], 'Level 1'), []); assert.deepStrictEqual(places([l(5, '开', '始', '游', '戏')], '开始'), [{ x: 100, y: 5, w: 90, h: 12 }]); assert.deepStrictEqual(places([], 'x'), []); assert.deepStrictEqual(places([l(5, 'a')], ' '), []);
   const w = world(); const e = await w.play('return words("Go", 0, 0, 90, 90)', {}).run; assert.match(e.why, /words in the picture cannot be read on this computer/); // honest, instead of "not there"
+  const none = await world().play('return words("Go", 0, 0, 90, 90)', { words: async () => { throw new Error('Windows has no reader for text in pictures'); } }).run; assert.match(none.why, /cannot be read: Windows has no reader/);
 });

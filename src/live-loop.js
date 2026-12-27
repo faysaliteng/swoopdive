@@ -1939,7 +1939,7 @@ function createLiveLoop(deps = {}) {
     r.moving = async () => { if (blind() || typeof native.moving !== 'function') return []; const m = await native.moving({ mask: veiled() }).catch(() => null); return (m && m.ok && m.moves) || []; };
     r.standing = async ({ words, region }) => {
       if (blind()) return []; if (typeof native.ocr !== 'function') { // Windows: the reader of the system, one piece at a time; what is hidden from the AI is hidden here too
-        const g = await native.readPart(region || { x: frameMeta.originX, y: frameMeta.originY, w: frameMeta.pointsWidth, h: frameMeta.pointsHeight }).catch(() => null); const no = veiled(); return places((g && g.lines) || [], words).filter((p) => !no.some((m) => p.x < m.x + m.w && p.x + p.w > m.x && p.y < m.y + m.h && p.y + p.h > m.y)); }
+        const g = await native.readPart(region || { x: frameMeta.originX, y: frameMeta.originY, w: frameMeta.pointsWidth, h: frameMeta.pointsHeight }); /* what goes wrong here is told to the program: it is not the same as no words */ const no = veiled(); return places((g && g.lines) || [], words).filter((p) => !no.some((m) => p.x < m.x + m.w && p.x + p.w > m.x && p.y < m.y + m.h && p.y + p.h > m.y)); }
        const g = await native.ocr({ part: region, find: words, aside: true, mask: veiled() }).catch(() => null); return ((g && g.lines) || []).filter((l) => l.mx != null).map((l) => ({ x: l.mx, y: l.my, w: l.mw, h: l.mh })); };
     async function arm(a, { pt, to, el, appInfo, under, fr }) {
       if (purse && purse.typed()) return { ok: false, reason: CARD_STANDS, under };
