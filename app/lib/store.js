@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { VOICES, TONES } = require('./mouth'); const { MODELS } = require('./models'); const { LOOK, CHOICES, RANGE } = require('./look');
-const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, deleteAsk: 'never', stopFor: 3, mode: 'drive', speed: 'balanced', pointer: 'normal', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, voice: false, voiceModel: 'quick', voiceLanguage: '', heard: '', answerLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, voiceAll: false, agreed: false, voiceAt: '', smallAt: '', shrinkAfter: 60, ...LOOK, updates: true };
+const DEFAULTS = { backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, deleteAsk: 'never', stopFor: 3, mode: 'drive', speed: 'balanced', pointer: 'normal', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, voice: false, voiceModel: 'quick', voiceLanguage: '', heard: '', answerLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: false, nameFirst: true, voiceOnly: false, callName: 'SwoopDive', nameSpelled: [], welcomed: false, voiceAll: false, agreed: false, voiceAt: '', smallAt: '', shrinkAfter: 60, ...LOOK, updates: true };
 /**
  * From the first day everything is allowed (the owner's decision of 26 December 2026), and the user can change it. Up to version 0.12.4 it asked before sending and above an amount: whoever has a
  * settings file from then in which that does not stand, or one that cannot be read, goes on being asked. Nothing turns "Ask first" into "Auto" but the user.
@@ -51,6 +51,8 @@ function createStore({ dir, cipher = null, shop = false }) {
     if (was.voice !== true && !('captcha' in was)) delete was.voiceWake;
     // Up to version 0.10.0 there were two ticks for reading aloud. Whoever heard it answer goes on hearing it.
     if (!('talks' in was)) was.talks = was.speak ? 'always' : was.voice === true && was.voiceWhy !== false ? 'asked' : 'off';
+    // Up to version 0.13.1 it stayed open for a while after every job, and took what people in the room said to each other. Now only its name counts then; whoever wants the other way turns it on.
+    if (!('nameFirst' in was)) delete was.voiceStay;
     // The first page asks for a name. A file that knows nothing of it is from somebody who has used SwoopDive for long.
     if (!('welcomed' in was)) was.welcomed = true;
     // Up to version 0.12.4 two ticks said whether the bar stays, and whether the box is there beside a job.

@@ -13,7 +13,7 @@ const { isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } =
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
 const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
-const RETRY = 5 * 60000; const NEXT = 45000; const ANSWER = 120000; // after a job it listens this long for what comes next; after a question of its own longer: looking for a card or a number takes a while
+const RETRY = 5 * 60000; const NEXT = 45000; const ANSWER = 120000; const REPLY = 20000; // after a job it listens this long for what comes next; after a question of its own longer: looking for a card or a number takes a while
 const IDLE = 5 * 60000; // the engine gives its memory back after this long without use
 const WAITS = [1000, 3000, 10000, 30000, 60000]; // on standby: when what broke is tried again
 const STEADY = 30000; // this long without a fault, and the next one is a new one
@@ -90,7 +90,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   function known() {
     const { callName, nameSpelled, voiceOnly } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
     const mine = callName !== 'SwoopDive' && models.has('spot'); if (mine || engine.spots) { post({ op: 'spot', ...(mine ? { dir: models.home('spot'), name: callName, tmp: require('os').tmpdir() } : {}) }); engine.spots = mine; }
-    if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null); engine.owned = true; }
+    if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null); engine.owned = true; } working();
   }
   /** A name of the user's own is heard by its sound; the small part for that is downloaded when there is such a name. Without it (no network), the name is only looked for in what was written down. */
   let fetching = false; let refused = '';
@@ -116,15 +116,20 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     clearTimeout(idle); if (!want && engine) { idle = setTimeout(quit, idleMs); if (idle.unref) idle.unref(); }
   }
   let asked = false; let till = 0; let room = false; let theirs = false; // the end of the time after a job; the last sentence in it was not meant for us; it waits for them in the middle of a job
-  const stays = () => on() && s().voiceStay && s().voiceAuto;
+  const talks = () => on() && s().voiceAuto;
+  /** The user has chosen that it stays open after a job. Otherwise only its name counts then: what people say to each other in the room is none of its business. */
+  const stays = () => talks() && s().voiceStay;
+  /** A job runs: their own voice may add to it without the name, where it has learnt that voice, and not while they talk with somebody else or while a card asks. */
+  const works = () => talks() && !!hands() && isBusy() && !cards && s().voiceOnly && !!(models.hasWho && models.hasWho()) && !!store.voice() && !(service.quiet && service.quiet());
+  function working() { if (closed || !engine) return; const w = works(); if (w !== !!engine.works) { engine.works = w; op('work', w); } }
   /** In the middle of a talk they may cut in without the name, as they may speak without it as soon as we are silent. */
-  let tongue = ''; const freely = () => stays() && !!hands() && !cards && (!!owed || spokenJob) && !(service.quiet && service.quiet()) && !(service.byEar && service.byEar() && !s().voiceOnly);
+  let tongue = ''; const freely = () => talks() && !!hands() && !cards && (!!owed || spokenJob) && !(service.quiet && service.quiet()) && !(service.byEar && service.byEar() && !s().voiceOnly);
   /** The talk goes on: after a job that was spoken, and after our own answer, the next sentence needs no name and no button. */
   function next() {
-    if (!owed || speaking || asking) return; const from = owed; owed = ''; if (turn || closed || (isBusy() && !theirs) || !stays()) return;
+    if (!owed || speaking || asking) return; const from = owed; owed = ''; if (turn || closed || (isBusy() && !theirs) || !(stays() || (talks() && (theirs || asked)))) return;
     if (service.quiet && service.quiet()) { tell({ text: '', final: true, rest: true, was: from }); return; } // they talk with somebody: only the name counts now
     // Talk in the room that was not for us does not make this time any longer.
-    const ms = theirs ? ANSWER : room ? till - now() : asked ? ANSWER : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
+    const ms = theirs ? ANSWER : room ? till - now() : asked ? (stays() ? ANSWER : REPLY) : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
     till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
   }
   /** Right after an answer it listens for the next sentence, so “between two jobs” is mostly the moment when nobody said anything more. */
@@ -139,6 +144,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
     if (m.kind === 'readings') { if (reads && reads.id === m.id) reads.done(Array.isArray(m.texts) ? m.texts : []); return; }
     if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice
+    if (m.kind === 'wake' && m.work && !works()) { op('cancel', m.id); return; }
     if (m.kind === 'wake') { quiet(); owed = ''; turn = { id: m.id, mode: 'tap', from: m.free ? place || 'next' : 'name', at: now(), ...(m.free ? { next: true, spoke: true } : {}) }; warm(); show(); sound(); tell({ text: '' }); return; }
     if (m.kind === 'error' && !turn && engine.wrong !== m.text) { engine.wrong = m.text; note('The part that listens has a fault', m.text); } // nobody is being listened to, so no window says it
     if (!turn || (m.id !== undefined && m.id !== turn.id)) return;
@@ -174,14 +180,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       const a = await card.answer(text, since, ours && ours.till >= since - 300); if (a && a.is && a.is !== 'stop' && !a.more) { emit({ kind: 'voice_did', did: 'card', ok: true, answer: a.is, text, from }); return { did: 'card', answer: a.is }; }
       if (from === 'card' && !(a && a.is === 'stop') && !isBusy()) { forCard(); if (!a || !a.more) return { did: 'nothing' }; }
     }
-    owed = ''; place = from === 'win' ? 'win' : 'next';
+    owed = ''; asked = false; place = from === 'win' ? 'win' : 'next';
     if (!isBusy() && again && (isBye(text) || isStop(text))) { emit({ kind: 'voice_did', did: 'bye', ok: true, text, from }); return { did: 'bye' }; }
     if (isBusy() && nearlyStop(text)) return stop(text, from);
     if (!s().voiceAuto) { emit({ kind: 'voice_text', text, from }); return { did: 'text' }; }
     spokenJob = true; asking++; said = ''; let r;
     try { r = await service.say(text, { spoken: true, open: again || from === 'card', ...(other ? { readings: other } : {}) }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
-    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan', 'setting'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
+    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan', 'setting'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; if (!r.ok || r.did !== 'run') asked = /[?？؟]\W*$/.test(String(r.error || r.why || '')); next(); } return r;
   }
   /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
   let cards = false; let ours = null; // what our own voice said last, and until when
@@ -195,8 +201,10 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   }
 
   let said = ''; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
+  const AT_WORK = new Set(['started', 'switched', 'ended', 'idle', 'paused', 'resumed', 'your_turn', 'confirm', 'confirm_pill', 'answered']); // after these it may be another matter whether a job can be added to without the name
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
+    if (AT_WORK.has(e.kind)) setImmediate(working);
     if (e.kind === 'say' && e.aloud) { say(e.text); return; } // a step of the user's own job says it: that is what the step is for
     if (e.kind === 'schedule') { if (e.text && s().talks !== 'off' && !(service.quiet && service.quiet())) say(e.text); return; } // a reminder is said, unless they are talking with somebody
     if (e.kind === 'ended') { setImmediate(improve); room = !!e.passed; asked = !e.passed && e.status === 'done' && /[?？؟]\W*$/.test(String(e.message || '')); if (e.quiet) { said = ''; return; } } // in a call nothing is said aloud: the other one would hear it

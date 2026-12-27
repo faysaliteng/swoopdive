@@ -313,6 +313,8 @@ function createService(o) {
   const TALK = 8 * 3600000; const TOLD = 12; const OLDER = 6; const BACK = /\b(?:yesterday|earlier|before|last (?:time|week|night|month)|the other day|this morning|recent\w*|history|always|usual\w*|same as|again|gestern|vorhin|letzte\w*|wieder|hier|dernière?|ayer|ieri|ontem|gisteren)\b/i; const HEARD = 'This was spoken and written down by a machine. A name, a web address or a word that makes no sense was misheard: take the well-known one that sounds like it, and when several are possible, the one that fits the job. Letters said one after the other spell a word.';
   /** Heard without the name, in the time after a job: it may be people talking to each other. */
   const ROOM = 'Nobody said your name: you heard this because you were still listening after your last job, and people in a room also talk to each other. Is it clearly a job for this computer, an answer to your last sentence or a word about that job? Then do it. If not (small talk, a remark, a shout, words for somebody else, a scrap, words that name nothing to open, find, play, write or change), use no tool and answer with this one word only: NOTFORME';
+  /** The same in the middle of a job: said once, before the first sentence without the name. */
+  const NEARBY = 'The user may now also add to this job without saying your name. A sentence that plainly belongs to a talk with somebody else in the room changes nothing: go on with the job and do not mention it.';
   const passed = (out, open) => !!open && !!out && !out.actions && NOT_ME.test(String(out.message || ''));
   /**
    * The talk of this day: what the user wanted, what they added while it was done, and what they were told. So "no, dot dev", "write it again" or "add one more thing" is understood,
@@ -433,16 +435,16 @@ function createService(o) {
     return !busy.quick && agent ? agent.steer(/^\s*(?:stop|cancel|abort|halt|quit|enough)\b/i.test(t) ? `“${t}”` : t, { aside }) : { ok: false };
   };
   /** A word to a job that is running. Its loop takes a sentence that begins with "stop" for a stop, so "stop the music" goes in quotes. A job that was paused goes on with it. */
-  function steer(text, more = []) {
-    const t = String(text || '').trim(); if (!busy || !t) return { ok: false };
+  function steer(text, more = [], open = false) {
+    const t = String(text || '').trim(); if (!busy || !t) return { ok: false }; if (open && !busy.room && !isStop(t)) { busy.room = true; pass(`(${NEARBY})`, [], true); }
     if (isStop(t)) return stop(); const aside = !!sending && !busy.held && !more.length && sending.fine(t);
     if (core.secrets) for (const x of core.secrets.given(t)) if (!busy.secrets.includes(x)) busy.secrets.push(x);
     if (sending) { const pays = busy.held === 'pay'; if (busy.held === 'delete' && sending.wipes(t, { waits: true })) yesTo('delete', sending.all(t), busy.words.length + 1, busy.thing); else if (!pays && sending.lets(t, { waits: busy.held === 'delete' ? '' : busy.held })) yesTo('send', sending.all(t), busy.words.length + 1, busy.held ? busy.thing : null); if (sending.buys(t, { waits: pays, open: true })) yesTo('pay', false, busy.words.length + 1); }
     const r = pass(t, more, aside); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); if (!busy.purse) { const w = inWallet({ lines: here(busy.by) || busy.by === 'claude' }); if (w) { busy.purse = true; pass(`(${w})`, [], true); } } sure(); jot('words', { text: told(t), files: more.map((f) => f.name) }); if (busy.rests) rest(false); } return r;
   }
   /** The same with what lies ready: files for the job that is running. With no word of the user they are only handed over. */
-  async function steerWith(text) {
-    if (!files || !files.has() || !busy || busy.quick || busy.away || isStop(String(text || ''))) return steer(text); const mine = busy; const all = files.take(); await files.ready(all, 8000); if (busy !== mine) { files.putBack(all); return { ok: false }; }
+  async function steerWith(text, open = false) {
+    if (!files || !files.has() || !busy || busy.quick || busy.away || isStop(String(text || ''))) return steer(text, [], open); const mine = busy; const all = files.take(); await files.ready(all, 8000); if (busy !== mine) { files.putBack(all); return { ok: false }; }
     const r = steer(String(text || '').trim() || (all.length === 1 ? 'Here is a file for this job.' : 'Here are files for this job.'), all); if (!r || !r.ok) files.putBack(all); return r;
   }
   /** While the user writes to it in the box, the keyboard is theirs: nothing is typed or clicked until they have sent it or left the field. */
@@ -487,7 +489,7 @@ function createService(o) {
     { const m = await itself.said(t); if (m) return m; } if (!busy) { const m = about(t) || await ai.said(t, { spoken }) || await skillWords(t) || planYes(t) || await itself.meant(t); if (m) return m; }
     if (busy && isPause(t)) return rest(true); if (busy && busy.rests && isGoOn(t)) return rest(false); if (busy && !busy.quick && !busy.away) { const m = await ai.said(t, { spoken }); if (m) return m; }
     if (busy && busy.own && !busy.own.inner) { const w = own.said(t); if (w === 'go') return rest(false); return { ok: false, did: 'nothing', error: w }; }
-    if (busy && !busy.quick) { const r = await steerWith(t); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
+    if (busy && !busy.quick) { const r = await steerWith(t, open); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
     if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
     const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) };
   }
