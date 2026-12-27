@@ -55,3 +55,26 @@ func TestWordsForControls(t *testing.T) {
 		}
 	}
 }
+
+func TestLettersBeforeTheFieldWasKnown(t *testing.T) {
+	early := &typing{win: 7, typed: true, keys: "made-up", rest: "made-up"}
+	if !early.unseen() {
+		t.Fatal("letters whose field nobody named must not be told")
+	}
+	secret := &typing{win: 7, secret: true}
+	secret.s.ref.path = "/field"
+	secret.takes(early)
+	if !secret.typed || secret.keys != "" || secret.rest != "" || secret.unseen() {
+		t.Fatalf("a password keeps none of its letters: %+v", secret)
+	}
+	now := "made-up"
+	plain := &typing{win: 7, before: &now, now: &now}
+	plain.s.ref.path = "/field"
+	plain.takes(early)
+	if !plain.typed || plain.keys != "made-up" || plain.before != nil || plain.unseen() {
+		t.Fatalf("a field that shows its text takes the letters over: %+v", plain)
+	}
+	if (&typing{}).unseen() {
+		t.Fatal("nothing typed is nothing to ask for")
+	}
+}

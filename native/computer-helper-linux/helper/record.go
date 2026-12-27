@@ -36,6 +36,7 @@ type typing struct {
 	before, now          *string
 	keys, rest           string // all that was typed; and what of it the program has not been asked about yet
 	loose, typed, secret bool
+	win                  uint32 // the window these letters go into
 }
 
 type rawInput struct {
@@ -72,6 +73,8 @@ type recorder struct {
 	lastTreeOf     uint32
 	lastTreeAt     int64
 	lastShift      [2]int
+	soughtOf       uint32 // the window that was read for its field with the keyboard, and when
+	soughtAt       int64
 }
 
 func said(n *Node) string {
@@ -513,6 +516,34 @@ func (c *recorder) watch() {
 	if f.path == "" || pid != 0 && pid != w.Pid {
 		return
 	}
+	c.take(b, w, f)
+}
+
+// seek finds the field with the keyboard by reading the window. Not every program tells when a field gets it, above all one that has only just opened.
+func (c *recorder) seek(w Win) {
+	defer func() { recover() }() // a window that is gone, or a program that says nothing
+	if c.soughtOf == w.ID && ms()-c.soughtAt < 400 {
+		return
+	}
+	c.soughtOf, c.soughtAt = w.ID, ms()
+	b, err := a11yBus()
+	if err != nil {
+		return
+	}
+	c.lastTreeOf = 0 // what was read before may be older than the field
+	var at *Node
+	for _, n := range c.nodes(w, 500) {
+		if has(n.state, sFocused) && n.up != nil {
+			at = n // the innermost one that says so
+		}
+	}
+	if at != nil {
+		c.take(b, w, at.ref)
+	}
+}
+
+// take makes the control f the one that is typed into.
+func (c *recorder) take(b *Bus, w Win, f Ref) {
 	if c.field != nil && c.field.s.ref == f {
 		if c.field.typed && !c.field.secret {
 			c.readNow(c.field)
@@ -523,8 +554,12 @@ func (c *recorder) watch() {
 	if !ok || !has(n.state, sFocused) {
 		return
 	}
-	c.endText("left")
-	t := &typing{}
+	early := c.field // letters that came before the field was known, as in a window that has only just opened: they belong to this field
+	if early != nil && !(early.blind() && early.win == w.ID) {
+		c.endText("left")
+		early = nil
+	}
+	t := &typing{win: w.ID}
 	c.fill(b, &t.s, n, [2]int{})
 	t.s.app, t.s.title, t.s.pid, t.s.win = str(c.s.appOf(w), "name"), w.Title, w.Pid, w
 	t.secret = t.s.secure
@@ -532,8 +567,29 @@ func (c *recorder) watch() {
 		t.before = valueOf(f)
 		t.now = t.before
 	}
+	t.takes(early)
 	c.field = t
 }
+
+// blind: nobody has said yet which control these letters go into.
+func (t *typing) blind() bool { return t.s.ref.path == "" }
+
+// takes adds the letters that came before the field was known. Those of a password are dropped here; what the field held before them is not known, so only the letters themselves count.
+func (t *typing) takes(early *typing) {
+	if early == nil || !early.typed {
+		return
+	}
+	t.typed = true
+	if t.secret {
+		return
+	}
+	t.keys, t.loose = early.keys+t.keys, t.loose || early.loose
+	t.before, t.now, t.rest = nil, nil, ""
+}
+
+// unseen: letters whose field nobody named, up to the end. A program that tells nothing about its controls may have asked for a password, and then nothing on the screen says so either.
+// They are handled like one: the step asks the person to type, and the letters are not kept.
+func (t *typing) unseen() bool { return t.blind() && t.typed }
 
 func (c *recorder) readNow(t *typing) {
 	if t.before == nil {
@@ -587,11 +643,17 @@ func (c *recorder) key(d deed) {
 	if w, ok := c.s.front(); ok && (c.hides[w.Pid] || asksPid(w.Pid)) {
 		return
 	}
-	if c.field == nil {
+	if c.field == nil || c.field.blind() {
 		c.watch()
+		if w, ok := c.s.front(); ok && (c.field == nil || c.field.blind()) && d.mods&(4|8|64) == 0 {
+			c.seek(w)
+		}
 	}
 	if c.field == nil {
 		c.field = &typing{}
+		if w, ok := c.s.front(); ok {
+			c.field.win, c.field.s.app, c.field.s.title = w.ID, str(c.s.appOf(w), "name"), w.Title
+		}
 	}
 	f := c.field
 	ctrl, alt, shift, super := d.mods&4 != 0, d.mods&8 != 0, d.mods&1 != 0, d.mods&64 != 0
@@ -683,8 +745,12 @@ func (c *recorder) endText(how string) {
 	if !f.typed {
 		return
 	}
-	if f.secret {
-		send(D{"evt": "secret", "name": f.s.name, "app": f.s.app, "by": how, "title": oneLine(f.s.title, 120)})
+	if f.secret || f.unseen() {
+		e := D{"evt": "secret", "name": f.s.name, "app": f.s.app, "by": how, "title": oneLine(f.s.title, 120)}
+		if !f.secret {
+			e["unseen"] = true
+		}
+		send(e)
 		return
 	}
 	e := D{"evt": "text", "name": f.s.name, "role": f.s.role, "app": f.s.app, "title": oneLine(f.s.title, 120), "by": how, "keys": clip(f.keys, 20000)}

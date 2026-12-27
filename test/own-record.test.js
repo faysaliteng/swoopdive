@@ -35,6 +35,10 @@ test('own record: copying in the recording stays copying; what was copied before
   assert.deepStrictEqual(lines([{ evt: 'start', app: 'Notes' }, key('cmd+c'), { evt: 'app', app: 'Mail' }, { evt: 'key', combo: 'cmd+v', put: 'the text', role: 'AXTextArea' }]), ['Open Notes', 'Copy', 'Open Mail', 'Paste']);
   assert.deepStrictEqual(lines([{ evt: 'start', app: 'Mail' }, { evt: 'key', combo: 'cmd+v', put: 'Lima', role: 'AXTextField', name: 'City' }]), ['Open Mail', 'Type "Lima" into "City"']);
 });
+test('own record: letters whose field nobody could see are asked for, never written down', () => {
+  assert.deepEqual(lines([{ evt: 'start', app: 'Sign in' }, { evt: 'secret', name: '', by: 'key', unseen: true }, key('return')]).slice(-1), ['Wait for me "Type what belongs here, a text or a password, and press Return"']);
+});
+
 test('own record: passwords, codes and cards are never a step; the user is asked instead', () => {
   const all = lines([{ evt: 'start', app: 'Shop' }, click('Password', 'AXTextField', { secure: true }), { evt: 'secret', name: 'Password', by: 'key' }, key('return'), text('4242 4242 4242 4242', 'Card number'), key('tab'), text('12/34', 'Card expiry date'), text('987', 'CVC'), text('551204', 'One-time code'), text('4242424242424242', 'Reference'), { evt: 'key', combo: 'cmd+v', put: '4242 4242 4242 4242', name: 'Note', role: 'AXTextArea' }, text('4242424242424242', '', 'AXTextArea')]);
   assert.ok(!/4242|987|551204|12\/34/.test(all.join('\n')), all.join('\n')); assert.strictEqual(all[1], 'Wait for me "Type your password and press Return"'); assert.ok(all.slice(1).every((l) => /^Wait for me/.test(l)), all.join('\n'));
