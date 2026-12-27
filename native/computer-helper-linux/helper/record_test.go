@@ -48,6 +48,16 @@ func TestWhichOfSeveral(t *testing.T) {
 	}
 }
 
+func TestTheOnlyControlAmongWords(t *testing.T) {
+	key, shown, other := &Node{ref: Ref{path: "/key"}, role: "push button"}, &Node{ref: Ref{path: "/display"}, role: "label"}, &Node{ref: Ref{path: "/other"}, role: "push button"}
+	if !onlyControl([]*Node{shown, key}, key.ref) {
+		t.Fatal("the display that shows the same is no second key")
+	}
+	if onlyControl([]*Node{shown, key}, shown.ref) || onlyControl([]*Node{other, shown, key}, key.ref) {
+		t.Fatal("the words themselves, and one of two keys, are counted")
+	}
+}
+
 func TestWordsForControls(t *testing.T) {
 	for role, want := range map[string]string{"entry": "AXTextField", "password text": "AXTextField", "text": "AXTextArea", "combo box": "AXPopUpButton", "push button": "AXButton", "check box": "AXCheckBox", "menu item": "AXMenuItem", "page tab": "AXTab"} {
 		if g := said(&Node{role: role}); g != want {
@@ -71,10 +81,54 @@ func TestLettersBeforeTheFieldWasKnown(t *testing.T) {
 	plain := &typing{win: 7, before: &now, now: &now}
 	plain.s.ref.path = "/field"
 	plain.takes(early)
-	if !plain.typed || plain.keys != "made-up" || plain.before != nil || plain.unseen() {
-		t.Fatalf("a field that shows its text takes the letters over: %+v", plain)
+	if !plain.typed || plain.keys != "made-up" || plain.before != nil {
+		t.Fatalf("a field takes the letters over: %+v", plain)
+	}
+	if !plain.unseen() {
+		t.Fatal("a field that has not shown them yet may be one for a password")
+	}
+	plain.shown = true
+	if plain.unseen() {
+		t.Fatal("what stands there to be read is written down")
 	}
 	if (&typing{}).unseen() {
 		t.Fatal("nothing typed is nothing to ask for")
+	}
+}
+
+func TestOnlyWhatShowsIsWrittenDown(t *testing.T) {
+	for _, x := range []struct {
+		text, typed string
+		want        bool
+	}{
+		{"Dear Mina,", "Dear Mina,", true}, {"dear mi", "Dear Mi", true}, {"y", "y", true}, {"", "hunter2", false},
+		{"\u2022\u2022\u2022\u2022\u2022\u2022\u2022", "hunter2", false}, {"*******", "hunter2", false}, {"[sudo] password for kim: ", "hunter2", false}, {"***", "***", false}, {"abc", "", false},
+	} {
+		if got := standsIn(x.text, x.typed); got != x.want {
+			t.Errorf("%q in %q: %v", x.typed, x.text, got)
+		}
+	}
+}
+
+func TestShiftIsKnownFromItsOwnPress(t *testing.T) {
+	m := modsHeld{}
+	m.down(0xffe1)
+	if got := m.with(0); got != 1 {
+		t.Fatalf("held while the letter came: %d", got)
+	}
+	m.up(0xffe1)
+	if got := m.with(1); got != 0 {
+		t.Fatalf("the Shift of the next letter is not that of this one: %d", got)
+	}
+	if got := m.with(2); got != 2 {
+		t.Fatalf("Caps Lock comes from the X server: %d", got)
+	}
+	m.down(0xffe1)
+	m.up(0xffe1)
+	if got := m.with(1); got != 1 {
+		t.Fatalf("a sticky Shift counts for the next letter: %d", got)
+	}
+	if got := m.with(0); got != 0 {
+		t.Fatalf("and then no more: %d", got)
 	}
 }

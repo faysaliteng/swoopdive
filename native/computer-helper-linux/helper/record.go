@@ -37,6 +37,7 @@ type typing struct {
 	keys, rest           string // all that was typed; and what of it the program has not been asked about yet
 	loose, typed, secret bool
 	win                  uint32 // the window these letters go into
+	open, shown          bool   // it can hold no password (it has lines); some of what was typed stands there to be read
 }
 
 type rawInput struct {
@@ -75,6 +76,7 @@ type recorder struct {
 	lastShift      [2]int
 	soughtOf       uint32 // the window that was read for its field with the keyboard, and when
 	soughtAt       int64
+	inKey          bool // a letter is on its way: what a field holds now may have it already
 }
 
 func said(n *Node) string {
@@ -331,10 +333,21 @@ func (c *recorder) nth(o *seen) int {
 			l = append(l, n)
 		}
 	}
-	if len(l) < 2 {
+	if len(l) < 2 || onlyControl(l, o.ref) {
 		return 0
 	}
 	return placeAmong(l, o.ref, Rect{o.box.X - c.lastShift[0], o.box.Y - c.lastShift[1], o.box.W, o.box.H})
+}
+
+// onlyControl: the only control among mere words is the only one: a display shows "7" as soon as the key "7" is pressed.
+func onlyControl(l []*Node, f Ref) bool {
+	n, it := 0, false
+	for _, x := range l {
+		if clickable(x.role) || entryLike.MatchString(x.role) {
+			n, it = n+1, it || x.ref == f
+		}
+	}
+	return n == 1 && it
 }
 
 func placeAmong(l []*Node, f Ref, box Rect) int {
@@ -514,6 +527,9 @@ func (c *recorder) watch() {
 	pid := a11y.pids[f.bus]
 	a11y.Unlock()
 	if f.path == "" || pid != 0 && pid != w.Pid {
+		if c.field == nil || c.field.blind() {
+			c.seek(w)
+		}
 		return
 	}
 	c.take(b, w, f)
@@ -538,7 +554,14 @@ func (c *recorder) seek(w Win) {
 		}
 	}
 	if at != nil {
+		a11y.Lock()
+		a11y.focus, a11y.focusAt = at.ref, ms()
+		a11y.pids[at.ref.bus] = w.Pid
+		a11y.Unlock()
 		c.take(b, w, at.ref)
+		if c.inKey && c.field != nil {
+			c.field.before, c.field.now = nil, nil
+		}
 	}
 }
 
@@ -562,7 +585,7 @@ func (c *recorder) take(b *Bus, w Win, f Ref) {
 	t := &typing{win: w.ID}
 	c.fill(b, &t.s, n, [2]int{})
 	t.s.app, t.s.title, t.s.pid, t.s.win = str(c.s.appOf(w), "name"), w.Title, w.Pid, w
-	t.secret = t.s.secure
+	t.secret, t.open = t.s.secure || c.inSecret(b, f), holdsNoPassword(n)
 	if !t.secret && (has(n.state, sEditable) || n.role == "entry") {
 		t.before = valueOf(f)
 		t.now = t.before
@@ -589,9 +612,74 @@ func (t *typing) takes(early *typing) {
 
 // unseen: letters whose field nobody named, up to the end. A program that tells nothing about its controls may have asked for a password, and then nothing on the screen says so either.
 // They are handled like one: the step asks the person to type, and the letters are not kept.
-func (t *typing) unseen() bool { return t.blind() && t.typed }
+//
+// The same goes for a field that does not show what is typed: not every program calls its field for a password by that name (GTK 4 does not), and a terminal asks for one in the middle of its text.
+func (t *typing) unseen() bool { return t.typed && !t.open && !t.shown }
+
+// holdsNoPassword: a text of several lines, a page or a part of one.
+func holdsNoPassword(n *Node) bool {
+	switch n.role {
+	case "section", "paragraph", "heading", "spin button":
+		return true
+	}
+	return has(n.state, sMulti) || strings.HasPrefix(n.role, "document")
+}
+
+// standsIn: is what was typed to be read in the field? Dots and stars in its place are none of it.
+func standsIn(text, typed string) bool {
+	last := []rune(typed)
+	if len(last) > 3 {
+		last = last[len(last)-3:]
+	}
+	if len(last) == 0 || strings.Trim(string(last), "*\u2022\u25cf\u2219\u00b7\u25e6\u26ab\u2731 ") == "" {
+		return false
+	}
+	return strings.Contains(strings.ToLower(text), strings.ToLower(string(last)))
+}
+
+// proof asks the field for its text, to see whether it shows what is typed.
+func (c *recorder) proof(t *typing) {
+	if t.secret || t.open || t.shown || t.blind() || !t.typed {
+		return
+	}
+	b, err := a11yBus()
+	if err != nil {
+		return
+	}
+	n := 0
+	if v, err := b.Get(200*time.Millisecond, t.s.ref.bus, t.s.ref.path, aText, "CharacterCount"); err == nil {
+		n = int(asInt(v))
+	}
+	v, err := b.Call(300*time.Millisecond, t.s.ref.bus, t.s.ref.path, aText, "GetText", "ii", max(0, n-4000), -1)
+	if err != nil || len(v) == 0 {
+		return
+	}
+	if text, ok := v[0].(string); ok {
+		t.shown = standsIn(text, strings.TrimSuffix(t.keys, t.rest)) || standsIn(text, t.keys)
+	}
+}
+
+// inSecret: a field may stand inside of the one that is called a password.
+func (c *recorder) inSecret(b *Bus, f Ref) bool {
+	for i := 0; i < 2; i++ {
+		p := c.parent(b, f)
+		if p.path == "" {
+			return false
+		}
+		r, err := b.Call(200*time.Millisecond, p.bus, p.path, aAcc, "GetRole", "")
+		if err != nil || len(r) == 0 {
+			return false
+		}
+		if k := int(asInt(r[0])); k >= 0 && k < len(roleNames) && roleNames[k] == "password text" {
+			return true
+		}
+		f = p
+	}
+	return false
+}
 
 func (c *recorder) readNow(t *typing) {
+	c.proof(t)
 	if t.before == nil {
 		return
 	}
@@ -606,6 +694,8 @@ func (c *recorder) later(t *typing) {
 	c.after(70, func() {
 		if me == c.stirred && c.field == t {
 			c.readNow(t)
+		} else if c.field == t {
+			c.proof(t)
 		}
 	})
 }
@@ -644,10 +734,9 @@ func (c *recorder) key(d deed) {
 		return
 	}
 	if c.field == nil || c.field.blind() {
+		c.inKey = true
 		c.watch()
-		if w, ok := c.s.front(); ok && (c.field == nil || c.field.blind()) && d.mods&(4|8|64) == 0 {
-			c.seek(w)
-		}
+		c.inKey = false
 	}
 	if c.field == nil {
 		c.field = &typing{}
@@ -745,6 +834,7 @@ func (c *recorder) endText(how string) {
 	if !f.typed {
 		return
 	}
+	c.proof(f)
 	if f.secret || f.unseen() {
 		e := D{"evt": "secret", "name": f.s.name, "app": f.s.app, "by": how, "title": oneLine(f.s.title, 120)}
 		if !f.secret {
@@ -773,6 +863,41 @@ func (c *recorder) endText(how string) {
 
 var symNames = map[uint32]string{0xff0d: "return", 0xff8d: "return", 0xff09: "tab", 0xfe20: "tab", 0xff1b: "escape", 0x20: "space", 0xff08: "backspace", 0xffff: "delete", 0xff52: "up", 0xff54: "down", 0xff51: "left",
 	0xff53: "right", 0xff50: "home", 0xff57: "end", 0xff55: "pageup", 0xff56: "pagedown", 0xff63: "insert"}
+
+// modsHeld follows Shift and its like by their own presses. Whoever asks the X server how they stand gets the answer of a moment later: with quick typing the Shift of a capital is up again by then.
+type modsHeld struct{ held, alone, latched uint16 }
+
+func modOf(sym uint32) uint16 {
+	switch sym {
+	case 0xffe1, 0xffe2:
+		return 1
+	case 0xffe3, 0xffe4:
+		return 4
+	case 0xffe7, 0xffe8, 0xffe9, 0xffea:
+		return 8
+	case 0xffeb, 0xffec:
+		return 64
+	case 0xfe03:
+		return 128
+	}
+	return 0
+}
+
+func (m *modsHeld) down(sym uint32) { b := modOf(sym); m.held |= b; m.alone |= b }
+
+func (m *modsHeld) up(sym uint32) {
+	b := modOf(sym)
+	m.held &^= b
+	m.latched |= b & m.alone // pressed and let go without another key: with sticky keys it counts for the next one
+	m.alone &^= b
+}
+
+// with gives the modifiers for a key that went down; now is how the X server says they stand (Caps Lock and sticky keys come from there).
+func (m *modsHeld) with(now uint16) uint16 {
+	m.alone = 0
+	m.latched &= now
+	return m.held | m.latched | now&^(1|4|8|64|128)
+}
 
 // keyOf gives the name of a key and what it writes, as the keyboard stands now.
 func (k *keymap) keyOf(code byte, group int, mods uint16) (name, letters string) {
@@ -931,6 +1056,7 @@ func recordMode(own string) int {
 // quick asks what must be asked at once.
 func (c *recorder) quick(raws chan rawInput, stirs chan bool) {
 	s := c.s
+	mod := modsHeld{}
 	super := false
 	for {
 		select {
@@ -978,6 +1104,7 @@ func (c *recorder) quick(raws chan rawInput, stirs chan bool) {
 				}
 				if r.kind == 14 {
 					s.keys.lock.Unlock()
+					mod.up(sym)
 					if super && (sym == 0xffeb || sym == 0xffec) { // pressed and let go alone: the overview or the menu of programs
 						super = false
 						c.works <- deed{kind: "super"}
@@ -986,12 +1113,14 @@ func (c *recorder) quick(raws chan rawInput, stirs chan bool) {
 				}
 				if isModifier(sym) {
 					s.keys.lock.Unlock()
+					mod.down(sym)
 					super = sym == 0xffeb || sym == 0xffec
 					continue
 				}
 				super = false
 				group, _ := s.keys.state(s.x)
-				_, _, mods := s.x.Pointer() // which of the modifiers are held
+				_, _, now := s.x.Pointer()
+				mods := mod.with(now)
 				name, letters := s.keys.keyOf(byte(r.code), group, mods)
 				s.keys.lock.Unlock()
 				c.works <- deed{kind: "key", name: name, letters: letters, mods: mods}
