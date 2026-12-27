@@ -119,7 +119,7 @@ function createAgent(o = {}) {
   const choice = o.native ? null : createChoice();
   const one = o.oneWindow !== undefined ? o.oneWindow : choice && createOneWindow({ platform, choice }); const which = o.whichScreen !== undefined ? o.whichScreen : choice && createWhichScreen({ choice, off: () => !!(one && one.on()) });
   const always = one || which ? () => (one && one.extra()) || (which && which.extra()) : null;
-  const plain = o.native || createNativeFor({ platform, helperDir: o.helperDir, leaveAsks, always }); const kept = which ? which.wrap(plain) : plain;
+  const plain = o.native || createNativeFor({ platform, helperDir: o.helperDir, leaveAsks, always }); if (o.readPart && plain && typeof plain.ocr !== 'function') plain.readPart = o.readPart; const kept = which ? which.wrap(plain) : plain;
   const bare = managers.wrap(one ? one.wrap(kept) : kept);
   if (!bare) throw Object.assign(new Error('no native layer'), { code: 'platform' });
   // Whoever starts an agent without a sign of their own gets SwoopDive's: no click without its pointer.
