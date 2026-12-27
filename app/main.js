@@ -530,7 +530,7 @@ else {
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
       if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, greets: !(s.settings || {}).welcomed && (!fake || !!fake.hello), tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
-      return service.call(op, payload);
+      const answer = service.call(op, payload); if (op === 'tell' || op === 'run') Promise.resolve(answer).then((r) => voice.reply(r)).catch(() => {}); return answer;
     });
     if (mac && !app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, 'icons', 'icon.png')); // started from its source it would wear Electron's
     if (linux) { await Promise.race([desk.look(), new Promise((r) => setTimeout(r, 3000))]); seeThrough = !!(desk.last() && desk.last().composited); }

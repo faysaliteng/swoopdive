@@ -58,6 +58,7 @@ test('the first page: with a name and one press everything that hears and talks 
 
 test('the first page: what listens already stays; what is stopped or removed does not come back; what breaks off is said once and goes on by itself', async () => {
   const x = voice({ here: ['quick'], voice: true, voiceModel: 'quick' }); await x.voice.hello({}); await rest(30); assert.deepStrictEqual(x.got, ['talk', 'india']); assert.strictEqual(x.s.voiceModel, 'quick'); x.voice.drop('india'); assert.strictEqual(x.s.voiceAll, false); x.voice.close();
+  const w = voice({ here: ['talk', 'precise'] }); await w.voice.hello({}); await rest(20); assert.deepStrictEqual([w.s.voice, w.s.voiceModel], [true, 'precise'], 'what is on the disk already is turned on'); w.voice.reply({ ok: true, did: 'setting', why: 'I talk slower now.' }); assert.strictEqual(w.events.filter((e) => e.kind === 'speak').at(-1).text, 'I talk slower now.'); w.voice.close();
   const y = voice({ stopped: true }); await y.voice.hello({}); await rest(20); assert.deepStrictEqual([y.got, y.s.voiceAll], [['talk'], false]); await y.voice.fill(); assert.deepStrictEqual(y.got, ['talk']); y.voice.close();
   const z = voice({ fails: ['precise'] }); await z.voice.hello({}); await rest(20); assert.strictEqual(z.s.voiceAll, true); await z.voice.fill(); assert.deepStrictEqual(z.got, ['talk', 'precise', 'precise']); assert.strictEqual(z.events.filter((e) => e.kind === 'voice_did' && e.error).length, 1); z.voice.close();
 });
