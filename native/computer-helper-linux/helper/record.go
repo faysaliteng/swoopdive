@@ -76,7 +76,7 @@ type recorder struct {
 	lastShift      [2]int
 	soughtOf       uint32 // the window that was read for its field with the keyboard, and when
 	soughtAt       int64
-	inKey          bool // a letter is on its way: what a field holds now may have it already
+	inKey          bool // a letter is on its way: what a field holds now may have it already, so what it held before is not known, and the letters themselves count
 }
 
 func said(n *Node) string {
@@ -559,9 +559,6 @@ func (c *recorder) seek(w Win) {
 		a11y.pids[at.ref.bus] = w.Pid
 		a11y.Unlock()
 		c.take(b, w, at.ref)
-		if c.inKey && c.field != nil {
-			c.field.before, c.field.now = nil, nil
-		}
 	}
 }
 
@@ -586,7 +583,7 @@ func (c *recorder) take(b *Bus, w Win, f Ref) {
 	c.fill(b, &t.s, n, [2]int{})
 	t.s.app, t.s.title, t.s.pid, t.s.win = str(c.s.appOf(w), "name"), w.Title, w.Pid, w
 	t.secret, t.open = t.s.secure || c.inSecret(b, f), holdsNoPassword(n)
-	if !t.secret && (has(n.state, sEditable) || n.role == "entry") {
+	if !t.secret && !c.inKey && (has(n.state, sEditable) || n.role == "entry") {
 		t.before = valueOf(f)
 		t.now = t.before
 	}
@@ -734,7 +731,7 @@ func (c *recorder) key(d deed) {
 		return
 	}
 	if c.field == nil || c.field.blind() {
-		c.inKey = true
+		c.inKey = d.letters != "" && d.mods&(4|8|64) == 0
 		c.watch()
 		c.inKey = false
 	}
