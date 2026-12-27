@@ -3,6 +3,7 @@
  * The user changes SwoopDive's own settings by saying so: "set the listening language to Bengali", "speak Hindi with me", "I'll call you Kiri", "talk slower". Only what the user says or types gets here,
  * never what stands on a page, and every part of the line must be understood: "write the answer in Bengali" and "open the settings of Chrome" stay jobs.
  */
+const { langOf: written } = require('../../src/language');
 const { lead, tail } = require('./wording'); const { flat } = require('./words'); const { VOICES } = require('./mouth');
 const re = (s, flags = 'u') => new RegExp(s.normalize('NFKC').normalize('NFC'), flags);
 /** What the languages are called, in English, by those who speak them, and by Bengali and Hindi speakers. */
@@ -112,7 +113,9 @@ const THING_ONLY = re('listening (?:model|part|voice)|natural (?:language|voice|
 const RULES = (now) => `The user says one sentence to SwoopDive, an app that works their computer for them. Find out whether the user wants to change a setting of SwoopDive itself. A setting of the computer, of another program or of a page is none, and neither is a job to be done, a question or small talk.
 Its settings, each with what it means, the values it can have, and what it is now:
 ${Object.entries(ALL).map(([k, [about, a]]) => `${k}: ${about}. ${Array.isArray(a) ? (RANGES.has(k) ? `a number from ${a[0]} to ${a[1]}` : a.map((v) => JSON.stringify(v)).join(' ')) : a === 'name' ? 'a name' : 'a number'}. Now ${JSON.stringify(now[k])}`).join('\n')}
-Answer with one line of JSON and nothing else: {"set": {"name of the setting": value}, "say": "one short sentence that says what is different now, in the language of the user"}. Take only what the user asked for. When it is no such wish, or you are not sure, answer {}.`;
+Answer with one line of JSON and nothing else: {"set": {"name of the setting": value}, "say": "one short sentence that says what is different now, in the language in which that sentence of the user is written"}. An English sentence is answered in English, a Bengali one in Bengali. Take only what the user asked for. When it is no such wish, or you are not sure, answer {}.`;
+/** The language of the answer by its name, where the sentence shows it: a small model otherwise takes the one of the computer now and then. */
+const inTheir = (t) => { const l = written(t, ''); return l && nameOf(l) ? `\nWrite "say" in ${nameOf(l)}.` : '\nWrite "say" in the language of that sentence.'; };
 const ENGLISH = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]*$/u;
 function readAnswer(text) {
   const m = /\{[\s\S]*\}/.exec(String(text || '')); if (!m) return null; let j; try { j = JSON.parse(m[0]); } catch (_) { return null; } const set = {}; for (const [k, v] of Object.entries((j && j.set && typeof j.set === 'object' && j.set) || {})) { const x = fits(k, v); if (x === undefined) return null; set[k] = x; }
@@ -145,7 +148,7 @@ function createOwnSettings({ settings, set, hears = null, brings = null, signIn 
   }
   /** The same in the user's own words, understood by the AI. Null: it is no wish of that kind, or nobody could be asked. */
   async function meant(text, { sure = false } = {}) {
-    if (!sure && !suspects(text, settings().callName)) return null; const ai = think(); if (!ai) return null; const said = String(text).trim(); let r; try { const a = await ai.ask(`The user says: «${sure ? said.slice(-900) : said.slice(0, 240)}»`, { rules: RULES(now()), ms: 15000 }); r = readAnswer(a && a.text); } catch (_) { return null; } if (!r) return null;
+    if (!sure && !suspects(text, settings().callName)) return null; const ai = think(); if (!ai) return null; const said = String(text).trim(); let r; try { const a = await ai.ask(`The user says: «${sure ? said.slice(-900) : said.slice(0, 240)}»${inTheir(said)}`, { rules: RULES(now()), ms: 15000 }); r = readAnswer(a && a.text); } catch (_) { return null; } if (!r) return null;
     const x = await apply(r.set); if (!x.ok) return { ok: false, did: 'setting', error: x.error }; return { ok: true, did: 'setting', why: [r.why, ENGLISH.test(r.why) ? x.why : ''].filter(Boolean).join(' ') }; // two languages in one breath are hard to listen to
   }
   /**

@@ -109,6 +109,7 @@ impl Mouth {
     pub fn new(s: &'static Sherpa, v: &Value) -> Result<Self, String> {
         let m = &v["model"]; there(m)?; let mut w = Words::default(); let mut c: OfflineTtsConfig = unsafe { std::mem::zeroed() }; let t = &m["supertonic"];
         c.model.supertonic = OfflineTtsSupertonicModelConfig { duration_predictor: w.of(t, "durationPredictor"), text_encoder: w.of(t, "textEncoder"), vector_estimator: w.of(t, "vectorEstimator"), vocoder: w.of(t, "vocoder"), tts_json: w.of(t, "ttsJson"), unicode_indexer: w.of(t, "unicodeIndexer"), voice_style: w.of(t, "voiceStyle") };
+        let i = &m["vits"]; c.model.vits = OfflineTtsVitsModelConfig { model: w.of(i, "model"), lexicon: w.of(i, "lexicon"), tokens: w.of(i, "tokens"), data_dir: w.of(i, "dataDir"), noise_scale: num(i, "noiseScale"), noise_scale_w: num(i, "noiseScaleW"), length_scale: num(i, "lengthScale"), dict_dir: null() };
         c.model.num_threads = int(m, "numThreads"); c.model.debug = int(m, "debug"); c.model.provider = w.of(m, "provider"); c.max_num_sentences = int(v, "maxNumSentences");
         Ok(Mouth { s, it: Held::new(unsafe { (s.tts)(&c) }, s.tts_drop, "The natural voice")? })
     }
