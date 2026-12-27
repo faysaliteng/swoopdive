@@ -126,21 +126,23 @@ function readAnswer(text) {
 function createOwnSettings({ settings, set, hears = null, brings = null, signIn = null, natural = () => false, think = () => null }) {
   const now = () => ({ ...settings(), naturalVoices: !!natural() });
   /** Everything that is not only a value: a language needs a part that understands it, and voices have to be here. → { ok, why, error }: what there is to say beside it. */
-  async function apply({ signInTo: plan, voiceLanguage: l, naturalVoices: nice, voiceModel: part, voice, ...rest }) {
+  async function apply(text, { signInTo: plan, voiceLanguage: l, naturalVoices: nice, voiceModel: part, voice, ...rest }) {
     const why = []; const no = (r) => r && r.ok === false; let r = null; if (plan) { r = signIn ? await signIn(plan) : { ok: false, error: 'That is done on the page AI.' }; if (no(r)) return r; if (r && r.why) why.push(r.why); } if (nice === false) rest.talkVoice = 'system'; if (voice === false) rest.voice = false; if (rest.answerLanguage && !rest.talks && settings().talks === 'off') rest.talks = 'always';
     if (Object.keys(rest).length) { r = await set(rest); if (no(r)) return r; }
     if (part || voice === true) { r = brings ? await brings(part || settings().voiceModel) : await set({ voice: true, ...(part ? { voiceModel: part } : {}) }); if (no(r)) return r; if (r && r.why) why.push(r.why); }
     if (hears && (l !== undefined || rest.answerLanguage)) { r = await hears(l !== undefined ? l : rest.answerLanguage, l === undefined); if (no(r)) return r; if (r && r.why) why.push(r.why); } else if (l !== undefined) { r = await set({ voiceLanguage: l }); if (no(r)) return r; }
-    if (nice === true) { r = brings ? await brings('talk') : { ok: false, error: 'There are no natural voices here.' }; if (no(r)) return r; if (r && r.why) why.push(r.why); }
-    return { ok: true, why: why.join(' ') };
+    if (nice === true) { r = brings ? await brings('talk', { lang: rest.answerLanguage || written(text, '') }) : { ok: false, error: 'There are no natural voices here.' }; if (no(r)) return r; if (r && r.why) why.push(r.why); }
+    else if (rest.answerLanguage) why.push(await natively(rest.answerLanguage)); return { ok: true, why: why.filter(Boolean).join(' ') };
   }
+  /** Who hears natural voices hears one in the new language, too, where there is one. */
+  const natively = async (l) => { const r = l && brings && natural() ? await brings('talk', { lang: l, only: true }) : null; return (r && r.why) || ''; };
   async function said(text) {
     const w = understand(text, settings()); if (!w) return null; const answer = (r, why, more = {}) => (r && r.ok === false ? { ok: false, did: 'setting', error: r.error } : { ok: true, did: 'setting', why, ...more });
     if (w.page) return { ok: true, did: 'setting', why: w.why, page: w.page };
     if (w.name) { const r = await set({ callName: w.name }); const n = settings().callName; return answer(r, `My name is ${n} now. Say “Hey ${n}”.`); }
-    if (w.all) { const r = await apply(w.all); return answer(r, r.why || 'Done.'); } if (w.set) return answer(await set(w.set), w.why);
+    if (w.all) { const r = await apply(text, w.all); return answer(r, r.why || 'Done.'); } if (w.set) return answer(await set(w.set), w.why);
     const out = []; let more = null;
-    if (w.say !== undefined) { const r = await set({ answerLanguage: w.say, ...(w.say && settings().talks === 'off' ? { talks: 'always' } : {}) }); if (r && r.ok === false) return answer(r); out.push(DONE[w.say] || (w.say ? `I speak ${nameOf(w.say)} with you now.` : 'I answer in the language you speak.')); }
+    if (w.say !== undefined) { const r = await set({ answerLanguage: w.say, ...(w.say && settings().talks === 'off' ? { talks: 'always' } : {}) }); if (r && r.ok === false) return answer(r); out.push(DONE[w.say] || (w.say ? `I speak ${nameOf(w.say)} with you now.` : 'I answer in the language you speak.')); const nat = await natively(w.say); if (nat) out.push(nat); }
     const l = w.hear !== undefined ? w.hear : w.say; // whoever wants to be spoken to in Bengali will speak it, too: then it has to be understood at least
     if (hears) { more = await hears(l, w.hear === undefined); if (more && more.ok === false) return answer(more); }
     if (w.hear !== undefined) { const n = nameOf(l); if (w.say === undefined) out.push(l ? `I listen for ${n} now.` : 'I find out by myself which language you speak.'); } if (more && more.why) out.push(more.why);
@@ -149,7 +151,7 @@ function createOwnSettings({ settings, set, hears = null, brings = null, signIn 
   /** The same in the user's own words, understood by the AI. Null: it is no wish of that kind, or nobody could be asked. */
   async function meant(text, { sure = false } = {}) {
     if (!sure && !suspects(text, settings().callName)) return null; const ai = think(); if (!ai) return null; const said = String(text).trim(); let r; try { const a = await ai.ask(`The user says: «${sure ? said.slice(-900) : said.slice(0, 240)}»${inTheir(said)}`, { rules: RULES(now()), ms: 15000 }); r = readAnswer(a && a.text); } catch (_) { return null; } if (!r) return null;
-    const x = await apply(r.set); if (!x.ok) return { ok: false, did: 'setting', error: x.error }; return { ok: true, did: 'setting', why: [r.why, ENGLISH.test(r.why) ? x.why : ''].filter(Boolean).join(' ') }; // two languages in one breath are hard to listen to
+    const x = await apply(said, r.set); if (!x.ok) return { ok: false, did: 'setting', error: x.error }; return { ok: true, did: 'setting', why: [r.why, ENGLISH.test(r.why) ? x.why : ''].filter(Boolean).join(' ') }; // two languages in one breath are hard to listen to
   }
   /**
    * In the middle of a job the AI says that the user wants something about SwoopDive itself changed (its line `setting`). It names nothing: what is changed comes out of the user's own words alone, so that

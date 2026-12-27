@@ -18,7 +18,7 @@ test('mouth: a text is said sentence by sentence; numbers, dates and titles do n
 });
 
 test('mouth: the chosen voice says it in the language of the text; other languages are for the computer’s own voice', () => {
-  assert.strictEqual(VOICES.length, 10); assert.deepStrictEqual(['Female', 'Male'].map((s) => VOICES.filter((v) => v.sex === s).length), [5, 5]); assert.strictEqual(new Set(VOICES.map((v) => v.sid)).size, 10); assert.strictEqual(SPEAKS.size, 31);
+  assert.strictEqual(VOICES.length, 10); assert.deepStrictEqual(['Female', 'Male'].map((s) => VOICES.filter((v) => v.sex === s).length), [5, 5]); assert.strictEqual(new Set(VOICES.map((v) => v.sid)).size, 10); assert.strictEqual(SPEAKS.size, 46);
   const x = desk({ talkVoice: 'M2', talkSpeed: 1.15, talkTone: 'calm' }); assert.strictEqual(x.mouth.say({ text: 'Die Mail ist fertig. Soll ich sie jetzt senden?', lang: 'de' }), true); assert.deepStrictEqual(x.posts.map((p) => p.op), ['load', 'say']); const p = x.posts[1]; assert.deepStrictEqual([p.lang, p.sid, p.pieces.length], ['de', 6, 1]); assert.ok(Math.abs(p.speed - 1.05 * 1.15 * TONES.calm[1]) < 1e-9);
   assert.strictEqual(x.mouth.say({ text: 'মেইল তৈরি।', lang: 'bn' }), false); assert.strictEqual(desk({ has: false }).mouth.say({ text: 'Hi there.', lang: 'en' }), false); assert.strictEqual(desk({ talkVoice: 'system' }).mouth.say({ text: 'Hi there.', lang: 'en' }), false); x.mouth.close();
 });

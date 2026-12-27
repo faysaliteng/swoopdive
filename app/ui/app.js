@@ -127,16 +127,30 @@ const near = (() => {
 /** Under which tab the AI in use stands. */
 const kindOf = () => (!S || !S.who || ['claude', 'plan'].includes(S.who) ? 'ai-plans' : S.who === 'service' && S.service && S.service.own ? 'ai-local' : 'ai-keys');
 let toldLost = false;
+/** The first page: a name, and it starts. All the voices come by themselves meanwhile. */
+function greet(s) {
+  const on = !!S.greets; const was = !$('hello').hidden; $('hello').hidden = !on; for (const n of document.querySelectorAll('body > nav, body > main:not(#hello)')) n.hidden = on; if (!on || was) return;
+  const v = S.voice || {}; const w = v.whole || { bytes: 0 }; $('hello-name').value = s.callName === 'SwoopDive' ? '' : s.callName; hey(); $('hello-voices').textContent = w.bytes ? `I listen and talk with natural voices, in many languages. They come by themselves once, now (${MB(w.bytes)}), while you go on. I hear on this computer only, and wait for my name; you can turn that off under Look and voice.` : 'I listen and talk with natural voices, in many languages. I hear on this computer only, and wait for my name; you can turn that off under Look and voice.';
+  if (v.natural) $('hello-licence').href = v.natural.licence; $('hello-name').focus();
+}
+const hey = () => { const n = $('hello-name').value.trim().replace(/^hey\s+/i, '') || 'SwoopDive'; $('hello-how').textContent = `Then you say “Hey ${n}”, and tell me what to do.`; };
+const comingText = (v) => { const g = v.getting; const p = g && v.whole.left.includes(g.id) ? ` ${Math.round(g.part * 100)} % of this part.` : ''; return `Listening and talking: ${v.whole.left.length === 1 ? 'the last part is' : `${v.whole.left.length} parts are`} being fetched (${MB(v.whole.bytes)}).${p} You can work with me meanwhile.`; };
+async function hello(voices) {
+  const r = await api.call('hello', { name: $('hello-name').value, voices }); if (!r.ok) return note(r.error, true); await refresh(); if (!S) return undefined;
+  if (voices && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then((m) => m.getTracks().forEach((t) => t.stop())).catch(() => {}); // the computer asks for the microphone now, not in the middle of something else
+  const lacks = S.access.some((a) => a.needed && !a.on); return page(!S.who && S.agreed ? 'ai' : lacks ? 'access' : 'job');
+}
 function draw() {
   if (S.lost && !toldLost && document.hasFocus()) { toldLost = true; note('The file with your settings could not be read, so the settings are as on the first day. Only before sending and paying it asks you, in case you had chosen that. Keys, jobs, history and memory are still there.', true); }
   const s = S.settings; const has = !!S.who; const missing = S.access.filter((a) => a.needed && !a.on);
+  greet(s);
   $('version').textContent = S.version ? `Version ${S.version}` : '';
   dot('access', missing.length > 0);
   // The way in: what is still to do before the first job.
   for (const id of ['claude', 'login-row', 'captcha-row']) $(id).hidden = S.shop; $('yes').hidden = S.agreed; $('yes-row').hidden = !S.shop || !S.agreed;
-  const ready = has || S.claude.connected; $('first').hidden = !S.agreed || (ready && !missing.length);
+  const ready = has || S.claude.connected; const w = (S.voice || {}).whole || { left: [] }; const coming = w.on && w.left.length > 0; $('first').hidden = !S.agreed || (ready && !missing.length && !coming);
   const li = (done, text, go, where) => { const n = el('li', { className: done ? 'done' : '' }, done ? `${text}: done` : ''); if (!done) n.append(link(text, () => page(go)), where || ''); return n; };
-  $('first').replaceChildren(el('h3', { textContent: 'Before the first job' }), el('ol', {}, li(ready, S.shop ? 'Add an AI' : 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : '')));
+  $('first').replaceChildren(el('h3', { textContent: ready && !missing.length ? 'The voices are on their way' : 'Before the first job' }), el('ol', {}, li(ready, S.shop ? 'Add an AI' : 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : ''), ...(coming ? [el('li', { id: 'first-voices', textContent: comingText(S.voice) })] : [])));
   const planned = S.who === 'plan' ? S.plans.find((x) => x.id === s.plan) : null;
   $('who').textContent = planned ? `${planned.name} does the job, on ${PLANS[planned.id][0]}${planned.model ? ` (${planned.model})` : ''}. It sees your whole screen while it runs.` : S.who === 'claude' ? 'Claude Code does the job, on your Claude plan. It sees your whole screen while it runs.' : S.who === 'service' && S.service.own === 'here' ? `${S.service.model} in ${S.service.name} does the job. It runs on this computer, so nothing of your screen leaves it.` : has ? `${S.who === 'service' ? `${S.service.model} at ${S.service.name}` : NAMES[S.who]} does the job and sees your whole screen while it runs.` : !S.agreed ? 'Until you say yes, only simple commands run, without an AI.' : 'No AI yet, and no Claude Code on this computer: only simple commands will run.';
   $('job-ai').hidden = !S.who; // which AI does the job is said here and chosen under AI
@@ -214,7 +228,8 @@ function drawTalk(s, v) {
   const n = v.natural; const here = !!(n && n.has); $('talks').value = s.talks; $('talks-more').hidden = s.talks === 'off' && !here; $('talk-get').hidden = !n || here; $('talk-drop').hidden = !here;
   const list = [...(here ? ['Female', 'Male'].map((sex) => Object.assign(el('optgroup', {}, ...n.voices.filter((x) => x.sex === sex).map((x) => el('option', { value: x.id, textContent: `${x.name}, ${x.sex.toLowerCase()}: ${x.about}` }))), { label: sex })) : []), el('option', { value: 'system', textContent: 'The computer’s own voice' })];
   $('talkVoice').replaceChildren(...list); $('talkVoice').value = here ? s.talkVoice : 'system'; $('talkTone').value = s.talkTone; $('talkSpeed').value = String(s.talkSpeed);
-  $('talk-credit').textContent = n ? `${n.credit}.` : ''; if (n) { $('talk-licence').href = n.licence; const waits = (v.waits || []).includes('talk'); $('talk-load').textContent = waits ? 'Cancel' : `Agree and download (${MB(n.bytes)})`; $('talk-load').classList.toggle('main', !waits); $('talk-load').disabled = !!v.getting && v.getting.id === 'talk'; $('talk-wait').hidden = !waits; $('talk-wait').textContent = waits ? NEXT : ''; }
+  const m = n && n.india; const inLine = (v.waits || []).includes('india'); $('india').hidden = !m || !here; if (m) { $('india-load').textContent = m.has ? 'Remove them' : inLine ? 'Cancel' : `Download (${MB(m.bytes)})`; $('india-load').disabled = !!v.getting && v.getting.id === 'india'; $('india-wait').hidden = !inLine; $('india-wait').textContent = inLine ? NEXT : ''; }
+  $('talk-credit').textContent = n ? `${n.credit}.${m ? ` ${m.credit}.` : ''}` : ''; if (n) { $('talk-licence').href = n.licence; const waits = (v.waits || []).includes('talk'); $('talk-load').textContent = waits ? 'Cancel' : `Agree and download (${MB(n.bytes)})`; $('talk-load').classList.toggle('main', !waits); $('talk-load').disabled = !!v.getting && v.getting.id === 'talk'; $('talk-wait').hidden = !waits; $('talk-wait').textContent = waits ? NEXT : ''; }
 }
 /** It learns the user's voice: one sentence after the other to read aloud. */
 function lesson(e) {
@@ -223,8 +238,9 @@ function lesson(e) {
 }
 async function teach() { $('teach').disabled = true; const r = await api.call('teach'); if (!r.ok) { if (r.error) note(r.error, true); refresh(); } }
 function getting(g) {
-  const home = $(g && g.id === 'talk' ? 'talk-get' : 'voice-get-home'); if ($('voice-get').parentNode !== home) home.append($('voice-get')); $('voice-get').hidden = !g; if (!g) return; if (g.id === 'talk') $('talk-load').disabled = true; // next to the button that started it
-  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : g.id === 'talk' ? ' the natural voices' : g.id === 'who' ? ' what tells voices apart' : ' the speech model'}: ${Math.round((g.part / 0.8) * 100)} %` : `Unpacking: ${Math.min(100, Math.max(0, Math.round((g.part - 0.8) * 500)))} %`; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
+  if (g && $('first-voices') && S && S.voice && S.voice.whole) $('first-voices').textContent = comingText({ ...S.voice, getting: g });
+  const home = $(g && g.id === 'talk' ? 'talk-get' : g && g.id === 'india' ? 'india' : 'voice-get-home'); if ($('voice-get').parentNode !== home) home.append($('voice-get')); $('voice-get').hidden = !g; if (!g) return; if (g.id === 'talk') $('talk-load').disabled = true; // next to the button that started it
+  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : g.id === 'talk' ? ' the natural voices' : g.id === 'india' ? ' the Indian voices' : g.id === 'who' ? ' what tells voices apart' : ' the speech model'}: ${Math.round((g.part / 0.8) * 100)} %` : `Unpacking: ${Math.min(100, Math.max(0, Math.round((g.part - 0.8) * 500)))} %`; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
 }
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 
@@ -415,6 +431,8 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
 // A new voice, speed or way of talking is heard at once.
 for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
+$('hello-form').addEventListener('submit', (e) => { e.preventDefault(); hello(true); }); $('hello-quiet').addEventListener('click', () => hello(false)); $('hello-name').addEventListener('input', hey);
+$('india-load').addEventListener('click', async () => { const v = (S && S.voice) || {}; const m = (v.natural || {}).india || {}; if (m.has) return act('dropModel', { id: 'india' }, 'They are removed.'); if ((v.waits || []).includes('india')) return act('stopGet', { id: 'india' }); if (offline()) return undefined; const p = api.call('getModel', { id: 'india' }); refresh(); const r = await p; if (r.ok) note('The Indian voices are here.'); else if (r.error) note(r.error, true); return refresh(); });
 $('talk-load').addEventListener('click', async () => { if (S && S.voice && (S.voice.waits || []).includes('talk')) return act('stopGet', { id: 'talk' }); if (offline()) return undefined; const calls = forCalls; const p = api.call('getModel', { id: 'talk', calls }); refresh(); const r = await p; if (r.ok) { note('The natural voices are here.'); if (!calls) api.call('sampleVoice'); } else if (r.error) note(r.error, true); refresh(); });
 window.addEventListener('focus', () => { if (document.readyState !== 'loading') refresh(); }); // before that the other scripts are not there yet
 window.addEventListener('DOMContentLoaded', () => { api.on(event); page('job'); refresh(); }); // the pages of absent.js are there then; an answer that comes at once would not find them
