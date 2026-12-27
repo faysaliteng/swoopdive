@@ -27,6 +27,12 @@ const aiMenu = (() => {
     if (on) n.append(attr(make('span', { className: 'ai-on', textContent: '✓' }), { 'aria-hidden': 'true' })); if (open !== null) { n.setAttribute('aria-expanded', String(open)); const more = attr(make('span', { className: 'ai-more', title: open ? 'Its models: close' : 'Its models' }), { 'aria-hidden': 'true' }); more.addEventListener('click', (e) => { e.stopPropagation(); toggle(x); }); n.append(more); }
     n.addEventListener('mousemove', (e) => { if (at === i || (!e.movementX && !e.movementY)) return; touched = true; mark(i, false); }); n.addEventListener('mousedown', (e) => e.preventDefault()); n.addEventListener('click', () => act()); rows.push({ x, node: n, act, open, level, model: level > 1 }); return n;
   }
+  /** How hard it thinks before each step: one row under the list, the recommended level first. It holds for every AI. */
+  const LEVELS = [['auto', 'Recommended', 'Little, for a job without pauses; more by itself where something does not work'], ['low', 'Low', 'The quickest'], ['medium', 'Medium', 'Thinks longer before every step'], ['high', 'High', 'For hard jobs: many AIs then wait 10 to 30 seconds before every step']];
+  const think = attr(make('div', { id: 'ai-think' }), { role: 'group', 'aria-label': 'Thinking' }); menu.append(think);
+  function levels() {
+    const is = data.thinks || 'auto'; if (think.dataset.is === is && think.childElementCount) return; think.dataset.is = is; think.replaceChildren(make('span', { textContent: 'Thinking' }), ...LEVELS.map(([id, name, tip]) => { const b = attr(make('button', { type: 'button', textContent: name, title: tip }), { 'aria-pressed': String(id === is) }); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', async () => { const r = await api.call('ai', { action: 'think', id }); if (r && r.ok && Array.isArray(r.all)) { data = r; levels(); quiet.textContent = `Thinking: ${name}`; } else told((r && r.error) || 'That did not work.', true, 8000); }); return b; }));
+  }
   const words = () => find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const count = () => data.all.length + data.all.reduce((n, x) => n + (wide.has(x.id) && got.has(x.id) ? (got.get(x.id).models || []).length : 0), 0);
   function draw(keep = true) {
@@ -37,7 +43,7 @@ const aiMenu = (() => {
       if (!open || x.off) continue; if (!l) { out.push(make('p', { className: 'soft', textContent: 'Asking for its models…' })); continue; } if (l.error) { out.push(make('p', { className: 'bad', textContent: l.error })); continue; } if (!models.length) out.push(make('p', { className: 'soft', textContent: 'It names no models that can work a computer.' }));
       const signs = brands.mixed(x.name, models.map((m) => m.id)); for (const m of mine.slice(0, 200)) { out.push(row(x, { level: 2, name: m.name || m.id, mark: signs ? brands.forModel(m.id) : null, about: [m.name && m.name.toLowerCase() !== m.id.toLowerCase() && x.id !== 'claude' ? m.id : '', m.about].filter(Boolean).join(' · '), on: m.on, act: () => choose(x, m) })); rows[rows.length - 1].key = `${x.id} ${m.id}`; } if (mine.length > 200) out.push(make('p', { className: 'soft', textContent: `And ${mine.length - 200} more: search for the one you mean.` }));
     }
-    if (q.length && !rows.length) out.push(make('p', { className: 'soft', textContent: 'Nothing that is set up here has this name.' })); out.push(row(null, { name: 'Add another AI…', act: () => add() })); rows[rows.length - 1].key = '+'; out[out.length - 1].classList.add('ai-add'); list.replaceChildren(...out);
+    if (q.length && !rows.length) out.push(make('p', { className: 'soft', textContent: 'Nothing that is set up here has this name.' })); out.push(row(null, { name: 'Add another AI…', act: () => add() })); rows[rows.length - 1].key = '+'; out[out.length - 1].classList.add('ai-add'); list.replaceChildren(...out); levels();
     const again = rows.findIndex((r) => r.key === was); const used = rows.findIndex((r) => r.node.getAttribute('aria-current') && (r.model || !rows.some((y) => y.model && y.node.getAttribute('aria-current')))); mark(q.length ? 0 : again >= 0 ? again : Math.max(0, used)); size();
   }
   /** The models of one of them come when it is opened; while somebody searches, all of them. */

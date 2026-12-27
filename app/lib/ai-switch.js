@@ -148,7 +148,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
   const full = (x, m = x.short) => (!m || m === x.name ? x.name : flat(m).startsWith(flat(x.name).split(' ')[0]) ? m : `${m} (${x.name})`);
   const inUse = () => all().find((x) => x.on) || null; const shown = (x) => ({ id: x.id, name: x.name, about: x.about, on: x.on, off: x.off, model: x.model, short: x.short, more: x.more });
   /** For the list and the small button: what is there, what is in use, and what the running job works with. */
-  function list() { const xs = all(); const on = xs.find((x) => x.on); const b = mid(); return { ok: true, now: on ? { id: on.id, name: on.name, model: on.model, short: on.short, full: full(on) } : null, job: b && b.ai ? { short: b.ai.short, full: b.ai.full, same: !!on && b.ai.full === full(on) } : null, checks: pending ? pending.is : '', all: xs.map(shown) }; }
+  function list() { const xs = all(); const on = xs.find((x) => x.on); const b = mid(); return { ok: true, now: on ? { id: on.id, name: on.name, model: on.model, short: on.short, full: full(on) } : null, job: b && b.ai ? { short: b.ai.short, full: b.ai.full, same: !!on && b.ai.full === full(on) } : null, checks: pending ? pending.is : '', thinks: store.settings().thinks || 'auto', all: xs.map(shown) }; }
   /** The models of one of them, as the page AI lists them. They are asked for once in ten minutes. */
   async function models(id) {
     const x = all().find((y) => y.id === id); if (!x) throw new Error('This AI is not set up any more.'); if (x.kind === 'claude') return PACES.map(([p, name, about]) => ({ id: p, name, about, on: x.on && x.model === p })); if (x.kind === 'live') return [];
@@ -217,6 +217,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
     const r = await use({ id: hit.x.id, model: hit.model || '' }); if (!r.ok) return { ok: false, did: 'ai', error: r.error }; return answer(r.same ? (b ? which() : `${r.full} is in use already.`) : `${after(r.full)}${r.blind ? ' It sees no pictures: it works from the words on the screen.' : ''}`);
   }
   async function press({ action, id, model } = {}) {
+    if (action === 'think') { if (!['auto', 'low', 'medium', 'high'].includes(id)) return { ok: false, error: 'There is no such level.' }; const r = await call('set', { thinks: id }); return r && r.ok === false ? r : list(); }
     if (action === 'models') { try { return { ok: true, models: await models(String(id)) }; } catch (e) { return { ok: false, error: e.message }; } }
     if (action === 'use') { const r = await take({ id: String(id), model: String(model || '') }); return r.ok ? { ...list(), plain: !r.blind && !mid(), why: r.same ? '' : `${after(r.full)}${r.blind ? ' It sees no pictures: it works from the words on the screen.' : ''}` } : r; }
     return list();

@@ -186,9 +186,9 @@ fn reg_number(key: &str, name: &str) -> Option<u32> { let (k, n) = (to_wide(key)
 pub fn dark(_: &AppHandle) -> bool { reg_number("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "AppsUseLightTheme") == Some(0) }
 pub fn calm() -> bool { let mut on = 1i32; unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut i32).cast(), 0) != 0 && on == 0 } }
 pub fn beep() { unsafe { windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(MB_OK); } }
-/// The switch for the microphone in Windows' settings; SwoopDive hears and sees the screen without asking.
+/// The switches for the microphone and the camera in Windows' settings; SwoopDive hears and sees the screen without asking.
 pub fn allowed(k: &str) -> &'static str {
-    if k != "microphone" { return "granted"; } const AT: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone"; let no = |root, key: &str| reg_text(root, key, Some("Value")).is_some_and(|v| v.eq_ignore_ascii_case("deny")); if no(HKEY_LOCAL_MACHINE, AT) || no(HKEY_CURRENT_USER, AT) || no(HKEY_CURRENT_USER, &format!("{AT}\\NonPackaged")) { "denied" } else { "granted" }
+    let AT = &*format!("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\{}", match k { "microphone" => "microphone", "camera" => "webcam", _ => return "granted" }); let no = |root, key: &str| reg_text(root, key, Some("Value")).is_some_and(|v| v.eq_ignore_ascii_case("deny")); if no(HKEY_LOCAL_MACHINE, AT) || no(HKEY_CURRENT_USER, AT) || no(HKEY_CURRENT_USER, &format!("{AT}\\NonPackaged")) { "denied" } else { "granted" }
 }
 
 const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"; const NAME: &str = "com.akronlogic.swoopdive"; // the name that Electron wrote it under, so the entry of the older version is replaced and not doubled

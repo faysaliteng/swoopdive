@@ -21,6 +21,7 @@
   <key>NSQuitAlwaysKeepsWindows</key><false/>
   <key>NSHumanReadableCopyright</key><string>AkronLogic</string>
   <key>NSMicrophoneUsageDescription</key><string>SwoopDive listens when you hold the talk button, or for “Hey SwoopDive” when you turn that on. The sound is turned into text on this Mac; it is never sent anywhere and never saved.</string>
+  <key>NSCameraUsageDescription</key><string>SwoopDive looks through the camera when you ask it to, for example “look at me” or “read this recipe”. It takes one picture, turns the camera off again and gives the picture to the AI that you have chosen; it is not saved.</string>
   <key>NSAppleEventsUsageDescription</key><string>SwoopDive asks you with a system dialog before risky steps.</string>
 </dict>
 </plist>

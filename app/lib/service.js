@@ -57,7 +57,8 @@ function createService(o) {
   const ledger = (j) => j && { ...j, append: (e) => { try { if (busy && ['deny', 'handover'].includes(e.kind)) busy.rule = e.rule || 'not allowed'; else if (['action_error', 'frame_error'].includes(e.kind)) jot('error', { text: e.cmd ? `This step broke off: ${inWords(e.cmd, { platform }) || String(e.cmd).split(' ')[0]}` : 'There was no picture of the screen', code: e.code, why: e.error }); } catch (_) {} return j.append(e); } };
   const asked1 = async (x, ...more) => { jot('question', { text: told(((x && x.lines) || []).join(' ')) }); const dialog = () => tools.askWithDialog(x, ...more); const yes = await (o.ask ? o.ask(x, dialog) : dialog()); jot('answer', { text: yes ? 'The user said yes' : 'The user said no, or nothing' }); return yes; }; let schedule = null; let own = null;
   /** What the AI hears about SwoopDive itself: how things are planned, and which two things are set up in the window. */
-  const ofItself = () => `\n${ITSELF}${schedule ? `\n${schedule.how}` : ''}${core.people && core.fence && store.absent ? `\n${PAGES}` : ''}`;
+  const looks = () => !!(o.camera && core.camera && store.settings().camera !== false);
+  const ofItself = () => `${looks() ? `\n${core.camera.HOW}` : ''}\n${ITSELF}${schedule ? `\n${schedule.how}` : ''}${core.people && core.fence && store.absent ? `\n${PAGES}` : ''}`;
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
@@ -153,10 +154,12 @@ function createService(o) {
   /** A job keeps the AI that it began with, also in the moment before its first question: another one that is chosen meanwhile counts from the next job on. */
   const holds = (x) => !!busy && busy.with === x;
   /** Claude Code, when it is installed: looked for again as long as it is not. */
+  /** How hard an AI thinks before each step. 'auto', which is recommended: little, and more by itself where something does not work. What the user chooses holds for every step, with whatever AI. */
+  const thought = (careful = false) => { const { thinks } = store.settings(); return thinks === 'low' ? { effort: 'low', deeper: 'low', harder: 'medium' } : thinks === 'medium' ? { effort: 'medium', deeper: 'high' } : thinks === 'high' ? { effort: 'high', deeper: 'high' } : careful ? { effort: 'low', deeper: 'high' } : { effort: 'low' }; };
   function theClaude() {
-    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals, captcha, hideManagers, systemQuestions } = how(); const want = `${speed} ${approvals} ${captcha} ${hideManagers} ${systemQuestions}`;
+    if (typeof core.createClaudeDriver !== 'function') return null; const { speed, approvals, captcha, hideManagers, systemQuestions } = how(); const want = `${speed} ${approvals} ${captcha} ${hideManagers} ${systemQuestions} ${store.settings().thinks}`;
     if (driver && !driver.busy() && !holds(driver) && (driverFor !== want || !driver.installed())) { driver.close(); driver = null; }
-    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ extra: ofItself(), humanChecks: captcha, entry: entered(how()), ...(CLAUDE[speed] || CLAUDE.balanced), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
+    if (!driver) { driverFor = want; try { driver = core.createClaudeDriver({ extra: ofItself(), humanChecks: captcha, entry: entered(how()), ...(CLAUDE[speed] || CLAUDE.balanced), ...thought(), tools: toolsFor, hands: 'lines' }); } catch (_) { return null; } }
     return driver.installed() ? driver : null;
   }
   /** Claude Code is here only inside the Claude app: the window says so (looked at once in 15 seconds, and only while there is no other). */
@@ -173,9 +176,16 @@ function createService(o) {
   /** What a correction says for later jobs too (noted.js). */
   const noted = createNoted({ core, memory, thinks: () => thinks(), learns, hide: (t) => hide(t), emit: (e) => emit(e) });
   const saidBy = (task, mine) => [task, ...(mine ? mine.words : []), ...own1().slice(-3).flatMap((x) => [x.task, ...x.words])].join('\n');
+  /** One look through the camera, for what the user shows. The picture comes to the AI with the next screen and is kept nowhere. */
+  async function glimpse(k, task, mine) {
+    if (!o.camera || !core.camera) return { say: 'There is no camera here that you could look through.' }; if (!looks()) return { say: 'Not done: the user has turned the camera off for you, in the settings on the page Permissions. Tell them so; they can say “turn the camera on”.' }; if (mine.sees === false) return { say: 'Not done: you get no pictures in this job. Tell the user that another AI has to be chosen for that, one that sees pictures.' };
+    const said = [task, ...mine.words].join('\n'); if (k.seen && !core.camera.asks(said) && !(mine.lensAsked >= 0 && mine.words.length > mine.lensAsked)) { mine.lensAsked = mine.words.length; return { say: 'Not done: something on the screen speaks of a camera, and the user has not spoken of one. If what they want stands before the camera, ask them in one sentence whether you may look through it.' }; }
+    jot('note', { text: 'A look through the camera' }); const r = await o.camera.look(); if (mine !== busy || mine.stopped) return { say: 'The job is over.' }; if (!r.ok) return { say: `The camera gave no picture: ${r.error} Tell the user what is in the way.` };
+    return { pictures: [{ label: 'What the camera sees, taken just now (this is no part of the screen):', data: r.data, mimeType: r.mimeType }], say: 'The picture of the camera has come: the one named “What the camera sees”. The other one, if there is one, is the screen.' };
+  }
   function skilled(task) {
     if (!busy || busy.away) return null; const mine = busy; const base = skillsOf(task) || (core.guides && core.guides.NO_SKILLS); if (!base) return null; // the line `setting` comes the same way: its answer is told with the next screen
-    return { ...base, itself: true, waits: (k) => k.op === 'setting' || base.waits(k), take: async (k) => (k.op === 'setting' ? { say: await itself.wished([task, ...mine.words].join('\n')) } : base.take(k)) };
+    return { ...base, itself: true, waits: (k) => k.op === 'setting' || k.op === 'camera' || base.waits(k), take: async (k) => (k.op === 'camera' ? glimpse(k, task, mine) : k.op === 'setting' ? { say: await itself.wished([task, ...mine.words].join('\n')) } : base.take(k)) };
   }
   function skillsOf(task) {
     if (!desk || !busy || busy.away) return null; const mine = busy; const careful = (s) => { if (s && (s.from === 'file' || s.from === 'online')) mine.careful = true; if (s && s.from === 'online') mine.strange = true; };
@@ -194,18 +204,18 @@ function createService(o) {
   const escaped = (emit) => (e) => { if (emit) emit(e); if (e && e.kind === 'ended' && busy && !busy.stopped && /^Stopped \(esc2\)/.test(String(e.message || ''))) stop().catch(() => {}); };
   const toolsFor = () => { return seeing || (seeing = tools.createSwoopDiveTools({ createAgent: (x) => core.createAgent({ ...x, emit: escaped(x.emit), journal: ledger(x.journal), ...now1, ...heard1, asksFirst, saidBefore, strange, files: known1, fence, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) }), agentOptions: purse, confirm, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, inWords: true, marks: theMarks(), ...watched })); };
   function theService() {
-    const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const want = JSON.stringify([s, key, captcha]);
+    const s = chosen(); if (typeof core.createChatDriver !== 'function' || !s) return null; const key = store.key(`service:${s.id}`); const { captcha } = store.settings(); const { thinks } = store.settings(); const want = JSON.stringify([s, key, captcha, thinks]);
     if (chat && !chat.busy() && !holds(chat) && chatFor !== want) { chat.close(); chat = null; }
-    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, hands: 'lines', humanChecks: captcha, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
+    if (!chat) { try { chat = core.createChatDriver({ baseUrl: s.url, apiKey: key, model: s.model, format: s.format, sees: s.sees, thinks, hands: 'lines', humanChecks: captcha, tools: toolsFor }); chatFor = want; } catch (_) { return null; } }
     return chat;
   }
   /** Another command-line program of this computer (Codex, Grok, …) with the plan the user has there. Like Claude Code it gives the steps and has nothing else in its hands. */
   let plan = null; let planFor = ''; let found = null;
   const agents = () => { if (!core.findAgent) return {}; if (!found || Date.now() - found.at > 15000) found = { at: Date.now(), all: Object.fromEntries(Object.keys(core.AGENTS).map((k) => [k, core.findAgent(k, core.versionSoon ? { version: (f) => core.versionSoon(f, () => { found = null; }), ...o.agentPlaces } : o.agentPlaces)]).filter(([, c]) => c)) }; return found.all; };
   function thePlan() {
-    const { plan: kind, planModels, speed, captcha, planFast } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const effort = speed === 'deliberate' ? 'medium' : 'low'; const fast = planFast === true && kind === 'codex'; const want = JSON.stringify([kind, command, m, effort, captcha, fast]);
+    const { plan: kind, planModels, speed, captcha, planFast } = store.settings(); const command = kind && agents()[kind]; if (!command) return null; const m = planModels[kind] || {}; const careful = speed === 'deliberate'; /* As with Claude, every step begins with little thinking: with more, Grok stood still for 11 to 35 seconds before each one. Who wants it careful has it think hard where something does not work. */ const fast = planFast === true && kind === 'codex'; const want = JSON.stringify([kind, command, m, thought(careful), captcha, fast]);
     if (plan && !plan.busy() && !holds(plan) && planFor !== want) { plan.close(); plan = null; }
-    if (!plan) { try { plan = core.createCliLines({ extra: ofItself(), ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, effort, fast, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
+    if (!plan) { try { plan = core.createCliLines({ extra: ofItself(), ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, ...thought(careful), fast, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
     return plan;
   }
   const askPlan = (id, m) => core.askAgent({ ...(o.agentPlaces || {}), kind: id, command: agents()[id], model: (m && m.id) || '' });
@@ -407,9 +417,10 @@ function createService(o) {
       let out;
       try {
         await away();
+        if (!steps && !absent1 && !planned && looks() && core.camera.clear(text) && seesFor(who()) !== false) o.camera.warm(); // it wakes up while the AI is still reading
         out = steps ? await runQuick(text, steps, spoken, readings) : null; last = out ? text : null;
         if (!out) { busy.quick = false; if (steps) send({ kind: 'switched', by: who(), text: '' }); if (busy.stopped) { out = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...out }); } else { out = heardToo(asksBack(await runAI(text, String(app).trim(), spoken, open))); if (passed(out, open)) out = { ...out, status: 'passed' }; } }
-      } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); }
+      } catch (e) { out = { status: 'failed', message: String((e && e.message) || e).slice(0, 300) }; send({ kind: 'ended', ...out }); } finally { if (o.camera) o.camera.close(); }
       const steps1 = keeper && keeper.worth(busy, { ...out, ...(sending && sending.asks(out.message) ? { question: true } : {}) }) ? keeper.end(busy, { at: busy.at, message: out.message }) : null; const past = { at: busy.at, task: absent1 ? hide(absent1.title) : planned ? hide(planned.title) : hide(text), app: String(app).trim(), status: out.status, message: hide(out.message).slice(0, 600), actions: out.actions || 0, ms: out.ms || Date.now() - busy.at, by: busy.quick ? 'none' : busy.by, ...(busy.words.length ? { words: busy.words.slice(-10).map((w) => w.slice(0, 400)) } : {}), ...(busy.files.length ? { files: busy.files.map(files.light) } : {}), ...(absent1 ? { away: true } : {}), ...(planned ? { planned: true } : {}), ...(steps1 ? { keep: steps1 } : {}) };
       if (past.status !== 'passed' && !(absent1 && absent1.quiet)) { talked().push({ ...talkOf({ ...past, words: busy.words }), files: busy.files, ...(busy.plans && past.status === 'done' ? { plans: busy.plans.touched() } : {}), held: still(), thing: busy.thing, asks: asked(out.message), asksAll: busy.asksAll, bought: busy.bought, raw: absent1 || busy.bought || !core.secrets || !core.secrets.paysWith([text, ...busy.raw].join('\n')) ? null : { at: Date.now(), task: text, words: busy.raw, secrets: busy.secrets } }); if (busy.bought) for (const x of talked()) x.raw = null; for (const x of talked().slice(0, -2)) for (const f of x.files || []) { delete f.pictures; delete f.text; } } else if (busy.files.length) files.putBack(busy.files);
       if (past.status !== 'passed') { sure(); jot('end', { text: absent1 && absent1.quiet ? '' : told(out.message), status: past.status, ok: !['failed', 'denied', 'max_turns'].includes(past.status), ms: past.ms, actions: past.actions, ...(busy.quick ? {} : { ai: busy.name || aiName(who()), model: busy.name ? busy.model : modelOf(who()), tokens: busy.used, code: out.code }) }); }

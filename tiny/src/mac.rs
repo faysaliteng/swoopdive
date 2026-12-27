@@ -135,10 +135,11 @@ pub fn reveal(p: &str) -> Answer { Command::new("/usr/bin/open").args(["-R", p])
 #[link(name = "ApplicationServices", kind = "framework")] extern "C" { fn AXIsProcessTrustedWithOptions(o: *const AnyObject) -> Bool; fn CGPreflightScreenCaptureAccess() -> bool; fn CGRequestScreenCaptureAccess() -> bool; fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64; }
 #[link(name = "AVFoundation", kind = "framework")] extern "C" {}
 #[link(name = "ServiceManagement", kind = "framework")] extern "C" {}
-fn mic() -> &'static str { let s: isize = unsafe { msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: ns_string!("soun")] }; ["not-determined", "restricted", "denied", "granted"][s.clamp(0, 3) as usize] }
+fn media(k: &str) -> &'static NSString { if k == "camera" { ns_string!("vide") } else { ns_string!("soun") } }
+fn hears(k: &str) -> &'static str { let s: isize = unsafe { msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: media(k)] }; ["not-determined", "restricted", "denied", "granted"][s.clamp(0, 3) as usize] }
 /// The system asks the user; this waits for the answer, away from the main thread.
 pub fn ask(k: &str) -> Answer {
-    if k == "screen" { return Ok((json!(unsafe { CGRequestScreenCaptureAccess() }), vec![])); } let (tx, rx) = std::sync::mpsc::channel(); let done = RcBlock::new(move |yes: Bool| { let _ = tx.send(yes.as_bool()); }); let _: () = unsafe { msg_send![class!(AVCaptureDevice), requestAccessForMediaType: ns_string!("soun"), completionHandler: &*done] }; Ok((json!(rx.recv().unwrap_or(false)), vec![]))
+    if k == "screen" { return Ok((json!(unsafe { CGRequestScreenCaptureAccess() }), vec![])); } let (tx, rx) = std::sync::mpsc::channel(); let done = RcBlock::new(move |yes: Bool| { let _ = tx.send(yes.as_bool()); }); let _: () = unsafe { msg_send![class!(AVCaptureDevice), requestAccessForMediaType: media(k), completionHandler: &*done] }; Ok((json!(rx.recv().unwrap_or(false)), vec![]))
 }
 /// The start at login belongs to the app that turned it on. When another version has taken its place, with another signature, macOS may have forgotten it, though the setting still says yes: then it is
 /// turned on again, once, at the first start of the new version and when that has come up. What the user has switched off in System Settings (status 2) stays off.
@@ -163,7 +164,7 @@ pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
         "app.dock" if crate::unseen() => ok(Value::Null), "app.dock" => { ns_app.setActivationPolicy(if yes(a, "on") { NSApplicationActivationPolicy::Regular } else { NSApplicationActivationPolicy::Accessory }); ok(Value::Null) }
         "app.beep" => { #[link(name = "AppKit", kind = "framework")] extern "C" { fn NSBeep(); } unsafe { NSBeep() }; ok(Value::Null) }
         "app.login" | "app.loginIs" => { let s: *mut AnyObject = unsafe { msg_send![class!(SMAppService), mainAppService] }; if op == "app.loginIs" { let v: isize = unsafe { msg_send![s, status] }; return ok(json!(v == 1)); } let none: *mut *mut AnyObject = std::ptr::null_mut(); let good: bool = if yes(a, "on") { unsafe { msg_send![s, registerAndReturnError: none] } } else { unsafe { msg_send![s, unregisterAndReturnError: none] } }; ok(json!(good)) }
-        "allow.is" => ok(json!(match text(a, "k") { "microphone" => mic(), "screen" => if unsafe { CGPreflightScreenCaptureAccess() } { "granted" } else { "denied" }, _ => "granted" })),
+        "allow.is" => ok(json!(match text(a, "k") { k @ ("microphone" | "camera") => hears(k), "screen" => if unsafe { CGPreflightScreenCaptureAccess() } { "granted" } else { "denied" }, _ => "granted" })),
         "allow.control" => { let o: *const AnyObject = if yes(a, "ask") { let yes: *mut AnyObject = unsafe { msg_send![class!(NSNumber), numberWithBool: true] }; unsafe { msg_send![class!(NSDictionary), dictionaryWithObject: yes, forKey: ns_string!("AXTrustedCheckOptionPrompt")] } } else { std::ptr::null() }; ok(json!(unsafe { AXIsProcessTrustedWithOptions(o) }.as_bool())) }
         "clip.read" => ok(json!(board.stringForType(unsafe { NSPasteboardTypeString }).map(|s| s.to_string()).unwrap_or_default())), "clip.clear" => { board.clearContents(); ok(Value::Null) }
         "clip.write" => { board.clearContents(); board.setString_forType(&NSString::from_str(text(a, "t")), unsafe { NSPasteboardTypeString }); ok(Value::Null) }

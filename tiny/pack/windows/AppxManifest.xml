@@ -16,6 +16,7 @@
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
     <DeviceCapability Name="microphone" />
+    <DeviceCapability Name="webcam" />
   </Capabilities>
   <Applications>
     <Application Id="SwoopDive" Executable="app\SwoopDive.exe" EntryPoint="Windows.FullTrustApplication">
