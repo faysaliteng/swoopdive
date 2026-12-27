@@ -111,6 +111,11 @@ test('the language they speak is kept for the next start; one sentence in anothe
   const { namesIn } = require('../app/lib/wording'); assert.ok(namesIn('bn').includes('পাসওয়ার্ড') && namesIn('hi').includes('पासवर्ड') && !namesIn('').length);
 });
 
+test('also when it goes on listening after its answer, the better part comes as soon as nobody says more', async () => {
+  const v = voice({ here: ['precise', 'world'], voice: true, voiceModel: 'world', voiceAuto: true }); v.voice.begin({ mode: 'tap', from: 'win' }); v.hears({ kind: 'ready' }); const id = v.sent.filter((m) => m.op === 'begin').at(-1).args[1]; v.hears({ kind: 'final', id, text: 'আমার ফেসবুক খুলে দাও' }); v.hears({ kind: 'wake', id: 900, free: true }); await rest(500); assert.strictEqual(v.s.voiceModel, 'world', 'not while it listens');
+  v.hears({ kind: 'final', id: 900, text: '' }); await rest(500); assert.strictEqual(v.s.voiceModel, 'precise'); assert.strictEqual(v.s.heard, 'bn'); v.voice.close();
+});
+
 test('each of these voices speaks in the manner that suits it, and the engine is told so', () => {
   const { createMouth } = require('../app/lib/mouth'); const out = []; const m = createMouth({ store: { settings: () => ({ talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', answerLanguage: '', talks: 'always' }) }, models: { has: () => true, config: () => ({}) }, spawn: () => ({ postMessage: (x) => out.push(x), on() {}, kill() {} }), emit() {} });
   assert.ok(m.say({ text: 'ঠিক আছে, আমি খুলে দিচ্ছি।', lang: 'bn' })); assert.deepStrictEqual(out.at(-1).style, { emotion_id: 5 }); assert.ok(m.say({ text: 'नमस्ते, कसे आहात तुम्ही आज?', lang: 'mr' })); assert.deepStrictEqual(out.at(-1).style, { emotion_id: 5 }); assert.ok(m.say({ text: 'Hello, how are you today?', lang: 'en' })); assert.strictEqual(out.at(-1).style, undefined); m.close && m.close();
