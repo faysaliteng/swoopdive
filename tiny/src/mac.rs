@@ -126,6 +126,8 @@ pub fn image(op: &str, a: &Value, _body: &[u8]) -> Answer {
     }
 }
 /// Into the bin, from which it can be put back: never away for good.
+/// Here the helper reads the words of the screen.
+pub fn words(_: i32, _: i32, _: i32, _: i32) -> Answer { Err(crate::wire::Fault::new("ENOSYS", "the helper reads the screen on the Mac")) }
 pub fn trash(p: &str) -> Answer { let u = NSURL::fileURLWithPath(&NSString::from_str(p)); objc2_foundation::NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&u, None).map_err(|e| bad(e.localizedDescription()))?; Ok((json!(true), vec![])) }
 pub fn open(what: &str) -> Answer { let s = Command::new("/usr/bin/open").arg(what).stderr(Stdio::null()).status()?; if s.success() { Ok((json!(true), vec![])) } else { Err(bad("it could not be opened")) } }
 pub fn reveal(p: &str) -> Answer { Command::new("/usr/bin/open").args(["-R", p]).spawn()?; Ok((Value::Null, vec![])) }
