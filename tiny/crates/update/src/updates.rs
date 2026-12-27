@@ -24,7 +24,7 @@ pub mod says {
     pub const ODD: &str = "GitHub gave an answer that SwoopDive does not understand. Try again later.";
     pub const STRANGE: &str = "The way to the file leads to a place that is not GitHub’s, so nothing was downloaded.";
     pub const NONE: &str = "This version has no file for this computer.";
-    pub const WINDOWS: &str = "On Windows new versions come only from the Microsoft Store: apps.microsoft.com/detail/9PF7ZT6XZHSL. Install SwoopDive from there once, and the Store keeps it up to date.";
+    pub const WINDOWS: &str = "There is no installer for this Windows in the new version. Get SwoopDive from the Microsoft Store: apps.microsoft.com/detail/9PF7ZT6XZHSL. The Store keeps it up to date.";
     pub const SUMS: &str = "The file cannot be checked, because its SHA-256 is not beside it or does not agree. So it was not downloaded.";
     pub const WRONG: &str = "What was downloaded is not the file it should be, so it was deleted. Your SwoopDive is as it was.";
     pub const BROKE: &str = "The download broke off. Try again.";

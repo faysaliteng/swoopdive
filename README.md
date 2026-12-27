@@ -50,6 +50,47 @@ Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you
 machines, where every change runs 43 checks in real apps, and on Windows 11 in a virtual machine (ARM). Not yet on a Windows 10 PC, nor on a
 Windows 11 computer without a virtual machine. It does one job at a time, and it can make mistakes, so stay near the screen while it runs.
 
+## First steps
+
+**1. Get it.**
+
+- **Mac** (macOS 13.3 or later): take the disk image from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest), `mac-arm64` for an Apple chip, `mac-x64` for an Intel chip. Open it, drag SwoopDive into *Applications*, and start it there.
+- **Windows** 10 or 11: [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL) is the easiest way, and the Store keeps it up to date. Microsoft checks every version first, so a new one gets there a little later. Who does not want to wait takes [the installer](#windows-without-the-store).
+
+**2. Allow it (only on a Mac).** macOS asks for two things: to see the screen, and to use the mouse and the keyboard. The page *Permissions* shows what is missing and opens the right page of the settings. Turn SwoopDive on there; when macOS wants to start it again, let it.
+
+**3. Choose the AI.** Open the page *AI*. There are three ways:
+
+- **A plan you already pay for.** SwoopDive uses the maker's own command-line program. The chat apps, such as Claude or ChatGPT for the desktop, are not enough. Copy the line for your computer into PowerShell (Windows) or Terminal (Mac), then start the program once by its name and sign in. After that it stands under *AI, Your plans*: press *Use*. It is found without a new start of SwoopDive.
+
+  | Your plan | Its program | Windows (PowerShell) | Mac (Terminal) |
+  | --- | --- | --- | --- |
+  | Claude | `claude` | `irm https://claude.ai/install.ps1 \| iex` | `curl -fsSL https://claude.ai/install.sh \| bash` |
+  | ChatGPT | `codex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh` |
+  | Grok | `grok` | `irm https://x.ai/cli/unified/install.ps1 \| iex` | `curl -fsSL https://x.ai/cli/unified/install.sh \| bash` |
+  | Kimi | `kimi` | `irm https://code.kimi.com/kimi-code/install.ps1 \| iex` | `curl -fsSL https://code.kimi.com/kimi-code/install.sh \| bash` |
+  | Cursor | `cursor-agent` | `irm 'https://cursor.com/install?win32=true' \| iex` | `curl https://cursor.com/install -fsS \| bash` |
+  | GitHub Copilot | `copilot` | `winget install GitHub.Copilot` | `curl -fsSL https://gh.io/copilot-install \| bash` |
+
+- **An API key.** Press *Add an API key* and paste it.
+- **A model on your own computer**, with Ollama, LM Studio or another: SwoopDive looks for it by itself.
+
+**4. Talk to it, if you like.** *Look and voice, Voice*: turn talking on, and choose what is downloaded. *Quick* knows 25 European languages. For Bengali, Hindi, Arabic, Chinese, Japanese or a mix, take *Precise*: it knows 49 and finds out by itself which one you speak. Then say "Hey SwoopDive" and what should happen, or give it a name of your own.
+
+**5. Try something small.** "Open the calculator and work out 63 times 27." "Open YouTube." "What is on my screen?" Then something real.
+
+**6. Good to know.** Escape twice stops it at once. From the start it does the whole job by itself; choose *Ask first* under the writing field, and it waits for your yes before it sends or orders something. And you can change its settings by telling it: "answer in Bengali", "talk slower", "make your letters bigger", "your name is Kiri".
+
+### Windows without the Store
+
+Each release has an installer for Windows, `win-x64.exe` for Intel and AMD, `win-arm64.exe` for ARM. It is signed with a certificate of our own, not with one that Windows knows. So:
+
+1. Download the installer from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest) and open it.
+2. Windows may show a blue window, "Windows protected your PC". That is because it does not know who made the file. *More info*, *Run anyway* opens it; it is needed once for each version you download. SwoopDive then installs for you alone, without an administrator's password.
+3. If you want Windows to name us as the maker and to notice when the file was changed, put our certificate in as well: open `SwoopDive-certificate.cer` from the same release, *Install Certificate*, *Current User*, *Place all certificates in the following store*, *Trusted Root Certification Authorities*. **You do not need this to use SwoopDive.** It means that this Windows account trusts every program signed with our key, so do it only if you trust us, and compare the SHA-256 fingerprint first: `DAE9D21AE5EB59E58D41B9F1B3A44F5D5A92C587DF9FB412D38AA104BC3C51E7`. It can be taken out again with `certmgr.msc`. The blue window can still appear, because that depends on how well known a file is.
+
+With *Smart App Control* on, Windows 11 can refuse the installer altogether; then take the Store. Do not have both: remove the one from the installer when you change to the Store.
+
 ## See it work
 
 ### On a Mac
@@ -619,7 +660,7 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ## The app
 
-For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest); for Windows, from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), where *Check for updates* brings every new version. Microsoft checks every version first, so a new one gets there a little later.
+For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest); for Windows, from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), or as [an installer](#windows-without-the-store). What to do then stands under [First steps](#first-steps).
 
 ![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
@@ -668,11 +709,11 @@ For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoop
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
 - **When the computer itself asks something.** SwoopDive answers there like anywhere else on your screen: whether an app may use something, or the password for an installation, if you gave it one. It can also press a button in a question that has nothing to do with your job. A tick in the settings, on from the start, turns that off (`--leave-system-questions` on the command line). Then such a window is yours: SwoopDive presses nothing in it, tells you once ("macOS asks you something. That answer is yours."), and goes on in its own window. When the question lies over the button it needs, it waits for you, 30 minutes at most. It knows such a window by the program that it belongs to. **Not known** are the question whether to open an app from the internet, the one about notifications, passkeys, and on Linux what GNOME and the portal ask themselves.
 - **Updates.** The page shows the version you have, the newest one and what is new in it. *Look for a new version once a day* is on from the start and can be turned off; GitHub then sees your internet address, as with every connection, and nothing else about you. A dot in the window says that there is a new one, and nothing is downloaded or installed before you press *Install*.
-  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows the Microsoft Store does it;
+  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows it runs the new installer;
   an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has a disk image for Macs with Apple or Intel chips. For Windows it comes from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL). Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has a disk image for Macs with Apple or Intel chips. For Windows there is [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), and [an installer](#windows-without-the-store) for those who do not want to wait for it. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
 It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer. On an older macOS version 0.12.4 is the last one that runs.
 The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. On either system you can also start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
 
@@ -949,11 +990,13 @@ The model does not have to see pictures: it gets the screen in words. One that c
 | Precise | 560 MB | 49, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish | about 1.4 GB | single words and names |
 | Worldwide | 787 MB | more than 1,600, also Gujarati, Hebrew, Kannada, Marathi, Nepali, Punjabi, Swahili, Tamil, Telugu, Urdu and Yoruba | about 2.5 GB | languages the others do not know; it writes without commas and full stops |
 
-**Hindi or Bengali:** take *Precise* and choose the language under *Language you speak*. *Quick* knows neither of them.
+**Hindi or Bengali:** take *Precise*. *Quick* knows neither of them. Precise finds the language out by itself: of 12 sentences in 11 languages, spoken by computer voices, it wrote all in the right one. Very short orders can be taken for another language; choosing yours under *Language you speak* prevents that.
 
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
 - **Always on standby.** With voice on, SwoopDive waits in the background for "Hey SwoopDive" as long as the app runs. Silence does not turn it off, and when the microphone or the speech engine goes away for
   a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
+- **You can talk while it talks.** Say what you want instead, without its name: its own voice goes down at once, and it stops when you were speaking to it. "Stop" alone ends it. In a test on the computer, with its own voice as an echo in the microphone, all 12 orders and stops that computer voices spoke into its answer were taken, 0.3 to 0.8 s after their last word. With loudspeakers in a real room this is not measured yet; if it answers itself there, use a headset.
+- **Its settings, by talking.** "Set the listening language to Bengali", "answer in Hindi", "talk slower", "make your letters bigger", "your name is Kiri": it changes the setting itself and says so. The usual ways of saying it are understood on the computer in ten languages; for anything else that one sentence, and nothing of your screen, goes to your AI. A few things stay a click in the window on purpose: keys, services, and whether it may deal with robot checks. If the speech model in use does not know the language you ask for, it changes to one that does, and downloads it if necessary.
 - **After a job it listens on**, for 45 seconds, or for two minutes when it has asked you something, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
   SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an

@@ -2,4 +2,5 @@
 * text=auto eol=lf
 *.bat -text
 src/icon-model.bin binary
+*.cer binary
 test/windows-problems/results.txt -text

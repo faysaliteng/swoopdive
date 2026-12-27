@@ -1,0 +1,40 @@
+name: The signed installer for Windows
+# The installer that people download from a release, with our own certificate: what Windows says of it before the certificate is put in and afterwards, and whether it installs. Nothing is built here,
+# and no key is here: the signing is done on another computer. A draft of a release can be tested as well.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'the release, such as v0.13.1', required: true }
+  push:
+    branches: ['signed-**']
+permissions:
+  contents: write # only so that a draft can be read
+jobs:
+  signed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || format('v{0}', github.ref_name) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The files as people get them
+        shell: pwsh
+        run: |
+          $tag = $env:TAG -replace '^vsigned-', 'v'; gh release download $tag -p "SwoopDive-*-win-${{ matrix.arch }}.exe" -p 'SwoopDive-certificate.cer' -p 'SHA256SUMS.txt' -D got; Get-ChildItem got | Format-Table Name, Length
+          $f = Get-Item got/*.exe; $want = (Get-Content got/SHA256SUMS.txt | Where-Object { $_ -match [regex]::Escape($f.Name) }) -split '\s+' | Select-Object -First 1; $is = (Get-FileHash $f).Hash.ToLower(); if ($want -ne $is) { throw "SHA-256 $is, but the list says $want" }
+          if ((Get-FileHash got/SwoopDive-certificate.cer).Hash -ne (Get-FileHash assets/SwoopDive-certificate.cer).Hash) { throw 'another certificate than the one in the repository' }
+      - name: Before and after the certificate is put in
+        shell: pwsh
+        run: |
+          $f = Get-Item got/*.exe; $a = Get-AuthenticodeSignature $f; "before: $($a.Status), $($a.SignerCertificate.Subject)"; if ($a.Status -eq 'Valid' -or -not $a.SignerCertificate) { throw 'that is not what a certificate of our own looks like before it is put in' }
+          foreach ($s in 'Root', 'TrustedPublisher') { Import-Certificate -FilePath got/SwoopDive-certificate.cer -CertStoreLocation "Cert:\LocalMachine\$s" | Out-Null }
+          $a = Get-AuthenticodeSignature $f; "after: $($a.Status), time stamp: $($a.TimeStamperCertificate.Subject)"; if ($a.Status -ne 'Valid') { throw $a.StatusMessage }
+      - name: It installs
+        shell: pwsh
+        run: |
+          $p = Start-Process (Get-Item got/*.exe).FullName -ArgumentList '/S' -PassThru -Wait; "ended with $($p.ExitCode)"; $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter SwoopDive.exe -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $app) { throw 'it is not there' }; "$($app.FullName) $($app.VersionInfo.ProductVersion)"

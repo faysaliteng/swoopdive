@@ -15,13 +15,15 @@ const links = (dir, read, pages) => {
 };
 
 test('the website is built with the version of the package, and no link in it is dead', () => built({}, (dir, read, pages) => {
-  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html', 'story.html', 'films.html', 'paper.html']) assert.ok(pages.includes(f), f);
+  const page = read('index.html'); for (const f of ['index.html', 'privacy.html', 'support.html', 'languages.html', 'assist.html', 'safety.html', 'windows.html', 'first-steps.html', 'story.html', 'films.html', 'paper.html']) assert.ok(pages.includes(f), f);
   for (const f of fs.readdirSync(dir).filter((n) => /\.(html|css|js)$/.test(n))) assert.ok(!/\{\{|<!--\/?(?:next|now)-->/.test(read(f)), f);
   assert.deepEqual(links(dir, read, pages), []);
   // The pages for privacy and help, whose addresses stand in the app and at the Microsoft Store, work without any script.
   for (const f of ['privacy.html', 'support.html']) { assert.ok(page.includes(`href="${f}"`), f); assert.ok(!/<script/.test(read(f)), f); } assert.ok(read('support.html').includes('id="report"'));
-  for (const f of ['mac-arm64.dmg', 'mac-x64.dmg']) assert.ok(page.includes(`/releases/download/v${version}/SwoopDive-${version}-${f}"`), f); // for Windows only the Microsoft Store: the installer is not signed
-  assert.ok(page.includes('data-file="store" data-own="store" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"')); for (const f of fs.readdirSync(dir).filter((n) => /\.(html|js)$/.test(n))) assert.ok(!/\.exe\b/.test(read(f)), f);
+  for (const f of ['mac-arm64.dmg', 'mac-x64.dmg']) assert.ok(page.includes(`/releases/download/v${version}/SwoopDive-${version}-${f}"`), f);
+  assert.ok(page.includes('data-file="store" data-own="store" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"')); const steps = read('first-steps.html'); for (const f of [`SwoopDive-${version}-win-x64.exe`, `SwoopDive-${version}-win-arm64.exe`, 'SwoopDive-certificate.cer']) assert.ok(steps.includes(`/releases/download/v${version}/${f}"`), f);
+  // The installer is signed with a certificate of our own: it is offered only where that is explained, with its fingerprint.
+  const print = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'assets', 'SwoopDive-certificate.cer'))).digest('hex').toUpperCase(); assert.ok(steps.includes(print) && fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(print)); for (const f of fs.readdirSync(dir).filter((n) => /\.(html|js)$/.test(n) && n !== 'first-steps.html')) assert.ok(!/\.exe\b/.test(read(f)), f);
   for (const id of ['how', 'films', 'compare', 'download']) assert.ok(page.includes(`id="${id}"`), id);
 }));
 

@@ -188,7 +188,8 @@ function drawVoice(s, v) {
   const how = s.callName === 'SwoopDive' ? '' : !v.hearsName ? (v.getting && v.getting.id === 'spot' ? `The small part that hears “${s.callName}” is being downloaded.` : `The small part that hears “${s.callName}” well (33 MB) is not here yet. It is fetched the next time SwoopDive starts with an internet connection.`) : !s.voiceWake ? 'Tick “Always on standby” above, then call it.' : `Now say “Hey ${s.callName}”: the bar comes up and listens.`; if ($('name-how').textContent !== how) $('name-how').textContent = how;
   $('voice-how').textContent = s.shortcut ? `Hold ${pretty(s.shortcut)} and talk, or press it once and stop talking when you are done. Say “stop” to stop a job.` : 'Hold the microphone button and talk, or click it once and stop talking when you are done. Say “stop” to stop a job.';
   if (!$('voiceLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('voiceLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'Find out by itself' }))); }
-  $('voiceLanguage').value = s.voiceLanguage;
+  if (!$('answerLanguage').options.length) { const name = new Intl.DisplayNames(['en'], { type: 'language' }); $('answerLanguage').append(...v.languages.map((l) => el('option', { value: l, textContent: l ? name.of(l) : 'The one you speak' }))); }
+  $('voiceLanguage').value = s.voiceLanguage; $('answerLanguage').value = s.answerLanguage;
   const best = suits(v.models, S.tongues); const named = best ? new Intl.DisplayNames(['en'], { type: 'language' }).of(best.language) : ''; const title = (id) => (v.models.find((m) => m.id === id) || {}).name || '';
   $('voice-which').textContent = `${best ? `This computer also uses ${named}: take ${title(best.id)} for it. ` : ''}For Hindi and Bengali take Precise, and then choose yours under “Language you speak”. For a language that neither Quick nor Precise knows, take Worldwide.`;
   const waits = v.waits || []; const load = async (m) => { if (offline()) return; const p = api.call('getModel', { id: m.id }); refresh(); const r = await p; if (r.ok) note('Voice is on.'); else if (r.error) note(r.error, true); refresh(); };
@@ -238,7 +239,7 @@ function event(e) {
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { if (e.at) return putRight(e.at); if (e.set) return find.go({ e: $(e.set) }); page(e.page); if (e.record) own.record(); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open ? undefined : refresh();
   if (e.kind === 'mic') return mic(e.on);
-  if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
+  if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'duck') return softer(e.on); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
@@ -281,13 +282,15 @@ function speak({ text, lang }) {
   u.onend = u.onerror = () => { if (!speechSynthesis.pending) { quietAgain(); api.call('speaking', { text: '' }); } }; speechSynthesis.speak(u);
 }
 /** The natural voices come as sound, sentence by sentence, and are played one right after the other. */
-let out = null; let until = 0; let playing = [];
+let out = null; let until = 0; let playing = []; let loud = null;
+/** While somebody speaks over it our own voice is hardly heard, and comes back when it was nothing. */
+function softer(on) { if (loud) loud.gain.setTargetAtTime(on ? 0.1 : 1, out.currentTime, 0.03); if (on) speechSynthesis.pause(); else speechSynthesis.resume(); }
 function play({ samples, rate, last }) {
-  if (!samples || !samples.length) return; if (!out) out = new AudioContext(); out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
-  const s = out.createBufferSource(); s.buffer = b; s.connect(out.destination); const at = Math.max(out.currentTime + 0.03, until); s.start(at); until = at + b.duration + 0.12; playing.push(s);
+  if (!samples || !samples.length) return; if (!out) { out = new AudioContext(); loud = out.createGain(); loud.connect(out.destination); } out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
+  const s = out.createBufferSource(); s.buffer = b; s.connect(loud); const at = Math.max(out.currentTime + 0.03, until); s.start(at); until = at + b.duration + 0.12; playing.push(s);
   s.onended = () => { playing = playing.filter((x) => x !== s); if (last && !playing.length) { quietAgain(); api.call('speaking', { text: '' }); setTimeout(() => { if (!playing.length && out) out.suspend(); }, 500); } };
 }
-const quietAgain = () => { aloud = false; glow(); };
+const quietAgain = () => { aloud = false; softer(false); glow(); };
 function silence() { quietAgain(); for (const s of playing) { s.onended = null; try { s.stop(); } catch (_) {} } playing = []; until = 0; }
 let talking = false;
 function heard(e) {
@@ -310,6 +313,7 @@ navigator.mediaDevices.addEventListener('devicechange', () => api.call('micChang
 $('mic-off').addEventListener('click', () => act('set', { voiceWake: false }, 'The microphone is off.'));
 $('voice-get-stop').addEventListener('click', () => api.call('stopGet'));
 $('callName').addEventListener('change', async () => { const typed = $('callName').value.trim(); const r = await act('set', { callName: typed }); const now = S.settings.callName; $('callName').value = now; if (r && r.ok === false) return; if (typed && now === 'SwoopDive' && !/swoop\s?dive/i.test(typed)) note(`“${typed.slice(0, 40)}” cannot be a name: it needs at least two letters. It is called SwoopDive.`, true); else note(`Saved. It is called ${now}.`); }); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
+$('answerLanguage').addEventListener('change', () => act('set', { answerLanguage: $('answerLanguage').value }, 'Saved.'));
 $('voiceOnly').addEventListener('change', () => { if ($('voiceOnly').checked && !S.voice.knowsMe) { $('voiceOnly').checked = false; teach(); } else act('set', { voiceOnly: $('voiceOnly').checked }, 'Saved.'); });
 $('voice').addEventListener('change', () => act('set', { voice: $('voice').checked })); $('voiceWake').addEventListener('change', () => act('set', { voiceWake: $('voiceWake').checked })); $('voiceStay').addEventListener('change', () => act('set', { voiceStay: $('voiceStay').checked })); $('voiceAuto').addEventListener('change', () => act('set', { voiceAuto: $('voiceAuto').value === 'yes' }, 'Saved.')); $('voiceLanguage').addEventListener('change', async () => { // a language that the model in use does not know: the one that knows it takes its place, and is fetched when it is not here yet
   const lang = $('voiceLanguage').value; const v = S.voice; const knows = (m) => !m.languages || m.languages.includes(lang); const now = v.models.find((m) => m.id === S.settings.voiceModel); await act('set', { voiceLanguage: lang }, 'Saved.'); if (!lang || (now && now.has && knows(now))) return;

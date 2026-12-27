@@ -20,7 +20,7 @@ const told = () => [...new Set([update, after])].map((d) => (fs.existsSync(d) ? 
 
 /** A file of the version that people have, checked with its own list of checksums. */
 async function out(name) {
-  const base = `https://github.com/faysaliteng/swoopdive/releases/download/v${OLD}/`; const get = async (n) => { for (let i = 0; ; i++) { try { const r = await fetch(base + n); if (!r.ok) throw new Error(`${n}: ${r.status}`); return Buffer.from(await r.arrayBuffer()); } catch (e) { if (i > 3) throw e; await later(5000); } } };
+  const base = `https://github.com/faysaliteng/swoopdive/releases/download/v${OLD}/`; if ((await fetch(`${base}SwoopDive-${OLD}-win-x64.exe`, { method: 'HEAD' })).status === 404) { console.log(`::warning::Not tested here: the installer of ${OLD} is no longer offered, so the published one cannot be brought to the new version. The made-up one is, in the job before.`); process.exit(0); } const get = async (n) => { for (let i = 0; ; i++) { try { const r = await fetch(base + n); if (!r.ok) throw new Error(`${n}: ${r.status}`); return Buffer.from(await r.arrayBuffer()); } catch (e) { if (i > 3) throw e; await later(5000); } } };
   const sum = (await get('SHA256SUMS.txt')).toString('utf8').split('\n').map((l) => l.trim().split(/\s+\*?/)).find((l) => l[1] === name); const b = await get(name); if (!sum || crypto.createHash('sha256').update(b).digest('hex') !== sum[0]) throw new Error(`${name} is not what the release says`); const f = path.join(work, name); fs.writeFileSync(f, b, { mode: 0o755 }); return f;
 }
 /** The update as the version `version` does it, with its own code. `node`: what runs that code. */

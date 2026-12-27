@@ -128,6 +128,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
     if (m.kind === 'stop') { if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && aloneStop(m.text)) stop(m.text); return; }
+    if (m.kind === 'over') { if (speaking) emit({ kind: 'duck', on: !!m.on }); return; } // somebody speaks over us: our voice steps back at once, before it is known what they say
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
     if (m.kind === 'readings') { if (reads && reads.id === m.id) reads.done(Array.isArray(m.texts) ? m.texts : []); return; }
     if (m.kind === 'stranger') { tell({ stranger: true }); return; } // called by its name, by another voice
@@ -173,7 +174,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     spokenJob = true; asking++; said = ''; let r;
     try { r = await service.say(text, { spoken: true, open: again || from === 'card', ...(other ? { readings: other } : {}) }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false;
-    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
+    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan', 'setting'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; next(); } return r;
   }
   /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
   let cards = false; let ours = null; // what our own voice said last, and until when
@@ -256,6 +257,17 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       clearTimeout(again); misses = 0; known(); learnName(); if (hands()) start(); op('wake', !!hands()); sound(); changed(); tell({});
     },
     info: () => ({ ...status(), usable: on(), models: models.list(), getting: models.busy(), waits: models.waits ? models.waits() : [], natural: models.talk ? { ...models.talk(), voices: VOICES } : null, languages: LANGUAGES, name: s().callName, hearsName: s().callName === 'SwoopDive' || models.has('spot'), knowsMe: !!store.voice(), teaching: !!lesson }),
+    /**
+     * This language is understood from now on; '' finds out by itself which one is spoken. `least`: it need not be the only one, it only has to be one that is understood. A model that does not know it
+     * gives way to one that does, and that one is fetched when it is not here yet.
+     */
+    async learns(lang, least = false) {
+      const all = models.list(); const has = all.find((m) => m.id === s().voiceModel && m.has); const knows = (m) => (lang ? !m.languages || m.languages.includes(lang) : least || !m.languages || m.languages.length > 30); const patch = least ? (s().voiceLanguage && lang && s().voiceLanguage !== lang ? { voiceLanguage: '' } : {}) : { voiceLanguage: lang };
+      const to = has && knows(has) ? null : all.find((m) => m.has && knows(m)) || all.find((m) => m.id === 'precise' && knows(m)) || all.find(knows); if (to && to.has) Object.assign(patch, { voiceModel: to.id, voice: true });
+      if (Object.keys(patch).length) { const r = await service.call('set', patch); if (r && r.ok === false) return r; } if (!to || to.has) return { ok: true };
+      this.get(to.id).then((r) => { const why = r && r.ok ? `I am ready: ${lang ? 'I understand you in that language' : 'I understand 49 languages'} now.` : (r && r.error) || ''; if (why) emit({ kind: 'voice_did', from: 'win', ok: !!(r && r.ok), did: 'setting', ...(r && r.ok ? { why } : { error: why }) }); }).catch(() => {});
+      return { ok: true, why: `For that I need the listening part “${to.name}”. It is being downloaded now, ${Math.round(to.bytes / 1e6)} MB, once.` };
+    },
     /** `calls`: the natural voice is wanted for calls only; whether it talks back otherwise stays as the user has it. */
     async get(id, { calls = false } = {}) {
       let told = 0; get = models.get(id, (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id, part }); } });

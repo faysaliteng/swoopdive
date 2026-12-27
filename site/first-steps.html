@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First steps with SwoopDive</title>
+<meta name="description" content="What to do after you have installed SwoopDive: what it may do, which AI, talking to it, and the first jobs. With the installer for Windows.">
+<link rel="canonical" href="https://swoopdive.com/first-steps.html">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.png">
+<meta property="og:title" content="First steps with SwoopDive">
+<meta property="og:image" content="https://swoopdive.com/social.jpg">
+<meta name="theme-color" content="#0b3a70">
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+</head>
+<body class="text">
+{{top}}
+<main id="main">
+<h1>First steps</h1>
+  <p class="lead">From the download to the first job. It takes a few minutes, and only the AI needs a decision.</p>
+
+<section id="get">
+  <h2>1. Get it</h2>
+  <p><b>On a Mac</b> with macOS 13.3 or later: <a href="./#download">download the disk image</a>, open it, drag SwoopDive into Applications and start it there. It is signed and notarized, so it opens like any other app.</p>
+  <p><b>On Windows</b> 10 or 11: <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL">the Microsoft Store</a> is the easiest way, and keeps it up to date. Or take <a href="#windows">the installer</a>.</p>
+</section>
+
+<section id="allow">
+  <h2>2. Allow it, on a Mac</h2>
+  <p>macOS asks for two things: to see the screen, and to use the mouse and the keyboard. The page “Permissions” in SwoopDive shows what is missing and opens the right page. Turn SwoopDive on there. When macOS wants to start it again, let it. Windows does not ask for this.</p>
+</section>
+
+<section id="ai">
+  <h2>3. Choose the AI</h2>
+  <p>Open the page “AI”. There are three ways: a plan you already pay for, an API key, or a model on your own computer, which SwoopDive looks for by itself.</p>
+  <p><b>For a plan</b> SwoopDive uses the maker’s own command-line program. The chat apps alone, such as Claude or ChatGPT for the desktop, are not enough. Copy the line into PowerShell on Windows or Terminal on a Mac. Then start the program once by its name and sign in. After that it stands under “Your plans”: press “Use”.</p>
+  <ul class="plans">
+    <li><b>Claude</b>, program <code>claude</code><br>Windows: <code>irm https://claude.ai/install.ps1 | iex</code><br>Mac: <code>curl -fsSL https://claude.ai/install.sh | bash</code></li>
+    <li><b>ChatGPT</b>, program <code>codex</code><br>Windows: <code>irm https://chatgpt.com/codex/install.ps1 | iex</code><br>Mac: <code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code></li>
+    <li><b>Grok</b>, program <code>grok</code><br>Windows: <code>irm https://x.ai/cli/unified/install.ps1 | iex</code><br>Mac: <code>curl -fsSL https://x.ai/cli/unified/install.sh | bash</code></li>
+    <li><b>Kimi</b>, program <code>kimi</code><br>Windows: <code>irm https://code.kimi.com/kimi-code/install.ps1 | iex</code><br>Mac: <code>curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash</code></li>
+    <li><b>Cursor</b>, program <code>cursor-agent</code><br>Windows: <code>irm 'https://cursor.com/install?win32=true' | iex</code><br>Mac: <code>curl https://cursor.com/install -fsS | bash</code></li>
+    <li><b>GitHub Copilot</b>, program <code>copilot</code><br>Windows: <code>winget install GitHub.Copilot</code><br>Mac: <code>curl -fsSL https://gh.io/copilot-install | bash</code></li>
+  </ul>
+</section>
+
+<section id="voice">
+  <h2>4. Talk to it, if you like</h2>
+  <p>Under “Look and voice, Voice” turn talking on, and choose what is downloaded. “Quick” knows 25 European languages. For Bengali, Hindi, Arabic, Chinese, Japanese, or a mix, take “Precise”: it knows 49 and finds out by itself which one you speak. What you say is turned into text on your computer.</p>
+  <p>Say “Hey SwoopDive” and what should happen, or give it a name of your own. You can also talk while it talks, and “stop” ends it. So far this is tested with computer voices; in a room with loud speakers a headset is safer.</p>
+</section>
+
+<section id="try">
+  <h2>5. Try something small</h2>
+  <p>“Open the calculator and work out 63 times 27.” “Open YouTube.” “What is on my screen?” Then something real.</p>
+</section>
+
+<section id="know">
+  <h2>6. Good to know</h2>
+  <p><b>Escape twice stops it at once.</b> From the start it does the whole job by itself. Choose “Ask first” under the writing field, and it waits for your yes before it sends or orders something.</p>
+  <p><b>You can change its settings by telling it</b>, spoken or written: “answer in Bengali”, “talk slower”, “make your letters bigger”, “your name is Kiri”.</p>
+</section>
+
+<section id="windows">
+  <h2>Windows without the Store</h2>
+  <p>For those who do not want to wait for the Store. The installer is signed with a certificate of our own, not with one that Windows knows.</p>
+  <ol class="begin">
+    <li><b>Download it and open it.</b> <a href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-x64.exe">For Intel and AMD</a>, or <a href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-arm64.exe">for ARM</a>.</li>
+    <li><b>Windows may show a blue window</b>, “Windows protected your PC”, because it does not know who made the file. “More info”, then “Run anyway” opens it. That is needed once for each version you download. SwoopDive installs for you alone, without an administrator’s password.</li>
+    <li><b>Our certificate, if you want it.</b> With it Windows names us as the maker and notices when the file was changed. You do not need it to use SwoopDive. <a href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-certificate.cer">Download the certificate</a>, open it, then “Install Certificate”, “Current User”, “Place all certificates in the following store”, “Trusted Root Certification Authorities”.</li>
+  </ol>
+  <p>Putting it in means that this Windows account trusts every program signed with our key, so do it only if you trust us, and compare the SHA-256 fingerprint first: <code class="print">DAE9D21AE5EB59E58D41B9F1B3A44F5D5A92C587DF9FB412D38AA104BC3C51E7</code>. You can take it out again with <code>certmgr.msc</code>. The blue window can still appear, because that depends on how well known a file is.</p>
+  <p>With Smart App Control on, Windows 11 can refuse the installer altogether; then take the Store. Do not have both: remove the one from the installer when you change to the Store.</p>
+</section>
+</main>
+{{foot}}
+</body>
+</html>
