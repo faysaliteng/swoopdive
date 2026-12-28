@@ -158,6 +158,8 @@ function createLinuxNative({ helper, spawnFn, bin, scriptPath: sp, leaveAsks = n
   return { ...withScreen(h, { platform: 'linux', mapRole: atspiRole, backgroundPosting: false, always }),
     /** Open a file of the person's: in the app of this name, or in the usual one; `usualApp` says which that is ('' for none). */
     openFile: ({ file, app = '' }) => h.call('open', compact({ file, app: app || undefined })), usualApp: async (file) => (await h.call('usual_app', { file })).name,
+    // The live eyes (live-things.js), as on the Mac and on Windows.
+    eyes: (q = {}) => h.call('eyes', compact({ after: q.after, old: q.old, ask: q.ask && q.ask.length ? q.ask : undefined, mask: q.mask && q.mask.length ? q.mask : undefined })), moving: (q = {}) => h.call('moving', compact({ mask: q.mask && q.mask.length ? q.mask : undefined })),
     ...require('./linux-line').createLinuxLine(), // its voice as a microphone, for calls
     monitorBin: () => program, monitorSpawn: start };
 }
