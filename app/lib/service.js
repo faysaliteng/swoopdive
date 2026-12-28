@@ -544,8 +544,8 @@ function createService(o) {
     const past = { at: Date.now(), task: text || (sending ? sending.yes('ask', langOf(x.said)) : 'Yes'), app: '', status: 'done', message: said.slice(0, 600), actions: 0, ms: 0, by: '' }; talked().push(talkOf(past)); try { store.past(past); } catch (_) {} return { ok: true, did: 'plan', why: said };
   }
   /** What was said: a stop word, a word to the running job, or the next job. */
-  async function say(text, { spoken = false, open = false, readings = null } = {}) {
-    pointed = spoken ? await pointing.told(text).catch(() => '') : '';
+  async function say(text, { spoken = false, open = false, readings = null, heard = '' } = {}) {
+    pointed = [spoken ? await pointing.told(text).catch(() => '') : '', heard].filter(Boolean).join(' ');
     const raw1 = String(text || '').trim(); const mean1 = ownWords.does(raw1).trim(); const t = busy && busy.onward === 'write' && !isStop(mean1) ? raw1 : mean1; if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
     { const m = !(busy && busy.onward === 'write') && ownWords.said(t, { busy: !!busy && !busy.quick }); if (m) return m; }
     const a1 = absent && absent.said(t); if (a1) { if (busy && busy.away) await stop(); return a1; }

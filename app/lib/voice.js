@@ -196,7 +196,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (isBusy() && nearlyStop(text)) return stop(text, from);
     if (!s().voiceAuto) { emit({ kind: 'voice_text', text, from }); return { did: 'text' }; }
     spokenJob = true; asking++; said = ''; let r; if (isBusy() && aloudAsked(text)) wanted = true;
-    try { r = await service.say(text, { spoken: true, open: again || from === 'card', ...(other ? { readings: other } : {}) }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
+    try { r = await service.say(text, { spoken: true, heard: part.told(), open: again || from === 'card', ...(other ? { readings: other } : {}) }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false; setImmediate(more);
     emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan', 'setting'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; if (!r.ok || r.did !== 'run') asked = /[?？؟]\W*$/.test(String(r.error || r.why || '')); next(); } return r;
   }
@@ -204,14 +204,14 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   let cards = false; let ours = null; // what our own voice said last, and until when
   function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER); sound(); tell({ text: '', ready }); return true; }
   /** Our own voice stops the moment the user has something to say. */
-  function quiet() { if (speaking) { if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
+  function quiet() { if (speaking) { part.breaks(); if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
   function spoken(text) {
     clearTimeout(hush); if (text && turn && turn.from === 'card' && !turn.spoke) { op('cancel', turn.id); over(); } // it listens again when that is said
-    if (text) { speaking = String(text).slice(0, 8000); op('speaking', speaking, freely(), tongue); hush = setTimeout(() => spoken(''), 4000 + speaking.length * 150); if (hush.unref) hush.unref(); return; } // the end may never be told
-    if (!speaking) return; ours = { words: flat(speaking), till: now() }; hush = setTimeout(() => { speaking = false; op('speaking', null); next(); forCard(); }, 400); if (hush.unref) hush.unref(); // the room is still for a moment longer
+    if (text) { speaking = String(text).slice(0, 8000); part.begins(speaking, tongue); op('speaking', speaking, freely(), tongue); hush = setTimeout(() => spoken(''), 4000 + speaking.length * 150); if (hush.unref) hush.unref(); return; } // the end may never be told
+    if (!speaking) return; part.ends(); ours = { words: flat(speaking), till: now() }; hush = setTimeout(() => { speaking = false; op('speaking', null); next(); forCard(); }, 400); if (hush.unref) hush.unref(); // the room is still for a moment longer
   }
 
-  let said = ''; let wanted = false; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
+  const part = require('./heard').createHeard({ now }); let said = ''; let wanted = false; let short = false; const LET_GO = 'Let go of the mouse and the keyboard, then I go on.';
   const AT_WORK = new Set(['started', 'switched', 'ended', 'idle', 'paused', 'resumed', 'your_turn', 'confirm', 'confirm_pill', 'answered']); // after these it may be another matter whether a job can be added to without the name
   /** Reads aloud what the user has to know: the job's messages, its questions and its result. */
   function aloud(e) {
