@@ -6,7 +6,9 @@ require('./helpers/by-hand');
  */
 const http = require('http'); const path = require('path'); const fs = require('fs'); const os = require('os'); const { spawn, execFileSync } = require('child_process');
 if (!process.env.CI) { console.error('This check needs a machine of its own (CI): it uses the mouse.'); process.exit(2); }
-const OLD = process.argv[2] === 'old'; const LATE = 2500; if (OLD) require('../src/live-things').createLiveThings = () => ({ start() {}, where: () => null, looks: 0, following: 0 });
+const OLD = process.argv[2] === 'old'; const LATE = 2500; const T = { moving: [], eyes: [], most: 0 }; let live = null;
+const things = require('../src/live-things'); const make = things.createLiveThings; const timed = (n, f) => async (q) => { const t = process.hrtime.bigint(); const r = await f(q); T[n].push(Number(process.hrtime.bigint() - t) / 1e6); if (n === 'moving') T.most = Math.max(T.most, (r || []).length); return r; };
+things.createLiveThings = OLD ? () => ({ start() {}, where: () => null, looks: 0, following: 0 }) : (o) => { live = make({ ...o, moving: timed('moving', o.moving), eyes: timed('eyes', o.eyes) }); return live; };
 const { createAgent } = require('..');
 const PAGE = `<!doctype html><meta charset=utf-8><title>Live eyes</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}canvas{display:block}</style><canvas id=c></canvas><script>
 const c=document.getElementById('c'),g=c.getContext('2d'),R=devicePixelRatio;const size=()=>{c.width=innerWidth*R;c.height=innerHeight*R;c.style.width=innerWidth+'px';c.style.height=innerHeight+'px'};size();onresize=size;
@@ -44,5 +46,7 @@ const fold = (v, L) => { const m = ((v % (2 * L)) + 2 * L) % (2 * L); return m <
     lines.push(`${ok ? 'hit ' : 'MISS'} ${k.padEnd(5)} answered ${LATE} ms late, it had gone ${way} points; ${d ? `clicked ${d.x},${d.y}, ${d.near[k] <= 0 ? 'on it' : `${d.near[k]} beside it`}` : `no click: ${(a && a.reason) || JSON.stringify(a)}`}`); console.log(lines[lines.length - 1]);
   }
   try { agent.stop(); } catch (_) { /* over already */ } await Promise.race([run, sleep(4000)]); p.kill(); srv.close();
+  const mid = (l) => { const a = l.slice().sort((x, y) => x - y); return a.length ? `${a.length} times, ${a[a.length >> 1].toFixed(1)} ms each` : 'never'; };
+  if (live) console.log(`what moves was asked ${mid(T.moving)}, at most ${T.most} at once; the eyes looked ${mid(T.eyes)}`);
   console.log(`${hits} of ${order.length} hit, ${moved} of them had moved away${OLD ? ' (the old way, without live eyes)' : ''}`); process.exit(OLD ? 0 : hits >= order.length - 1 ? 0 : 1);
 })().catch((e) => { console.error('FAIL', e.message); try { if (process.platform === 'darwin') execFileSync('screencapture', ['-x', 'failed-live-eyes.png']); } catch (_) { /* no picture */ } process.exit(1); });
