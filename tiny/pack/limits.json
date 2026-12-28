@@ -67,6 +67,7 @@
    "pictures": 560000,
    "program": 7359000,
    "speech": 1509000,
+   "voice": 200000,
    "windows": 540000
   }
  },
@@ -82,6 +83,7 @@
    "pictures": 560000,
    "program": 7726000,
    "speech": 1568000,
+   "voice": 200000,
    "windows": 540000
   }
  },
