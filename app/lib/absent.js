@@ -50,7 +50,7 @@ function theTurn({ heard, last, config, person, bye, not = '' }) {
 function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
   const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
-  const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null) }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
+  const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null), usb: () => set().callUsb === true }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
   const speaker = createSpeaker({ line, heard: (s) => { if (tape) tape.ours(s); }, make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
   const ear = o.ear || { able: () => false, start: async () => ({ ok: false, error: 'nothing here can hear' }), own() {}, close() {} };
   const on = new Set(); const awake = (who) => (is) => { const all = on; const was = all.size; if (is) all.add(who); else all.delete(who); if (!!was !== !!all.size && o.awake) o.awake(!!all.size); if (mouth && mouth.stay) mouth.stay(!!all.size); };
@@ -101,7 +101,7 @@ function createAbsent(o) {
     callOut: ({ said, ...x }) => inCall(x.person.name, x.place, (c) => out.run({ ...x, me: x.me || names().find(Boolean) || '', ready: c.ready, said: (y) => { c.said(y); if (said) said(y); } })), callOff: () => { out.stop(); line.close(); }, line,
     standby, watch, state, hands, help, ask, speak: (x) => speaker.say(x),
     /** The app has started: what was on goes on. */
-    wake() { const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },
+    wake() { if (set().callUsb === true && line.dress) { const t = setTimeout(() => { line.dress(); }, 5000); if (t.unref) t.unref(); } const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },
     /** Words of the user, spoken or written, before anything else is done with them. */
     said(text) {
       const t = String(text || '').trim(); if (!t) return null; let r = null; if (watch.on()) { const a = watch.alive('word', t); if (a) r = { ok: true, did: 'watch', why: { help: '', back: 'I have stopped calling. What do you need?', fine: '' }[a] || '' }; } if (standby.on()) { const rep = standby.end('you are back'); if (!r && /stand\s?-?by|^\W*(?:i'?m |i am )?(?:back|here)\W*$|^\W*(?:ich bin )?(?:wieder da|zurück)\W*$/i.test(t)) r = { ok: true, did: 'standby', why: standby.inShort(rep) }; } if (r) return r;

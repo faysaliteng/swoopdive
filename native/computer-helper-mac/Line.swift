@@ -37,6 +37,10 @@ final class Line {
     /// Samples for the microphone, said after what is still to be said; none of them: silence at once.
     private func hand(_ d: AudioObjectID, _ x: [Float]) -> Bool { var a = address(SAY), v = x.withUnsafeBufferPointer { Data(buffer: $0) } as CFData; return withUnsafePointer(to: &v) { AudioObjectSetPropertyData(d, &a, 0, nil, UInt32(MemoryLayout<CFData>.size), $0) } == 0 }
     func kind(_ k: UInt32) -> Bool { guard let d = voice() else { return false }; var a = address(KIND), v = NSNumber(value: k) as CFNumber; return withUnsafePointer(to: &v) { AudioObjectSetPropertyData(d, &a, 0, nil, UInt32(MemoryLayout<CFNumber>.size), $0) } == 0 }
+    /// What the microphone says of itself: that it is made of software, or, when the user has ticked that, that it is one with a USB plug, because some programs leave out the ones made of software. Programs read
+    /// that when the list of devices changes, so a group of devices comes and goes for a moment.
+    func dress(usb: Bool) { guard let d = voice() else { return }; let want: UInt32 = usb ? kAudioDeviceTransportTypeUSB : kAudioDeviceTransportTypeVirtual; guard number(d, kAudioDevicePropertyTransportType) != want, kind(want), let m = devices().first(where: { hears($0) && uid($0) != VOICE_UID && !phone($0) }) else { return }
+        let g: [String: Any] = [kAudioAggregateDeviceNameKey: "SwoopDive", kAudioAggregateDeviceUIDKey: "com.swoopdive.voice.group.\(getpid())", kAudioAggregateDeviceIsPrivateKey: 0, kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: uid(m)]]]; var o: AudioObjectID = 0; if AudioHardwareCreateAggregateDevice(g as CFDictionary, &o) == 0 { sleepMs(400); AudioHardwareDestroyAggregateDevice(o); sleepMs(200) } }
     private func current() -> AudioObjectID { number(system, kAudioHardwarePropertyDefaultInputDevice) ?? 0 }
     @discardableResult private func take(_ d: AudioObjectID) -> Bool { var a = address(kAudioHardwarePropertyDefaultInputDevice), v = d; return AudioObjectSetPropertyData(system, &a, 0, nil, 4, &v) == 0 }
     /// The microphone from before, else the Mac's own, else any that is no phone and not ours.
@@ -97,7 +101,8 @@ final class Line {
 func lineFor(_ req: [String: Any]) throws -> [String: Any] {
     switch req["do"] as? String ?? "" {
     case "state": return Line.one.state(pid_t((req["pid"] as? NSNumber)?.int32Value ?? 0))
-    case "open": atexit { Line.one.close() }; let r = try Line.one.open(); Line.one.minded(); return r
+    case "dress": Line.one.dress(usb: req["usb"] as? Bool == true); return ["ok": true]
+    case "open": atexit { Line.one.close() }; if let u = req["usb"] as? Bool { Line.one.dress(usb: u) }; let r = try Line.one.open(); Line.one.minded(); return r
     case "kind": return ["ok": Line.one.kind((req["kind"] as? NSNumber)?.uint32Value ?? 0)]
     case "fresh": return ["ok": true, "restarted": Line.one.fresh(text(req["text"]))]
     case "say": guard let s = req["pcm"] as? String, let d = Data(base64Encoded: s) else { throw bad("line", "no sound") }; return try Line.one.say(d, (req["rate"] as? NSNumber)?.doubleValue ?? 0)
