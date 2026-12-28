@@ -214,7 +214,11 @@ func (s *Screen) overlays(all []Pane) []overlay {
 			pids = s.pidsOf(ids)
 		}
 		for i, p := range fresh {
-			mine := readProp(<-ask[i]).format != 0
+			mark := readProp(<-ask[i])
+			mine := mark.format != 0
+			if v := mark.u32s(); showDrawing && len(v) > 0 && v[0] == drawingMark {
+				mine = false
+			}
 			if pids != nil && ownPids[pids[i]] && p.Override {
 				mine = true
 			}

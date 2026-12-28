@@ -27,7 +27,7 @@ jobs:
       - name: A small desktop
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils mousepad gnome-calculator zenity
+          sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils mousepad gnome-calculator zenity ffmpeg
       - run: npm ci --no-audit --no-fund
       - name: The helper compiles, and its own tests
         run: |

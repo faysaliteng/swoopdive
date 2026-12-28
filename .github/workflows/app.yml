@@ -31,7 +31,20 @@ jobs:
           sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils gnome-calculator fuse3 zenity binutils xdotool desktop-file-utils libgtk-3-0t64 libnss3 libsecret-1-0 fonts-ubuntu fonts-noto-core
       - run: npm ci --no-audit --no-fund
       - if: runner.os == 'macOS'
-        run: npm run build:helper && npm test
+        run: npm run build:helper
+      - name: A picture and a film for the user, put into a page of Safari
+        if: runner.os == 'macOS'
+        timeout-minutes: 4
+        run: node test/mac-shoot-live.js mac-pictures
+      - if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-pictures
+          path: mac-pictures
+          if-no-files-found: ignore
+          retention-days: 5
+      - if: always() && runner.os == 'macOS'
+        run: npm test
       - name: The Linux helper, and all tests on that desktop
         if: runner.os == 'Linux'
         # Without a graphics card the pages of the window take a quarter of an hour in five languages. Here it is Arabic, which runs the other way; the Mac measures all. The bar and the box are measured in all five here too.

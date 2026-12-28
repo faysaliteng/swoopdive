@@ -166,6 +166,9 @@ func badgeMode() int {
 	const wave = 400
 	board, sign, point := b.window(), b.window(), b.window()
 	board.large = true
+	if !b.visible {
+		x.SetProp32(board.id, ownMark, "CARDINAL", drawingMark)
+	}
 	type ripple struct {
 		f          *float2
 		at         int64

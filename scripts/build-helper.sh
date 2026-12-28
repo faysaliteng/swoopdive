@@ -7,7 +7,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/native/computer-helper-mac/AkronComputerHelper.swift"
-MORE=("$ROOT/native/computer-helper-mac/OneWindow.swift" "$ROOT/native/computer-helper-mac/Record.swift")
+MORE=("$ROOT/native/computer-helper-mac/OneWindow.swift" "$ROOT/native/computer-helper-mac/Record.swift" "$ROOT/native/computer-helper-mac/Shoot.swift")
 OUT_DIR="$ROOT/build/computer-helper"
 OUT="$OUT_DIR/akron-computer-helper"
 RELEASE=0; [[ "${1:-}" == "--release" ]] && RELEASE=1

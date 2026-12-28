@@ -259,6 +259,14 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
       const r = await helper.react.start({ to: 'like', color: [221, 17, 17], times: 4, ms: 9000, area: w, page: { pid: s.app.pid, x: w.x + w.w / 2, y: w.y + w.h * 0.6 } }); must(r.ok !== false, JSON.stringify(r)); let st = null; let knew = false; const t = Date.now(); while (Date.now() - t < 9500) { await sleep(50); st = await helper.react.status(); knew = knew || st.page; if (!st.on) break; }
       const ms = Date.now() - t; await sleep(500); must(knew, 'it did not find its page'); must(clicks.one === 1 && clicks.two === 0 && /another page came up/.test(st.why), `${JSON.stringify(clicks)} ${JSON.stringify(st)}`); return `${ms} ms, a click after ${st.lagMs} ms`;
     } finally { helper.stop(); server.close(); server.closeAllConnections(); await ps(`Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*edge-profile*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`); } });
+  await check('a picture and a film for the user, put into a page', async () => {
+    const profile = path.join(OUT, 'edge-shots'); const helper = createWinNative();
+    try {
+      return await require('./helpers/shoots')({ native: helper, must, out: OUT, front: () => until(async () => { if (/Garden post/.test(JSON.stringify((await helper.front()).front))) return true; await helper.open('Garden post').catch(() => null); await sleep(300); return false; }, 25000, 'the page did not come to the front'), browse: async (url) => {
+        await ps(`Start-Process msedge -ArgumentList '--user-data-dir="${profile}"','--no-first-run','--no-default-browser-check','--disable-extensions','--new-window','--window-position=60,40','--window-size=900,720','${url}'`);
+        return () => ps(`Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*edge-shots*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
+      } });
+    } finally { helper.stop(); } });
   await tools.close();
   native.stop();
   const bad = results.filter((r) => !r[0]); console.log(`\n${results.length - bad.length} of ${results.length} checks passed${bad.length ? `; failed: ${bad.map((r) => r[1]).join('; ')}` : ''}`);
