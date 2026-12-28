@@ -15,7 +15,7 @@ const { askWithDialog } = require('./dialog');
 const { createBadge, createSign } = require('./badge');
 const gate = require('./gate'); const userFiles = require('./files');
 const { LEFT, checksFor } = require('./human-check');
-const { readScreen } = require('./screen-words'); const inList = require('./rows'); const boards = require('./board'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
+const { readScreen } = require('./screen-words'); const inList = require('./rows'); const boards = require('./board'); const onBoard = require('./chess-board'); const { search, at: chessAt } = require('./chess'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
 const { deep } = require('./words'); const { createMarks, MANY, BY_HAND } = require('./marks');
 const { lastOfWay } = require('./live-loop'); const { begins, BY_TOOL } = require('./guides');
 
@@ -295,6 +295,44 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       b = is;
     }
   }
+  /**
+   * A game of chess on the board that stands on the screen, for one side, move after move: the hands read how it stands, work out the move, drag the piece and wait for the answer. After each it is looked
+   * whether the piece has moved; when the board stands as no move can have made it, nothing more is done. A long game comes back in between, so that the user can be told and heard.
+   */
+  let game = null; const LONG = 50000;
+  async function chess(s, lead = () => ({})) {
+    const h0 = halted; const began = Date.now(); const white = s.side !== 'black'; const most = Math.max(1, Math.min(300, Math.round(Number(s.times) || 300))); const ms = Math.max(200, Math.min(8000, Number(s.think) || 2200)); let r = null; const list = []; let rest = null;
+    const stand = async () => { const f = caller.view(); try { const v = f && await agent.see({ budgetMs: 500, maxElements: 500 }); if (!v || !v.snapshot) return null; const b = onBoard.boardOn((v.snapshot.elements || []).filter(inList.frontOf(v.snapshot)), f); return b && { ...b, page: v.snapshot.page || '' }; } catch (_) { return null; } };
+    const told = () => (list.length ? ` Played: ${list.join('; ')}.` : ''); const ends = async (text, bad = true) => { if (!job) return r || say('The job has ended.', true); r = await send('look', {}); if (bad) r.isError = true; r.content[0].text = `${text}${/[.!?]$/.test(text) ? '' : '.'}${told()} ${r.content[0].text}`; return r; };
+    const pause = (n) => new Promise((q) => setTimeout(q, n)); const other = white ? 'black' : 'white'; const OVER = { mate: 'Checkmate', stalemate: 'Stalemate, nobody wins', draw: 'A draw' };
+    const given = s.places ? onBoard.readPlaces(s.places) : null; if (s.places && !given) return ends('Not done: that is no position. Write the eight rows from the top row of black down to the first row of white, as in rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+    let b = await stand(); if (!b && given) { const q = s.corners; const at = new Map(); if (q) for (let i = 0; i < 64; i++) { const f = i & 7; const k = i >> 3; at.set(`${'abcdefgh'[f]}${k + 1}`, [Math.round(q[0] + (q[2] - q[0]) * ((white ? f : 7 - f) + 0.5) / 8), Math.round(q[1] + (q[3] - q[1]) * ((white ? 7 - k : k) + 0.5) / 8)]); } b = { pieces: given, at, page: '', told: true }; }
+    if (!b) return ends('Not done: no chess board stands on the screen whose squares have names. Look at it and write how it stands, with the left, upper, right and lower edge of the board in the picture: chess white rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR 100 100 900 900. That makes one move');
+    if (/^(?:[a-z]+:\/\/)?(?:[a-z0-9-]+\.)*(?:chess\.com|lichess\.org)(?:[/?#]|$)/i.test(b.page) && !/\/(?:play\/computer|computer|analysis|training|learn|practice)(?:[/?#]|$)/i.test(b.page)) return ends('Not done: on this page people play each other, and its rules forbid moves that a program has worked out. Here you can play the computer or look a game through');
+    game = game || onBoard.createGame();
+    for (;;) {
+      if (halted !== h0) return ends(SPOKE); const old = game.board() && onBoard.same(game.pieces(), b.pieces) && (game.board().side() > 0) !== white; const first = !white && !b.told && onBoard.same(b.pieces, onBoard.readPlaces('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')); // our move stands there and has no answer yet; or white has still to begin
+      if (!old && !first) { const seen = game.sees(b.pieces, white); if (seen.on && seen.played.length && !rest) list.push(`${other} ${onBoard.sayMove(seen.played.at(-1))}`); rest = null; const over = game.over(); if (over) return ends(over === 'mate' ? `${OVER.mate}: ${other} has won` : OVER[over], false); }
+      else if (first && !old) game.sees(b.pieces, true);
+      if (!old && !first) {
+        if (list.filter((x) => x.startsWith(white ? 'white' : 'black')).length >= most) return ends('Done, and the other side has answered', false); if (Date.now() - began > LONG) return ends(`The game goes on, it is ${white ? 'white' : 'black'}'s turn: write the same line again`, false);
+        if (game.legal().some((m) => Math.abs(b.pieces.get(chessAt(onBoard.to(m))) || 0) === 6)) return ends(`Not done: the king of ${other} stands in check, so it is ${other}'s turn, not ${white ? 'white' : 'black'}'s. Which side do you play?`);
+        const found = await search(game.board(), { ms, before: game.before() }); if (halted !== h0) return ends(SPOKE); const m = found.move; const next = game.after(m); const [x, y] = b.at.get(onBoard.from(m)) || []; const [x2, y2] = b.at.get(onBoard.to(m)) || [];
+        if (x == null) return ends(`The best move is ${onBoard.sayMove(m)}. Nothing was moved: where the squares are is not known. Add the left, upper, right and lower edge of the board`, false);
+        let is = null; let went = false; let odd = false;
+        for (let turn = 0; turn < 2 && !went; turn++) {
+          if (turn === 0) r = await step({ action: 'drag', x, y, x2, y2 }, { ...lead(), quick: 'fast' }); else { r = await step({ action: 'click', x, y }, { ...lead(), quick: 'fast' }); if (!r.isError && !r.waiting && job) r = await step({ action: 'click', x: x2, y: y2 }, { ...lead(), quick: 'fast' }); } // some boards want the piece dragged, others two clicks
+          if (r.isError || r.waiting || !job) { r.content[0].text = `${list.length ? `After ${list.length} moves` : 'At the first move'} (${onBoard.sayMove(m)}): ${r.content[0].text}${told()}`; return r; } if (b.told) return ends(`${onBoard.sayMove(m)} was dragged. See whether it stands there; when the other side has answered, write the position again`, false);
+          for (const t0 = Date.now(); Date.now() - t0 < 3000; await pause(60)) { is = await stand(); if (!job) return r; if (!is) continue; odd = !onBoard.same(is.pieces, b.pieces); if (onBoard.same(is.pieces, next)) { went = true; break; } if (odd) { game.play(m); const a = game.answered(is.pieces); game.board().undo(); game.before().pop(); if (a) { went = true; break; } } }
+          if (!went && odd) return ends(`${onBoard.sayMove(m)} was dragged, and now the board stands another way. ${onBoard.becomes(m) ? `If it asks what the pawn becomes, choose the ${onBoard.becomes(m)}. ` : ''}Look, and write the same line again when it is ${white ? 'white' : 'black'}'s turn`);
+        }
+        if (!went) return ends(`Not done: the piece does not move from ${onBoard.sayMove(m)}, neither dragged nor with two clicks. Is it ${white ? 'white' : 'black'}'s turn, and is the game running?`); game.play(m); list.push(`${white ? 'white' : 'black'} ${onBoard.sayMove(m)}`); b = is; const over = game.over(); if (over) return ends(over === 'mate' ? `${OVER.mate}: ${white ? 'white' : 'black'} has won` : OVER[over], false);
+      }
+      // The answer of the other side. While a piece is on its way the board stands like nothing that can be: that is waited out.
+      let a = null; let strange = 0; for (const t0 = Date.now(); Date.now() - t0 < 60000; await pause(80)) { const is = await stand(); if (!job) return r; if (halted !== h0) return ends(SPOKE); if (!is) { if (++strange > 40) break; continue; } if (onBoard.same(is.pieces, game.pieces())) { strange = 0; continue; } if (game.answered(is.pieces)) { a = is; break; } if (++strange > 40) break; }
+      if (!a) return ends(strange > 40 ? 'The board stands as no move can have made it, so nothing more was moved: a new game, a move taken back, or something in front of it?' : `The other side has not moved for a minute`); b = a;
+    }
+  }
   /** Steps planned on one picture: each is checked like a single one; a point only counts while the view is where it was. */
   async function steps(list, expect = '', app = '') {
     // What came to the front within this answer: an app that brought back an old document, or the old page because the new one is not there yet. Nobody has seen it, so what is typed next is not meant for it.
@@ -328,6 +366,10 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
       if (i && ['click', 'drag', 'scroll'].includes(s.action) && s.x != null && ['width', 'height', 'originX', 'originY'].some((k) => (v || {})[k] !== (from || {})[k])) { r.content[0].text = `${at} and later were not done: the window moved or changed since your picture. ${r.content[0].text}`; r.isError = true; return r; }
       if (s.action === 'arrange' && Array.isArray(s.wanted)) {
         r = await arrange(s, lead); if (r.isError || r.waiting || !job) return cutOff(r, i, at);
+        continue;
+      }
+      if (s.action === 'chess') {
+        r = await chess(s, lead); if (r.isError || r.waiting || !job) return cutOff(r, i, at);
         continue;
       }
       if (Array.isArray(s.each)) {
