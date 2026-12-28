@@ -9,6 +9,6 @@ if (process.platform !== 'darwin' || !process.env.CI) { console.error('This chec
 const { createMacNative } = require('../src/native-mac'); const out = path.resolve(process.argv[2] || 'mac-pictures'); fs.mkdirSync(out, { recursive: true });
 const must = (ok, why) => { if (!ok) throw new Error(why); }; const native = createMacNative();
 (async () => {
-  try { console.log(`ok   a picture and a film for the user: ${await require('./helpers/shoots')({ native, must, out, front: async () => { execFileSync('open', ['-a', 'Safari']); await new Promise((r) => { setTimeout(r, 800); }); }, browse: async (url) => { execFileSync('open', ['-a', 'Safari', url]); return async () => { execFile('osascript', ['-e', 'quit app "Safari"'], () => {}); }; } })}`); native.stop(); process.exit(0); }
-  catch (e) { console.log(`FAIL ${e.message}`); try { execFileSync('screencapture', ['-x', path.join(out, 'failed.png')]); } catch (_) {} native.stop(); process.exit(1); }
+  try { console.log(`ok   a picture and a film for the user: ${await require('./helpers/shoots')({ native, must, out, front: async () => { execFileSync('open', ['-a', 'Safari']); await new Promise((r) => { setTimeout(r, 800); }); }, browse: async (url) => { execFileSync('open', ['-a', 'Safari', url]); return async () => { execFile('osascript', ['-e', 'quit app "Safari"'], () => {}); }; } })}`); native.restart(); process.exit(0); }
+  catch (e) { console.log(`FAIL ${e.message}`); try { execFileSync('screencapture', ['-x', path.join(out, 'failed.png')]); } catch (_) {} native.restart(); process.exit(1); }
 })();
