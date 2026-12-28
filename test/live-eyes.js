@@ -15,8 +15,9 @@ const c=document.getElementById('c'),g=c.getContext('2d'),R=devicePixelRatio;con
 const T0=${Date.now()};const fold=(v,L)=>{const m=((v%(2*L))+2*L)%(2*L);return m<L?m:2*L-m};const things={red:{c:'#dc2828',s:52,vx:120,vy:0,x:40,y:90},blue:{c:'#285adc',s:56,vx:-95,vy:62,x:500,y:200},green:{c:'#28aa46',s:60,vx:0,vy:0,x:620,y:430}};
 const at=(k,t)=>{const o=things[k],s=(t-T0)/1000;return{x:fold(o.x+o.vx*s,innerWidth-o.s)+o.s/2,y:(o.vy?fold(o.y+o.vy*s,innerHeight-o.s):o.y)+o.s/2,s:o.s}};
 const tell=(x)=>fetch('/~',{method:'POST',keepalive:true,body:JSON.stringify(x)});
-const draw=()=>{const t=Date.now();g.setTransform(R,0,0,R,0,0);g.fillStyle='#fff';g.fillRect(0,0,innerWidth,innerHeight);for(const k in things){const p=at(k,t);g.fillStyle=things[k].c;g.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}requestAnimationFrame(draw)};draw();
-onpointerdown=(e)=>{const t=performance.timeOrigin+e.timeStamp;const near={};for(const k in things){let best=1e9;for(let d=0;d<=150;d+=10){const p=at(k,t-d);best=Math.min(best,Math.max(Math.abs(e.clientX-p.x),Math.abs(e.clientY-p.y))-p.s/2)}near[k]=Math.round(best)}tell({k:'down',x:Math.round(e.clientX),y:Math.round(e.clientY),near})};
+const draw=()=>{const t=Date.now();g.setTransform(R,0,0,R,0,0);g.fillStyle='#fff';g.fillRect(0,0,innerWidth,innerHeight);for(const k in things){const p=at(k,t);g.fillStyle=things[k].c;g.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}if(held&&t-held.t>400){held.n++;let on=0;for(let d=0;d<=150&&!on;d+=10){const p=at('red',t-d);on=Math.max(Math.abs(ptr.x-p.x),Math.abs(ptr.y-p.y))<=p.s/2}held.on+=on?1:0}requestAnimationFrame(draw)};let held=null,ptr={x:0,y:0};draw();
+onpointermove=(e)=>{ptr={x:e.clientX,y:e.clientY}};onpointerup=()=>{if(held)tell({k:'held',ms:Date.now()-held.t,n:held.n,on:held.on});held=null};
+onpointerdown=(e)=>{ptr={x:e.clientX,y:e.clientY};held={t:Date.now(),n:0,on:0};const t=performance.timeOrigin+e.timeStamp;const near={};for(const k in things){let best=1e9;for(let d=0;d<=150;d+=10){const p=at(k,t-d);best=Math.min(best,Math.max(Math.abs(e.clientX-p.x),Math.abs(e.clientY-p.y))-p.s/2)}near[k]=Math.round(best)}tell({k:'down',x:Math.round(e.clientX),y:Math.round(e.clientY),near})};
 setTimeout(()=>tell({k:'ready',w:innerWidth,h:innerHeight,R,T0,things,left:screenX+(outerWidth-innerWidth)/2,top:screenY+outerHeight-innerHeight-(outerWidth-innerWidth)/2}),1500);
 </script>`;
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); }); const must = (ok, why) => { if (!ok) throw new Error(why); };
@@ -45,8 +46,12 @@ const fold = (v, L) => { const m = ((v % (2 * L)) + 2 * L) % (2 * L); return m <
     const d = got.find((e) => e.k === 'down'); const ok = !!d && d.near[k] <= 0; if (ok) hits++; const now1 = where(k, Date.now() - 460); const way = Math.round(Math.hypot(now1.x - s.x, now1.y - s.y)); if (way > P.things[k].s / 2) moved++;
     lines.push(`${ok ? 'hit ' : 'MISS'} ${k.padEnd(5)} answered ${LATE} ms late, it had gone ${way} points; ${d ? `clicked ${d.x},${d.y}, ${d.near[k] <= 0 ? 'on it' : `${d.near[k]} beside it`}` : `no click: ${(a && a.reason) || JSON.stringify(a)}`}`); console.log(lines[lines.length - 1]);
   }
+  let kept = OLD; if (!OLD && !over) { // the hand stays on it with the button held, from the same old picture
+    const f = last; const s = where('red', (f.capturedAt || Date.now()) - 60); await sleep(LATE); got.length = 0; const a = await call('react', { frame_id: f.frameId, when: 'follow', x: Math.round(((P.left + s.x) * Z - f.originX) * f.scale), y: Math.round(((P.top + s.y) * Z - f.originY) * f.scale), press: true, ms: 20000 });
+    await sleep(6000); await call('react', { when: 'follow', off: true }); await sleep(500); const h = got.filter((e) => e.k === 'held').pop(); kept = !!h && h.ms > 4000 && h.on / Math.max(1, h.n) >= 0.9; console.log(`${kept ? 'ok  ' : 'FAIL'} held on the moving red square: ${h ? `${(h.ms / 1000).toFixed(1)} s, on it in ${Math.round(100 * h.on / Math.max(1, h.n))} % of ${h.n} pictures` : `nothing was held: ${JSON.stringify(a).slice(0, 200)}`}`);
+  }
   try { agent.stop(); } catch (_) { /* over already */ } await Promise.race([run, sleep(4000)]); p.kill(); srv.close();
   const mid = (l) => { const a = l.slice().sort((x, y) => x - y); return a.length ? `${a.length} times, ${a[a.length >> 1].toFixed(1)} ms each` : 'never'; };
   if (live) console.log(`what moves was asked ${mid(T.moving)}, at most ${T.most} at once; the eyes looked ${mid(T.eyes)}`);
-  console.log(`${hits} of ${order.length} hit, ${moved} of them had moved away${OLD ? ' (the old way, without live eyes)' : ''}`); process.exit(OLD ? 0 : hits >= order.length - 1 ? 0 : 1);
+  console.log(`${hits} of ${order.length} hit, ${moved} of them had moved away${OLD ? ' (the old way, without live eyes)' : ''}`); process.exit(OLD ? 0 : hits >= order.length - 1 && kept ? 0 : 1);
 })().catch((e) => { console.error('FAIL', e.message); try { if (process.platform === 'darwin') execFileSync('screencapture', ['-x', 'failed-live-eyes.png']); } catch (_) { /* no picture */ } process.exit(1); });

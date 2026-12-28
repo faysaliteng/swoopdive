@@ -77,20 +77,33 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
    * What stood at `pt` in a picture taken at `at`: { x, y, vx, vy, moved } is that same spot of it now (and `ms` later), { gone: true } when it is out of sight, null when nothing that moves was there.
    * A place ahead of a thing on its way is that thing too, when it is the only one: that is how somebody aims who knows that the picture is old.
    */
-  function where(pt, at, ms = 0) {
+  function where(pt, at, ms = 0) { const hit = find(pt, at); return hit ? tell(hit, ms) : null; }
+  function find(pt, at) {
     if (!pt || !Number.isFinite(at)) return null; let best = null; const ahead = [];
     for (const c of colors.values()) for (const k of c.things.values()) {
       const then = placeAt(k.way, at); if (!then) continue; const off = Math.max(Math.abs(pt.x - then.x) - then.w / 2, Math.abs(pt.y - then.y) - then.h / 2);
-      if (off <= NEAR) { const size = then.w * then.h; const rank = Math.max(0, off) * 1e6 + size; if (!best || rank < best.rank) best = { c, k, then, rank }; continue; }
+      if (off <= NEAR) { const size = then.w * then.h; const rank = Math.max(0, off) * 1e6 + size; if (!best || rank < best.rank) best = { c, k, then, rank, pt }; continue; }
       const p = present(c, k, 0); if (Math.hypot(p.x - then.x, p.y - then.y) < 12) continue;
       const passed = k.way.some((q) => q.t >= at && Math.abs(pt.x - q.x) <= q.w / 2 && Math.abs(pt.y - q.y) <= q.h / 2) || [100, 300, 600, 1000].some((d) => { const q = present(c, k, 0); return Math.abs(pt.x - q.x - k.vx * d / 1000) <= q.w / 2 && Math.abs(pt.y - q.y - k.vy * d / 1000) <= q.h / 2; });
-      if (passed) ahead.push({ c, k, then: { ...then, x: pt.x, y: pt.y }, from: then });
+      if (passed) ahead.push({ c, k, then: { ...then, x: pt.x, y: pt.y }, from: then, pt });
     }
-    const hit = best || (ahead.length === 1 ? ahead[0] : null); if (!hit) return null; const { c, then } = hit; const k = heir(c, hit.k); if (c.looked - k.way[k.way.length - 1].t > SHORT) return { gone: true };
+    return best || (ahead.length === 1 ? ahead[0] : null);
+  }
+  function tell(hit, ms) {
+    const { c, then, pt } = hit; const k = hit.k = heir(c, hit.k); if (c.looked - k.way[k.way.length - 1].t > SHORT) return { gone: true };
     const p = present(c, k, ms); const share = (v, half) => Math.max(-0.8, Math.min(0.8, half ? v / half : 0)); // the same spot of it, never at its very edge
     const x = p.x + share(pt.x - then.x, then.w / 2) * p.w / 2; const y = p.y + share(pt.y - then.y, then.h / 2) * p.h / 2; const from = hit.from || then;
     return { x, y, vx: c.on ? k.vx : 0, vy: c.on ? k.vy : 0, moved: Math.hypot(p.x - from.x, p.y - from.y) };
   }
-  return { start() { if (!running) running = run(); return running; }, where, get looks() { return looks; }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
+  /** The thing at `pt` in a picture taken at `at`, kept hold of: (ms) → where it is then, as `where` tells it, for as long as it is wanted. Also one that only begins to move later. */
+  function take(pt, at) {
+    let hit = null; let last = pt; let since = at; const from = pt;
+    return (ms = 0) => {
+      if (hit && colors.get(hit.name) !== hit.c) { hit = null; since = now(); } // it rested for long and its color was let go of: it is known again by where it lies
+      if (!hit) { hit = find(last, since); if (hit) hit.name = [...colors.entries()].find(([, c]) => c === hit.c)[0]; else { since = Math.max(since, now() - 1500); return null; } }
+      const p = tell(hit, ms); if (p && !p.gone) { last = { x: p.x, y: p.y }; since = now(); p.moved = Math.hypot(p.x - from.x, p.y - from.y); } return p;
+    };
+  }
+  return { take, start() { if (!running) running = run(); return running; }, where, get looks() { return looks; }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
 }
 module.exports = { createLiveThings, placeAt };
