@@ -11,9 +11,85 @@ SwoopDive gives your AI a real mouse and a real keyboard. It opens your apps, cl
 
 **New: it makes the call for you.** It uses the programs on your computer with mouse and keyboard, as you do, and now it also talks in them: "Call the hotel and book a room for Saturday, up to 130 pounds", "Call Mum and tell her that I arrive at half past six", "Call my doctor and ask for an appointment", "Call the office and find a time for a meeting". **[Listen to a call](https://swoopdive.com/#calls)** (a test: the other side is another AI, and nobody was rung). [What was tried, and where it works](#calls-messages-and-shopping).
 
-**[Download for Mac](https://github.com/faysaliteng/swoopdive/releases/latest)** · **[Windows: Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)** or [installer](#windows-without-the-store) · **[Linux](#on-linux)** · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+### Download
 
-[![Download from the Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9PF7ZT6XZHSL)
+One click starts the download.
+
+<p>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
+</p>
+<p>
+<a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="212" height="58" alt="Download from the Microsoft Store"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
+</p>
+<p>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
+</p>
+
+Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.14.1/SwoopDive-0.14.1-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+
+### Works with the AI you have
+
+**With your plan, without a key**
+
+<p>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-claude.svg" width="96" height="88" alt="Claude"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-chatgpt.svg" width="96" height="88" alt="ChatGPT, through Codex"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-grok.svg" width="96" height="88" alt="Grok"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-copilot.svg" width="96" height="88" alt="GitHub Copilot"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-cursor.svg" width="96" height="88" alt="Cursor"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-kimi.svg" width="96" height="88" alt="Kimi"></a>
+</p>
+
+<a href="https://opencode.ai"><img src="assets/readme/works-with-opencode.svg" width="192" height="32" alt="Works with OpenCode"></a>
+
+Claude, ChatGPT, Grok and OpenCode are tested on a Mac. Copilot, Cursor and Kimi Code are built from their documentation and not tried yet.
+
+**With a key, from 26 services or any other that speaks their format**
+
+<p>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-claude.svg" width="96" height="88" alt="Anthropic Claude"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-chatgpt.svg" width="96" height="88" alt="OpenAI"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-gemini.svg" width="96" height="88" alt="Google Gemini"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-grok.svg" width="96" height="88" alt="xAI Grok"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-deepseek.svg" width="96" height="88" alt="DeepSeek"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-kimi.svg" width="96" height="88" alt="Moonshot Kimi"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-qwen.svg" width="96" height="88" alt="Alibaba Qwen"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-glm.svg" width="96" height="88" alt="Z.ai GLM"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-mistral.svg" width="96" height="88" alt="Mistral"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-minimax.svg" width="96" height="88" alt="MiniMax"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-cohere.svg" width="96" height="88" alt="Cohere"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-nvidia.svg" width="96" height="88" alt="NVIDIA"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-openrouter.svg" width="96" height="88" alt="OpenRouter"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-vercel.svg" width="96" height="88" alt="Vercel AI Gateway"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-huggingface.svg" width="96" height="88" alt="Hugging Face"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-groq.svg" width="96" height="88" alt="Groq"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-cerebras.svg" width="96" height="88" alt="Cerebras"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-together.svg" width="96" height="88" alt="Together AI"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-fireworks.svg" width="96" height="88" alt="Fireworks"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-deepinfra.svg" width="96" height="88" alt="DeepInfra"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-sambanova.svg" width="96" height="88" alt="SambaNova"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-novita.svg" width="96" height="88" alt="Novita AI"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-siliconflow.svg" width="96" height="88" alt="SiliconFlow"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-nebius.svg" width="96" height="88" alt="Nebius"></a>
+</p>
+
+Also TrustedRouter and Requesty.
+
+**On your own computer, so nothing of your screen leaves it**
+
+<p>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-ollama.svg" width="96" height="88" alt="Ollama"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-lmstudio.svg" width="96" height="88" alt="LM Studio"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-vllm.svg" width="96" height="88" alt="vLLM"></a>
+</p>
+
+Also Jan and llama.cpp. How good a model is at it depends on the model: [which AI to use](#which-ai-to-use).
+
+<sub>The names and logos belong to their makers and only say what SwoopDive runs on and works with. None of these makers is connected with SwoopDive or has endorsed it. [Where the drawings come from](assets/readme/LICENSE.md).</sub>
 
 ![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
 

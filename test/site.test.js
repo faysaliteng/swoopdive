@@ -91,3 +91,9 @@ test('the numbers of the tables are those of the README', () => {
 test('the pages say nothing that does not hold', () => built({ next: true }, (dir, read, pages) => {
   for (const p of pages) { const t = read(p).replace(/<div class="jobs"[\s\S]*<p class="none"/, '').replace(/<[^>]+>/g, ' '); assert.ok(!/undetect|no ban|never banned|100 ?%|guaranteed|number one|#1\b/i.test(t), p); assert.match(t, /not affiliated with OpenAI/, p); }
 }));
+
+test('README: every download button goes to a file of this version, and every picture is there', () => {
+  const root = path.join(__dirname, '..'); const t = fs.readFileSync(path.join(root, 'README.md'), 'utf8'); const v = require('../package.json').version;
+  const files = [...new Set([...t.matchAll(/releases\/download\/v[\d.]+\/SwoopDive-[\w.-]+/g)].map((m) => m[0]))]; const kinds = ['mac-arm64.dmg', 'mac-x64.dmg', 'win-x64.exe', 'win-arm64.exe', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage'];
+  assert.deepEqual(files.sort(), kinds.map((k) => `releases/download/v${v}/SwoopDive-${v}-${k}`).sort()); const pics = [...t.matchAll(/src="(assets\/[^"]+)"/g)].map((m) => m[1]); assert.ok(pics.length > 30); for (const f of pics) assert.ok(fs.existsSync(path.join(root, f)), f);
+});
