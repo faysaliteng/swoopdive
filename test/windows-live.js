@@ -136,6 +136,8 @@ const person = (name) => ps(`Add-Type -AssemblyName System.Windows.Forms,System.
     const own = Math.abs(strip[1] - strip[0]), shown = Math.abs(strip[2] - strip[0]); must(own * 4 < shown, `the sign is in the picture: ${strip}`); // the third picture is taken with the sign let in
     return `teal in the pointer before, during, after: ${cur0}, ${cur1}, ${cur2}; the strip without, with (kept out), with (let in): ${strip} characters; six clicks in 420 ms: six waves; back after a rest in ${again} ms`; });
 
+  await check('it draws on the screen, over whatever is there', async () => { const d = await require('./helpers/draws')({ native, save, must }); must(d.kept, `the drawing is in its own pictures: ${d.told}`); return d.told; });
+
   await check('two pointers: the person\'s arrow stays an arrow, and SwoopDive\'s stands where it works', async () => {
     const box = { x: 380, y: 290, w: 80, h: 80 }; await native.move({ x: 900, y: 500 }); const without = (await native.frame({ quality: 0.95, region: box })).jpeg.length; process.env.SWOOPDIVE_SHOW_IN_CAPTURE = '1'; const b = createBadge(); b.beside(true); b.show('Press Esc twice to stop'); await sleep(4000); b.pointer();
     b.click(420, 330); await sleep(2300); const there = (await native.frame({ quality: 0.95, region: box })).jpeg.length; save('two-pointers', await native.frame({ quality: 0.9 })); const theirs = await person('two-pointers-theirs'); await native.move({ x: 420, y: 330 }); await sleep(700); const one = await person('one-pointer'); await native.move({ x: 900, y: 500 }); await sleep(300); let again = await person('two-again'); for (let i = 0; i < 9 && again >= 20; i++) { await sleep(300); again = await person('two-again'); } // a slow computer needs a moment to change the arrow back
