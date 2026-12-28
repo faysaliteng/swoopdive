@@ -46,7 +46,7 @@ const fold = (v, L) => { const m = ((v % (2 * L)) + 2 * L) % (2 * L); return m <
     const d = got.find((e) => e.k === 'down'); const ok = !!d && d.near[k] <= 0; if (ok) hits++; const now1 = where(k, Date.now() - 460); const way = Math.round(Math.hypot(now1.x - s.x, now1.y - s.y)); if (way > P.things[k].s / 2) moved++;
     lines.push(`${ok ? 'hit ' : 'MISS'} ${k.padEnd(5)} answered ${LATE} ms late, it had gone ${way} points; ${d ? `clicked ${d.x},${d.y}, ${d.near[k] <= 0 ? 'on it' : `${d.near[k]} beside it`}` : `no click: ${(a && a.reason) || JSON.stringify(a)}`}`); console.log(lines[lines.length - 1]);
   }
-  let kept = OLD || process.platform === 'linux'; if (!kept && !over) { // the hand stays on it with the button held, from the same old picture
+  let kept = OLD; if (!OLD && !over) { // the hand stays on it with the button held, from the same old picture
     const f = last; const s = where('red', (f.capturedAt || Date.now()) - 60); await sleep(LATE); got.length = 0; const a = await call('react', { frame_id: f.frameId, when: 'follow', x: Math.round(((P.left + s.x) * Z - f.originX) * f.scale), y: Math.round(((P.top + s.y) * Z - f.originY) * f.scale), press: true, ms: 20000 });
     await sleep(6000); await call('react', { when: 'follow', off: true }); await sleep(500); const h = got.filter((e) => e.k === 'held').pop(); kept = !!h && h.ms > 4000 && h.on / Math.max(1, h.n) >= 0.9; console.log(`${kept ? 'ok  ' : 'FAIL'} held on the moving red square: ${h ? `${(h.ms / 1000).toFixed(1)} s, on it in ${Math.round(100 * h.on / Math.max(1, h.n))} % of ${h.n} pictures` : `nothing was held: ${JSON.stringify(a).slice(0, 200)}`}`);
   }
