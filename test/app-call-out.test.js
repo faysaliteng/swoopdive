@@ -9,8 +9,8 @@ function line({ theirs = [], states = ['on'], answers = [], able = true, lost = 
   const speak = (t) => { if (t && on) { on.onSpeech(true); setTimeout(() => { on.onPiece({ text: t }); on.onSpeech(false); }, 20); } };
   x.hear = speak; x.on = () => on; x.ear = { able: () => able, start: async (o) => { on = o; if (lost) setTimeout(() => o.onLost(lost), 40); return { ok: true }; }, own: (v) => x.own.push(v), close() { on = null; } };
   x.speaker = { say: async ({ text, lang }) => { x.said.push(text); x.lang = lang; await rest(5); setTimeout(() => speak(theirs[n++]), 30); return true; }, hush() {} };
-  x.hands = { state: async () => ({ ok: true, state: states[Math.min(look++, states.length - 1)] }), hangUp: async () => { x.hung++; return { ok: true }; } };
-  x.call = createOutCall({ speaker: x.speaker, ear: x.ear, hands: x.hands, pause, still: Math.max(400, pause * 6), rings: 1500, sleep: rest });
+  x.hands = { state: async () => ({ ok: true, state: x.hung > (x.stuck || 0) ? '' : states[Math.min(look++, states.length - 1)] }), hangUp: async () => { x.hung++; return { ok: true }; } };
+  x.call = createOutCall({ speaker: x.speaker, ear: x.ear, hands: x.hands, pause, still: Math.max(400, pause * 6), rings: 1500, greet: 40, sleep: rest });
   x.run = (o = {}) => x.call.run({ place: { app: 'WhatsApp', page: '' }, person: { name: 'Hotel Seeblick' }, name: 'Alex', me: 'Nora', lang: 'en', ask: async (q) => { x.asked.push(q); await rest(o.slow || 5); const a = answers[k++]; if (a instanceof Error) throw a; return a; }, ...o }); return x;
 }
 test('it rings, somebody answers, it says who it is, talks until it is settled, says goodbye and hangs up', async () => {
@@ -31,7 +31,7 @@ test('when they go on speaking, the answer to the first half is dropped', async 
 });
 test('without an answer of the AI nobody is left without a word, and the call ends; the user stops it at once', async () => {
   const x = line({ theirs: ['Hello?'], answers: [new Error('no AI'), new Error('no AI')] }); await x.run(); assert.match(x.said[0], /^Hello, this is Alex, the digital assistant of Nora\. One moment/); assert.match(x.said[1], /pass that on to Nora/); assert.strictEqual(x.hung, 1);
-  const y = line({ answers: ['Hello.'] }); const p = y.run(); await rest(60); y.call.stop(); assert.strictEqual((await p).why, 'the user stopped it'); assert.strictEqual(y.hung, 0);
+  const y = line({ answers: ['Hello.'] }); const p = y.run(); await rest(60); y.call.stop(); assert.strictEqual((await p).why, 'the user stopped it'); assert.strictEqual(y.hung, 1, 'the owner: always end the call');
   const z = line({ lost: 'the sound went away', answers: ['Hello.', 'I have to go, goodbye.'] }); assert.match((await z.run()).why, /could not be heard any more/); assert.deepStrictEqual(z.said, ['Hello.', 'I have to go, goodbye.']);
 });
 test('the line for it is read, and what the talking AI is told holds what counts', () => {
@@ -81,4 +81,13 @@ test('it begins to speak while the rest of its answer is still being written', a
 test('the voice takes the rest later, without a gap that nobody wrote, and stops when told', async () => {
   const { createSpeaker } = require('../app/lib/call-voice'); const got = []; const mk = () => createSpeaker({ make: async ({ text }) => ({ rate: 1000, samples: new Float32Array(20), text }), emit() {}, line: { on: () => true, say: async (s) => { got.push(s.text); return { ok: true }; }, hush() {} } }); let give; const more = new Promise((r) => { give = r; }); const p = mk().say({ text: 'First of all, yes.', lang: 'en', more }); await rest(80); assert.deepStrictEqual(got, ['First of all, yes.']); give('This is the second sentence of it. And this is the third one here.'); assert.strictEqual(await p, true); assert.ok(got.length >= 2 && /third/.test(got.at(-1)), got.join(' | '));
   const b = mk(); got.length = 0; const q = b.say({ text: 'One sentence for now.', lang: 'en', more: new Promise((r) => setTimeout(() => r('Never heard, since it was told to stop.'), 120)) }); await rest(50); b.hush(); assert.strictEqual(await q, false); assert.strictEqual(got.length, 1);
+});
+test('who is called speaks first, and nobody is talked over', async () => {
+  const x = line({ answers: ['Hello, this is Alex.', 'Fine, thank you. GOODBYE'] }); const order = []; const was = x.speaker.say; x.speaker.say = async (s) => { order.push(['we', s.text, Date.now()]); return was(s); }; x.call = createOutCall({ speaker: x.speaker, ear: x.ear, hands: x.hands, pause: 60, still: 4000, rings: 1500, greet: 900, sleep: rest, clear: () => true }); const p = x.run(); await rest(250); assert.strictEqual(order.length, 0, 'the call is on, and it waits for their hello');
+  x.on().onSpeech(true); await rest(700); assert.strictEqual(order.length, 0, 'they are still speaking'); x.on().onPiece({ text: 'Seaview Hotel, good morning.' }); x.on().onSpeech(false); const t = Date.now(); await rest(900); assert.strictEqual(order[0][1], 'Hello, this is Alex.'); assert.ok(order[0][2] >= t);
+  x.on().onPiece({ text: 'How are you?' }); x.on().onSpeech(true); await rest(500); assert.strictEqual(order.length, 1, 'a piece is there, but they go on speaking'); x.on().onSpeech(false); await p; assert.strictEqual(order.length, 2);
+  const y = line({ answers: ['Hello, is somebody there?', 'GOODBYE'] }); y.call = createOutCall({ speaker: y.speaker, ear: y.ear, hands: y.hands, pause: 60, still: 300, rings: 1500, greet: 300, sleep: rest }); const t2 = Date.now(); const q = y.run(); while (!y.said.length) await rest(10); assert.ok(Date.now() - t2 >= 300, 'when nobody says anything it begins'); await q;
+});
+test('the call is always ended: once more when it is still there, and also when the user stops it', async () => {
+  const x = line({ theirs: ['Bye.'], answers: ['Hello.', 'Goodbye. GOODBYE', 'GOODBYE'] }); x.stuck = 1; const r = await x.run(); assert.strictEqual(x.hung, 2); assert.strictEqual(r.still, undefined); const y = line({ answers: ['Hello.'] }); const p = y.run(); while (!y.said.length) await rest(10); y.call.stop(); await p; assert.strictEqual(y.hung, 1);
 });

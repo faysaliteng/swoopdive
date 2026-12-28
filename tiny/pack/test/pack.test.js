@@ -49,7 +49,7 @@ test('a build for tests, which seals no keys, never lies in a package that goes 
 });
 
 test('the parts are in the repository', () => {
-  for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'windows']);
+  for (const p of PARTS.filter((x) => !x.may && !x.make)) assert.ok(fs.existsSync(path.join(ROOT, p.from)), p.from); assert.deepStrictEqual([...new Set(PARTS.map((p) => p.part))].sort(), ['engine', 'guides', 'helper', 'licences', 'pictures', 'voice', 'windows']);
 });
 
 test('Windows: the installer finds, replaces and removes what the one with Electron has laid', () => {
