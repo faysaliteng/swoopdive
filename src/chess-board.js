@@ -12,7 +12,17 @@ function readName(t) {
   if (!p) return /^\W*[a-h][1-8]\W*(?:\(?(?:empty|free|square)\)?|,? ?(?:light|dark|white|black) square)?\W*$/i.test(text) ? { square: l[0], piece: 0 } : null; const k = NAMES.indexOf((p[2] || p[3]).toLowerCase()); return { square: l[0], piece: /white/i.test(p[1] || p[4]) ? k : -k };
 }
 /** All the things on the screen → { pieces: Map(square number → piece), at: Map(square name → [x, y]) }, or null when there is no whole board. Points are those of the picture of `frame`. */
-function boardOn(elements, frame) {
+/**
+ * Some programs (Chess of the Mac) give the places of their squares upside down: the files run to the right and the first row lies on top, which no board that is only turned round can look like.
+ * What is meant lies as far from the middle of the part that holds the board, on the other side of it. False: it is such a board, and where that part is is not known.
+ */
+function upright(where, holds, frame, k) {
+  const p = (n) => where.get(n); const [a1, h1, a8] = [p('a1'), p('h1'), p('a8')]; if (!a1 || !h1 || !a8 || (h1[0] > a1[0]) === (a1[1] > a8[1])) return true;
+  const ys = [...where.values()].map((q) => q[1]); const xs = [...where.values()].map((q) => q[0]); const in1 = (b) => b.x <= Math.min(...xs) && b.x + b.w >= Math.max(...xs) && b.y <= Math.min(...ys) && b.y + b.h >= Math.max(...ys);
+  const box = (holds || []).filter((n) => n && n.w > 0 && n.h > 0 && !/Window$/.test(n.role || '')).map((n) => ({ x: (n.x - (frame && frame.originX || 0)) * k, y: (n.y - (frame && frame.originY || 0)) * k, w: n.w * k, h: n.h * k })).filter(in1).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+  if (!box) return false; for (const [n, q] of where) where.set(n, [q[0], Math.round(2 * box.y + box.h - q[1])]); return true;
+}
+function boardOn(elements, frame, holds = null) {
   const k = Number(frame && frame.scale) || 1; const pieces = new Map(); const where = new Map(); let two = false;
   for (const e of elements || []) {
     const n = e && e.frame && !e.off && !e.secure ? readName(e.label || e.value) : null; if (!n) continue; const x = (e.frame.x + e.frame.w / 2 - (frame.originX || 0)) * k; const y = (e.frame.y + e.frame.h / 2 - (frame.originY || 0)) * k; const s = at(n.square); const old = where.get(n.square);
@@ -20,7 +30,7 @@ function boardOn(elements, frame) {
   }
   if (two || where.size < 3) return null; const all = [...pieces.values()]; if (all.filter((p) => p === 6).length !== 1 || all.filter((p) => p === -6).length !== 1 || all.length > 32) return null;
   if (where.size < 64) { const f = evenly(where); if (!f) return null; for (let i = 0; i < 64; i++) { const name = nameOf((i >> 3) * 16 + (i & 7)); if (!where.has(name)) where.set(name, f(i & 7, i >> 3)); } } // only the pieces have names there: the free squares lie between them
-  return { pieces, at: where };
+  if (!upright(where, holds, frame, k)) return null; return { pieces, at: where };
 }
 /** Squares that lie evenly: from some of them, where the others are. Null when these do not. */
 function evenly(where) {

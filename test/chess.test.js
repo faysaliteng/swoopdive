@@ -25,6 +25,8 @@ test('chess: the names of squares are read in several ways, and lists of moves a
 
 test('chess: a whole board is found on the screen, also turned round and when only the pieces have names; half a board is none', () => {
   const p = fromFen(START).pieces; const b = boardOn([...screen(p), { kind: 'text', label: 'Move 1: pawn E 2 to E 4..', frame: { x: 700, y: 90, w: 200, h: 14 } }], FRAME); assert.strictEqual(b.pieces.size, 32); assert.deepStrictEqual(b.at.get('e2'), [325, 405]); assert.deepStrictEqual(b.at.get('e4'), [325, 305]);
+  /* Chess of the Mac gives the places upside down: the first row on top, the files to the right. They are turned over in the part that holds the board. */
+  const over = screen(p).map((e) => ({ ...e, frame: { ...e.frame, y: 600 - e.frame.y - e.frame.h } })); const holds = [{ role: 'AXWindow', x: 0, y: 0, w: 900, h: 640 }, { role: 'AXGroup', x: 0, y: 40, w: 620, h: 520 }, { role: 'AXGroup', x: 620, y: 40, w: 280, h: 600 }]; const u = boardOn(over, FRAME, holds); assert.deepStrictEqual([u.at.get('e2'), u.at.get('a8'), u.at.get('e4')], [b.at.get('e2'), b.at.get('a8'), b.at.get('e4')]); assert.strictEqual(boardOn(over, FRAME, []), null, 'where the board lies is not guessed');
   const t = boardOn(screen(p, { only: true, turned: true }), FRAME); assert.deepStrictEqual(t.at.get('e4'), [275, 255]); assert.strictEqual(t.pieces.get(at('e8')), -6);
   assert.strictEqual(boardOn(screen(p).filter((e) => !/king/.test(e.label)), FRAME), null); assert.strictEqual(boardOn([...screen(p), ...screen(p).map((e) => ({ ...e, frame: { ...e.frame, x: e.frame.x + 500 } }))], FRAME), null, 'two boards: which one is meant is not guessed'); assert.strictEqual(boardOn([], FRAME), null);
 });
