@@ -55,7 +55,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
   async function run() {
     for (;;) {
       const s = state(); if (s === 'over') return; if (s !== 'go') { await sleep(100); continue; }
-      try { if (now() - hunted >= (idle > 8 ? HUNT * 2 : HUNT)) await hunt(); if (!(await look())) await sleep(120); else await sleep(8); } catch (_) { await sleep(500); } // the eyes may be shut for a moment
+      try { if (now() - hunted >= (idle > 8 ? HUNT * 2 : HUNT)) await hunt(); if (!(await look())) await sleep(120); else await sleep(8); } catch (_) { await sleep(looks ? 500 : 120); } // the eyes may be shut for a moment, or not open yet
     }
   }
 
@@ -105,6 +105,6 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
       const p = tell(hit, ms); if (p && !p.gone) { last = { x: p.x, y: p.y }; since = now(); p.moved = Math.hypot(p.x - from.x, p.y - from.y); } return p;
     };
   }
-  return { take, start() { if (!running) running = run(); return running; }, where, get looks() { return looks; }, get ways() { return [...colors].flatMap(([name, c]) => [...c.things].map(([id, k]) => { const a = k.way[0]; const b = k.way[k.way.length - 1]; return `${name} ${id}: ${Math.round(a.x)},${Math.round(a.y)} ${a.w}x${a.h} ${Math.round(a.t - c.looked)} ms to ${Math.round(b.x)},${Math.round(b.y)} ${b.w}x${b.h} ${Math.round(b.t - c.looked)} ms`; })); }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
+  return { take, start() { if (!running) running = run().finally(() => { running = null; }); return running; }, where, get looks() { return looks; }, get ways() { return [...colors].flatMap(([name, c]) => [...c.things].map(([id, k]) => { const a = k.way[0]; const b = k.way[k.way.length - 1]; return `${name} ${id}: ${Math.round(a.x)},${Math.round(a.y)} ${a.w}x${a.h} ${Math.round(a.t - c.looked)} ms to ${Math.round(b.x)},${Math.round(b.y)} ${b.w}x${b.h} ${Math.round(b.t - c.looked)} ms`; })); }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
 }
 module.exports = { createLiveThings, placeAt };
