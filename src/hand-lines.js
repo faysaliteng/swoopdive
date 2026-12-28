@@ -177,6 +177,14 @@ function madeReady(a) {
   const then = a.then != null ? a.then : a.do; const t = then && typeof then === 'object' && !Array.isArray(then) ? then : null; const deed = typeof then === 'string' ? then.trim() : !t || typeof t.action !== 'string' ? '' : t.combo != null ? `key ${t.combo}` : /^follow$/i.test(t.action) ? madeReady(t) : t.x != null && t.y != null ? `${t.action} ${t.x} ${t.y}` : t.name != null ? `${t.action} ${t.name}` : '';
   const what = has('heard') ? `heard ${a.heard}` : on('sound') ? 'sound' : place ? `${has('color') ? a.color : has('colour') ? a.colour : 'change'} ${place}` : ''; const times = on('always') ? ' always' : Number(a.times) > 1 ? ` x${Math.round(a.times)}` : ''; return what && deed && !/\n/.test(deed) ? `when ${what}${times}: ${deed}` : '';
 }
+/** "picture", "film" and "draw" written as JSON, as the line that they mean. Null when the place is only half said. */
+function shownAs(a) {
+  const pt = (p) => (Array.isArray(p) ? p : p && typeof p === 'object' ? [p.x, p.y] : typeof p === 'string' ? (AT.exec(p.trim()) || []).slice(1) : []); const at = (p) => (p.length === 2 && p.every((n) => n !== '' && n != null && Number.isFinite(Number(n))) ? p.map((n) => Math.round(n)).join(' ') : ''); const verb = a.action.toLowerCase();
+  const from = at(a.x != null ? [a.x, a.y] : pt(a.from)); const to = at(a.x2 != null ? [a.x2, a.y2] : a.to != null ? pt(a.to) : a.w != null || a.width != null ? [Number(a.x) + Number(a.w != null ? a.w : a.width), Number(a.y) + Number(a.h != null ? a.h : a.height)] : []);
+  const title = a.title != null ? a.title : a.text != null ? a.text : a.label; const end = title != null && typeof title !== 'object' && String(title).trim() ? ` | ${String(title).replace(/\s*[\n|]\s*/g, ' ').trim()}` : ''; if ((a.to != null || a.x2 != null) && !to) return null;
+  if (verb === 'draw') { const shape = String(a.shape || a.kind || a.what || a.type || (to ? 'arrow' : '')).trim(); const r = Number(a.r != null ? a.r : a.radius); const where = from ? `${from}${to ? ` > ${to}` : r > 0 ? ` r ${Math.round(r)}` : ''}` : a.name != null ? String(a.name) : ''; return /^[a-z]+$/i.test(shape) && (where || /^clear$/i.test(shape)) ? `draw ${shape} ${where}`.trim() + end : null; }
+  if (from && !to) return null; const long = Number(a.seconds != null ? a.seconds : a.ms != null ? a.ms / 1000 : NaN); const what = from ? `${from} > ${to}` : a.name != null ? `of ${a.name}` : ''; return `${verb}${verb === 'film' && long > 0 ? ` ${long} s` : ''}${what ? ` ${what}` : ''}${end}`;
+}
 /** A step written as JSON. Models mix the two ways of writing: what one of the verbs says is meant like the line. */
 function fromJson(a) {
   if (Array.isArray(a)) { const all = a.map(fromJson); return all.length && all.every((x) => x && x.steps && !x.note && !x.mark && !x.when) ? { steps: all.flatMap((x) => x.steps) } : null; }
@@ -187,6 +195,7 @@ function fromJson(a) {
   const c = Object.fromEntries(['if', 'unless', 'until'].filter((k) => a[k]).map((k) => [k, a[k]])); const text = a.value != null ? a.value : a.text;
   if (/^fill$/i.test(a.action) && text != null && (a.name != null || a.x != null)) { const x = fillIn(a.x != null ? { x: a.x, y: a.y } : { name: String(a.name) }, real(text)); return { steps: under(x.steps, c) }; }
   if (/^(?:follow|when)$/i.test(a.action)) { const l = madeReady(a); return l ? readLine(l) : null; }
+  if (/^(?:picture|film|draw)$/i.test(a.action)) { const l = shownAs(a); return l ? readLine(l) : null; }
   if (/^arrange$/i.test(a.action)) { const [now, wanted] = [a.now != null ? a.now : a.from, a.wanted != null ? a.wanted : a.to]; const one = wanted != null ? wanted : now; return one != null && typeof one !== 'object' ? readLine(`arrange ${wanted == null || now == null || typeof now === 'object' ? '' : now} > ${one}`) : null; }
   if (/^chess$/i.test(a.action)) return readLine(`chess ${[a.side || a.color || 'white', a.times, a.places || a.position, ...(Array.isArray(a.corners) ? a.corners : [])].filter((x) => x != null && x !== '').join(' ')}`);
   if (/^steer$/i.test(a.action)) { // the line it means: from where, to where, how often, with which keys
@@ -212,7 +221,7 @@ function readLine(line) {
   const tag = /^<\/?([a-z][\w-]{0,20})>\s*(.*)$/i.exec(s); if (tag && !/^(?:think|thinking|thought|reason|reasoning|analysis)$/i.test(tag[1])) return readLine(tag[2]);
   if (!/^(?:(?:if|unless|until|each)\b.*?:\s+)?(?:type|fill|set)\b/i.test(s)) s = s.replace(/^([^<]*[^<\s])\s*<\/[a-z][\w-]*>\s*$/i, '$1');
   if (!s.trim() || /^```/.test(s)) return { steps: [] };
-  if (/^(?:\[\s*)?\{/.test(s)) { const all = parts(s) || (/"action"\s*:\s*"(?:follow|when)"/i.test(s) ? parts(s.replace(/([,{]\s*)"(hold|press|click|rest|always|change|sound)"(?=\s*[,}])/gi, (_, c, w) => `${c}"${w.toLowerCase()}":true`)) : null); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
+  if (/^(?:\[\s*)?\{/.test(s)) { s = s.replace(/"(to|from)"\s*:\s*"x"\s*:\s*(-?[\d.]+)\s*,\s*"y"\s*:\s*(-?[\d.]+)/g, '"$1":{"x":$2,"y":$3}'); /* small AIs forget the bracket of a place in a place */ const all = parts(s) || (/"action"\s*:\s*"(?:follow|when)"/i.test(s) ? parts(s.replace(/([,{]\s*)"(hold|press|click|rest|always|change|sound)"(?=\s*[,}])/gi, (_, c, w) => `${c}"${w.toLowerCase()}":true`)) : null); return all && (all.length > 1 ? fromJson(all) : fromJson(all[0])); }
   { const k = /^keep\s+(?:this\s+|the\s+|that\s+|my\s+)?program\b\s*[|:,\u2013-]?\s*(.*)$/i.exec(s); if (k) return { steps: [], keep: { program: true, text: k[1].trim() } }; }
   if (/^when\s/i.test(s)) return readWhen(s); if (/^(?:again|keep (?:clicking|pressing))\s/i.test(s)) { const x = readAgain(s); if (x) return x; }
   // The words of a condition may have a colon in them ("until Status: Ready: click Refresh"): they end where an action begins.

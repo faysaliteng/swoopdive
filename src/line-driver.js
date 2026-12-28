@@ -132,7 +132,7 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
   const start = known && known.steps.length && early && !(files && files.own) && !mine.words.length && !meant(text) ? known : null;
   const talk = f.talk({ system: checksFor(LINES, humanChecks) + (sees ? '' : BLIND) + (plans && plans.how ? `\n${plans.how}` : ''), pictures: (files && sees && files.pictures) || [], text: [text, (files && files.text) || '', context ? `(${String(context).trim().slice(0, 16000)})` : '', memory && memory.told ? `(${memory.told})` : '', named ? `(${named})` : '', skills && skills.text ? `(${skills.text})` : '', plans && plans.told ? `(${plans.told})` : '', t.marked ? t.marked(text) : '', start ? start.hint : hint].filter(Boolean).join('\n\n'), ...(limit ? { limit } : {}) });
   // As little thinking as there is, for the flow. Only when the AI wants to give up does it think harder, until another page is there (`hard`).
-  talk.quick = true; talk.hard = false; talk.deep = false; talk.long = false; /* it asked for that itself, with `think hard` */ let open = true; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
+  talk.quick = true; talk.hard = false; talk.deep = false; talk.long = false; /* it asked for that itself, with `think hard` */ let open = true; let unreadable = ''; let empty = 0; let acted = 0; let proven = null; let nudged = 0; let misses = 0; let live = null; let broke = 0;
   let cut1 = null; const drop = () => { if (live) { cut1 = live; live.drop().catch(() => {}); live = null; } };
   // Lines that were carried out before the answer broke off or the job was stopped: who watches the job must hear of them too.
   const doneOf = async (run, reader, t1) => {
@@ -345,6 +345,12 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
     if (!sent && last && last.how === 'stop' && !words.length) return end('failed', last.say || 'It cannot be done.'); if (sent) stops = 0;
     // They were asked, they said yes, and it only asks once more: that is told to it once. Another question may be right all the same (what was open is gone).
     if (!sent && last && last.how === 'done' && !acted && !words.length && !repeated && /Their words now are their yes to that\./.test(context) && /[?？؟]["”’»)\s]*$/.test(last.say || '')) { repeated = true; tell({ said: '(Not the end yet: the user has said yes to this already, and nothing has been done since. Do it now, without asking again. Only when it cannot be done, or something is missing that only the user knows, end the job and say what.)' }, null, []); continue; }
+    // It says that something is done, but nothing was: the lines that should have done it could not be read. That is told to it, and never passed on as done.
+    if (acted) unreadable = ''; else { const l = reader.odd.find((x) => /^\s*[<{[]/.test(x)); if (l) unreadable = l; }
+    if (!sent && unreadable && last && last.how === 'done' && !acted && !words.length && !(empty && last.proof && last.say && t.shows && t.shows(last.proof))) { /* an answer whose words do stand on the screen is one, when it is said again */
+      if (empty++ >= 2) return end('failed', `Nothing was done on the screen, because what the AI wrote could not be read.${last.say || last.proof ? ` It says: “${last.say || last.proof}”` : ''}`);
+      tell({ said: `(Not the end yet: nothing has been done on the screen in this job. This could not be read: ${unreadable.slice(0, 200)}. Write plain lines, each action on a line of its own that begins with its word (click 300 200; picture 80 100 > 760 420), without JSON. Look at the next screen before you write done, and put words that stand on it before the |.)` }, null, []); continue;
+    }
     // The answer to something that needed no computer, or the closing sentence of a job that is proven already.
     if (!sent && last && last.how === 'done' && !words.length && ((!open && proven && proven.status === 'done') || ((!acted || taught) && !last.proof))) return over(last.say); // a lesson ends when they have had enough, not when some words stand on the screen
     // A button was left for the user's yes, nothing was done since, and it ends with the question: that is the end it was told to write. There are no words on the screen that could prove it.

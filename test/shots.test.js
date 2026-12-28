@@ -8,7 +8,8 @@ test('the line says which part, how long and by which name; talk about a picture
   assert.deepEqual(readShot('picture', '300 200 > 900 600 | "Sales: by month"'), { film: false, title: 'Sales: by month', path: [[300, 200], [900, 600]] }); assert.deepEqual(readShot('picture', ''), { film: false }); assert.deepEqual(readShot('picture', 'of the whole screen'), { film: false, screen: true });
   assert.deepEqual(readShot('film', 'for 1.5 seconds 10 20 to 300 400'), { film: true, ms: 1500, path: [[10, 20], [300, 400]] }); assert.deepEqual(readShot('film', '10 min'), { film: true, ms: 120000 }); assert.deepEqual(readShot('film', 'start of Player | Boat'), { film: true, on: 'start', name: 'Player', title: 'Boat' }); assert.deepEqual(readShot('film', 'stop'), { film: true, on: 'stop' });
   assert.deepEqual(readLine('picture of Sales chart | Chart').steps, [{ action: 'picture', name: 'Sales chart', title: 'Chart' }]); assert.deepEqual(readLine('film 3 s 1 2 > 30 40').steps, [{ action: 'film', ms: 3000, path: [[1, 2], [30, 40]] }]);
-  for (const t of ['Picture 5 is on the screen.', 'picture 5 is there', 'film it', 'film', 'film 0 s', 'picture of 5 boats', 'Film stop']) { const x = readLine(t); assert.ok(!x || !x.steps || !x.steps.length, t); }
+  for (const l of ['picture Sales chart', 'picture "Sales chart"', 'picture of Sales chart']) assert.equal(readLine(l).steps[0].name, 'Sales chart', l); assert.equal(readLine('film 3 s Boat').steps[0].name, 'Boat');
+  for (const t of ['Picture 5 is on the screen.', 'picture 5 is there', 'film it', 'film', 'film 0 s', 'picture of 5 boats', 'Film stop', 'picture is in the mail now', 'picture taken', 'film it 3 s', 'picture 80 102 > here']) { const x = readLine(t); assert.ok(!x || !x.steps || !x.steps.length, t); }
 });
 
 test('the file: the user\'s own folder for pictures, the name they gave, and never over another file', () => {

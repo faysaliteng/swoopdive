@@ -24,7 +24,8 @@ function readShot(kind, t) {
   if (!s) return out; if (/^(?:of\s+)?(?:the\s+)?(?:whole\s+|entire\s+|full\s+)?screen$/i.test(s)) return { ...out, screen: true }; if (/^(?:of\s+)?(?:the\s+|this\s+)?window$/i.test(s)) return out;
   const p = s.split(/\s*(?:->|→|>|\bto\b)\s*(?=\(?\s*-?\d)/).map((x) => AT.exec(x.trim())); if (p.length === 2 && p.every(Boolean)) return { ...out, path: p.map((q) => [+q[1], +q[2]]) };
   const four = /^(-?\d+)[ ,]+(-?\d+)[ ,]+(-?\d+)[ ,]+(-?\d+)$/.exec(s); if (four) return { ...out, path: [[+four[1], +four[2]], [+four[3], +four[4]]] };
-  const of = /^of\s+(\S.*)$/i.exec(s); return of && !/^\d/.test(of[1]) ? { ...out, name: of[1].replace(/^(["“])(.*)(["”])$/, '$2').slice(0, 200) } : null;
+  /* the little word is easily left out: a name in quotation marks, or a few words that are no sentence */ const bare = /^["“].+["”]$/.test(s) || (s.split(/\s+/).length <= 8 && !/[.!?;:]$|\s>\s|(?<![\p{L}\d])(?:is|are|was|were|has|have|shows?|taken|took|here|there|now|then|it|that|this|not|no|did|does|will|failed|worked)(?![\p{L}\d])/iu.test(s));
+  const of = /^of\s+(\S.*)$/i.exec(s) || (bare ? [s, s] : null); return of && !/^\d/.test(of[1]) ? { ...out, name: of[1].replace(/^(["“])(.*)(["”])$/, '$2').slice(0, 200) } : null;
 }
 
 /** The user's own folder for pictures, wherever their system has it. */
