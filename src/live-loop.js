@@ -1245,10 +1245,13 @@ function createLiveLoop(deps = {}) {
           // The last line of an answer, right after something was done: whoever writes that wants to see what came of it. If it has come already, it is shown now.
           const was = r.markWas; r.markWas = null; const idOf = (x) => (x ? (x.changeId != null ? x.changeId : x.frameId) : null);
           // A page was called for, with a click or an address: its coming is what is waited for, not the clock. Another title, words on it, and at rest: it is there. A page that stays the same says nothing (it may still be sending), and the time is kept.
-          let spent = 0; if (a.full && ms >= 800 && ['look', 'end', 'key', 'type', 'name', 'scroll'].includes(a.next) && !BY_CLOCK.test(a.nextName || '') && r.pageWas && r.actedAt && now() - r.actedAt < 3000 && gate.isBrowser(r.appInfo)) {
+          // Most pages, and every app, keep their title: there it is the words. Others stand there than before the own click, none of them says that it is still at it, and all is at rest: a person goes on now.
+          const words1 = a.full && ms >= 300 && ms <= 3000 && ['look', 'end', 'name', 'scroll'].includes(a.next) && r.wordsPrior && !SECONDS.test(r.task || '') && !BY_CLOCK.test((r.did || {}).name || '') && !(gate.isTerminal && gate.isTerminal(r.appInfo)) ? r.wordsPrior : null;
+          let spent = 0; if (a.full && !BY_CLOCK.test(a.nextName || '') && r.actedAt && now() - r.actedAt < 3000 && (words1 || (ms >= 800 && ['look', 'end', 'key', 'type', 'name', 'scroll'].includes(a.next) && r.pageWas && gate.isBrowser(r.appInfo)))) {
             const t1 = now(); let read = null; while (stillGood() && !r.paused && !(r.cutAt >= t1) && now() - t1 < ms) {
               await sleep(Math.max(1, Math.min(50, ms - (now() - t1)))); const st = await watcher.status(); if (!st || !(st.stillMs >= 200) || idOf(st) === read) continue; read = idOf(st); const v = await appSnapshot(); const title = pageTitle(v && v.focusedWindow);
-              if (!title || title === pageTitle(r.pageWas) || emptyPage({ snapshot: v }, r.appInfo)) continue; if (await topMoves(watcher, v, r.appInfo, sleep)) { read = null; continue; } return finish({ ok: true, waitedMs: now() - t1 }); }
+              if (words1 && v && brought(v, words1, r.appInfo, (r.did || {}).name)) return finish({ ok: true, waitedMs: now() - t1 });
+              if (!gate.isBrowser(r.appInfo) || !title || title === pageTitle(r.pageWas) || emptyPage({ snapshot: v }, r.appInfo)) continue; if (await topMoves(watcher, v, r.appInfo, sleep)) { read = null; continue; } return finish({ ok: true, waitedMs: now() - t1 }); }
             spent = now() - t1; ms = Math.max(1, ms - spent);
           }
           if (a.tail && was) { const st = await watcher.status(); if (st && idOf(st) != null && idOf(st) !== idOf(was)) { if (goesOn) { try { await watcher.settle({ quietMs: 150, budgetMs: 700, intervalMs: 30, sleep }); } catch (_) {} } return finish({ ok: true, waitedMs: spent }); } }
@@ -1729,6 +1732,7 @@ function createLiveLoop(deps = {}) {
       try { audit({ actor: 'swoopdive', runId: r.runId, action: safe, decision: 'allowed', detail: { rule: verdict.rule, category: verdict.category, app: appInfo && appInfo.name, under, mode: 'live', approved: verdict.verdict === 'confirm', paused: verdict.verdict === 'pause' || undefined } }); }
       catch (_) { r.endWith = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive stopped before acting.' }; return finish({ ok: false, reason: 'audit' }); }
       r.pageWas = String(((engine && engine.last && engine.last()) || {}).focusedWindow || ''); if (cmd.combo !== r.bareKey) r.bareKey = ''; if (gate.isTerminal(appInfo)) r.shell = call.name === 'type' ? `${r.shell || ''}${cmd.text || ''}`.split(/[\r\n]/).pop().slice(-2000) : call.name === 'key' && /^(?:return|enter|ctrl\+[cu])$/i.test(cmd.combo) ? '' : r.shell; r.did = { kind: call.name, scene: r.scene || null, name: String(a.name || a.target || ''), path: call.name === 'type' && /^(?:[/~]|[a-z]:[\\/]|\\\\)\S/i.test(String(a.text || '')) && !/[\r\n]/.test(String(a.text || '')) };
+      r.wordsPrior = r.lastView && r.lastView.actions === r.actions && r.lastView.v ? wordsThere(r.lastView.v.snapshot, r.appInfo) : null; // only what was read after the step before this one
       try { r.mark = r.markWas = await watcher.status({ maxAge: 60 }); } catch (_) { r.mark = r.markWas = null; } // what the screen was like just before: its effect is measured from here
       if (r.endWith) return finish({ ok: false, reason: 'the screen can no longer be seen' }); if (r.dark || r.losses !== losses) return finish({ ok: false, stale: true, hand: true, reason: r.dark ? handOff() : `${(DARK[r.wasDark] || DARK.broken)[1].replace(/^T/, 't')} for a moment; look at the new picture` }); // seen before then, so not acted on
       const pid = r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined;
@@ -2437,6 +2441,18 @@ function abovePage(snap, app) {
 function inFront(text, snap) {
   const f = frontWindow(snap); if (!f) return text; const has = frontWindows(snap).has;
   return String(text).split('\n').filter((l) => { const m = /\) w(\d+)(?= |$)/.exec(l); return !m || has({ windowIndex: Number(m[1]) }); }).join('\n');
+}
+/** The words on the page, or in the window in front, without what is typed into fields and without the entries of an open list. */
+function wordsThere(snap, app) { const up = abovePage(snap, app); return new Set(((snap && snap.elements) || []).filter((e) => !up(e) && !up.behind(e) && !/field|area|menu item|window|document|web area/.test(e.kind) && (e.label || e.value)).map((e) => `${e.kind}|${e.label || ''}|${e.value || ''}`)); }
+const AT_IT = /(?:…|\.\.\.)\s*$|(?<!\p{L})(?:loading|saving|sending|uploading|processing|submitting|searching|please wait|one moment|lädt|wird (?:geladen|gespeichert|gesendet|hochgeladen|gesucht)|speichert|bitte warten|chargement|enregistrement|envoi en cours|veuillez patienter|cargando|guardando|enviando|espere|carregando|salvando|aguarde|caricamento|salvataggio|attendere)(?!\p{L})|হচ্ছে|हो रहा/iu;
+/** The user speaks of seconds themselves: then a wait is kept to the clock. */
+const SECONDS = /(?:\d|\b(?:one|two|three|four|five|ten|a few|eine?|zwei|drei|fünf|zehn|une|deux|trois|un|dos|tres|due|tre))[ -]?(?:s|secs?|seconds?|sekunden?|secondes?|segundos?|second[oi])\b|সেকেন্ড|सेकंड|सेकेंड/iu;
+/** Did the last step bring its result? Other words than before stand there, none of the new ones says that something is still going on, no bar runs, and the button that was clicked is not greyed out. */
+function brought(snap, before, app, name = '') {
+  const now1 = wordsThere(snap, app); const fresh = [...now1].filter((x) => !before.has(x)); if (!fresh.length && ![...before].some((x) => !now1.has(x))) return false;
+  if (fresh.some((x) => { const [kind, label, value] = x.split('|'); return /progress|busy|spinner|indicator/.test(kind) || (`${label}${value}`.length < 60 && AT_IT.test(`${label} ${value}`.trim())); })) return false;
+  const up = abovePage(snap, app); if ((snap.elements || []).some((e) => (e.kind === 'button' && e.label && up(e) && STOPS_LOADING.has(String(e.label).normalize('NFC').trim().toLowerCase())) || /progress|busy/.test(e.kind) && !up(e) && !up.behind(e) && !(Number(e.value) >= 100 || Number(e.value) === 1))) return false;
+  return !(name && (snap.elements || []).some((e) => e.kind === 'button' && e.enabled === false && String(e.label || '').toLowerCase() === String(name).toLowerCase()));
 }
 /** A browser whose page has no thing with words on it: white, while the page is on its way. */
 function emptyPage(v, app) {

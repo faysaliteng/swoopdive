@@ -3,7 +3,7 @@
  * What goes on until the user says so, and needs no AI: the page scrolls by itself, or everything that is said is written down. For who works
  * without hands: one word is enough while it runs ("stop", "faster", "up"), and a pause in the middle of a sentence ends nothing.
  */
-const { flat } = require('./words');
+const { flat, piece } = require('./words');
 const re = (s) => new RegExp(s.normalize('NFC'), 'u');
 const TAIL = '(?: (?:the page|this page|the website|page|down|downwards?|up|upwards?|slowly|gently|fast|quickly|for me|by itself|by yourself|on its own|on your own|automatically|continuously|non ?stop|without stopping|until i say stop|until i say so|until i tell you to stop|please|now))*';
 const ROLL = [
@@ -35,9 +35,6 @@ function asked(text) {
   if (ROLL.some((x) => x.test(t))) return { action: 'roll', dir: UP.test(t) ? -1 : 1, pace: SLOW.test(t) ? 1 : FAST.test(t) ? 4 : 2 };
   return WRITE.some((x) => x.test(t)) ? { action: 'write' } : null;
 }
-/** Said in the middle of a dictation, and meant for us: 'line', 'paragraph' or 'undo'; '' is a piece of the text. */
-const PIECES = { line: ['new line', 'next line', 'neue zeile', 'nouvelle ligne', 'nueva linea', 'nova linha', 'nuova riga', 'नई लाइन', 'নতুন লাইন'], paragraph: ['new paragraph', 'neuer absatz', 'nouveau paragraphe', 'nuevo parrafo', 'novo paragrafo', 'nuovo paragrafo', 'नया पैराग्राफ', 'নতুন প্যারাগ্রাফ'], undo: ['scratch that', 'delete that', 'undo that', 'streich das', 'losch das', 'efface ca', 'borra eso', 'apaga isso', 'cancella questo', 'यह हटा दो', 'ওটা মুছে দাও'] };
-const piece = (text) => { const t = flat(text); return Object.keys(PIECES).find((k) => PIECES[k].some((x) => flat(x) === t)) || ''; };
 /** They ask to have something read to them: that is said aloud, also when the voice is off otherwise. */
 const NOT = re("(?:^| )(?:don't|do not|never|stop|without|nicht|nie|ne|pas|no|nao|non)(?= |$)");
 const READS = [re('(?:^| )(?:read|say)(?= ).*(?: (?:aloud|out loud))(?= |$)'), re('(?:^| )read (?:me|(?:it|this|that|them|these|those|what|the|my|your|his|her|their)(?:(?! (?:and|then) ).)* (?:to|for) me)(?= |$)'), re('(?:^| )(?:tell me|answer)(?= ).*(?: (?:aloud|out loud))(?= |$)'), re('(?:^| )(?:vorlesen|lies(?: .*)? vor|a voix haute|lis moi|en voz alta|leeme|em voz alta|ad alta voce|leggimi)(?= |$)'), re('पढ़ ?(?:कर|के) सुना|পড়ে শোনা|পড়ে শুনা')];
