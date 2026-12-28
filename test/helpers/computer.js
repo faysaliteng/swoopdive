@@ -22,7 +22,7 @@ function computer({ controls = [], front = APP, focus = null, deps = {}, native:
   };
   let told = null; // `pc.asks`: { id, keys, box }, a question of the system that lies open
   const watcher = { start: async () => ({ ok: true, pointsWidth: 800, pointsHeight: 500 }), stop: async () => ({}), lastError: () => '', words,
-    status: async () => { if (told) told(pc.asks ? { id: pc.asks.id, keys: !!pc.asks.keys } : null); return { frameId: pc.frame, stillMs: pc.still }; }, onAsks: (f) => { told = f; }, frame: async (o) => (pc.shot = o, pc.onShot && pc.onShot(o), { jpeg: pc.jpeg ? pc.jpeg(o) : 'QUJD', width: 800, height: 500, scale: 1, pointsWidth: 800, pointsHeight: 500, frameId: pc.frame }),
+    status: async () => { if (told) told(pc.asks ? { id: pc.asks.id, keys: !!pc.asks.keys } : null); return { frameId: pc.frame, stillMs: pc.still }; }, onAsks: (f) => { told = f; }, frame: async (o) => (pc.shot = o, pc.onShot && pc.onShot(o), { jpeg: pc.jpeg ? pc.jpeg(o) : 'QUJD', width: 800, height: 500, scale: 1, pointsWidth: 800, pointsHeight: 500, frameId: pc.frame, capturedAt: t }),
     settle: async (o) => { pc.settled = o; pc.still = 500; return o.since ? { settled: true, changed: pc.frame !== o.since.frameId } : { settled: true }; } };
   let onEvent = null;
   const s = { backend: 'fake', closer: false, looked: true, patient: true, pictureFirst: true, sendFrame: (j, m) => pc.frames.push(m), sendText: (x) => pc.texts.push(x), sendToolResults: (l) => pc.results.push(...l.map((x) => x.result)), sendToolResult: (x) => pc.results.push(x.result), close() {}, ...session };

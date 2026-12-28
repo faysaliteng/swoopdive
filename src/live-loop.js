@@ -42,6 +42,7 @@
  * Everything with a side effect is injected (tests run with a fake session, a fake native layer and fakes
  * for the watcher and the monitor); nothing is stored except the journal.
  */
+const { createLiveThings } = require('./live-things');
 const drawing = require('./drawing'); const pictures = require('./shots'); const { browserIn } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
@@ -464,7 +465,7 @@ function createLiveLoop(deps = {}) {
       const id = ++r.seq;
       const meta = { width: fr.width, height: fr.height, scale: fr.scale || (fr.pointsWidth ? fr.width / fr.pointsWidth : 1), pointsWidth: Number(fr.pointsWidth) || 0, pointsHeight: Number(fr.pointsHeight) || 0, originX: Number(fr.originX) || 0, originY: Number(fr.originY) || 0 };
       if (!region) frameMeta = meta;
-      r.frames.set(id, { asOf, meta, closer: !!region, pic: fr.frameId });
+      r.frames.set(id, { asOf, meta, closer: !!region, pic: fr.frameId, shotAt: fr.capturedAt }); if (r.live) r.live.start();
       if (r.frames.size > 60) r.frames.delete(r.frames.keys().next().value);
       r.session.sendFrame(fr.jpeg, { frameId: id, capturedAt: fr.capturedAt, width: meta.width, height: meta.height, originX: meta.originX, originY: meta.originY, scale: meta.scale, ...(r.session.backend === 'caller' ? { where: placeIn(snap) } : {}) }); // for the tools in this process; no page and no title goes to a service with a picture
       lastSentFrame = id; lastSentAt = now(); lastSeen = seen(st); lastPic = region ? 0 : Number(fr.frameId) || 0; r.framesSent++; r.timing.frames++;
@@ -1470,6 +1471,20 @@ function createLiveLoop(deps = {}) {
           log({ kind: 'followed', cmd: safe, from: pt, to: to1 }); pt = to1; hit = h; el = e; cursor(pt.x, pt.y, '', false);
         } else if (!w.here && w.spots.length > 1 && w.spots.length >= (told.of || 1)) return gone();
       }
+      // What moves has gone on since the picture was taken: meant is that thing, so it is taken where it is now. A control that still stands there as it stood is not left for something that went by behind it.
+      const shot = a.seen ? r.frames.get(a.seen) : fr; let carried = null;
+      if (pt && r.live && shot && shot.shotAt && !named && !placed && !(told && /\p{L}{3}/u.test(told.label) && isThing(el, told)) && ((call.name === 'click' && !a.hover) || call.name === 'drag') && !(el && (bears(el, a.target) || isNamed(el, a.target)))) {
+        const l = r.live.where(pt, shot.shotAt, 60);
+        if (l && (l.gone || l.moved >= 6)) {
+          let rests = false; if (el && el.label && !SURFACE.test(el.kind) && !/window|area|group|image|web/.test(el.kind) && shot.pic && typeof native.patch === 'function') { const d = await native.patch({ x: pt.x - 24, y: pt.y - 16, w: 48, h: 32, frame: shot.pic }).catch(() => null); rests = !!(d && d.known && d.diff <= 0.25); }
+          if (!rests && l.gone) return finish({ ok: false, stale: true, reason: 'what moved there is out of sight now; look at the fresh frame' });
+          if (!rests) {
+            const from = pt; pt = { x: Math.round(l.x), y: Math.round(l.y) }; hit = await elementAt(pt); if (hit && hit.asks) return notTheirs(false); el = elFromHit(hit); carried = { from, at: shot.shotAt, moves: Math.hypot(l.vx, l.vy) > 8 };
+            log({ kind: 'carried', cmd: safe, from, to: pt, old: now() - shot.shotAt }); cursor(pt.x, pt.y, '', false);
+          }
+        }
+        if (to && !goal && call.name === 'drag') { const e = r.live.where(to, shot.shotAt, 300); if (e && !e.gone && e.moved >= 6) { log({ kind: 'carried', cmd: safe, from: to, to: { x: Math.round(e.x), y: Math.round(e.y) }, old: now() - shot.shotAt }); to = { x: Math.round(e.x), y: Math.round(e.y) }; } }
+      }
       const under = el ? `${el.kind} "${el.label}"` : '';
       // After other steps nobody has looked again: a point with nothing known under it is not clicked blind.
       // One click on one picture: the place has to look as it did there. Asked for once more at the same point, it is done.
@@ -1477,8 +1492,8 @@ function createLiveLoop(deps = {}) {
       // Where a window names nothing at that point (the canvas of a painting program, its wheel of colors), what changed a moment ago is what SwoopDive itself did there.
       const nameless = !!el && el.kind === 'window' && !el.label; const stroke = call.name === 'drag' && Array.isArray(a.path) && a.path.length > 2;
       const v0 = a.seen && engine && engine.last ? engine.last() : null; const mine = Math.max(r.actedAt || 0, r.drawnAt || 0); const ownDoing = !!v0 && !!mine && now() - mine < 6000 && (v0.elements || []).length > 0 && (nameless || drawsItself(v0, v0.focus, platform !== 'darwin')); const plan = a.seen ? r.frames.get(a.seen) : null; const pic = a.seen ? plan && plan.pic : fr && fr.pic;
-      if (pt && a.seen && !pic) return finish({ ok: false, stale: true, reason: 'that place may look different now; look at the fresh frame and click again' });
-      if (pt && fr && pic && ((call.name === 'click' && !a.hover) || (call.name === 'drag' && a.seen && !(el && (SURFACE.test(el.kind) || (nameless && stroke))))) && !named && !placed && (a.seen || (!call.chained && !a.quick)) && typeof native.patch === 'function' && !ownDoing && !(el && (bears(el, a.target) || isNamed(el, a.target)))) {
+      if (pt && a.seen && !pic && !carried) return finish({ ok: false, stale: true, reason: 'that place may look different now; look at the fresh frame and click again' });
+      if (pt && fr && pic && !carried && ((call.name === 'click' && !a.hover) || (call.name === 'drag' && a.seen && !(el && (SURFACE.test(el.kind) || (nameless && stroke))))) && !named && !placed && (a.seen || (!call.chained && !a.quick)) && typeof native.patch === 'function' && !ownDoing && !(el && (bears(el, a.target) || isNamed(el, a.target)))) {
         const again = !a.seen && r.spot && Math.abs(r.spot.x - pt.x) <= 12 && Math.abs(r.spot.y - pt.y) <= 12;
         const f = el && el.frame && el.frame.w > 4 && el.frame.w <= 400 && el.frame.h > 4 && el.frame.h <= 120 ? el.frame : { x: pt.x - 24, y: pt.y - 16, w: 48, h: 32 };
         const t = a.thing; const mid = el && el.frame ? { x: el.frame.x + el.frame.w / 2, y: el.frame.y + el.frame.h / 2 } : null; const alike = (p, q) => !!p && !!q && (p === q || p.endsWith(` ${q}`) || q.endsWith(` ${p}`));
@@ -1494,8 +1509,8 @@ function createLiveLoop(deps = {}) {
       // A list lay open over that place in the picture, and this group has just chosen from it: what stands there now is what was meant.
       // So it is with the list Safari opens under a field: it is gone after the typing, and the field below it is what was meant.
       const uncovered = !!was && a.planned > 0 && !!was.el && !!el && ((/^menu item$/.test(was.el.kind) && !!el.label && !/menu/.test(el.kind)) || (lists(r.appInfo, r.mode === 'background') && /^(cell|row|table|list)$/.test(was.el.kind) && !was.el.label && /field/.test(el.kind)));
-      if (was && !placed && !uncovered && was.under !== under && !sameSurface(was.el, el) && !isNamed(el, a.target)) return finish({ ok: false, stale: true, reason: `the control at that point changed (${was.under || 'nothing known'}, now ${under || 'nothing known'})` });
-      if (was && was.beside && a.planned > 0 && el) { const now1 = await anotherRow(was.beside, el, pt); if (now1) return finish({ ok: false, stale: true, reason: `the rows moved: beside ${under} there now stands ${now1}` }); }
+      if (was && !placed && !carried && !uncovered && was.under !== under && !sameSurface(was.el, el) && !isNamed(el, a.target)) return finish({ ok: false, stale: true, reason: `the control at that point changed (${was.under || 'nothing known'}, now ${under || 'nothing known'})` });
+      if (was && was.beside && a.planned > 0 && el && !carried) { const now1 = await anotherRow(was.beside, el, pt); if (now1) return finish({ ok: false, stale: true, reason: `the rows moved: beside ${under} there now stands ${now1}` }); }
       // A web page's elements belong to the browser's helper process, those of an open or save dialog to macOS's panel
       // service: judge them as the app they are shown in, the one in front.
       const inPage = hit && hit.app && (/^com\.apple\.(WebKit|appkit\.xpc\.openAndSavePanel)/i.test(String(hit.app.bundleId || '')) || /^Open and Save Panel Service/.test(String(hit.app.name || '')));
@@ -1773,6 +1788,9 @@ function createLiveLoop(deps = {}) {
           if (!(el && /menu/.test(el.kind))) { const v = engine && engine.last && engine.last(); const m = v && !(named && named.menu) ? rows.place(rows.ofSnapshot({ elements: (v.elements || []).filter((e) => !/menu/.test(e.kind) && (!e.windowIndex || !frontWindow(v) || e.windowIndex === frontWindow(v))) }), pt.y, el && el.frame && el.frame.h) : null; r.row = m && el && m.words.includes(rows.plain(el.label)) ? { ...m, pid: v.app && v.app.pid } : null; } // a key or a menu that comes next belongs to this row
           // A list that has opened in this moment does not take a click yet: it closes and nothing is chosen. Where the entry lies right under the pointer, the hand is there too early.
           if (r.listAt && el && /menu item/.test(String(el.kind || '')) && !(named && named.menu)) { const left = listReadyMs - (now() - r.listAt); if (left > 0) await sleep(left); if (!stillGood() || r.paused) return finish({ ok: false, under, reason: r.paused ? 'the user took over' : 'stopped' }); }
+          if (carried && carried.moves) { // it goes on while all this is looked at: hit where it is at this very moment, unless it has gone far from what was looked at
+            const l = r.live.where(carried.from, carried.at, 25); if (!l || l.gone || Math.hypot(l.x - pt.x, l.y - pt.y) > 160) return finish({ ok: false, stale: true, reason: 'it moved on before it could be clicked; look at the fresh frame', under }); pt = { x: Math.round(l.x), y: Math.round(l.y) }; await makeWay([pt]); cursor(pt.x, pt.y, '', true);
+          }
           r.clickedAt = r.actedAt = now(); const did = await holding(Number(a.press) > 0, () => native.clickAt({ x: pt.x, y: pt.y, button: cmd.cmd === 'right' ? 'right' : 'left', clicks: cmd.cmd === 'double' ? 2 : 1, pid, ...asKeys(), ...(hold ? { hold } : {}), ...(Number(a.press) > 0 ? { pressMs: Math.min(10000, Number(a.press)) } : {}), ...(named && named.menu ? { menu: true } : {}) }));
           r.listAt = el && (/^(?:pop.?up(?: button)?|menu button|combo ?box)$/i.test(String(el.kind || '')) || (r.listAt && /menu item/.test(String(el.kind || '')))) ? now() : null;
           r.pressed = byName && el && el.frame && !(named && named.menu) ? { at: now(), name: byName, label: el.label, frame: spot(el.frame) } : null;
@@ -1995,6 +2013,7 @@ function createLiveLoop(deps = {}) {
     const veiled = () => [...(r.masks || new Map()).values()].flat().slice(0, 40); const blind = () => !stillGood() || r.held || r.dark || (purse && purse.typed());
     r.areaOf = (b) => { if (!b) return { x: frameMeta.originX, y: frameMeta.originY, w: frameMeta.pointsWidth, h: frameMeta.pointsHeight, box: coords === 'k1000' ? [0, 0, 1000, 1000] : [0, 0, frameMeta.width, frameMeta.height] }; const p = toPoint(b[0], b[1]); const q = toPoint(b[2], b[3]); return p && q && Math.abs(q.x - p.x) >= 16 && Math.abs(q.y - p.y) >= 16 ? { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y), box: [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])] } : null; };
     r.glimpse = async ({ region, long = 560 }) => { if (blind()) return null; const f = await watcher.frame({ quality: 0.5, mask: veiled(), glance: true, region: { x: region.x, y: region.y, w: region.w, h: region.h }, shortSide: Math.max(200, Math.round(long * Math.min(region.w, region.h) / Math.max(region.w, region.h))) }); return f && f.jpeg && !blind() ? { jpeg: f.jpeg, id: f.frameId } : null; };
+    r.live = typeof native.eyes === 'function' && typeof native.moving === 'function' ? createLiveThings({ now, sleep, eyes: (q) => native.eyes({ ...q, mask: veiled() }), moving: () => r.moving(), area: () => (frameMeta ? frameMeta.pointsWidth * frameMeta.pointsHeight : Infinity), state: () => (!stillGood() || r.endWith ? 'over' : !r.frames.size || blind() || r.paused ? 'wait' : 'go') }) : null; // what moves is followed all along, from the first picture on
     r.moving = async () => { if (blind() || typeof native.moving !== 'function') return []; const m = await native.moving({ mask: veiled() }).catch(() => null); return (m && m.ok && m.moves) || []; };
     r.standing = async ({ words, region }) => {
       if (blind()) return []; if (typeof native.ocr !== 'function') { // Windows: the reader of the system, one piece at a time; what is hidden from the AI is hidden here too
@@ -2126,7 +2145,7 @@ function createLiveLoop(deps = {}) {
         // The pointer is on its way to the next point while that step is being checked.
         const next = !opened && list[k + 1]; const there = next && ['click', 'drag', 'scroll'].includes(next.action) && next.x != null ? toPoint(next.x, next.y, base ? base.meta : frameMeta) : null;
         if (there) cursor(there.x, there.y, '', false);
-        if (k + 1 < list.length) { await sleep(8); id = ++r.seq; r.frames.set(id, { asOf: now(), meta: base ? base.meta : frameMeta, closer: !!(base && base.closer) }); }
+        if (k + 1 < list.length) { await sleep(8); id = ++r.seq; r.frames.set(id, { asOf: now(), meta: base ? base.meta : frameMeta, closer: !!(base && base.closer), shotAt: base ? base.shotAt : undefined }); }
       }
       if (expect && !r.paused && r.lastUserInputAt === began) return execute({ id: call.id, name: 'done', at: call.at, chained: true, args: { text: expect, expect, typed: list.some((x) => x && x.action === 'type' && String(x.text || '').replace(/\s+/g, ' ').toLowerCase().includes(expect.replace(/\s+/g, ' ').toLowerCase())) } });
       return { ok: true, done: list.length, under: res && res.under };
@@ -2292,7 +2311,7 @@ function createLiveLoop(deps = {}) {
             // The expected text stood there from before (the same sum again), and a step has just cleared it: when it comes back, it is new.
             if (r.already && quick !== 'fast') { try { if ((await notOnScreen('', r.already)).length) r.already = null; } catch (_) {} }
             r.blind = true; r.trail += key; // what was done since the last picture belongs to the step that ends it: another line and Return is not the same Return
-            const from = r.frames.get(Number(call.args.frame_id) || 0); const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: from ? from.meta : frameMeta, closer: !!(from && from.closer) });
+            const from = r.frames.get(Number(call.args.frame_id) || 0); const id = ++r.seq; r.frames.set(id, { asOf: now(), meta: from ? from.meta : frameMeta, closer: !!(from && from.closer), shotAt: from ? from.shotAt : undefined });
             results[results.length - 1].result = { ...res, newest_frame: id, unseen: true };
             reply(results, true);
             r.busy = false;

@@ -330,7 +330,7 @@ function createLineReader({ held = null, skill = null, done = null, played = nul
       if (!x) { r.odd.push(line.trim()); r.stuck = COUNTS.test(line); } else if (x.end) { if (r.theirs) continue; r.end = x.end; bar = x.end.how === 'stop' || /\|\s*$/.test(line); } else if (x.note) r.notes.push(x.note); else if (x.mark) r.marks.push({ ...x.mark, after: r.steps.length }); else if (x.keep) r.keeps.push(x.keep); else {
         const l = line.trim(); // one look after another, with nothing in between, is one look
         if (/^look$/i.test(l) && /^look$/i.test(r.from[r.from.length - 1] || '')) { if (++looks > 5) { r.wild = true; r.upTo = i; } continue; } looks = 0;
-        if (x.when) r.whens.push({ ...x.when, after: r.steps.length + x.steps.length }); if (x.steps.length && !x.when) r.listens = false; if (again(x.steps)) continue; const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
+        if (x.when) r.whens.push({ ...x.when, line: l, after: r.steps.length + x.steps.length }); if (x.steps.length && !x.when) r.listens = false; if (again(x.steps)) continue; const why = held ? x.steps.map(held).find(Boolean) : ''; if (why) { r.held = `${covered(l.slice(0, 200))} (${why})`; r.stuck = true; continue; }
         for (const s of x.steps) { r.steps.push(s); r.from.push(l); if (s.action === 'yours') r.theirs = true; } if (round()) { r.wild = true; r.upTo = i; }
       }
     }
