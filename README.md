@@ -952,6 +952,33 @@ Say "Look at me", "What is this?" with something in your hand, or "Read this rec
 - Your AI has to be one that can see pictures.
 - **Tested** on 27 December 2026 on a Mac with a test picture in the place of the camera and Claude Sonnet 5.6: the answer was right and came after 6.2 seconds. Real rooms, small handwriting and bad light we have not measured.
 
+### It draws on your screen
+
+Say "Explain this chart to me", "Circle the best month" or "Show me where I have to press". SwoopDive draws on top of whatever is on the screen: arrows, circles, boxes, lines, a marker, and short notes in any script. It clicks nothing for that.
+
+- The drawing goes when you scroll, when the next job begins, or when you say "clear the drawing".
+- **Tested** on 28 December 2026 with Claude Sonnet 5.6 on a Mac: a chart of twelve months explained with a circle, an arrow with a note and an underlined total, all in the right places, in 9.8 seconds. The drawing itself is checked on Windows, on Linux and on a Mac.
+
+### A screenshot or a short film for a mail
+
+Say "Put a screenshot of this chart into the mail to Ines" or "Record this for 3 seconds and attach it to my reply".
+
+- It takes only the part that you mean, without SwoopDive's own sign and pointer. The windows of password managers are left out.
+- The picture or the film lies in your clipboard and as a file in the folder *Pictures/SwoopDive*. It stays there until you delete it. SwoopDive sends it nowhere by itself.
+- A film has no sound and lasts two minutes at most. On Linux it is an MP4 when `ffmpeg` is installed, and a GIF otherwise.
+- **Tested** on 28 December 2026 with Claude Sonnet 5.6 on a Mac, on a mail page of our own: the screenshot was in the mail after 7.9 seconds; a film of 3 seconds was recorded, attached and sent in 19.2 seconds. Taking a picture and a film and pasting both into a browser is checked on Windows, on Linux and on a Mac.
+
+### A snap of the fingers
+
+Say "Wait until I snap my fingers, then send this mail" or "Every time I clap, show the next picture".
+
+- Your computer listens for it itself. No sound leaves it for that, and no speech model is needed.
+- **Tested** on 28 December 2026 with recordings, not yet with a hand in a real room: 52 to 55 of 60 snaps and 15 to 18 of 30 claps were heard. Speech, laughter, doors and steps set nothing off. Knocking on wood and clinking dishes sometimes do. In a job the mail went out 0.4 seconds after the snap.
+
+### Chess
+
+Say "Play chess against the computer, you are white". SwoopDive works out the moves on your computer and makes them on the board with the mouse, until the game is over. It plays only against a computer: on pages where people play each other it refuses, because their rules forbid it.
+
 ### How hard it thinks
 
 By itself SwoopDive lets the AI think little before each step, because that is quick, and more where a step did not work. That is *Recommended*. For a hard job choose *High*, for the quickest pace *Low*: in the list of AIs in the bar, in the settings, or say "think harder" or "think less".
