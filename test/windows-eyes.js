@@ -6,7 +6,7 @@ require('./helpers/by-hand');
  */
 const http = require('http'); const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
 if (process.platform !== 'win32') { console.error('This check needs Windows.'); process.exit(2); }
-const { createWinNative } = require('../src/native'); const { createPlay } = require('../src/plays');
+const { createWinNative } = require('../src/native'); const { createPlay } = require('../src/plays'); const { createLiveThings } = require('../src/live-things');
 const PAGE = `<!doctype html><meta charset=utf-8><title>Eyes</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}canvas{display:block}</style><canvas id=c></canvas><script>
 const c=document.getElementById('c'),g=c.getContext('2d'),R=devicePixelRatio;const size=()=>{c.width=innerWidth*R;c.height=innerHeight*R;c.style.width=innerWidth+'px';c.style.height=innerHeight+'px'};size();onresize=size;
 const V=180,S=40;let blue={x:200,y:300},drag=null,moves=0,lamp=0;const t0=performance.now();const span=()=>innerWidth+S;const red=(t)=>((t-t0)/1000*V)%span()-S;
@@ -47,6 +47,15 @@ const must = (ok, why) => { if (!ok) throw new Error(typeof why === 'string' ? w
   });
   await check('next() keeps the time of the screen', async () => { const r = await play('let n = 0\nconst t = now()\nwhile (now() - t < 1000) { next(); n++ }\nreturn "pictures " + n'); const n = Number((/pictures (\d+)/.exec(r.why || r.report) || [])[1]); must(n >= 25 && n <= 130, r); return `${n} pictures in a second`; });
   await check('what moves is told with its speed', async () => { let m = null; for (let i = 0; i < 12 && !(m && m.moves.length); i++) { await sleep(400); m = await native.moving(); } const a = (m.moves || []).find((x) => x.color[0] > 180 && x.color[1] < 90); must(a, m); must(Math.abs(a.vx - 180 * R) <= 25 * R && Math.abs(a.vy) <= 10, a); return JSON.stringify(a); });
+  await check('a place in a picture that is 2.5 s old is hit where the thing is now, six times', async () => {
+    let over = false; const live = createLiveThings({ eyes: native.eyes, moving: async () => { const m = await native.moving(); return (m && m.moves) || []; }, state: () => (over ? 'over' : 'go'), area: () => st.width * st.height }); live.start(); const out = []; const t1 = Date.now();
+    const square = async () => { const e = await native.eyes({ ask: [{ color: [224, 32, 32] }] }); const q = (e.saw[0] || []).find((v) => Math.abs((v[4] - v[2]) - 40 * R) <= 4 && Math.abs((v[5] - v[3]) - 40 * R) <= 4); return q ? { x: q[0], y: q[1], at: e.at } : null; };
+    for (let i = 0; i < 6; i++) {
+      let was = null; for (let k = 0; k < 500 && !was; k++) { const q = await square(); if (q && q.x > page.x + 40 * R && q.x < page.x + 160 * R) was = q; else await sleep(20); } must(was, 'it did not come by'); await sleep(2500);
+      const p1 = live.where(was, was.at, 25); if (!p1 || p1.gone) { out.push(p1 ? 'gone' : 'unknown'); continue; } const c = Date.now(); await native.hand({ do: 'click', x: Math.round(p1.x), y: Math.round(p1.y) }); const q = await square(); out.push(q ? Math.round(p1.x - (q.x - 180 * R * (q.at - c) / 1000)) : 'not seen');
+    }
+    const rate = Math.round(live.looks / ((Date.now() - t1) / 1000)); over = true; const said = `off by ${out.join(', ')} points on the screen (the square is ${40 * R} wide and went on by ${Math.round(450 * R)}); ${rate} looks a second`; must(out.every((v) => Math.abs(v) <= 20 * R), said); return said;
+  });
   // The page knows at once where its square is; on the screen it is seen later, by as long as browser and Windows take to show a picture (on a machine without a graphics card long). A lamp that lights in the picture after a click tells how long.
   let lag = 0; await check('how late the screen shows what the page has drawn is measured', async () => {
     const l = []; for (let i = 0; i < 5; i++) { got.length = 0; const r = await play(`const a = until(() => { const b = area([224,32,32]); return b && b.vx > 20 && b.x < ${Math.round(page.x + 500 * R)} && b.x > ${Math.round(page.x + 60 * R)} ? b : null }, 9000)\nconst p = ahead(a, 60)\nclick(p.x, p.y)\nif (!until(() => area([16,176,16], ${Math.round(page.x + (ready.w - 90) * R)}, ${Math.round(page.y + 5 * R)}, ${Math.round(page.x + (ready.w - 20) * R)}, ${Math.round(page.y + 80 * R)}), 2000)) return "dark"\nnote("lit")\nreturn "lit"`); const at = Date.now(); const d = got.find((e) => e.k === 'down'); if (/lit/.test(r.why) && d && d.on) l.push(at - d.at); await sleep(700); }
