@@ -347,8 +347,8 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
     if (!sent && last && last.how === 'done' && !acted && !words.length && !repeated && /Their words now are their yes to that\./.test(context) && /[?？؟]["”’»)\s]*$/.test(last.say || '')) { repeated = true; tell({ said: '(Not the end yet: the user has said yes to this already, and nothing has been done since. Do it now, without asking again. Only when it cannot be done, or something is missing that only the user knows, end the job and say what.)' }, null, []); continue; }
     // It says that something is done, but nothing was: the lines that should have done it could not be read. That is told to it, and never passed on as done.
     if (acted) unreadable = ''; else { const l = reader.odd.find((x) => /^\s*[<{[]/.test(x)); if (l) unreadable = l; }
-    if (!sent && unreadable && last && last.how === 'done' && !acted && !last.proof && !words.length) {
-      if (empty++ >= 2) return end('failed', `Nothing was done on the screen, because what the AI wrote could not be read.${last.say ? ` It says: “${last.say}”` : ''}`);
+    if (!sent && unreadable && last && last.how === 'done' && !acted && !words.length && !(empty && last.proof && last.say && t.shows && t.shows(last.proof))) { /* an answer whose words do stand on the screen is one, when it is said again */
+      if (empty++ >= 2) return end('failed', `Nothing was done on the screen, because what the AI wrote could not be read.${last.say || last.proof ? ` It says: “${last.say || last.proof}”` : ''}`);
       tell({ said: `(Not the end yet: nothing has been done on the screen in this job. This could not be read: ${unreadable.slice(0, 200)}. Write plain lines, each action on a line of its own that begins with its word (click 300 200; picture 80 100 > 760 420), without JSON. Look at the next screen before you write done, and put words that stand on it before the |.)` }, null, []); continue;
     }
     // The answer to something that needed no computer, or the closing sentence of a job that is proven already.
