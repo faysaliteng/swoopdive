@@ -90,7 +90,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   function known() {
     const { callName, nameSpelled, voiceOnly } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
     const mine = callName !== 'SwoopDive' && models.has('spot'); if (mine || engine.spots) { post({ op: 'spot', ...(mine ? { dir: models.home('spot'), name: callName, tmp: require('os').tmpdir() } : {}) }); engine.spots = mine; }
-    if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null); engine.owned = true; } working();
+    if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null, s().voiceUsual || 0); engine.owned = true; } working();
   }
   /** A name of the user's own is heard by its sound; the small part for that is downloaded when there is such a name. Without it (no network), the name is only looked for in what was written down. */
   let fetching = false; let refused = '';
@@ -180,7 +180,8 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (lesson.voices.length && like(m.voice, mean(lesson.voices)) < ALIKE && ++lesson.odd < 4) { read('That sounded different from the one before. Once more, a little closer to the microphone.'); return; }
     if (lesson.odd > 3) { unteach('The sentences sounded too different from each other. Try it in a quieter room.'); return; }
     const w = spelling(m.text, line()[1]); if (w) lesson.spelled.push(w); lesson.voices.push(m.voice); lesson.silent = 0; if (lesson.voices.length < LINES.length) { read(); return; }
-    store.setVoice(mean(lesson.voices)); store.set({ voiceOnly: true, nameSpelled: [...new Set([...s().nameSpelled, ...lesson.spelled])] }); lesson = null; known(); emit({ kind: 'voice_teach', ended: true, ok: true });
+    const usual = lesson.voices.reduce((q, x, i) => q + like(x, mean(lesson.voices.filter((_, k) => k !== i))), 0) / lesson.voices.length; // how alike they are to each other: so their voice usually is
+    store.setVoice(mean(lesson.voices)); store.set({ voiceOnly: true, voiceUsual: Math.max(0, Math.min(1, Math.round(usual * 100) / 100)), nameSpelled: [...new Set([...s().nameSpelled, ...lesson.spelled])] }); lesson = null; known(); emit({ kind: 'voice_teach', ended: true, ok: true });
   }
   function unteach(error = '') { if (!lesson) return; lesson = null; if (turn && turn.from === 'teach') { op('cancel', turn.id); over(); tell({ text: '' }); } known(); emit({ kind: 'voice_teach', ended: true, error }); }
   const stop = async (text = '', from = '') => { await service.stop(); emit({ kind: 'voice_did', did: 'stop', text, from }); return { did: 'stop' }; };
@@ -297,7 +298,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     },
     stopTeach() { unteach(); return { ok: true }; },
     /** The voice is forgotten, and with it the part that tells voices apart. */
-    forgetVoice() { unteach(); store.setVoice(null); store.set({ voiceOnly: false }); known(); models.dropWho(); return { ok: true }; },
+    forgetVoice() { unteach(); store.setVoice(null); store.set({ voiceOnly: false, voiceUsual: 0 }); known(); models.dropWho(); return { ok: true }; },
     /** After a change of settings, and at the start of the app. */
     apply() {
       if (engine && (engine.uses !== s().voiceModel || !on() || (engine.uses === 'precise' && (engine.calls !== s().callName || engine.names !== namesIn(speaks()).join())))) { if (turn) { turn = null; tell({ text: '' }); } quit(); } else if (engine) post({ op: 'language', precise: s().voiceModel === 'precise', lang: s().voiceLanguage });
