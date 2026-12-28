@@ -142,9 +142,9 @@ test('program: the quick eyes of the job reach it through the loop, and see noth
   const x = helper(); const pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); const at = pc.now(); const got = []; pc.loop.looksAlong((things, part) => { got.push([things, part]); return [{ at: at + 5, has: [1], ms: 800 }]; });
   const q = await pc.do('react', { when: 'program', ms: 60000, program: 'return shows(["a cat jumps"], 100, 100, 300, 200).map((s) => s.what)' }); assert.match(q.note, /it gave back \[\[1\]\]/); assert.deepStrictEqual(got[0][0], ['a cat jumps']); assert.ok(got[0][1].w > 0 && got[0][1].h > 0); await pc.end();
 });
-test('program: a fault in it is told with its line, an empty one is none, and on Linux it says that it is not there yet', async () => {
+test('program: a fault in it is told with its line, an empty one is none, and it runs on Linux too', async () => {
   const x = helper(); let pc = computer({ native: x.native, deps: { platform: 'darwin' } }); await pc.begin('Play the game'); let r = await pc.do('react', { when: 'program', program: 'next()\npress("return")' }); assert.ok(!r.ok); assert.match(r.reason, /line 2: a program presses only plain keys/); assert.ok(!(await pc.do('react', { when: 'program', program: ' ' })).ok); await pc.end();
-  pc = computer({ native: x.native, deps: { platform: 'linux' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.match(r.reason, /not run on Linux yet/); await pc.end();
+  pc = computer({ native: x.native, deps: { platform: 'linux' } }); await pc.begin('Play the game'); r = await pc.do('react', { when: 'program', program: 'next()' }); assert.ok(r.ok, r.reason); await pc.end();
 });
 test('program: kept with a note, told at the next job of this kind, and begun again by one short line', async () => {
   const { createMemory } = require('../src/memory'); let kept = null; const m = createMemory({ read: () => kept, write: (x) => { kept = JSON.parse(JSON.stringify(x)); } }); const src = 'let goal = 1\nwhile (true) next()';
