@@ -3,9 +3,9 @@
  * The two modes for the time when the user cannot answer, put together: standby (standby.js) and the emergency mode (watch-over.js), with the hands that need no
  * AI, the voice for calls, and the jobs that the AI does in between. What an AI is told here is one thing; what it can do is held by the fence, step by step.
  */
-const { createHands } = require('./hands'); const { createStandby, SAYS_AI } = require('./standby'); const { createWatchOver } = require('./watch-over'); const { createSpeaker, createCallTalk } = require('./call-voice'); const { WORDS } = require('./help-words'); const { publicOf, namesPublic } = require('./public-lines'); const { SPEAKS } = require('./mouth');
+const { createHands } = require('./hands'); const { createStandby, SAYS_AI } = require('./standby'); const { createWatchOver } = require('./watch-over'); const { createSpeaker, createCallTalk, createOutCall } = require('./call-voice'); const os = require('os'); const path = require('path'); const { createCallLine } = require('./call-line'); const { createTape } = require('./call-tape'); const { WORDS } = require('./help-words'); const { publicOf, namesPublic } = require('./public-lines'); const { SPEAKS } = require('./mouth');
 /** What is known about talking in calls, and is told where they are set up. */
-const CALLS = 'It talks through the loudspeaker of this computer, and the microphone of the call takes it up. In calls in a browser window this works. Programs that take the sound of the computer out of a call themselves, such as FaceTime, may let little or nothing of it through. Headphones must be off. Make one test call with somebody you know.';
+const CALLS = 'With the microphone “SwoopDive Voice” its voice goes straight into every call, in any program, and nothing is heard in the room. Without it, it talks through the loudspeaker of this computer: that works for calls in a browser window with headphones off, but WhatsApp, FaceTime and others take such sound out again. Make one test call with somebody you know.';
 /** The AI of an ordinary job hears of the two modes, so that it does not play them itself by waiting in front of the screen. */
 const PAGES = 'Two things SwoopDive does by itself, after the user has set them up in its window; they are no job for you. The page Standby: while the user is away it answers the messages, or takes the calls, of the people they name. The page Emergency: it asks the user now and then whether they are well, and calls somebody they chose when no answer comes. When the user wants one of these, touch nothing, do not wait, watch or plan: write done with one or two sentences in their language that say on which page of SwoopDive\'s window it is set up (keep the name of the page: Standby, Emergency), and what they enter there. One single message or call now is an ordinary job.';
 const lineOf = (t, n = 4000) => String(t || '').replace(/[«»]/g, '"').trim().slice(0, n);
@@ -50,7 +50,8 @@ function theTurn({ heard, last, config, person, bye, not = '' }) {
 function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
   const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
-  const speaker = createSpeaker({ make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
+  const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null) }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
+  const speaker = createSpeaker({ line, heard: (s) => { if (tape) tape.ours(s); }, make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
   const ear = o.ear || { able: () => false, start: async () => ({ ok: false, error: 'nothing here can hear' }), own() {}, close() {} };
   const on = new Set(); const awake = (who) => (is) => { const all = on; const was = all.size; if (is) all.add(who); else all.delete(who); if (!!was !== !!all.size && o.awake) o.awake(!!all.size); if (mouth && mouth.stay) mouth.stay(!!all.size); };
 
@@ -67,6 +68,14 @@ function createAbsent(o) {
     const { say, notes } = apart(r.said); const waits = [...r.tells, ...notes]; const bye = /\bGOODBYE\b/.test(r.said || ''); if (!say && !not) { const again = await ask(x, 'Last time you wrote nothing that could be said to them. Write done and the sentence for them, nothing else.'); return { ...again, waits: [...waits, ...again.waits], bye: bye || again.bye }; } if (!core.secrets.given(say).length) return { say, waits, bye };
     if (not) return { say: '', waits: [...waits, 'asked for a password or a code in the call; it was not said'], bye }; const again = await ask(x, 'What you wanted to say held a password or a code, so it was not said. Answer without it.'); return { ...again, waits: [...waits, ...again.waits] };
   };
+  /** One call from its beginning to its end: the voice gets its way into it, and it is recorded when the user has not turned that off. */
+  async function inCall(who, place, f) {
+    clearTimeout(shut); const opened = line.on() ? { ok: true } : await line.open(); const t = set().callTape !== false ? createTape({ dir: o.tapes || path.join(os.homedir(), 'SwoopDive Calls'), now }) : null; tape = t; if (t && ear.tape) ear.tape((x) => t.theirs(x)); let r = null;
+    const ready = opened.ok && hands.pid ? async () => line.taken(await hands.pid(place)) : null;
+    try { r = await f({ ready, said: (x) => { if (t) t.line(x.me, x.text); } }); } finally { tape = null; if (ear.tape) ear.tape(null); if (r && r.open) { shut = setTimeout(() => { line.close(); }, 60000); if (shut.unref) shut.unref(); } else await line.close(); }
+    const kept1 = t ? t.end({ who, why: r && r.why }) : {}; if (kept1.sound || kept1.text) tell({ kind: 'call_kept', ...kept1 }); return { ...r, ...(kept1.error ? { untaped: kept1.error } : {}), tape: kept1.sound || kept1.text || '', voice: opened.ok };
+  }
+  const out = createOutCall({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for
   const talk = createCallTalk({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}), ask });
   /** The emergency mode finds no button by itself: an AI looks, and may do nothing but this one call or this one message. */
   async function help(what, contact, text) {
@@ -74,7 +83,7 @@ function createAbsent(o) {
       task: what === 'call' ? `Call ${contact.name}${contact.number ? ` (${contact.number})` : ''} in ${where}: open the chat or the contact with this name and start a voice call. As soon as it rings or the window of the call is there, write done. Do not end the call and write no message. The user is not answering and may need help, so be quick.` : `Send ${contact.name} this message in ${where}, word for word, and then write done: «${lineOf(text)}»` });
     return what === 'message' ? { ok: r.sent > 0 && r.status === 'done', why: r.said } : { ok: r.status === 'done' && !r.refused.length, why: r.said };
   }
-  const standby = createStandby({ people: core.people, keep: { read: () => keep.read('standby'), write: (v) => keep.write('standby', v) }, hands, work, talk: (x) => talk.run(x), emit: tell, awake: awake('standby'), free: () => !busy() && !watch.asks() && !watch.calling(), cut: () => { talk.stop(); stop(); }, now, ...(o.every ? { every: o.every } : {}), ...(o.grace !== undefined ? { grace: o.grace } : {}) });
+  const standby = createStandby({ people: core.people, keep: { read: () => keep.read('standby'), write: (v) => keep.write('standby', v) }, hands, work, talk: (x) => inCall(x.person.name, x.place, ({ said }) => talk.run({ ...x, said })), emit: tell, awake: awake('standby'), free: () => !busy() && !watch.asks() && !watch.calling(), cut: () => { talk.stop(); stop(); }, now, ...(o.every ? { every: o.every } : {}), ...(o.grace !== undefined ? { grace: o.grace } : {}) });
   const packed = (s) => (s ? { rate: s.rate, pcm: Buffer.from(Int16Array.from(s.samples, (x) => Math.max(-1, Math.min(1, x)) * 32767).buffer).toString('base64') } : null); const unpacked = (s) => { const b = Buffer.from(s.pcm, 'base64'); const i = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); return { rate: s.rate, samples: Float32Array.from(i, (x) => x / 32767) }; }; let ready; // the words that are ready, in the sealed file and here
   const sounds = () => { if (ready === undefined) { const v = keep.read('sounds'); ready = v && v.k ? Object.fromEntries(Object.entries(v).map(([k, s]) => [k, k === 'k' ? s : unpacked(s)])) : null; } return ready; };
   const watch = createWatchOver({ keep: { read: () => keep.read('watch'), write: (v) => keep.write('watch', v), sounds, setSounds: (v) => { ready = v; keep.write('sounds', v ? Object.fromEntries(Object.entries(v).map(([k, s]) => [k, k === 'k' ? s : packed(s)])) : null); } }, hands, help, emit: tell, now, ...(o.sleep ? { sleep: o.sleep } : {}), awake: awake('watch'), loud: o.loud || (() => {}), hears: (on) => { if (o.hears) o.hears(on); }, free: () => !busy(), cut: () => { talk.stop(); stop(); },
@@ -88,6 +97,8 @@ function createAbsent(o) {
   const needs = () => { const v = mouth && mouth.has ? mouth.has() : false; const lang = watch.setup().config.lang; return { voices: v, natural: v && (mouth.can ? mouth.can(lang) : SPEAKS.has(lang)), hears: ear.able(), note: v && mouth.can && SPEAKS.has(lang) && !mouth.can(lang) ? 'The natural voice for this language comes with the Indian voices, on the page Look and voice. Until they are here, the voice of this computer reads the text.' : SPEAKS.has(lang) ? '' : 'For this language there is no natural voice yet; the voice of this computer reads the text.' }; };
   const state = () => ({ standby: standby.state(), watch: watch.state(), setup: watch.setup(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS });
   return {
+    /** SwoopDive speaks in a call that has been started. `me`: whose assistant it is. */
+    callOut: ({ said, ...x }) => inCall(x.person.name, x.place, (c) => out.run({ ...x, me: x.me || names().find(Boolean) || '', ready: c.ready, said: (y) => { c.said(y); if (said) said(y); } })), callOff: () => { out.stop(); line.close(); }, line,
     standby, watch, state, hands, help, ask, speak: (x) => speaker.say(x),
     /** The app has started: what was on goes on. */
     wake() { const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },
@@ -101,7 +112,7 @@ function createAbsent(o) {
       standby: ({ action, config } = {}) => one(() => (action === 'start' ? standby.start(config) : action === 'stop' ? { ok: true, report: standby.end('you ended it') } : action === 'set' ? kept(standby, { config: standby.set(config) }) : { ok: true, ...standby.state(), lacks: standby.lacks(), needs: needs(), calls: CALLS })),
       watch: ({ action, config, text, at } = {}) => one(() => (action === 'start' ? watch.start(config) : action === 'stop' ? watch.stop() : action === 'practise' ? watch.practise(config) : action === 'set' ? kept(watch, { config: watch.set(config), setup: watch.setup() }) : action === 'ok' ? (Array.isArray(at) && hands.mine && hands.mine(Number(at[0]), Number(at[1])) ? { ok: false, own: true } : { ok: true, did: watch.alive('button') }) : action === 'help' ? watch.call() : action === 'say' ? { ok: true, did: watch.alive('word', text) } : { ok: true, ...watch.state(), ...watch.setup(), lacks: watch.lacks(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS })),
     },
-    forget() { standby.forget(); watch.forget(); ready = null; keep.clear(); }, async close() { talk.stop(); standby.close(); watch.close(); await hands.close(); },
+    forget() { standby.forget(); watch.forget(); ready = null; keep.clear(); }, async close() { talk.stop(); out.stop(); await line.close(); standby.close(); watch.close(); await hands.close(); },
   };
 }
 module.exports = { createAbsent, theJob, theTurn, apart, LAW, PAGES };

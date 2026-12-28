@@ -97,6 +97,8 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null, ma
   async function hangUp(place, folk) { const s = await state(place, folk); if (!s.ok || !s.end) return no('there is no call to end'); try { await press(s.end); } catch (_) { return no('the call could not be ended'); } return { ok: true }; }
   return {
     look: (place) => one(() => see(place, { whole: true })), chat: (p, who) => one(aside(() => chat(p, who))), write: (p, who, t, o) => one(aside(() => write(p, who, t, o))), call: (p, who, o) => one(aside(() => call(p, who, o))), state: (p, folk) => one(() => state(p, folk)), answer: (p, folk, o) => one(aside(() => answer(p, folk, o))), hangUp: (p, folk) => one(aside(() => hangUp(p, folk))),
+    /** For the way of the voice into a call (call-line.js), and the program whose microphone is asked about. */
+    native: () => the().native, pid: async (place) => { try { const { snapshot: s } = await inTime(the().see({ app: place.app, maxElements: 20, budgetMs: 300 })); return Number((s.app && s.app.pid) || 0); } catch (_) { return 0; } },
     /** The user's own keys, clicks and mouse, as they happen; what SwoopDive does itself is not among them. */
     input(fn) { const m = the().monitor; if (!m) return () => {}; m.start(); return m.on((e) => { if (e.type === 'input' || e.type === 'stop') fn(e.type === 'stop' ? 'key' : e.kind); }) || (() => {}); },
     /** Was it our own hands that clicked there just now? */

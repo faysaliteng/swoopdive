@@ -55,7 +55,7 @@ function createPieces({ vad, write, emit, breath = 0.45, short = 0.16, long = 5,
  * The speech process can hang without a word, then nobody would be heard any more and nothing would say so: it is asked every few seconds how far it has listened, and one that is stuck is ended and started again.
  */
 function createHear({ spawn, models, settings, sound, one = createOneEar(), platform = process.platform, readyMs = 60000, again = 4, soon = 300, now = Date.now, watchMs = 2000, stuckMs = 5000 }) {
-  const all = new Map(); let at = null; const ours = new Map(); let still = 0; // who listens; who of them has the ear; whose words of SwoopDive are in the room, and until when; and a moment after them
+  const all = new Map(); let at = null; let tape = null; const ours = new Map(); let still = 0; // who listens; who of them has the ear; whose words of SwoopDive are in the room, and until when; and a moment after them
   /** The best model that is there: the one the user listens with, else the most exact one. */
   const model = () => { const s = settings(); return [s.voiceModel, 'precise', 'quick', 'world'].find((id) => models.has(id)) || ''; };
   const loud = () => { const t = now(); for (const [by, until] of ours) if (until <= t) ours.delete(by); return ours.size > 0 || still > t; };
@@ -101,14 +101,16 @@ function createHear({ spawn, models, settings, sound, one = createOneEar(), plat
     async stop() { const me = all.get(who); if (!me || me.over) return { ok: false }; me.over = true; one.drop(who); if (me.engine) { let late; await new Promise((r) => { me.ended = r; late = setTimeout(r, 15000); try { me.engine.postMessage({ op: 'finish' }); } catch (_) { r(); } }); clearTimeout(late); } end(me); return { ok: true }; },
     /** The end, now. */
     close() { const me = all.get(who); if (me) end(me); },
-    own: (on) => own(on, who),
+    own: (on) => own(on, who), tape: (f) => { tape = f; },
   });
   /** SwoopDive speaks: what it says is not to be written down. `by`: who says so; `on`: true, false or for how many ms at most. A moment later the last of it has left the loudspeaker. */
   function own(on, by = 'voice') { if (on) ours.set(by, typeof on === 'number' ? now() + on : Infinity); else if (ours.delete(by) && !ours.size) still = now() + 400; }
   return {
     line, own, on: () => !!at,
+    /** What the computer plays is given to `f` as well while a call is recorded: 16 kHz, without SwoopDive's own words. */
+    tape(f) { tape = f; },
     /** Samples from the window that holds the sound, 16 kHz. While SwoopDive speaks silence goes in, so that the times stay right. */
-    hear(samples) { const me = at; if (!me || me.over || !me.engine || !(samples instanceof Float32Array) || !samples.length || samples.length > RATE) return; if (!me.first) me.first = now(); me.sent += samples.length; me.engine.postMessage(loud() ? new Float32Array(samples.length) : samples); },
+    hear(samples) { const me = at; if (tape && samples instanceof Float32Array && samples.length && samples.length <= RATE && !loud()) tape(samples); if (!me || me.over || !me.engine || !(samples instanceof Float32Array) || !samples.length || samples.length > RATE) return; if (!me.first) me.first = now(); me.sent += samples.length; me.engine.postMessage(loud() ? new Float32Array(samples.length) : samples); },
     /** The window has lost the sound (another screen, a sleep): it is opened anew. */
     lost(why) { if (at) again1(at, String(why || 'the sound of the computer ended')); },
     close() { for (const me of [...all.values()]) end(me); },
