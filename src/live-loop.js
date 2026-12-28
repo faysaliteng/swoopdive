@@ -42,7 +42,7 @@
  * Everything with a side effect is injected (tests run with a fake session, a fake native layer and fakes
  * for the watcher and the monitor); nothing is stored except the journal.
  */
-const { browserIn } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
+const drawing = require('./drawing'); const { browserIn } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
@@ -1336,6 +1336,17 @@ function createLiveLoop(deps = {}) {
           while (stillGood() && now() - t1 < most && !(r.didAt > t1 && now() - r.didAt >= 1200)) await sleep(150);
           return finish({ ok: true, under, waitedMs: now() - t1, note: r.didAt > t1 ? 'The user did something after you pointed there: compare the picture with what you asked for.' : 'The user has not clicked or typed yet. Point again with other words, or wait.' });
         }
+        // On top of the screen: nothing below is touched, so nothing is asked and nothing is refused.
+        case 'draw': {
+          if (!hud.draw) return finish({ ok: false, reason: 'this version of SwoopDive cannot draw on the screen; say it in words' }); const kind = String(a.shape || ''); if (kind === 'clear') { hud.draw(null); return finish({ ok: true }); }
+          const pts = (Array.isArray(a.path) ? a.path : a.x != null ? [[a.x, a.y], ...(a.x2 != null ? [[a.x2, a.y2]] : [])] : []).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], fr ? fr.meta : frameMeta) : null)); if (pts.some((p) => !p)) return finish({ ok: false, reason: 'a point of that drawing is outside the picture' });
+          let rect = null; if (a.name) {
+            const own = await Promise.race([byItsName(String(a.name)), sleep(a.spot ? 700 : 4000).then(() => null)]); const f = own && own.el && own.el.frame; if (f && f.w > 0 && f.h > 0) rect = { x: f.x, y: f.y, w: f.w, h: f.h };
+            else { const p = (own && own.pt) || (Array.isArray(a.spot) ? toPoint(a.spot[0], a.spot[1], fr ? fr.meta : frameMeta) : null); if (!p) return finish({ ok: false, reason: (own && own.why) || `"${a.name}" is not to be seen here: draw at a place, x and y` }); const w = Math.min(160, 9 * String(a.name).length); rect = { x: p.x - w / 2, y: p.y - 11, w, h: 22 }; }
+          }
+          const m = fr ? fr.meta : frameMeta; const r1 = a.r ? Number(a.r) / ((m && m.scale) || 1) : 0; const on = hud.draw({ kind, color: a.color, dashed: a.dashed, thick: a.thick, thin: a.thin, text: a.text ? hide(String(a.text)) : '', name: a.name, ...(r1 ? { r: r1 } : {}) }, pts.map((p) => [p.x, p.y]), rect);
+          return finish(on === false ? { ok: false, reason: 'that is no drawing: draw arrow, line, curve, circle, box, highlight, underline, cross, check or text' } : { ok: true });
+        }
         case 'move': { if (r.mode === 'show') return finish({ ok: false, reason: SHOWING }); const pt = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); if (!pt) return finish({ ok: false, reason: 'that point is outside the picture' }); try { await native.move(pt); } catch (e) { return finish({ ok: false, reason: String(e && e.message || e) }); } cursor(pt.x, pt.y, 'move', false); return finish({ ok: true }); }
         case 'confirm': {
           if (!stopMs()) return finish({ ok: true, waitedMs: 0 }); const ms = 2500;
@@ -1705,7 +1716,7 @@ function createLiveLoop(deps = {}) {
       const pid = r.mode === 'background' && appInfo && appInfo.pid > 0 ? appInfo.pid : undefined;
       try {
         if (cmd.file) return finish((await openGiven(cmd.file, cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `the file did not open${cmd.app ? ` in ${cmd.app}` : ''}` });
-        if (call.name === 'open') { return finish((await bringFront(cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `${cmd.app} did not open` }); }
+        if (call.name === 'open') { if (hud.drawn && hud.drawn().length) hud.draw(null); return finish((await bringFront(cmd.app)) ? { ok: true, via: 'open' } : { ok: false, reason: `${cmd.app} did not open` }); }
         // Typing right after an app came to the front loses letters: wait the rest of the settle time first.
         if (call.name !== 'click') menuOn([]); if ((r.follows || r.plays) && call.name !== 'key' && call.name !== 'type' && a.when !== 'armed' && a.when !== 'program' && !(a.when === 'follow' && a.rest !== true)) await release(); /* follow looks for itself whether it is the same thing */
         if ((call.name === 'type' || call.name === 'key') && r.frontChangedAt && now() - r.frontChangedAt < switchSettleMs) await sleep(switchSettleMs - (now() - r.frontChangedAt));
@@ -1844,6 +1855,7 @@ function createLiveLoop(deps = {}) {
         }
         if (call.name === 'turn') { await holding(true, () => native.turn({ dx: clampTo(a.dx, 20000), dy: clampTo(a.dy, 20000), ms: Math.max(0, Math.min(5000, Number(a.ms) || 0)) })); return finish(!stillGood() || r.paused ? { ok: false, reason: r.paused ? 'the user took over' : 'stopped' } : { ok: true, via: 'turn' }); }
         if (call.name === 'react') return finish(await reflex(a, { pt, to, fr, appInfo, under, el }));
+        if (call.name === 'scroll' && hud.drawn && hud.drawn().length) hud.draw(null); // what was drawn stood over what moves away now
         if (call.name === 'scroll') { if (native.move) { try { await native.move(pt); } catch (_) {} } const n = cmd.amount; await native.scroll({ dx: cmd.direction === 'left' ? -n : cmd.direction === 'right' ? n : 0, dy: cmd.direction === 'up' ? n : cmd.direction === 'down' ? -n : 0, pid, ...(r.beside ? pt : {}) }); return finish({ ok: true, under }); }
         return finish({ ok: false, reason: `unknown command ${call.name}` });
       } catch (e) {
@@ -2315,6 +2327,8 @@ function createLiveLoop(deps = {}) {
   const film = () => (reel ? reel.film() : '');
   const of = (f, none = null) => { const r = current; return r && r.status === 'running' && r[f] ? r[f] : () => none; }; const playNews = (all) => of('playNews', '')(all); const playing = () => of('playing', false)(); const shots = () => of('shots', null)(); const overheard = (x) => of('overheard')(x); const looksAlong = (f) => of('looksAlong')(f); const wentOff = () => of('wentOff', [])(); const following = () => of('following')(); const rest = (o) => of('rest')(o); const presses = () => of('presses', [])(); const unready = () => of('unready')(); const moment = (o) => Promise.resolve(of('moment')(o)); const keepPast = (on) => Promise.resolve(of('keepPast')(on)); const areaOf = (b) => of('areaOf')(b); const glimpse = (o) => Promise.resolve(of('glimpse')(o)); const standing = (o) => Promise.resolve(of('standing', [])(o)); const moving = () => Promise.resolve(of('moving', [])());
   function cut() { const r = current; if (r && r.status === 'running') r.cutAt = now(); }
+  /** Was a key or a mouse button pressed by hand just now? What our own hands press does not count. */
+  async function byHand(ms = 420) { const a = await native.activity({ windowMs: ms }).catch(() => null); if (!a) return false; const last = Math.min(a.keyIdleMs == null ? Infinity : a.keyIdleMs, a.clickIdleMs == null ? Infinity : a.clickIdleMs); return last < ms && !(a.sincePostMs != null && a.sincePostMs <= last + 80); }
   /** The user's answer to the seconds before a step, and whether somebody speaks just now: then they stand still. False: there are none. */
   const pill = () => (current && current.status === 'running' ? current.pill : null); const answer = (yes) => { const p = pill(); if (!p || p.answer) return false; p.answer = yes ? 'yes' : 'no'; return true; }; const aloud = (on) => { const p = pill(); if (p) p.speaks = on ? now() : 0; return !!p; };
   /** The user has said something: what waits ends, a stop before a press does not end in the press, and a list ends between two steps. What is being done at this moment is done to its end. */
@@ -2324,7 +2338,7 @@ function createLiveLoop(deps = {}) {
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
-  return { run, stop, end, steer, spoke, fire, cut, halt, playNews, film, playing, shots, overheard, looksAlong, wentOff, following, rest, presses, unready, moment, keepPast, areaOf, glimpse, standing, moving, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
+  return { run, stop, end, steer, spoke, fire, byHand, cut, halt, playNews, film, playing, shots, overheard, looksAlong, wentOff, following, rest, presses, unready, moment, keepPast, areaOf, glimpse, standing, moving, hold, answer, speaks: aloud, veil: (t) => (purse ? purse.veil(t) : t), bares: (t) => !!(purse && purse.bares(t)), status, sendAudio, resume: () => false, interrupt: () => { if (current && current.status === 'running') { current.lastUserInputAt = now(); current.paused = true; current.wakeUp && current.wakeUp(); return true; } return false; } };
 }
 
 /** One step written so that the same step again reads the same: without its frame and what else goes with it on the way, and with a click's place to within a few pixels. */
@@ -2525,7 +2539,7 @@ function lastOfWay(a) { if (a.x2 == null && a.y2 == null && Array.isArray(a.path
 /** Steps a person is told of when they begin, not only when they are done. */
 /** "report.docx", "notes.txt - Notepad": a window that shows a file. */
 const FILE_NAME = /[^\s.]\.[a-z][a-z0-9]{1,4}(?=$|[\s*)\]–—-])/i;
-const SHOWN = new Set(['open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn', 'yours']);
+const SHOWN = new Set(['draw', 'open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn', 'yours']);
 const clampTo = (v, most) => Math.max(-most, Math.min(most, Math.round(Number(v) || 0)));
 const CARD_STANDS = 'a card stands in a form that is not paid yet: until then nothing is made ready that goes off by itself. Do the steps one by one';
 /** What is missing in a reflex, or nothing. */
@@ -2551,6 +2565,7 @@ function describeCall(c) {
     case 'type': return a.card != null || a.address != null ? `type the ${walletRules.partSaid(a)}` : `type (${String(a.text || '').length} chars)`;
     case 'key': return Array.isArray(a.row) ? `play ${a.row.map(([k]) => k).join(' ').slice(0, 60)}` : `key ${String(a.combo || '')}`;
     case 'yours': return 'your turn';
+    case 'draw': return a.shape === 'clear' ? 'clear the drawing' : `draw ${drawing.brief({ ...a, kind: a.shape })}`;
     case 'point': return `point to ${JSON.stringify(String(a.name || a.target || a.text || '').slice(0, 40))}`;
     case 'open': return `open ${JSON.stringify(userFiles.brief(a.app).slice(0, 80))}`;
     case 'scroll': return `scroll ${Math.round(a.x)} ${Math.round(a.y)} ${a.dx || 0} ${a.dy || 0}`;

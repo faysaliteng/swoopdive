@@ -264,7 +264,7 @@ function event(e) {
   if (e.kind === 'updates') return updates.event(e);
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { if (e.at) return putRight(e.at); if (e.set) return find.go({ e: $(e.set) }); page(e.page); if (e.record) own.record(); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open ? undefined : refresh();
-  if (e.kind === 'mic') return mic(e.on);
+  if (e.kind === 'mic') return mic(e.on, e.bare);
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'duck') return softer(e.on); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
@@ -284,11 +284,11 @@ function event(e) {
 
 // The microphone lives in this window, also for the floating bar. It is open only when the app asks for it.
 let sound = null; let stream = null; let wanted = 0;
-async function mic(on) {
+async function mic(on, bare = false) {
   const mine = ++wanted; if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } if (sound && sound.from) { sound.from.disconnect(); sound.from = null; }
   if (!on) { if (sound) sound.ctx.suspend(); api.call('micClosed'); return; }
   try {
-    const got = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false });
+    const got = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !bare, noiseSuppression: !bare, autoGainControl: !bare, channelCount: 1 }, video: false });
     if (mine !== wanted) { got.getTracks().forEach((t) => t.stop()); return; }
     stream = got; if (!sound) { const ctx = new AudioContext({ sampleRate: 16000 }); await ctx.audioWorklet.addModule('mic-worklet.js'); const node = new AudioWorkletNode(ctx, 'samples', { numberOfOutputs: 0 }); node.port.onmessage = (e) => api.sound(e.data); sound = { ctx, node }; }
     if (mine !== wanted) return;
