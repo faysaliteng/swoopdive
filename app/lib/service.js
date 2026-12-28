@@ -289,15 +289,16 @@ function createService(o) {
   }
   /** Everything they say is written where the keyboard is, piece by piece: a pause ends nothing. */
   async function dictating(t, s, mine, first) {
-    let r = first; const ended = () => OVER.test(words(r)); const all = []; let n = 0; let last = ''; let open = false; let before = false; let wake = null; let heard = Date.now(); const key = (combo, times = 1) => t.call('swoopdive_steps', { steps: Array.from({ length: times }, () => ({ action: 'key', combo })) });
+    let r = first; const ended = () => OVER.test(words(r)); const all = []; let n = 0; let last = ''; let open = false; let before = false; let wake = null; let heard = Date.now(); const key = (combo, times = 1) => t.call('swoopdive_step', times > 1 ? { action: 'key', combo, row: Array.from({ length: times }, (_, i) => [combo, i * 6]) } : { action: 'key', combo }); let over = false; let through = () => {}; const all1 = new Promise((q) => { through = q; }); /* one step for all the keys: a step for each took so long on Windows and Linux that the words after them were lost */
+    mine.finish = async () => { over = true; if (wake) wake(); let late; await Promise.race([all1, new Promise((q) => { late = setTimeout(q, 5000); })]); clearTimeout(late); }; // “stop dictating”: what was said before it is still written
     mine.take = (x) => { all.push(String(x).trim()); heard = Date.now(); if (wake) wake(); return { ok: true, did: 'write' }; };
     send({ kind: 'say', text: 'I write down what you say, where your cursor is. Say “stop dictating” when you are done.' });
-    while (!mine.stopped && !ended() && Date.now() - heard < 600000) {
-      if (!all.length) { await new Promise((q) => { wake = q; setTimeout(q, 200); }); wake = null; continue; }
+    try { while (!mine.stopped && !ended() && Date.now() - heard < 600000) {
+      if (!all.length && over) break; if (!all.length) { await new Promise((q) => { wake = q; setTimeout(q, 200); }); wake = null; continue; }
       const x = all.shift(); const p = onward.piece(x);
       if (p === 'undo') { if (last) { const long = [...last].length; for (let k = long; k > 0 && !mine.stopped; k -= 40) r = await key('backspace', Math.min(40, k)); last = ''; open = before; n--; } else continue; } else if (p) { r = await key('shift+return', p === 'line' ? 1 : 2); open = false; last = ''; } else { const text = `${open ? ' ' : ''}${x}`; r = await t.call('swoopdive_step', { action: 'type', text }); if (!r.isError) { last = text; before = open; open = true; } }
       while (r.waiting && !mine.stopped && !ended()) r = await t.call('swoopdive_step', { action: 'look' }); if (r.isError && !mine.stopped) return { n, bad: true, r }; if (!p) n++;
-    }
+    } } finally { mine.finish = null; through(); }
     return { n, said: n ? `Written down: ${n} ${n === 1 ? 'piece' : 'pieces'}.` : 'Nothing was written.' };
   }
   async function runQuick(task, steps, spoken = false, readings = null) {
@@ -521,7 +522,7 @@ function createService(o) {
     const raw1 = String(text || '').trim(); const mean1 = ownWords.does(raw1).trim(); const t = busy && busy.onward === 'write' && !isStop(mean1) ? raw1 : mean1; if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
     { const m = !(busy && busy.onward === 'write') && ownWords.said(t, { busy: !!busy && !busy.quick }); if (m) return m; }
     const a1 = absent && absent.said(t); if (a1) { if (busy && busy.away) await stop(); return a1; }
-    if (isStop(t) && (busy || (own && own.recording()))) { await stop(); return { ok: true, did: 'stop' }; }
+    if (isStop(t) && busy && busy.finish) { await busy.finish(); if (busy && busy.finish) await stop(); return { ok: true, did: 'stop' }; } if (isStop(t) && (busy || (own && own.recording()))) { await stop(); return { ok: true, did: 'stop' }; }
     if (busy && busy.onward) { const r = busy.take && busy.take(t); if (r) return r; const was = running; await stop(); await was; } // another order ends it, and is done then
     if (!busy && schedule && schedule.calling() && isStop(t)) { schedule.stop(); return { ok: true, did: 'stop' }; } if (!busy && facts && facts.on() && isStop(t)) return endFacts(); if (facts && factsAsked(t) && !busy) return checkFacts();
     if (!busy && isPause(t)) return { ok: true, did: 'nothing', why: 'I am here when you want something.' };
