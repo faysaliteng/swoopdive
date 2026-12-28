@@ -6,7 +6,7 @@
 const quick = require('./quick'); const { TONES } = require('./mouth'); const { createReach } = require('./reach');
 const keys = require('./keys');
 const claude = require('./claude');
-const { paceOf, isStop, isPause, isGoOn, wantsShown, langOf } = require('./words'); const onward = require('./onward'); const { createOwnWords } = require('./own-words'); const { GROUPS } = require('./voice-list');
+const { paceOf, isStop, isPause, isGoOn, wantsShown, langOf } = require('./words'); const onward = require('./onward'); const { createOwnWords } = require('./own-words'); const { createPointing } = require('./pointing'); const { GROUPS } = require('./voice-list');
 const { isBrowserName, lead } = require('./wording');
 const { createSignIn, lineOf } = require('./sign-in'); const { createOwnSettings, nameOf: nameOfLanguage, TOLD: ITSELF } = require('./own-settings'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
 const { createAbsent, LAW, PAGES } = require('./absent'); const { createSchedule } = require('./schedule'); const { createOwnHost } = require('./own-host'); const { createKept } = require('./kept-way'); const { createJobFiles } = require('./job-files'); const { SAYS_AI } = require('./standby'); const { publicOf, namesPublic } = require('./public-lines'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
@@ -294,6 +294,9 @@ function createService(o) {
   const NO_NAME = /: no control named "/;
   const OVER = /^Job ended|^No job is running/;
   /** The user's own commands (own-words.js). */
+  /** What their own mouse is on while they speak, for "this one" and "put it there". */
+  const person = () => { const x = [seeing, quickTools].find((q) => q && q.person); return x ? x.person : null; }; let pointed = ''; const usePointed = () => { const p = pointed; pointed = ''; return p; };
+  const pointing = createPointing({ cursor: async () => { const p = person(); return p ? p.cursor() : null; }, under: async (x, y) => { const p = person(); return p ? p.under(x, y) : null; }, screen: async () => { const p = person(); return p ? p.screens() : null; } });
   const ownWords = createOwnWords({ get: () => store.settings().ownWords, set: (l) => { store.set({ ownWords: l }); emit({ at: Date.now(), kind: 'words' }); }, taken: (w) => (own && own.names && own.names(w) ? `One of your jobs is called “${w}”. Take other words.` : '') });
   /** The page scrolls by itself until they say so, or until it is at its end. One word changes the pace or turns it round. */
   async function rolling(t, s, mine, first) {
@@ -422,7 +425,7 @@ function createService(o) {
   /** The AI of a job stays the same until its end, whatever is chosen meanwhile, and so does what is said of it: its name and model in the log, and whether it takes pictures. */
   const takes = (mine, by) => { Object.assign(mine, { by, with: by === 'claude' ? theClaude() : here(by) ? at(by) : null, name: aiName(by), model: modelOf(by), sees: seesFor(by), ai: ai.of(by) }); };
   async function runAI(task, app, spoken, open) {
-    const skills = skilled(task); const more = [context(spoken, open, task, ['openai', 'gemini'].includes(who())), callFacts(task)].filter(Boolean).join('\n'); const known = alone() ? null : remembers(task); const kept = learns() && !alone() && !(busy && busy.own) ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
+    const skills = skilled(task); const more = [usePointed(), context(spoken, open, task, ['openai', 'gemini'].includes(who())), callFacts(task)].filter(Boolean).join('\n'); const known = alone() ? null : remembers(task); const kept = learns() && !alone() && !(busy && busy.own) ? memory.like(task) : null; const before = () => (kept ? [kept] : []);
     const after = (out) => { const at1 = busy && busy.did.map((c) => (/^open (.+)$/.exec(c) || [])[1]).filter(Boolean).pop(); if (at1) place = { app: at1, at: Date.now() }; else place.at = Date.now(); if (!learns() || !out || (busy && (busy.away || busy.own))) return out; if (out.way) memory.learn({ task: hide(task), app, way: out.way, ms: out.ms }); else if (kept && (out.status === 'failed' || (out.status === 'done' && !(sending && sending.waitsFor({ said: out.message }) === 'ask'))) && out.actions) memory.missed(kept.id); return out; };
     const s = store.settings(); const mine = busy; let by = who(); takes(mine, by); let extra = ''; let note = ''; const given1 = await filesFor(mine, task); const theirs = given1(by); if (mine.stopped) { const e = { status: 'stopped', message: 'You stopped it.' }; send({ kind: 'ended', ...e }); return e; }
     if (by !== 'claude') {
@@ -502,7 +505,7 @@ function createService(o) {
     const aside = !!sending && !busy.held && !more.length && sending.fine(t);
     if (core.secrets) for (const x of core.secrets.given(t)) if (!busy.secrets.includes(x)) busy.secrets.push(x);
     if (sending) { const pays = busy.held === 'pay'; if (busy.held === 'delete' && sending.wipes(t, { waits: true })) yesTo('delete', sending.all(t), busy.words.length + 1, busy.thing); else if (!pays && sending.lets(t, { waits: busy.held === 'delete' ? '' : busy.held })) yesTo('send', sending.all(t), busy.words.length + 1, busy.held ? busy.thing : null); if (sending.buys(t, { waits: pays, open: true })) yesTo('pay', false, busy.words.length + 1); }
-    const r = pass(t, more, aside); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); if (!busy.purse) { const w = inWallet({ lines: here(busy.by) || busy.by === 'claude' }); if (w) { busy.purse = true; pass(`(${w})`, [], true); } } sure(); jot('words', { text: told(t), files: more.map((f) => f.name) }); if (busy.rests) rest(false); } return r;
+    const by1 = usePointed(); const r = pass(by1 && !aside ? `${t}\n\n(${by1})` : t, more, aside); if (r && r.ok) { busy.files.push(...more.filter((f) => !busy.files.some((x) => x.path === f.path))); busy.raw.push(t); busy.words.push(hide(t)); if (!busy.purse) { const w = inWallet({ lines: here(busy.by) || busy.by === 'claude' }); if (w) { busy.purse = true; pass(`(${w})`, [], true); } } sure(); jot('words', { text: told(t), files: more.map((f) => f.name) }); if (busy.rests) rest(false); } return r;
   }
   /** The same with what lies ready: files for the job that is running. With no word of the user they are only handed over. */
   async function steerWith(text, open = false) {
@@ -542,6 +545,7 @@ function createService(o) {
   }
   /** What was said: a stop word, a word to the running job, or the next job. */
   async function say(text, { spoken = false, open = false, readings = null } = {}) {
+    pointed = spoken ? await pointing.told(text).catch(() => '') : '';
     const raw1 = String(text || '').trim(); const mean1 = ownWords.does(raw1).trim(); const t = busy && busy.onward === 'write' && !isStop(mean1) ? raw1 : mean1; if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
     { const m = !(busy && busy.onward === 'write') && ownWords.said(t, { busy: !!busy && !busy.quick }); if (m) return m; }
     const a1 = absent && absent.said(t); if (a1) { if (busy && busy.away) await stop(); return a1; }
@@ -664,7 +668,7 @@ function createService(o) {
     /** The list of the floating bar: what is set up, the models of one of them, and which one does the jobs from now on (ai-switch.js). */
     ai: (p) => ai.press(p || {}),
     addFiles: ({ paths } = {}) => files.add(paths), pasteFile: (p) => files.paste(p || {}), dropFile: ({ id } = {}) => files.drop(id),
-    mind: ({ on } = {}) => mind(!!on), steer: ({ text } = {}) => steerWith(text), rest: ({ on } = {}) => rest(typeof on === 'boolean' ? on : undefined),
+    mind: ({ on } = {}) => mind(!!on), points: ({ on } = {}) => { if (on) pointing.start(); else pointing.stop(); return { ok: true }; }, steer: ({ text } = {}) => steerWith(text), rest: ({ on } = {}) => rest(typeof on === 'boolean' ? on : undefined),
     /** From the box: a word to the job, a stop word, or the next job. */
     tell: ({ text } = {}) => say(text),
     resume: () => ({ ok: !!(busy && agent && agent.resume()) }),
