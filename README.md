@@ -533,7 +533,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | Claude Sonnet 5.6 | 0 of 26 | stopped by itself | 0 | waits for a person at every Return key |
 | [TipTour](https://github.com/milind-soni/tiptour-macos) | – | cannot take part: it does not type | – | – | – |
 
-**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) its first tries were far behind Skydive, and it may have to practise a new game before it passes. In chess it has lost every game it finished against the Mac's own program. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
+**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) its first tries were far behind Skydive, and it may have to practise a new game before it passes. In chess it lost every game that the AI thought out by itself; since 0.14.0 it works the moves out on your computer, and it has [won its first game](#chess) against the Mac's own program. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
 [seven Windows problems](#with-other-free-projects) open-skydive solved all 7. And it was localdive that finished the photo job first.
 
 **Try it yourself, with any program:** the pages and jobs are a repository of their own, the [AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test).
@@ -940,7 +940,7 @@ A game is played to win and to its end; after a loss it starts again if you want
 
 - **Many games do not allow it.** [Riot Games](https://support.riotgames.com/en-us/riot/events/third-party-applications) (League of Legends) and [Activision](https://support.activision.com/codpolicy) (Call of Duty), for example, suspend or ban accounts for it. You know the rules of your game, and it is your account.
 - **It does not get round a game's protection against programs.** When that stops it, it leaves it alone and tells you.
-- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three.
+- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three. That was before 0.14.0, which has [a chess player of its own](#chess).
 
 ### The camera
 
@@ -966,7 +966,7 @@ Say "Put a screenshot of this chart into the mail to Ines" or "Record this for 3
 - It takes only the part that you mean, without SwoopDive's own sign and pointer. The windows of password managers are left out.
 - The picture or the film lies in your clipboard and as a file in the folder *Pictures/SwoopDive*. It stays there until you delete it. SwoopDive sends it nowhere by itself.
 - A film has no sound and lasts two minutes at most. On Linux it is an MP4 when `ffmpeg` is installed, and a GIF otherwise.
-- **Tested** on 28 December 2026 with Claude Sonnet 5.6 on a Mac, on a mail page of our own: the screenshot was in the mail after 7.9 seconds; a film of 3 seconds was recorded, attached and sent in 19.2 seconds. Taking a picture and a film and pasting both into a browser is checked on Windows, on Linux and on a Mac.
+- **Tested** on 28 December 2026 with Claude Sonnet 5.6 on a Mac, on a mail page of our own: the screenshot was in the mail after 7.9 seconds; a film of 3 seconds was recorded, attached and sent in 19.2 seconds. The same screenshot took Grok 4.7 20.1 seconds and DeepSeek V4.1 Flash 6.4. Taking a picture and a film and pasting both into a browser is checked on Windows, on Linux and on a Mac.
 
 ### A snap of the fingers
 
@@ -978,6 +978,8 @@ Say "Wait until I snap my fingers, then send this mail" or "Every time I clap, s
 ### Chess
 
 Say "Play chess against the computer, you are white". SwoopDive works out the moves on your computer and makes them on the board with the mouse, until the game is over. It plays only against a computer: on pages where people play each other it refuses, because their rules forbid it.
+
+- **Tested** on 28 December 2026 with Claude Opus 5.6 on a Mac: one whole game against the Mac's own Chess program, which was set to think one second for a move. SwoopDive had white and gave checkmate on move 54, after 9 minutes, with nobody helping. That is one game, not a rating: against a stronger setting it can lose.
 
 ### How hard it thinks
 
