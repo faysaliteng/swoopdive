@@ -5,16 +5,23 @@
 
   // Downloads
   const repo = 'faysaliteng/swoopdive'; const ua = navigator.userAgent; const small = /iPhone|iPad|Android/i.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
-  const files = all('[data-file]'); const get = document.getElementById('get');
-  const choose = (kind, name) => { const a = files.find((f) => f.dataset.file === kind); if (!a) return; files.forEach((f) => f.classList.toggle('yours', f === a)); a.parentNode.parentNode.prepend(a.parentNode); get.href = a.href; get.textContent = name; if (a.dataset.size) get.append(make('small', { textContent: a.dataset.size })); };
+  const files = all('[data-file]'); const heads = all('[data-get]'); const cards = all('[data-card]');
+  // The button of the computer that looks at the page stands first and leads straight to its file; its card below stands first too.
+  const choose = (sys, kind) => {
+    const a = files.find((f) => f.dataset.file === kind); const card = cards.find((c) => c.dataset.card === sys); const b = heads.find((h) => h.dataset.get === sys);
+    if (card) { for (const c of cards) c.classList.toggle('yours', c === card); card.parentNode.prepend(card); }
+    if (!b) return; b.parentNode.prepend(b); if (sys === 'windows') return; // the Store's badge looks as Microsoft wants it
+    b.className = 'button'; b.querySelector('span').textContent = sys === 'mac' ? 'Download for Mac' : 'Download for Linux'; const old = b.querySelector('small'); if (old) old.remove();
+    if (a) { b.href = a.href; if (a.dataset.size) b.append(make('small', { textContent: a.dataset.size })); }
+  };
   const own = async () => {
     if (small) return;
-    if (/Windows/.test(ua)) { choose('store', 'Get it from the Microsoft Store'); get.hidden = true; return; } // the badge beside it is the same button
-    if (/Linux/.test(ua)) return choose(/aarch64|arm64/i.test(ua) ? 'linux-arm64.deb' : 'linux-amd64.deb', 'Download for Linux');
+    if (/Windows/.test(ua)) return choose('windows', 'store');
+    if (/Linux/.test(ua)) return choose('linux', /aarch64|arm64/i.test(ua) ? 'linux-arm64.deb' : 'linux-amd64.deb');
     if (!/Mac/.test(ua)) return;
     // Browsers do not say which chip a Mac has, except those that can be asked. Without an answer you choose below.
     const d = navigator.userAgentData && navigator.userAgentData.getHighEntropyValues ? await navigator.userAgentData.getHighEntropyValues(['architecture']).catch(() => null) : null;
-    if (d && d.architecture === 'arm') choose('mac-arm64.dmg', 'Download for Mac'); else if (d && d.architecture === 'x86') choose('mac-x64.dmg', 'Download for Mac'); else get.textContent = 'Download for Mac';
+    choose('mac', d && d.architecture === 'arm' ? 'mac-arm64.dmg' : d && d.architecture === 'x86' ? 'mac-x64.dmg' : '');
   };
   const newest = async () => {
     const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`); if (!r.ok) return; const v = await r.json(); const n = String(v.tag_name || '').replace(/^v/, ''); if (!/^\d+\.\d+\.\d+$/.test(n)) return;
@@ -23,9 +30,9 @@
     for (const a of live) if (a.dataset.next.startsWith(`https://github.com/${repo}/`)) a.href = a.dataset.next;
     for (const s of all('[data-version]')) s.textContent = n;
     // How large each file is stands in the release, so nobody has to write it down.
-    for (const a of live) { const n = a.dataset.bytes / 1e6; if (!(n > 0)) continue; a.dataset.size = `${n < 10 ? n.toFixed(1) : Math.round(n)} MB`; const s = a.querySelector('.size') || make('span', { className: 'size' }); s.textContent = a.dataset.size; a.querySelector('b').after(s); }
+    for (const a of live) { const n = a.dataset.bytes / 1e6; if (!(n > 0)) continue; a.dataset.size = `${n < 10 ? n.toFixed(1) : Math.round(n)} MB`; const s = a.querySelector('.size') || make('span', { className: 'size' }); s.textContent = a.dataset.size; a.append(s); }
   };
-  if (get) own().then(newest).then(own).catch(() => {});
+  if (heads.length) own().then(newest).then(own).catch(() => {});
 
   // Films: a picture first. The film itself is fetched when it is seen, or asked for.
   const saving = navigator.connection && navigator.connection.saveData; const seen = 'IntersectionObserver' in window;

@@ -31,23 +31,27 @@
     <h1>Say it.<br>SwoopDive does it.</h1>
     <div class="offer">
       <p class="lead">Your AI gets a mouse and a keyboard. SwoopDive works in your real apps and browsers, on a Mac, a Windows PC or Linux, with a pointer of its own.</p>
-      <p class="get"><a class="button" id="get" href="#download">Download</a> <a class="store" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="img/store-badge.svg" alt="Download from the Microsoft Store" width="183" height="50"></a> <a class="quiet" href="#how">Try the bar</a></p>
-      <ul class="systems" aria-label="It runs on"><li><a href="#download"><img src="img/sys-mac.svg" alt="" width="24" height="26">Mac</a></li><li><a href="#download"><img src="img/sys-windows.svg" alt="" width="24" height="26">Windows</a></li><li><a href="#download"><img src="img/tux.svg" alt="" width="24" height="26">Linux</a></li></ul>
-      <p class="fine">Version <span data-version>{{version}}</span>. Free and open source. On Windows <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL">from the Microsoft Store</a> or <a href="first-steps.html#windows">as an installer</a>.</p>
+      <p class="get"><a class="quiet" data-get="mac" href="#download"><img src="img/sys-mac.svg" alt="" width="24" height="26"><span>For Mac</span></a> <a class="store" data-get="windows" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="img/store-badge.svg" alt="Download from the Microsoft Store" width="183" height="50"></a> <a class="quiet" data-get="linux" href="#download"><img src="img/tux.svg" alt="" width="24" height="26"><span>For Linux</span></a></p>
+      <p class="fine">Version <span data-version>{{version}}</span>, free and open source. <a href="#download">All downloads</a>, also for Intel Macs, for ARM and without the Store.</p>
     </div>
   </div>
   {{film highlights first}}
 </section>
 
-<section class="with" id="works-with">
-  <div>
-    <h2>Works on</h2>
-    <ul class="marks"><li><img src="img/sys-mac.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Mac</li><li><img src="img/sys-windows.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Windows</li><li><img src="img/tux.svg" alt="" width="24" height="28" loading="lazy" decoding="async">Linux</li></ul>
-  </div>
-  <div>
+<section id="works-with">
+  <div class="head">
     <h2>Works with the AI you have</h2>
-    <ul class="marks"><li><img src="img/ai-claude.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Claude</li><li><img src="img/ai-openai.svg" alt="" width="28" height="28" loading="lazy" decoding="async">ChatGPT, with Codex</li><li><img src="img/ai-grok.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Grok</li><li><img src="img/ai-gemini.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Gemini</li><li><img src="img/ai-deepseek.svg" alt="" width="28" height="28" loading="lazy" decoding="async">DeepSeek</li><li><img src="img/ai-kimi.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Kimi</li><li><img src="img/ai-copilot.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Copilot</li><li><img src="img/ai-cursor.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Cursor</li><li><img src="img/ai-ollama.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Ollama, on your computer</li><li class="badge"><a href="https://opencode.ai"><img src="img/works-with-opencode.svg" alt="Works with OpenCode" width="192" height="32" loading="lazy" decoding="async"></a></li></ul>
+    <p>SwoopDive is the hands. The thinking comes from the AI you choose, and it costs what that AI costs you: the plan you already pay for, a key, or a model on your own computer.</p>
   </div>
+  <ul class="marks"><li><img src="img/ai-claude.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Claude</li><li><img src="img/ai-openai.svg" alt="" width="28" height="28" loading="lazy" decoding="async">ChatGPT, with Codex</li><li><img src="img/ai-grok.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Grok</li><li><img src="img/ai-gemini.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Gemini</li><li><img src="img/ai-deepseek.svg" alt="" width="28" height="28" loading="lazy" decoding="async">DeepSeek</li><li><img src="img/ai-kimi.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Kimi</li><li><img src="img/ai-copilot.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Copilot</li><li><img src="img/ai-cursor.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Cursor</li><li><img src="img/ai-ollama.svg" alt="" width="28" height="28" loading="lazy" decoding="async">Ollama, on your computer</li><li class="badge"><a href="https://opencode.ai"><img src="img/works-with-opencode.svg" alt="Works with OpenCode" width="192" height="32" loading="lazy" decoding="async"></a></li></ul>
+  <details class="more"><summary>Plan, key or your own computer</summary>
+  <dl class="ways">
+    <div><dt>Your plan, without a key</dt><dd>Claude, ChatGPT through Codex, Grok or OpenCode. SwoopDive starts the maker’s own program that you are signed in to, and never reads the sign-in. These four are tested on a Mac. GitHub Copilot, Cursor and Kimi Code are built from their documentation and not tried yet. Google’s Antigravity is left out, because <a href="https://antigravity.google/docs/faq">its rules do not allow it</a>. Every maker’s rules apply, and they can change.</dd></div>
+    <div><dt>A key</dt><dd>Of 26 services, among them OpenAI, Google, Anthropic, OpenRouter, Vercel, DeepSeek and xAI, or any other that speaks their format. Paste it: the app finds out whose it is and which models it offers, and keeps it encrypted.</dd></div>
+    <div><dt>Your own computer</dt><dd>Ollama, LM Studio, Jan, llama.cpp or vLLM. Then nothing of your screen leaves the computer. How good it is depends on the model.</dd></div>
+  </dl>
+  <p><b>What we recommend:</b> Claude Sonnet 5.6, Claude Opus 5.6, GPT-6.2 Sol or Grok 4.7. Small and cheap models manage small jobs, and miss more on hard pages.</p>
+  </details>
   <p class="fine">The names and logos belong to their makers and only say what SwoopDive works with. None of these makers is connected with SwoopDive or has endorsed it. The penguin is Tux, by Larry Ewing with The GIMP.</p>
 </section>
 
@@ -73,13 +77,17 @@
   <div class="gallery">
 {{film lake}}
 {{film lotus}}
-{{film leonardo}}
 {{film villa}}
 {{film map}}
+  </div>
+  <details class="more"><summary>Four more: Leonardo’s notebook, a vase, an island, a city at night</summary>
+  <div class="gallery">
+{{film leonardo}}
 {{film vase}}
 {{film island}}
 {{film city}}
   </div>
+  </details>
   <p class="fine">One run each, on 25 December 2026, with GPT-6.3 Astra on a ChatGPT plan and its quicker answers. Jobs of that evening that did not look good enough are not shown here. <a href="films.html">More films</a></p>
 </section>
 
@@ -111,40 +119,22 @@
 
 <!--jobs-->{{jobs tile}}
 <!--/jobs-->
-<!--next-->
-<section id="files">
-  <div class="head">
-    <h2>Drop a file on it</h2>
-    <p>Pull a photo, a film or any other file up to 300 MB onto the bar and say what should become of it. “Make a 3D head from this portrait in Blender and put the picture on it.”</p>
-    <p>One photo of a person became a coloured bust in about two minutes, once with Claude and once with GPT. It is a quick model, made to be seen from the front. A small copy of the photo goes to your AI.</p>
-  </div>
-{{scene portrait}}
-    <h3>From a drawing to a head</h3>
-    <p>The real Blender, 195 steps by keys and clicks: a head, a neck and shoulders out of simple shapes, and the picture laid on them.</p>
-{{/scene}}
-</section>
-<!--/next-->
-
-<section id="shows">
-  <div class="head">
-    <h2>It shows you, and hands it over</h2>
-    <p>New in 0.14.0. You say it in your own words, in any language that your AI knows.</p>
-  </div>
-  <div class="three">
-    <div><h3>It draws on your screen</h3><p>“Explain this chart to me.” “Show me where I have to press.” Arrows, circles, boxes and short notes, on top of what is there. “Clear the drawing” takes it away.</p></div>
-    <div><h3>A picture or a film for a mail</h3><p>“Put a screenshot of this chart into the mail to Ines.” “Record this for 3 seconds and attach it to my reply.” Only the part you mean, without the windows of password managers.</p></div>
-    <div><h3>A snap of the fingers</h3><p>“Wait until I snap my fingers, then send this mail.” Your computer listens for it itself. In our test with recordings the mail went out 0.4 seconds later.</p></div>
-  </div>
-</section>
 
 <section id="voices">
   <div class="head">
-    <h2>It can answer aloud</h2>
-    <p>Ten natural voices, five female and five male, in 31 languages, and further ones for Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Nepali, Kannada, Malayalam and Assamese. They are made on your own computer. On a Mac with an M4 the first word came 0.3 to 0.55 seconds after the answer in one measurement, and 1.6 to 2.5 seconds after it in the run below. Off until you turn it on, and quiet at once when you talk.</p>
+    <h2>Talk with it in your language</h2>
+    <p>Your AI understands how you mean it, and the program checks that a yes is your yes. Your voice becomes text on your own computer, and the answer is spoken there too. It is quiet at once when you talk.</p>
   </div>
-{{scene voice}}
+  <p class="wall"><span>Yes</span> <span lang="hi">हाँ</span> <span lang="bn">হ্যাঁ</span> <span lang="es">Sí</span> <span lang="ar" dir="rtl">نعم</span> <span lang="ja">はい</span> <span lang="de">Ja</span> <span lang="ko">네</span> <span lang="fr">Oui</span> <span lang="ru">Да</span> <span lang="tr">Evet</span> <span lang="zh">是</span> <span lang="pl">Tak</span> <span lang="pt">Sim</span> <span lang="uk">Так</span> <span lang="it">Sì</span> <span lang="fa" dir="rtl">بله</span></p>
+  <div class="three" id="languages">
+    <div><h3>Written</h3><p>Any language that your AI knows.</p></div>
+    <div><h3>Spoken by you</h3><p>25 languages with the smallest speech model, 49 with the next one, among them Hindi, Bengali and Arabic, and more than 1,600 with the largest.</p></div>
+    <div><h3>Spoken by it</h3><p>Natural voices in 41 languages, others with the voice of your system.</p></div>
+  </div>
+  <p><a href="languages.html">How well it hears each language, with numbers</a></p>
+  {{scene voice}}
     <h3>It reads the answer to you</h3>
-    <p>You read or listen, as you like. Write or say the next thing, and it goes on.</p>
+    <p>You read or listen, as you like. Write or say the next thing, and it goes on. On a Mac with an M4 the first word came 0.3 to 0.55 seconds after the answer in one measurement, and 1.6 to 2.5 seconds after it in this run.</p>
 {{/scene}}
   <div class="voices">
     <div class="ring" aria-hidden="true"><canvas id="ring" width="520" height="520"></canvas><img src="logo.svg" alt="" width="120" height="120"></div>
@@ -166,24 +156,40 @@
   </div>
 </section>
 
-<section id="languages">
+<section id="shows">
   <div class="head">
-    <h2>A yes is a yes</h2>
-    <p>Say it in one of these languages, or in the one you grew up with. Your AI understands how you mean it, and the program checks that they are your words.</p>
+    <h2>It shows, makes and explains</h2>
+    <p>Say it in your own words. It works on your screen, with your files, and at your pace.</p>
   </div>
-  <p class="wall"><span>Yes</span> <span lang="hi">हाँ</span> <span lang="bn">হ্যাঁ</span> <span lang="es">Sí</span> <span lang="ar" dir="rtl">نعم</span> <span lang="ja">はい</span> <span lang="de">Ja</span> <span lang="ko">네</span> <span lang="fr">Oui</span> <span lang="ru">Да</span> <span lang="tr">Evet</span> <span lang="zh">是</span> <span lang="pl">Tak</span> <span lang="pt">Sim</span> <span lang="uk">Так</span> <span lang="it">Sì</span> <span lang="fa" dir="rtl">بله</span></p>
   <div class="three">
-    <div><h3>Written</h3><p>Any language that your AI knows.</p></div>
-    <div><h3>Spoken by you</h3><p>25 languages with the smallest speech model, 49 with the next one, among them Hindi, Bengali and Arabic, and more than 1,600 with the largest. Speech becomes text on your computer.</p></div>
-    <div><h3>Spoken by it</h3><p>41 languages with natural voices, others with the voice of your system.</p></div>
+    <div><h3>It draws on your screen</h3><p>“Explain this chart to me.” “Show me where I have to press.” Arrows, circles, boxes and short notes, on top of what is there. “Clear the drawing” takes it away.</p></div>
+    <div><h3>A picture or a film for a mail</h3><p>“Put a screenshot of this chart into the mail to Ines.” “Record this for 3 seconds and attach it to my reply.” Only the part you mean, without the windows of password managers.</p></div>
+    <div><h3>A snap of the fingers</h3><p>“Wait until I snap my fingers, then send this mail.” Your computer listens for it itself. In our test with recordings the mail went out 0.4 seconds later.</p></div>
   </div>
-  <p><a href="languages.html">How well it hears each language, with numbers</a></p>
+  <div class="three" id="lessons">
+    <div><h3>A lesson, step by step</h3><p>“Teach my daughter fractions.” It shows one small step, takes its hands off the mouse, looks at what she made and says what is good and what is not yet. No child has learned with it so far, so sit beside yours.</p></div>
+    <div><h3>If you do not see the screen</h3><p>“What is on this page?” It begins with what matters most and says more when you ask. Beside a screen reader it speaks only when it has an answer, a question or a warning. <a href="assist.html#see">What is not tested</a></p></div>
+    <div id="facts"><h3>Is that true?</h3><p>“Check live what he says.” It looks each claim up and shows true, false, partly or not clear, with the page it stands on. It judges what is said, never whether somebody lies.</p></div>
+  </div>
 </section>
+
+<!--next-->
+<section id="files">
+  <div class="head">
+    <h2>Drop a file on it</h2>
+    <p>Pull a photo, a film or any other file up to 300 MB onto the bar and say what should become of it. A small copy of a photo goes to your AI.</p>
+  </div>
+{{scene portrait}}
+    <h3>From a drawing to a head</h3>
+    <p>The real Blender, 195 steps by keys and clicks: a head, a neck and shoulders out of simple shapes, and the picture laid on them.</p>
+{{/scene}}
+</section>
+<!--/next-->
 
 <section id="memory">
   <div class="head">
-    <h2>It remembers, and you can look</h2>
-    <p>SwoopDive notes what you tell it, how your apps work and which way went well. What fits a new job goes to your AI with it. These are notes; the AI model itself does not change. They are encrypted on your computer, without passwords and card numbers.</p>
+    <h2>It learns how you like it</h2>
+    <p>SwoopDive notes what you tell it, how your apps work and which way went well. What fits a new job goes to your AI with it. The notes are encrypted on your computer, without passwords and card numbers.</p>
   </div>
   <div class="recall" id="recall">
     <div class="notes">
@@ -204,6 +210,37 @@
     </div>
   </div>
   <p class="fine">A model with made-up notes. In the app you also say “Remember that …”, “Forget that …” and “What do you remember?”. How much later jobs gain from it we have measured with two jobs only: one went from 12.2 to 7.6 seconds, the other stayed at 6.5.</p>
+  <!--next--><div class="three" id="learns">
+    <div><h3>Correct it once</h3><p>“No, warmer.” “Always the second list.” It keeps what holds for the next time, shows you the note, and one click takes it back. A job that went well twice begins at once.</p></div>
+    <div><h3>Teach it your way</h3><p>Say “Skill: my invoices: …”, let it make a skill of what it just did, or add a file. <a href="skills.html">How to make your own skills</a></p></div>
+    <div id="guides"><h3>It brings 107 guides</h3><p>Short notes on where things are in Word, Photoshop, Figma and others. Your AI gets one only when a job needs it. So far we have tried only the one for Blender in the real program.</p></div>
+  </div><!--/next-->
+</section>
+
+<!--next-->
+<section id="schedule">
+  <div class="head">
+    <h2>While you are away</h2>
+    <p>The computer has to be on, awake and unlocked, and SwoopDive open. Tested on a Mac with made-up chats, mailboxes and phones, not yet with real people.</p>
+  </div>
+  <div class="three">
+    <div><h3>At another time</h3><p>“Write Anna tomorrow at 8:15.” “Remind me every weekday at 7:30.” It reads back the day, the time, the person and the words. It sends what you agreed to once, never twice. Paying and deleting wait for you.</p></div>
+    <div id="standby"><h3>Standby</h3><p>You lie down, and it answers the people you named, in your way of writing. Its first answer says that your AI assistant writes. It never pays, orders, deletes or gives away a password there. A list tells you later what came.</p></div>
+    <div><h3>“Are you OK?”</h3><p>No sign of you for the time you set: it asks, large and aloud. Without an answer it calls the people you chose and says that an AI speaks. It never calls a public emergency number, and it does not replace a medical alarm.</p></div>
+  </div>
+</section>
+<!--/next-->
+
+<section id="trust">
+  <div class="head">
+    <h2>You have the last word</h2>
+    <p>Escape twice ends every job. Your hand on the mouse or the keyboard goes first. Password fields are black in every picture that the AI gets, and nothing goes to us.</p>
+  </div>
+  <div class="three">
+    <div><h3>As much as you want it to see</h3><p>On a Mac you can give it one window only, and with two or more screens one of them. The rest it neither sees nor touches. <a href="safety.html">What it does by itself, and what stops it</a></p></div>
+    <!--next--><div><h3>See exactly what it did</h3><p>A log on your own computer, line by line with the time, to search or to save as a file. It deletes itself after 7 days, or whenever you choose.</p></div><!--/next-->
+    <div><h3>Without a mouse and a keyboard</h3><p>Say “Hey SwoopDive”, or the name you give it. It asks for what is missing, one question at a time. <a href="assist.html">What it can do for elderly and disabled people</a></p></div>
+  </div>
 </section>
 
 <section id="compare">
@@ -212,10 +249,6 @@
     <p>26 small web pages from easy to very hard, drawn just before the run, on the same Mac on 24 December 2026. Of the six open-source programs that could take part, all with Claude Sonnet 5.6, SwoopDive solved the most. ChatGPT Skydive has its own AI and got another draw the day before.</p>
   </div>
   {{table draw26}}
-  <p>On 25 December we ran the newest Freefall and SwoopDive 0.11 once more: a new draw, both with GPT-6.2 Sol on the same ChatGPT plan, on the same Mac, one run each. Freefall was started again whenever it stopped, 13 starts in all. One of its pages is not counted, because somebody used the Mac while it was open and Freefall rests then. On the 25 others SwoopDive was quicker 24 times, and one page takes the same time for everybody.</p>
-  {{table again26}}
-  <p>MiniSkydive of Nanjing University and ZeroDive for Windows ran against SwoopDive with one small, cheap AI, DeepSeek, also on 25 December: the same draw for both sides of each race, one run each, at most 25 minutes on Windows. With a small AI SwoopDive makes far more mistakes, too: 190 of the 210 wrong clicks fell on one puzzle of sliding tiles.</p>
-  {{table small}}
   <h3 style="margin-top:56px;margin-bottom:12px">13 fast games with sound: all passed</h3>
   <p>Skydive-Arena is a public test by others: 13 games whose clock does not stop, most of them with speech or music. SwoopDive has passed every one of them, all levels in one go. In five of them it used what is new in 0.13: the AI writes a small program that watches and listens by itself and acts in the right moment. It took several tries. We changed SwoopDive in between, and where it says so, the AI practised on other boards first. So the average of these rounds, 931 of 1,000 points, is no fair race against Skydive’s 815; the first tries had 466.</p>
   {{table arena13}}
@@ -223,7 +256,6 @@
     <h3>Where it loses</h3>
     <ul>
       <li><b>A fast game it has never seen</b> can go wrong at the first try, and it may have to practise. With a small AI it had only 129 of 1,000 points on average in the 13 games above; four other open programs have 200 to 453.</li>
-      <li><b>Chess:</b> it plays whole games now, but it has lost those it finished against the Mac’s own program.</li>
       <li><b>Skydive was quicker</b> on 17 of the 26 pages.</li>
       <li><b>localdive was quicker</b> with nine everyday jobs in one order and Claude Opus, 216 seconds against 238, and with grading a photo.</li>
       <li><b>open-skydive solved all seven</b> of our Windows problems. SwoopDive solved three of the four that count, before our test key was used up.</li>
@@ -231,6 +263,11 @@
       <li><b>OpenSky ran on Linux first.</b> SwoopDive is new there and needs a desktop with X11.</li>
     </ul>
   </div>
+  <details class="more"><summary>More races: the newest Freefall, MiniSkydive and ZeroDive, 30 pages with five AIs</summary>
+  <p>On 25 December we ran the newest Freefall and SwoopDive 0.11 once more: a new draw, both with GPT-6.2 Sol on the same ChatGPT plan, on the same Mac, one run each. Freefall was started again whenever it stopped, 13 starts in all. One of its pages is not counted, because somebody used the Mac while it was open and Freefall rests then. On the 25 others SwoopDive was quicker 24 times, and one page takes the same time for everybody.</p>
+  {{table again26}}
+  <p>MiniSkydive of Nanjing University and ZeroDive for Windows ran against SwoopDive with one small, cheap AI, DeepSeek, also on 25 December: the same draw for both sides of each race, one run each, at most 25 minutes on Windows. With a small AI SwoopDive makes far more mistakes, too: 190 of the 210 wrong clicks fell on one puzzle of sliding tiles.</p>
+  {{table small}}
   <div class="pair">
     <div>
       <h3>30 pages with version 0.10</h3>
@@ -238,6 +275,7 @@
     </div>
     {{table pages30}}
   </div>
+  </details>
   <details class="more"><summary>Everyday jobs in real apps, in seconds</summary>
     {{table jobs}}
     <p>Each job once, 24 December 2026, with Claude Sonnet 5.6 on the same Mac, except the last line. The fastest is bold.</p>
@@ -245,116 +283,16 @@
   <p class="fine">Read it with care: we wrote these pages and jobs, SwoopDive was repaired with pages of this kind, and most programs ran once. <a href="https://github.com/faysaliteng/swoopdive#how-it-compares">All numbers and how they came about</a>. Run it with any program: <a href="https://github.com/faysaliteng/ai-computer-use-benchmark-test">AI Computer Use Benchmark Test</a>.</p>
 </section>
 
-<section id="plans">
-  <div class="head">
-    <h2>The AI you already have</h2>
-    <p>SwoopDive is the hands. The thinking comes from the AI you choose, and it costs what that AI costs you.</p>
-  </div>
-  <dl class="ways">
-    <div><dt>Your plan, without a key</dt><dd>Claude, ChatGPT through Codex, Grok or OpenCode. SwoopDive starts the maker’s own program that you are signed in to, and never reads the sign-in. These four are tested on a Mac. GitHub Copilot, Cursor and Kimi Code are built from their documentation and not tried yet. Google’s Antigravity is left out, because <a href="https://antigravity.google/docs/faq">its rules do not allow it</a>. Every maker’s rules apply, and they can change.</dd></div>
-    <div><dt>A key</dt><dd>Of 26 services, among them OpenAI, Google, Anthropic, OpenRouter, Vercel, DeepSeek and xAI, or any other that speaks their format. Paste it: the app finds out whose it is and which models it offers, and keeps it encrypted.</dd></div>
-    <div><dt>Your own computer</dt><dd>Ollama, LM Studio, Jan, llama.cpp or vLLM. Then nothing of your screen leaves the computer. How good it is depends on the model.</dd></div>
-  </dl>
-  <p><b>What we recommend:</b> Claude Sonnet 5.6, Claude Opus 5.6, GPT-6.2 Sol or Grok 4.7. Small and cheap models manage small jobs, and miss more on hard pages.</p>
-</section>
-
-<section id="trust" class="two">
-  <article>
-    <h2>Without a mouse and a keyboard</h2>
-    <p>Say “Hey SwoopDive”, or the name you give it, and tell it what you need. It asks for what is missing, one question at a time. With “Ask first” it reads an order back and waits for your yes.</p>
-    <p><a class="quiet" href="assist.html">What it can do for elderly and disabled people</a></p>
-  </article>
-  <article>
-    <h2>You have the last word</h2>
-    <p>Escape twice ends every job. Your hand on the mouse or the keyboard goes first. Password fields are black in every picture that the AI gets, and nothing goes to us. On a Mac you can also give it one window only, and with two or more screens one of them: the rest it neither sees nor touches.</p>
-    <p><a class="quiet" href="safety.html">What it does by itself, and what stops it</a></p>
-  </article>
-</section>
-
-<!--next-->
-<section id="learns" class="two">
-  <article>
-    <h2>Correct it once</h2>
-    <p>“No, warmer.” “Always the second list.” It notes what holds for the next time, shows you the note, and one click takes it back. A job that went well twice begins at once, while your AI is still reading.</p>
-  </article>
-  <article>
-    <h2>Teach it your way</h2>
-    <p>Say “Skill: my invoices: …”, let it make a skill of what it just did, or add a file. A skill says how you want something done. It never stands above “Ask first” or the rules for paying, deleting and passwords.</p>
-  </article>
-</section>
-
-<section id="guides" class="two">
-  <article>
-    <h2>It brings 107 guides</h2>
-    <p>Short notes on where things are in Word, Photoshop, Figma and others. Your AI gets one only when a job needs it. So far we have tried only the one for Blender in the real program. When there is none, your AI may look for notes in the public directory skills.sh, with at most five plain words. A switch turns that off.</p>
-  </article>
-  <article>
-    <h2>Quicker in Blender</h2>
-    <p>Some programs paint their whole window themselves, and no button in it has a name. SwoopDive now reads the words from the picture and presses shortcuts the way a hand does. The same order for a table took 194 seconds before and 114 after, with 6 of 6 checks right, one run each.</p>
-  </article>
-</section>
-
-<section id="facts" class="two">
-  <article>
-    <h2>Is that true?</h2>
-    <p>“Check live what he says.” It listens to the talk on your computer, looks each claim up and shows true, false, partly or not clear, with the page it stands on. It judges what is said, never whether somebody lies.</p>
-  </article>
-  <article>
-    <h2>See exactly what it did</h2>
-    <p>A log on your own computer, line by line with the time, to search or to save as a file. It deletes itself after 7 days, or whenever you choose.</p>
-  </article>
-</section>
-
-<section id="lessons" class="two">
-  <article>
-    <h2>A lesson, step by step</h2>
-    <p>“Teach my daughter fractions.” It shows one small step, takes its hands off the mouse, looks at what she made and says what is good and what is not yet. Painting is a first version and often not good yet. No child has learned with it so far, so sit beside yours.</p>
-  </article>
-  <article>
-    <h2>If you do not see the screen</h2>
-    <p>“What is on this page?” It begins with what matters most and says more when you ask. Beside VoiceOver, Narrator, NVDA or JAWS it speaks only when it has an answer, a question or a warning. <a href="assist.html#see">What it does, and what is not tested</a></p>
-  </article>
-</section>
-
-<section id="schedule" class="two">
-  <article>
-    <h2>At another time</h2>
-    <p>“Write Anna tomorrow at 8:15 in the morning.” “Remind me every weekday at 7:30.” Say it in your language, and change it the same way. SwoopDive reads back the day, the time, the person and the words, and asks when something is not clear.</p>
-  </article>
-  <article>
-    <h2>Once means once</h2>
-    <p>It sends what you agreed to, to that person, and never twice. Paying and deleting wait for you. The computer has to be on, awake and unlocked at that time, and SwoopDive open. We have tested it on a Mac with a made-up chat and mailbox, not yet with real people.</p>
-  </article>
-</section>
-<!--/next-->
-
-<!--next-->
-<section id="standby" class="two">
-  <article>
-    <h2>Standby</h2>
-    <p>You lie down, and it answers the people you named, in your way of writing. Its first answer says that your AI assistant writes. It never pays, orders, deletes or gives away a password there, whoever asks. When you are back, a list tells what came and what waits for you.</p>
-  </article>
-  <article>
-    <h2>“Are you OK?”</h2>
-    <p>No sign of you for the time you set: it asks, large and aloud. Without an answer it calls the people you chose, one after the other, and says that an AI speaks. It never calls a public emergency number, and it does not replace a medical alarm. The calls are tested with a made-up page, not yet with a real phone.</p>
-  </article>
-</section>
-<!--/next-->
-
 <section id="download">
   <div class="head">
     <h2>Download</h2>
     <p>Version <span data-version>{{version}}</span>, free, under the MIT licence.</p>
   </div>
   <ul class="files">
-    <li><a data-file="mac-arm64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-arm64.dmg"><img class="sys" src="img/sys-mac.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Mac with an Apple chip</b><span>M1 and later</span></a></li>
-    <li><a data-file="store" data-own="store" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img class="sys" src="img/sys-windows.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Windows, from the Microsoft Store</b><span>For Windows 10 and 11, 64-bit and ARM. For every new version, choose “Check for updates” in the Store; Microsoft checks each one first, so it gets there a little later</span><img class="store-badge" src="img/store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44" loading="lazy" decoding="async"></a></li>
-    <li><div class="file"><img class="sys" src="img/sys-windows.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Windows, without the Store</b><span>An installer and a certificate of our own, for those who do not want to wait for the Store</span><span class="more"><a data-exe="x64" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-x64.exe">Installer for Intel and AMD</a><a data-exe="arm64" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-arm64.exe">Installer for ARM</a><a href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-certificate.cer">Certificate</a><a href="first-steps.html#windows">How to install both</a></span></div></li>
-    <li><a data-file="mac-x64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-x64.dmg"><img class="sys" src="img/sys-mac.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Mac with an Intel chip</b><span>Not yet tried by us on such a Mac</span></a></li>
-    <li><a data-file="linux-amd64.deb" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-linux-amd64.deb"><img class="sys" src="img/tux.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Linux, Intel or AMD</b><span>For Ubuntu and Debian, on a desktop with X11, not Wayland</span></a></li>
-    <li><a data-file="linux-arm64.deb" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-linux-arm64.deb"><img class="sys" src="img/tux.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Linux, ARM</b><span>Tested on Ubuntu 24.04 with GNOME on Xorg</span></a></li>
+    <li data-card="mac"><div class="file"><img class="sys" src="img/sys-mac.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Mac</b><span>Signed and notarized. Which chip yours has stands in the Apple menu under “About This Mac”.</span><span class="more"><a data-file="mac-arm64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-arm64.dmg">Apple chip, M1 and later</a><a data-file="mac-x64.dmg" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-mac-x64.dmg">Intel chip, not yet tried by us</a></span></div></li>
+    <li data-card="windows"><div class="file"><img class="sys" src="img/sys-windows.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Windows 10 and 11</b><span>The Store checks every version first, so a new one gets there a little later. The installer comes with a certificate of our own.</span><span class="more"><a class="shop" data-file="store" data-own="store" href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img class="store-badge" src="img/store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44" loading="lazy" decoding="async"></a><a data-exe="x64" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-x64.exe">Installer, Intel and AMD</a><a data-exe="arm64" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-win-arm64.exe">Installer, ARM</a><small><a href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-certificate.cer">Certificate</a> · <a href="first-steps.html#windows">How to install both</a></small></span></div></li>
+    <li data-card="linux"><div class="file"><img class="sys" src="img/tux.svg" alt="" width="30" height="30" loading="lazy" decoding="async"><b>Linux</b><span>For Ubuntu and Debian, on a desktop with X11, not Wayland: choose “Ubuntu on Xorg” when you sign in.</span><span class="more"><a data-file="linux-amd64.deb" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-linux-amd64.deb">Intel and AMD</a><a data-file="linux-arm64.deb" href="https://github.com/faysaliteng/swoopdive/releases/download/v{{version}}/SwoopDive-{{version}}-linux-arm64.deb">ARM</a><small>Other kinds of Linux: the AppImage among <a href="https://github.com/faysaliteng/swoopdive/releases/latest">all files of this version</a></small></span></div></li>
   </ul>
-  <p class="fine">What is being worked on stands <a href="https://github.com/faysaliteng/swoopdive">on GitHub</a>. For other kinds of Linux there is an AppImage among <a href="https://github.com/faysaliteng/swoopdive/releases/latest">all files of this version</a>. Ubuntu starts with Wayland: choose “Ubuntu on Xorg” when you sign in.</p>
   <ol class="begin">
     <li><b>Open it.</b> The Mac app is signed and notarized, so it opens like any other. On Windows it opens from the Start menu.</li>
     <li><b>Allow it.</b> A Mac asks once for the screen and for the control of the computer. The app shows what is missing and opens the right page.</li>
@@ -378,12 +316,8 @@
   <details><summary>Does it play games?</summary><p>Yes, to win and to the end, against the computer or, if you ask for it, online. Many games do not allow programs and suspend or ban accounts for it, for example <a href="https://support.riotgames.com/en-us/riot/events/third-party-applications">League of Legends</a> and <a href="https://support.activision.com/codpolicy">Call of Duty</a>; the rules and the account are yours. It does not get round a game’s protection.</p></details>
   <details><summary>Which keys do I need to know?</summary><p>Command+Shift+Space on a Mac, Ctrl+Shift+Space on Windows: write or talk. With Option or Alt added: pause, and go on. Escape twice: stop. The first two can be changed.</p></details>
   <details><summary>What does it cost?</summary><p>SwoopDive is free. You pay for the AI you use, for example your Claude plan, or nothing with a model on your own computer.</p></details>
+  <details id="limits"><summary>What have you not tested yet?</summary><p>A PC with Windows 10, a Windows 11 computer that is not a virtual machine, a Mac with an Intel chip, a job of many hours, a call to a real person, a purchase in a real shop.<!--next--> Of what is new: standby, “Are you OK?” and planned messages with real people and real phone apps, all of these and the fact check on Windows, one of several screens on Windows and Linux, and most of the 107 guides in their programs.<!--/next--> If you try one of these, <a href="https://github.com/faysaliteng/swoopdive/issues">tell us how it went</a>.</p></details>
   </div>
-</section>
-
-<section id="limits">
-  <h2>What we have not tested</h2>
-  <p>A PC with Windows 10, a Windows 11 computer that is not a virtual machine, a Mac with an Intel chip, a job of many hours, a call to a real person, a purchase in a real shop.<!--next--> Of what is new: standby, “Are you OK?” and planned messages with real people and real phone apps, all of these and the fact check on Windows, one of several screens on Windows and Linux, and most of the 107 guides in their programs.<!--/next--> If you try one of these, <a href="https://github.com/faysaliteng/swoopdive/issues">tell us how it went</a>.</p>
 </section>
 
 </main>
