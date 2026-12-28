@@ -3,11 +3,13 @@
  * What the user sees while Claude works through SwoopDive: a small sign at the top of the screen and a pointer that makes
  * waves where SwoopDive clicks (the helper's `--badge` process). Clicks go through both, and they are left out of the pictures. Without a helper there is no sign, and the job goes on.
  */
-const { spawn } = require('child_process');
+const { spawn } = require('child_process'); const { strokes, brief, MOST, STAYS } = require('./drawing');
 
 function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform = process.platform } = {}) {
   const win = platform === 'win32'; const lin = platform === 'linux';
   let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; let idle = null; let side = false; const seen = [];
+  let drawn = []; let ui = 1; let wiping = null; // what is drawn on the screen: each with its strokes; how large a point is there; when it goes by itself
+  const paint = (fresh) => { const all = []; let k = 0; drawn.forEach((d, i) => { if (i < fresh) k += d.strokes.length; all.push(...d.strokes); }); tell({ draw: all, fresh: k }); };
   function start() {
     // Unit tests never put anything on the real screen.
     if (spawnFn === spawn && process.env.NODE_TEST_CONTEXT) return false;
@@ -17,12 +19,12 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     if (!bin) return false;
     const io = { stdio: ['pipe', 'pipe', 'ignore'] };
     let c; try { c = win && spawnFn === spawn ? w.spawnWin(bin, ['--badge'], io) : spawnFn(bin, ['--badge'], io); } catch (_) { return null; }
-    child = c; text = ''; if (side) setImmediate(() => { if (child === c) tell({ beside: true }); });
+    child = c; text = ''; if (side) setImmediate(() => { if (child === c) tell({ beside: true }); }); if (drawn.length) setImmediate(() => { if (child === c) paint(drawn.length); });
     up = new Promise((res) => {
       let buf = '';
       c.stdout.on('data', (d) => {
         buf += String(d); const lines = buf.split('\n'); buf = lines.pop();
-        for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'ready') res(Number(e.pid) || 1); else if (e.evt === 'click') { seen.push([e.x, e.y]); if (seen.length > 500) seen.shift(); } }
+        for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'ready') { if (e.ui > 0) ui = Number(e.ui); res(Number(e.pid) || 1); } else if (e.evt === 'click') { seen.push([e.x, e.y]); if (seen.length > 500) seen.shift(); } }
       });
       const gone = () => { res(0); if (child === c) { child = null; ready = null; up = null; } };
       c.on('error', gone); c.on('exit', gone);
@@ -35,7 +37,7 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
   const tell = (o) => { if (child) try { child.stdin.write(`${JSON.stringify(o)}\n`); } catch (_) {} };
   return {
     /** Show the sign, with `note` after its name. */
-    show(note = '', title = '') { clearTimeout(idle); if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; last = { text: note, ...(title ? { title } : {}) }; tell(last); },
+    show(note = '', title = '') { clearTimeout(idle); clearTimeout(wiping); wiping = null; if (ending) { clearTimeout(ending); ending = null; text = null; } if (!child && !start()) return; if (`${title}|${note}` === text) return; text = `${title}|${note}`; last = { text: note, ...(title ? { title } : {}) }; tell(last); },
     /**
      * Is the pointer on the screen? Waits for it, and starts one that is gone again, once. False: it cannot be shown, and then
      * SwoopDive does not click. True also where there is none to show (unit tests, another platform).
@@ -57,6 +59,13 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     menu(items) { tell({ menu: (items || []).slice(0, 300).map((m) => ({ title: m.title, x: m.x, y: m.y, w: m.w, h: m.h, enabled: m.enabled !== false, mark: m.mark === true, more: m.more === true })) }); },
     /** The pointer is on the screen, where the mouse is, also before the first click. */
     pointer() { tell({ cursor: true }); },
+    /** Draws on top of the screen (drawing.js), `pts` and `rect` in points of the screen; without a drawing everything drawn goes. False: that is no drawing. */
+    draw(d, pts = [], rect = null) {
+      clearTimeout(wiping); wiping = null; if (!d) { if (drawn.length) { drawn = []; tell({ draw: [], fresh: 0 }); } return true; }
+      const s = strokes(d, pts, rect, ui); if (!s.length) return false; if (!child) start(); drawn.push({ says: brief(d), strokes: s }); if (drawn.length > MOST) drawn.shift(); paint(drawn.length - 1); return true;
+    },
+    /** What is drawn there, in words. */
+    drawn: () => drawn.map((d) => d.says),
     /** Something is typed: a small wave where the pointer stands. */
     pulse() { tell({ pulse: true }); },
     /** The person keeps their own arrow: SwoopDive's works beside it. */
@@ -64,10 +73,10 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     /** The user has the mouse: the pointer stays, pale, where it was. */
     dim() { tell({ dim: true }); },
     /** The job is over: the sign says so for a moment, so that also after a job of a second it is clear who it was. A task that goes on in a next job keeps the same sign. */
-    done(ms = 4000, title = 'SwoopDive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); ending = setTimeout(() => (win ? this.rest() : this.hide()), ms); if (ending.unref) ending.unref(); },
+    done(ms = 4000, title = 'SwoopDive is done') { if (!child || ending) return; tell({ text: '', title }); tell({ cursor: false }); const go = () => (win ? this.rest() : this.hide()); /* what was drawn is looked at after the job too: the sign goes, the drawing stays a while */ ending = setTimeout(() => { if (!drawn.length) return go(); ending = null; text = null; tell({ sign: false }); clearTimeout(wiping); wiping = setTimeout(go, STAYS); if (wiping.unref) wiping.unref(); }, ms); if (ending.unref) ending.unref(); },
     /** Nothing on the screen, but ready: on Windows a new one takes seconds to start. Ten minutes later it ends. */
-    rest() { clearTimeout(ending); ending = null; text = null; if (!child) return; tell({ hide: true }); clearTimeout(idle); idle = setTimeout(() => this.hide(), 600000); if (idle.unref) idle.unref(); },
-    hide() { clearTimeout(ending); clearTimeout(idle); ending = null; const c = child; child = null; ready = null; if (c) { try { c.stdin.end(); } catch (_) {} const kill = () => { try { c.kill('SIGTERM'); } catch (_) {} }; if (win) { const t = setTimeout(kill, 3000); if (t.unref) t.unref(); } else kill(); } }, // on Windows it first gives the user their own pointer back
+    rest() { clearTimeout(ending); clearTimeout(wiping); drawn = []; ending = null; text = null; if (!child) return; tell({ hide: true }); clearTimeout(idle); idle = setTimeout(() => this.hide(), 600000); if (idle.unref) idle.unref(); },
+    hide() { clearTimeout(ending); clearTimeout(wiping); drawn = []; clearTimeout(idle); ending = null; const c = child; child = null; ready = null; if (c) { try { c.stdin.end(); } catch (_) {} const kill = () => { try { c.kill('SIGTERM'); } catch (_) {} }; if (win) { const t = setTimeout(kill, 3000); if (t.unref) t.unref(); } else kill(); } }, // on Windows it first gives the user their own pointer back
     /** Its process id once it is on the screen; 0 when there is none. */
     pid: async () => (ready && !win && !lin ? ready : 0), // on Windows and Linux the sign keeps itself out of every picture
   };
@@ -84,6 +93,7 @@ function createSign(badge, onEvent = () => {}) {
       cursor: (c) => (c.ripple === false && badge.move ? badge.move(c.x, c.y, c.ms) : badge.click(c.x, c.y)),
       pulse: () => { if (badge.pulse) badge.pulse(); },
       menu: (items) => { if (badge.menu) badge.menu(items); },
+      ...(badge.draw ? { draw: (d, pts, rect) => badge.draw(d, pts, rect), drawn: () => badge.drawn() } : {}),
       beside: (on, inFront = false) => { beside = on ? (inFront ? 'mouse' : 'app') : false; if (badge.beside) badge.beside(on); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'SwoopDive is done' : 'SwoopDive has stopped') : badge.hide()),
       pid: () => badge.pid(),

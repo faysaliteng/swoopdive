@@ -2712,7 +2712,7 @@ public static class Helper {
   /// Windows 10 does not hide a window with soft edges from captures; there it is painted plainly, one color standing for "nothing here".
   class Overlay : Form {
     static readonly Color NOTHING = Color.FromArgb(9, 17, 35);
-    bool plain; public bool Hidden;
+    bool plain; public bool Hidden; public bool Bare { get { return plain; } }
     public Overlay() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; }
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { CreateParams c = base.CreateParams; c.ExStyle |= 0x80000 | 0x20 | 0x8 | 0x08000000 | 0x80; return c; } }
@@ -2777,6 +2777,46 @@ public static class Helper {
       return pic;
     }
   }
+  /// What SwoopDive draws on top of the screen (src/drawing.js makes the strokes): one picture as large as it needs, and where it lies. `bare`: nothing half-clear is possible there.
+  static Bitmap DrawingPicture(object[] shapes, bool bare, out int left, out int top) {
+    RectangleF all = RectangleF.Empty; left = top = 0; List<RectangleF> boxes = new List<RectangleF>(); Rectangle whole = SystemInformation.VirtualScreen;
+    using (Font font = new Font("Segoe UI Semibold", 15 * ui, GraphicsUnit.Pixel)) {
+      using (Bitmap tmp = new Bitmap(1, 1)) using (Graphics g = Smooth(tmp)) foreach (object o in shapes) {
+        Dictionary<string, object> s = o as Dictionary<string, object>; RectangleF b = RectangleF.Empty; object[] words = s == null ? null : Get(s, "t") as object[];
+        if (words != null) {
+          float w = 0; foreach (object l in words) w = Math.Max(w, g.MeasureString(Convert.ToString(l), font).Width); w += 18 * ui; float h = words.Length * 20 * ui + 12 * ui; bool mid = Str(s, "a") == "c";
+          Native.POINT p; p.X = (int)Num(Get(s, "x"), 0); p.Y = (int)Num(Get(s, "y"), 0); Rectangle m = MonitorRect(Native.MonitorFromPoint(p, 2)); float x = p.X - (mid ? w / 2 : 0), y = p.Y - (mid ? h / 2 : 0);
+          b = new RectangleF((float)Math.Round(Math.Max(m.Left + 4, Math.Min(x, m.Right - w - 4))), (float)Math.Round(Math.Max(m.Top + 4, Math.Min(y, m.Bottom - h - 4))), w, h);
+        } else if (s != null) {
+          float edge = (float)Num(Get(s, "w"), 4) / 2 + 4; foreach (object l in (Get(s, "l") as object[]) ?? new object[0]) foreach (object q in (l as object[]) ?? new object[0]) { object[] p = q as object[]; if (p == null || p.Length < 2) continue; RectangleF d = new RectangleF((float)Num(p[0], 0) - edge, (float)Num(p[1], 0) - edge, 2 * edge, 2 * edge); b = b.IsEmpty ? d : RectangleF.Union(b, d); }
+        }
+        boxes.Add(b); if (!b.IsEmpty) all = all.IsEmpty ? b : RectangleF.Union(all, b);
+      }
+      Rectangle r = Rectangle.Intersect(Rectangle.Ceiling(RectangleF.Inflate(all, 2, 2)), whole); if (all.IsEmpty || r.Width < 2 || r.Height < 2) return null; left = r.X; top = r.Y;
+      Bitmap pic = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppPArgb);
+      using (Graphics g = Smooth(pic)) { g.TranslateTransform(-r.X, -r.Y);
+        for (int i = 0; i < shapes.Length; i++) {
+          Dictionary<string, object> s = shapes[i] as Dictionary<string, object>; if (s == null || boxes[i].IsEmpty) continue; object[] c = Get(s, "c") as object[]; Color k = c != null && c.Length > 2 ? Color.FromArgb((int)Num(c[0], 255), (int)Num(c[1], 59), (int)Num(c[2], 48)) : Color.Red; object[] words = Get(s, "t") as object[];
+          if (words != null) {
+            RectangleF b = boxes[i]; float d = 16 * ui; using (GraphicsPath box = new GraphicsPath()) using (Brush back = new SolidBrush(Color.FromArgb(235, 8, 18, 36))) using (Pen edge = new Pen(k, 1.5f * ui)) using (StringFormat f = new StringFormat()) {
+              RectangleF q = RectangleF.Inflate(b, -1, -1); box.AddArc(q.X, q.Y, d, d, 180, 90); box.AddArc(q.Right - d, q.Y, d, d, 270, 90); box.AddArc(q.Right - d, q.Bottom - d, d, d, 0, 90); box.AddArc(q.X, q.Bottom - d, d, d, 90, 90); box.CloseFigure(); g.FillPath(back, box); g.DrawPath(edge, box);
+              bool mid = Str(s, "a") == "c"; f.Alignment = mid ? StringAlignment.Center : StringAlignment.Near; f.LineAlignment = StringAlignment.Center; f.FormatFlags = StringFormatFlags.NoWrap;
+              for (int n = 0; n < words.Length; n++) g.DrawString(Convert.ToString(words[n]), font, Brushes.White, new RectangleF(b.X + (mid ? 0 : 9 * ui), b.Y + 6 * ui + n * 20 * ui, b.Width - (mid ? 0 : 9 * ui), 20 * ui), f);
+            }
+            continue;
+          }
+          float w = (float)Num(Get(s, "w"), 4), full = (float)Num(Get(s, "f"), 0);
+          foreach (object l in (Get(s, "l") as object[]) ?? new object[0]) {
+            List<PointF> p = new List<PointF>(); foreach (object q in (l as object[]) ?? new object[0]) { object[] v = q as object[]; if (v != null && v.Length > 1) p.Add(new PointF((float)Num(v[0], 0), (float)Num(v[1], 0))); } if (p.Count < 2) continue; PointF[] a = p.ToArray();
+            if (full > 0 && !bare) using (Brush b = new SolidBrush(Color.FromArgb((int)(255 * full), k))) g.FillPolygon(b, a);
+            if (full > 0 && bare) using (Pen t = new Pen(k, 3 * ui)) g.DrawPolygon(t, a);
+            if (w > 0) using (Pen under = new Pen(Color.FromArgb(97, 0, 0, 0), w + 3 * ui)) using (Pen t = new Pen(k, w)) { under.StartCap = under.EndCap = t.StartCap = t.EndCap = LineCap.Round; under.LineJoin = t.LineJoin = LineJoin.Round; g.DrawLines(under, a); g.DrawLines(t, a); }
+          }
+        }
+      }
+      return pic;
+    }
+  }
   /// The arrow of deep water with a wave through it, its tip at (cx, cy).
   static void DrawArrow(Graphics g, float cx, float cy, bool shadow) {
     float[][] pts = { new float[] { 0, 0 }, new float[] { 0, 20.5f }, new float[] { 4.8f, 16 }, new float[] { 8, 23.8f }, new float[] { 11.6f, 22.3f }, new float[] { 8.4f, 14.8f }, new float[] { 14.8f, 14.8f } };
@@ -2808,7 +2848,7 @@ public static class Helper {
   static void Badge() {
     Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0);
     using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) ui = Math.Max(1, g.DpiX / 96f);
-    Overlay sign = new Overlay(), wave = new Overlay();
+    Overlay board = new Overlay(), sign = new Overlay(), wave = new Overlay();
     bool calm = !SystemInformation.IsMenuAnimationEnabled && !SystemInformation.UIEffectsEnabled;
     string title = "", note = null; Rectangle at = Rectangle.Empty;
     Action<string, string> show = delegate (string t, string n) {
@@ -2864,7 +2904,7 @@ public static class Helper {
       }
       int pace = moving ? 15 : 60; if (tick.Interval != pace) tick.Interval = pace;
     };
-    tick.Tick += delegate { draw(); if (++beat % 5 == 0) { sign.OnTop(); wave.OnTop(); } };
+    tick.Tick += delegate { draw(); if (++beat % 5 == 0) { board.OnTop(); sign.OnTop(); wave.OnTop(); } };
     Action<double[], long> ripples = delegate (double[] at2, long when) { int r = next; next = (next + 1) % rings.Length; ringTo[r] = at2; ringAt[r] = when; told[r] = false; };
     Action<double, double, bool, double> go = delegate (double x, double y, bool click, double over) {
       long now = clock.ElapsedMilliseconds; bool same = placed && Math.Abs(to[0] - x) < 1 && Math.Abs(to[1] - y) < 1; strong = click;
@@ -2872,11 +2912,11 @@ public static class Helper {
       if (click) { clickAt = now; ripples(new double[] { x, y, 1 }, Math.Max(now, glideAt + glide)); } else clickAt = -1; // three numbers: a click, and it is reported
       if (!two) OurArrow(true); tick.Interval = 15; draw();
     };
-    Action rest = delegate { OurArrow(false); placed = false; resting = true; tick.Stop(); title = ""; note = null; clear(sign); clear(wave); drawn = null; for (int r = 0; r < rings.Length; r++) { ringAt[r] = -1; clear(rings[r]); } };
+    Action rest = delegate { OurArrow(false); placed = false; resting = true; tick.Stop(); title = ""; note = null; clear(board); clear(sign); clear(wave); drawn = null; for (int r = 0; r < rings.Length; r++) { ringAt[r] = -1; clear(rings[r]); } };
     Action wake = delegate { if (!resting) return; resting = false; tick.Interval = 15; tick.Start(); };
     bool visible = Environment.GetEnvironmentVariable("SWOOPDIVE_SHOW_IN_CAPTURE") == "1";
-    sign.Show(); wave.Show(); foreach (Overlay o in rings) o.Show(); show("SwoopDive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible); foreach (Overlay o in rings) o.KeepOut(visible);
-    title = ""; show("SwoopDive is using this PC", ""); clear(wave); foreach (Overlay o in rings) clear(o); draw(); tick.Start();
+    board.Show(); sign.Show(); wave.Show(); foreach (Overlay o in rings) o.Show(); clear(board); board.KeepOut(visible); show("SwoopDive is using this PC", ""); sign.KeepOut(visible); wave.KeepOut(visible); foreach (Overlay o in rings) o.KeepOut(visible);
+    title = ""; show("SwoopDive is using this PC", ""); clear(board); clear(wave); foreach (Overlay o in rings) clear(o); draw(); tick.Start();
     IntPtr hwnd = sign.Handle; Action close = delegate { OurArrow(false); };
     Thread reader = new Thread(delegate () {
       StreamReader i = Input(); string l; JavaScriptSerializer j = Json();
@@ -2886,6 +2926,8 @@ public static class Helper {
           sign.BeginInvoke((Action)delegate {
             if (Yes(o, "hide")) { rest(); return; } if (!Yes(o, "dim") && !(Get(o, "cursor") is bool && !(bool)Get(o, "cursor"))) wake();
             if (Get(o, "text") is string) show(o.ContainsKey("title") ? Clip(Str(o, "title"), 40) : "SwoopDive is using this PC", Clip(Str(o, "text"), 60));
+            if (Get(o, "sign") is bool && !(bool)Get(o, "sign")) { title = ""; note = null; clear(sign); }
+            object[] pic = Get(o, "draw") as object[]; if (pic != null) { int px = 0, py = 0; Bitmap b = null; try { b = DrawingPicture(pic, board.Bare, out px, out py); } catch (Exception) { } if (b == null) clear(board); else using (b) { board.Paint(b, px, py, 255); board.OnTop(); wave.OnTop(); } }
             object[] c = Get(o, "click") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), true, 0);
             c = Get(o, "move") as object[]; if (c != null && c.Length == 2) go(Num(c[0], 0), Num(c[1], 0), false, Math.Min(1000, Num(o, "ms", 0)));
             if (Yes(o, "pulse") && !calm) { Native.POINT p; Native.GetCursorPos(out p); ripples(placed ? new double[] { to[0], to[1] } : new double[] { p.X, p.Y }, clock.ElapsedMilliseconds); tick.Interval = 15; }
@@ -2899,7 +2941,7 @@ public static class Helper {
       Environment.Exit(0); // the parent closed it, or is gone
     });
     reader.IsBackground = true; reader.Start();
-    Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id, "hidden", sign.Hidden && wave.Hidden && Array.TrueForAll(rings, delegate (Overlay o) { return o.Hidden; })));
+    Send(D("evt", "ready", "pid", Process.GetCurrentProcess().Id, "ui", ui, "hidden", board.Hidden && sign.Hidden && wave.Hidden && Array.TrueForAll(rings, delegate (Overlay o) { return o.Hidden; })));
     try { Application.Run(); } finally { OurArrow(false); }
   }
 }
