@@ -7,12 +7,12 @@ const { createLiveThings, placeAt } = require('../src/live-things');
 const { colorOf } = require('../src/colors');
 
 /** A made-up screen of 1400 x 900: things with a place for every moment. The eyes see it 60 times a second, a little blurred; `moving` tells only what has gone some way, as the helpers do. */
-function screen(things, { blur = 1, seed = 7 } = {}) {
+function screen(things, { blur = 1, seed = 7, pace = 12 } = {}) {
   let t = 1e6; const t0 = t; let r = seed; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 - 0.5; }; let asked = 0; let hunts = 0; let over = false; const wake = [];
   const at = (k, ms) => { const p = k.at(ms); return p && { x: p[0], y: p[1], w: k.w || 40, h: k.h || 40 }; };
   const now = () => t; const sleep = (ms) => new Promise((ok) => { wake.push({ at: t + Math.max(1, ms), ok }); });
   const eyes = async (q) => {
-    asked++; await sleep(12); const f = Math.floor((t - t0) / 16.7); const ms = f * 16.7;
+    asked++; await sleep(pace); const f = Math.floor((t - t0) / 16.7); const ms = f * 16.7;
     return { ok: true, frame: f + 1, at: t0 + ms, saw: q.ask.map((a) => things.filter((k) => String(colorOf(k.color)) === String(a.color)).map((k) => at(k, ms)).filter(Boolean).map((p) => { const x = p.x + rnd() * blur; const y = p.y + rnd() * blur; return [x, y, x - p.w / 2, y - p.h / 2, x + p.w / 2, y + p.h / 2, p.w * p.h]; })) };
   };
   const moving = async () => { hunts++; const ms = t - t0; return things.map((k) => { const p = at(k, ms); const q = at(k, ms - 600); return p && q && Math.hypot(p.x - q.x, p.y - q.y) > 6 ? { ...p, vx: (p.x - q.x) / 0.6, vy: (p.y - q.y) / 0.6, color: colorOf(k.color) } : null; }).filter(Boolean); };
@@ -55,6 +55,15 @@ test('a place ahead of a thing on its way is that thing; between two of them not
 test('what has left the screen is told as gone, and what never moved is not spoken of', async () => {
   const s = screen([{ color: 'red', at: (t) => (t < 4000 ? [300 + t * 0.1, 300] : null) }, { color: 'blue', at: () => [900, 300] }, { color: 'red', at: swing(700, 700, 200, 900) }]); s.live.start(); await s.go(3000);
   const taken = s.now(); const was = s.place(0); await s.go(2500); assert.deepEqual(s.live.where(was, taken), { gone: true }); assert.equal(s.live.where({ x: 900, y: 300 }, taken), null); assert.equal(s.live.where({ x: 50, y: 850 }, taken), null); await s.end();
+});
+
+test('a thing that is covered for a moment is the same one afterwards', async () => {
+  let right = 0; const wrong = [];
+  for (let i = 0; i < 10; i++) {
+    const way = (t) => [120 + t * (0.08 + i * 0.01), 300 + 60 * Math.sin(t / (700 + 60 * i))]; const s = screen([{ color: 'red', at: (t) => ((t > 3200 && t < 3700 + i * 90) || (t > 5080 && t < 5400) ? null : way(t)) }, { color: 'red', at: (t) => [1200 - t * 0.05, 700] }], { seed: i + 3, pace: 80 }); // as slow as a computer without a graphics card, and covered again in the moment of the click
+    s.live.start(); await s.go(2800); const taken = s.now(); const was = s.place(0); await s.go(2500); const p = s.live.where(was, taken); const [x, y] = way(5300); if (inside(p, { x, y, w: 44, h: 44 })) right++; else wrong.push(`${i} ${JSON.stringify(p)} ${Math.round(x)} ${Math.round(y)}`); await s.end();
+  }
+  assert.ok(right >= 9, `${right} of 10; ${wrong.join(' | ')}`);
 });
 
 test('while nothing moves the eyes are not asked at all, and they rest again afterwards', async () => {

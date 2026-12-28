@@ -6,7 +6,7 @@
 const { createTracks } = require('./tracks');
 const { colorOf, nameOfColor, shadesOf } = require('./colors');
 
-const KEPT = 12000; /* so long the way of a thing is known: longer than an answer takes */ const RESTS = 3000; const MOST = 6; const HUNT = 250; const LOOK = 33; const NEAR = 8;
+const KEPT = 12000; /* so long the way of a thing is known: longer than an answer takes */ const RESTS = 3000; const MOST = 6; const HUNT = 250; const LOOK = 33; const NEAR = 8; const SHORT = 350; /* unseen for less than this it is still there, by the way it went */
 
 /** Where a thing with this way was at that moment: between two looks in the middle of both, before the first one by the speed it came with. */
 function placeAt(way, t) {
@@ -61,6 +61,18 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
 
   /** The thing itself, at this moment and so many ms on. */
   const present = (c, k, ms) => { const p = k.way[k.way.length - 1]; const s = c.on ? Math.max(0, Math.min(400, now() + ms - p.t)) / 1000 : 0; return { x: p.x + k.vx * s, y: p.y + k.vy * s, w: p.w, h: p.h }; };
+  /** Something goes over a thing for a moment (the pointer, another thing), and it is taken for a new one afterwards: the one that began where this one would have been is it. Two such ones: nobody knows. */
+  function heir(c, k) {
+    for (let i = 0; i < 6; i++) {
+      const end = k.way[k.way.length - 1]; if (c.looked - end.t <= SHORT) return k; const l = [];
+      for (const q of c.things.values()) {
+        const b = q.way[0]; const dt = b.t - end.t; if (q === k || dt < -300 || dt > 1200 || q.way[q.way.length - 1].t <= end.t) continue; const s = dt / 1000;
+        const off = Math.hypot(b.x - end.x - k.vx * s, b.y - end.y - k.vy * s); if (off <= Math.max(end.w, end.h) + Math.hypot(k.vx, k.vy) * Math.abs(s) / 2) l.push({ q, off });
+      }
+      l.sort((a, b) => a.off - b.off); if (!l.length || (l[1] && l[1].off < l[0].off * 2 + 8)) return k; k = l[0].q;
+    }
+    return k;
+  }
   /**
    * What stood at `pt` in a picture taken at `at`: { x, y, vx, vy, moved } is that same spot of it now (and `ms` later), { gone: true } when it is out of sight, null when nothing that moves was there.
    * A place ahead of a thing on its way is that thing too, when it is the only one: that is how somebody aims who knows that the picture is old.
@@ -74,8 +86,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
       const passed = k.way.some((q) => q.t >= at && Math.abs(pt.x - q.x) <= q.w / 2 && Math.abs(pt.y - q.y) <= q.h / 2) || [100, 300, 600, 1000].some((d) => { const q = present(c, k, 0); return Math.abs(pt.x - q.x - k.vx * d / 1000) <= q.w / 2 && Math.abs(pt.y - q.y - k.vy * d / 1000) <= q.h / 2; });
       if (passed) ahead.push({ c, k, then: { ...then, x: pt.x, y: pt.y }, from: then });
     }
-    const hit = best || (ahead.length === 1 ? ahead[0] : null); if (!hit) return null; const { c, k, then } = hit; const last = k.way[k.way.length - 1];
-    if (c.looked - last.t > 150) return { gone: true };
+    const hit = best || (ahead.length === 1 ? ahead[0] : null); if (!hit) return null; const { c, then } = hit; const k = heir(c, hit.k); if (c.looked - k.way[k.way.length - 1].t > SHORT) return { gone: true };
     const p = present(c, k, ms); const share = (v, half) => Math.max(-0.8, Math.min(0.8, half ? v / half : 0)); // the same spot of it, never at its very edge
     const x = p.x + share(pt.x - then.x, then.w / 2) * p.w / 2; const y = p.y + share(pt.y - then.y, then.h / 2) * p.h / 2; const from = hit.from || then;
     return { x, y, vx: c.on ? k.vx : 0, vy: c.on ? k.vy : 0, moved: Math.hypot(p.x - from.x, p.y - from.y) };
