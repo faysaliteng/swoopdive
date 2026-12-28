@@ -23,7 +23,7 @@ function createSpeaker({ make, emit, sleep = wait, line = null, heard = null }) 
   return {
     /** Resolves when it is said: true, or false when it was cut off. */
     async say({ text, lang, sound = null }) {
-      const mine = ++turn; if (sound) return play(sound, mine); const list = pieces(text); let next = make({ text: list[0] || '', lang }).catch(() => null);
+      const mine = ++turn; if (sound) return play(sound, mine); const list = pieces(text, true); let next = make({ text: list[0] || '', lang }).catch(() => null);
       for (let i = 0; i < list.length; i++) { const s = await next; if (turn !== mine) return false; if (!s) { const rest = list.slice(i).join(' '); emit({ kind: 'speak', text: rest, lang, call: true }); await sleep(1200 + rest.length * 80); return turn === mine; } next = i + 1 < list.length ? make({ text: list[i + 1], lang }).catch(() => null) : null; if (!(await play(s, mine))) return false; }
       return true;
     },
@@ -79,7 +79,8 @@ function createOutCall({ speaker, ear, hands, now = Date.now, sleep = wait, most
     async run({ place, person, me = '', name = '', lang = 'en', ask, said = () => {}, ready = null }) {
       cut = false; const heard = []; let queue = []; let quiet = now(); let speaks = 0; let deaf = ''; let tongue = lang; const t0 = now(); const theirs = () => speaks > 0 && now() - speaks < 60000;
       if (!ear.able()) return { answered: false, heard, why: 'the other side cannot be heard, because no speech model is on this computer: it comes with the page Look and voice' };
-      const begun = ear.start({ language: '', onPiece: (p) => { const text = String((p && p.text) || '').trim(); if (text) queue.push(text); quiet = now(); }, onSpeech: (on) => { if (!on) speaks = 0; else if (!speaks) speaks = now(); quiet = now(); }, onLost: (e) => { deaf = String(e || 'no sound'); } }).then((r) => { if (!r.ok) deaf = r.error; }, (e) => { deaf = (e && e.message) || 'no sound'; });
+      let soon = ''; // what they have said so far, written down while the piece is not finished
+      const begun = ear.start({ language: '', quick: true, onPartial: (p) => { soon = String((p && p.pause && p.text) || '').trim(); }, onPiece: (p) => { soon = ''; const text = String((p && p.text) || '').trim(); if (text) queue.push(text); quiet = now(); }, onSpeech: (on) => { if (!on) speaks = 0; else if (!speaks) speaks = now(); quiet = now(); }, onLost: (e) => { deaf = String(e || 'no sound'); } }).then((r) => { if (!r.ok) deaf = r.error; }, (e) => { deaf = (e && e.message) || 'no sound'; });
       const words = async (x) => { try { const r = String((await ask(x)) || ''); const bye = /\bGOODBYE\b/.test(r); return { text: r.replace(/[\s*_"(\[]*\bGOODBYE\b[\s*_".)\]]*/g, ' ').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim(), bye }; } catch (_) { return { text: '', bye: false, lost: true }; } };
       const say = async (text) => { heard.push({ me: true, text }); said({ me: true, text }); speaks = 0; ear.own(true); await speaker.say({ text, lang: langOf(text, tongue) || tongue }); ear.own(false); quiet = now(); }; // what was still being written down of them meanwhile stays in the row
       const state = async () => { const s = await hands.state(place, [person]).catch(() => null); return s && s.ok ? s.state : null; }; let end = 'over'; let kept = false; // the call stays, although the talk has not begun
@@ -91,15 +92,15 @@ function createOutCall({ speaker, ear, hands, now = Date.now, sleep = wait, most
         }
         if (cut) return { answered: false, heard, why: 'the user stopped it' }; if (!checked) await way(); await begun; for (const t = now(); !cut && now() - t < 4000 && (theirs() || (now() - quiet < 500 && now() - t < 1500));) await sleep(60);
         if (queue.length) { const text = queue.splice(0).join(' '); heard.push({ me: false, text }); said({ me: false, text }); tongue = langOf(text, tongue) || tongue; } const w0 = await Promise.race([first, sleep(6000).then(() => null)]); const l0 = OUT[tongue] ? tongue : 'en'; const who = `${name ? `${name}, ` : ''}${me ? WHO[l0].replace('{name}', me) : AN[l0]}`; await say((w0 && w0.text) || OUT[l0].replace('{who}', who));
-        let next = null; let asked = 0; let on = now(); let poked = 0; none = 0; /* a window that tells nothing of its call ends none */
+        let next = null; let asked = 0; let about = ''; const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); let on = now(); let poked = 0; none = 0; /* a window that tells nothing of its call ends none */
         while (!cut) {
           await sleep(60); if (now() - on > 2000) { on = now(); const s = await state(); if (s === '' && seen) { if (++none > 1) break; } else { none = 0; if (s) seen = true; } }
           if (deaf) { const w = await words({ heard, bye: true }); await say(w.text || (PASS[tongue] || PASS.en).replace(/\{name\}/g, me || 'them')); end = `the other side could not be heard any more (${deaf})`; break; }
           if (now() - t0 > most) { const w = await words({ heard, bye: true }); if (w.text) await say(w.text); end = 'the longest time for a call was over'; break; }
-          if (queue.length > asked) { asked = queue.length; next = words({ heard: [...heard, { me: false, text: queue.join(' ') }] }); } // thought of at once; said only when they are through
+          { const all = [...queue, ...(soon ? [soon] : [])].join(' '); if (all && (soon || queue.length > asked)) { if (plain(all) !== about) { about = plain(all); next = words({ heard: [...heard, { me: false, text: all }] }); } if (!soon) asked = queue.length; } } // thought of as soon as they pause; said only when they are through
           if (theirs()) continue;
           if (!queue.length) { if (now() - quiet > still) { if (poked++ > 1) { end = 'the other side said nothing any more'; break; } const w = await words({ heard: [...heard, { me: false, text: '(silence)' }] }); if (!queue.length && !theirs() && w.text) { await say(w.text); if (w.bye) break; } else quiet = now(); } continue; }
-          if (now() - quiet < pause) continue; const n = asked; const w = await next; if (cut) break; if (theirs() || queue.length > n) continue; const text = queue.splice(0, n).join(' '); heard.push({ me: false, text }); said({ me: false, text }); tongue = langOf(text, tongue) || tongue; poked = 0; asked = 0; next = null;
+          if (now() - quiet < pause) continue; const n = asked; const w = await next; if (cut) break; if (theirs() || queue.length > n) continue; const text = queue.splice(0, n).join(' '); heard.push({ me: false, text }); said({ me: false, text }); tongue = langOf(text, tongue) || tongue; poked = 0; asked = 0; next = null; about = '';
           await say(w.text || (PASS[tongue] || PASS.en).replace(/\{name\}/g, me || 'them')); if (w.bye || w.lost) { const t = now(); while (!cut && now() - t < 1800 && !theirs() && !queue.length) await sleep(60); if (w.lost || !(theirs() || queue.length)) break; }
         }
       } finally { ear.close(); if (!cut && !kept) await hands.hangUp(place, [person]).catch(() => {}); }

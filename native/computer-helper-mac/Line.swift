@@ -45,7 +45,10 @@ final class Line {
         return all.first { uid($0) == was } ?? all.first { number($0, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn } ?? all.first
     }
     /// After a crash the voice may still be the microphone of the Mac: nobody would hear the user any more. Put right whenever the helper looks.
-    func mend() { lock.lock(); defer { lock.unlock() }; if !on, uid(current()) == VOICE_UID, let u = usual() { take(u) } }
+    func mend() { lock.lock(); defer { lock.unlock() }; if !on, uid(current()) == VOICE_UID, !held(), let u = usual() { take(u) } }
+    /// Another helper has the call: its process, and when that began, stand in the settings. Then its microphone is left alone.
+    private func held() -> Bool { kept?.synchronize(); let p = pid_t(kept?.integer(forKey: "holder") ?? 0); return p > 0 && p != getpid() && kill(p, 0) == 0 && abs(beganAt(p) - (kept?.double(forKey: "holderSince") ?? 0)) < 1 }
+    private func holds(_ yes: Bool) { if yes { kept?.set(Int(getpid()), forKey: "holder"); kept?.set(beganAt(getpid()), forKey: "holderSince") } else if kept?.integer(forKey: "holder") == Int(getpid()) { kept?.removeObject(forKey: "holder") }; kept?.synchronize() }
 
     /// The microphones that the program with this pid has open at the moment; nil when the Mac does not tell (before 14.2).
     private func used(_ pid: pid_t) -> [String]? {
@@ -69,7 +72,7 @@ final class Line {
     func open() throws -> [String: Any] {
         lock.lock(); defer { lock.unlock() }; guard let d = voice() else { return ["ok": false, "there": false] }; if on { _ = try ready(); return ["ok": true, "there": true] }
         let was = current(); if was != 0, was != d, !phone(was) { kept?.set(uid(was), forKey: "microphone") }
-        on = true
+        on = true; holds(true)
         guard take(d) else { close(); throw bad("line", "the microphone of the Mac could not be changed") }
         if !listens { listens = true; var a = address(kAudioHardwarePropertyDefaultInputDevice); AudioObjectAddPropertyListenerBlock(system, &a, queue) { [weak self] _, _ in guard let s = self else { return }; s.lock.lock(); defer { s.lock.unlock() }; if s.on, let v = s.voice(), s.current() != v { s.take(v) } } } // headphones that come or go, or a phone that offers itself, do not take the call's microphone away
         return ["ok": true, "there": true, "was": name(was)]
@@ -86,8 +89,8 @@ final class Line {
     func minded() { if let m = mind, m.isRunning { return }; let p = Process(); p.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); p.arguments = ["--line", String(getpid())]; p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice; if (try? p.run()) != nil { mind = p } }
     func hush() { lock.lock(); defer { lock.unlock() }; if on, let d = voice() { _ = hand(d, []) } }
     func close() {
-        lock.lock(); defer { lock.unlock() }; let was = on; hush(); on = false
-        if was || uid(current()) == VOICE_UID, uid(current()) == VOICE_UID || phone(current()), let u = usual() { take(u) }
+        lock.lock(); defer { lock.unlock() }; let was = on; hush(); on = false; if was { holds(false) }
+        if was || (uid(current()) == VOICE_UID && !held()), uid(current()) == VOICE_UID || phone(current()), let u = usual() { take(u) }
     }
 }
 

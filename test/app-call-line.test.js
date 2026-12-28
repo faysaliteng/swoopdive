@@ -38,3 +38,9 @@ test('call line: before dialling, a program that is too old for the microphone i
 test('call words: which orders are calls, and in which SwoopDive talks', () => {
   const c = require('../src/call-words'); for (const [t, d, s] of [['Call Anna on WhatsApp', true, false], ['Call the Hotel Seaview and book a room', true, true], ['Ring Tom and ask whether he comes', true, true], ['Ruf im Hotel an und reserviere ein Zimmer', true, true], ['হোটেলে কল করে রুম বুক করো', true, true], ['Book a table online', false, false], ['I called him yesterday, write him a mail', false, false]]) assert.deepStrictEqual([c.dials(t), c.talks(t)], [d, s], t);
 });
+test('the helper is started anew in the middle of a call: the line is opened again and the sentence is not lost', async () => {
+  let open = false; const did = []; const line = createCallLine({ native: () => ({ line: async (a) => { did.push(a.do); if (a.do === 'open') open = true; if (a.do === 'close') open = false; if (a.do === 'say' && !open) throw new Error('the line is not open'); return { ok: true, there: true, on: open, ms: 100 }; } }) });
+  await line.open(); assert.ok((await line.say(sound(0.5))).ok); open = false; assert.ok((await line.say(sound(0.5))).ok, 'said after all'); assert.deepStrictEqual(did, ['open', 'say', 'say', 'open', 'say']);
+  open = false; assert.strictEqual(await line.keep(), true); assert.ok(open, 'there again before the next sentence'); did.length = 0; assert.strictEqual(await line.keep(), true); assert.deepStrictEqual(did, ['state']); await line.close(); did.length = 0; await line.keep(); assert.deepStrictEqual(did, [], 'after the call nothing is opened any more');
+});
+test('the voice of a call has a process of its own on the Mac', () => { const t = fs.readFileSync(path.join(__dirname, '..', 'src', 'native-mac.js'), 'utf8'); assert.match(t, /line: \(a\) => \(helper \? h : lineOf\(helperDir\)\)\.call\('line'/); });

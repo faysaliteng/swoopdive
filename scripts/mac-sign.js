@@ -60,7 +60,7 @@ function mainOf(app, rel) {
 /** What gets a signature of its own, deepest first and the app last: { rel, exe, bundle, type, sdk }. A bundle stands for its main program. */
 function parts(app) {
   const { files, folders } = walk(app); const found = new Map(); for (const rel of files) { const m = macho(path.join(app, rel)); if (m) found.set(rel, { rel, exe: rel, bundle: false, ...m }); }
-  for (const rel of ['', ...folders.filter((f) => /\.(?:app|framework|xpc|appex|bundle|plugin)$/.test(f))]) { const exe = mainOf(app, rel); if (found.has(exe)) { const m = found.get(exe); found.delete(exe); found.set(`${rel}/`, { ...m, rel, exe, bundle: true }); } }
+  for (const rel of ['', ...folders.filter((f) => /\.(?:app|framework|xpc|appex|bundle|plugin|driver)$/.test(f))]) { const exe = mainOf(app, rel); if (found.has(exe)) { const m = found.get(exe); found.delete(exe); found.set(`${rel}/`, { ...m, rel, exe, bundle: true }); } }
   const deep = (p) => (p.rel ? p.rel.split(path.sep).length : 0); return [...found.values()].sort((a, b) => deep(b) - deep(a) || Number(a.bundle) - Number(b.bundle) || (a.rel < b.rel ? -1 : 1));
 }
 

@@ -24,7 +24,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.akronlogic.swoopdiv
 
 /** The copy from the Microsoft Store: updates come from there, and it asks once before an AI sees the screen. */
 const SHOP = !!process.windowsStore || (!app.isPackaged && process.env.SWOOPDIVE_STORE === '1');
-let win = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let owns = null; let hears = null; let upkeep = null; let closedMic = null; const looks = require('./lib/look'); const floats = require('./lib/floats'); const loudness = require('./lib/loudness').createLoudness(); // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
+let win = null; let micOf = null; let awake = null; let box = null; let tray = null; let service = null; let store = null; let quitting = false; let wasVisible = false; let asker = 'win'; let voice = null; let icons = {}; let hiding = null; let absent = null; let owns = null; let hears = null; let upkeep = null; let closedMic = null; const looks = require('./lib/look'); const floats = require('./lib/floats'); const loudness = require('./lib/loudness').createLoudness(); // upkeep: new versions, and permissions that got stuck; hears: what the computer plays, in calls and for a check of what is said; closedMic: the window has let go of the microphone
 
 function secure(w) {
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -538,6 +538,8 @@ else {
       if (op === 'tryLook') { dress(store.check(Object.fromEntries(looks.KEYS.filter((k) => payload && payload[k] !== undefined).map((k) => [k, payload[k]])))); return { ok: true }; } // a slider moves: seen at once, kept when it is let go
       if (op === 'pickFiles') return pick(theirs); if (op === 'pickSkill') return pickSkill(); if (op === 'saveSkill') return saveSkill(payload || {}); if (op === 'updates' || op === 'repair') return upkeep.op(op, payload || {}); // the window only: the floating bar is stopped above
       if (Object.prototype.hasOwnProperty.call(talk, op)) return talk[op](payload || {}) || { ok: true };
+      if (op === 'callMic') { micOf = micOf || require('./lib/call-mic').createCallMic({ root: path.join(__dirname, '..'), line: () => (absent && absent.line) || null }); return payload && payload.action === 'install' ? micOf.install() : micOf.state(); }
+      if (op === 'callsFolder') { const d = path.join(require('os').homedir(), 'SwoopDive Calls'); try { fs.mkdirSync(d, { recursive: true, mode: 0o700 }); } catch (e) { return { ok: false, error: `The folder could not be made: ${e.message}` }; } return shell.openPath(d).then((why) => (why ? { ok: false, error: why } : { ok: true })); }
       if (op === 'saveFacts') return saveFacts(theirs ? payload : {}); if (op === 'saveLog') return saveLog(payload || {});
       if (op === 'state') return Promise.resolve(service.call(op, payload)).then((s) => (s && typeof s === 'object' ? { ...s, greets: greets(s), tongues: app.getPreferredSystemLanguages(), ...(linux && !s.sealed ? { unsafe: linux.unsafe(safeStorage) } : {}) } : s));
       const answer = service.call(op, payload); if (op === 'tell' || op === 'run') Promise.resolve(answer).then((r) => voice.reply(r)).catch(() => {}); return answer;

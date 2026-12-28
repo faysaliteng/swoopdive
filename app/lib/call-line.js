@@ -15,7 +15,9 @@ function createCallLine({ native }) {
     state: (pid = 0) => ask({ do: 'state', pid }),
     async open() { const r = await ask({ do: 'open' }); on = r.ok === true; return { ok: on, there: r.there === true, error: r.error || '' }; },
     /** Resolves as soon as the sound is on its way: { ok, ms }. */
-    say: (s) => ask({ do: 'say', pcm: pcm(s), rate: s.rate }),
+    async say(s) { const x = { do: 'say', pcm: pcm(s), rate: s.rate }; const r = await ask(x); if (r.ok || !on) return r; const b = await ask({ do: 'open' }); return b.ok && on ? ask(x) : r; }, // the helper was started anew and knows nothing of the call: the line is opened again, and the sentence is not lost
+    /** Asked every second or two while a call goes on: when the line has gone, it is there again before the next sentence. */
+    async keep() { if (!on) return true; const s = await ask({ do: 'state' }); if (s.ok && s.on) return true; const r = await ask({ do: 'open' }); if (!on) { ask({ do: 'close' }); return true; } return r.ok === true; },
     hush() { if (on) ask({ do: 'hush' }); },
     /** Before anything is dialled. A program that was started before the microphone was installed does not know it: when it is named in `text` and not in a call, it is started anew. → { restarted: [names] } */
     async ahead(text, speaks = true) { const f = await ask({ do: 'fresh', text: String(text || '').slice(0, 4000) }); if (speaks) { const r = await ask({ do: 'open' }); on = r.ok === true; } return { ok: on, restarted: Array.isArray(f.restarted) ? f.restarted : [] }; },
