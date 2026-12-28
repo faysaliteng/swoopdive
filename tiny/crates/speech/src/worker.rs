@@ -9,7 +9,7 @@ use std::{cell::{Cell, OnceCell, RefCell}, io::Write, path::PathBuf, rc::Rc, syn
 /// The lines that are the same in Electron. The ones that depend on each other find each other by these names; tests/files.rs sees to it that none is missing when one of them asks for a new one.
 pub const FILES: &[(&str, &str)] = &[
     ("/app/lib/voice-worker.js", include_str!("../../../../app/lib/voice-worker.js")), ("/app/lib/talk-worker.js", include_str!("../../../../app/lib/talk-worker.js")),
-    ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/near.js", include_str!("../../../../app/lib/near.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
+    ("/app/lib/ears.js", include_str!("../../../../app/lib/ears.js")), ("/app/lib/near.js", include_str!("../../../../app/lib/near.js")), ("/app/lib/own-voice.js", include_str!("../../../../app/lib/own-voice.js")), ("/app/lib/words.js", include_str!("../../../../app/lib/words.js")), ("/app/lib/letters.js", include_str!("../../../../app/lib/letters.js")),
     ("/app/lib/names.js", include_str!("../../../../app/lib/names.js")), ("/app/lib/quick.js", include_str!("../../../../app/lib/quick.js")), ("/app/lib/wording.js", include_str!("../../../../app/lib/wording.js")),
     ("/app/lib/hear.js", include_str!("../../../../app/lib/hear.js")), ("/app/lib/one-ear.js", include_str!("../../../../app/lib/one-ear.js")), ("/app/lib/sounds.js", include_str!("../../../../app/lib/sounds.js")),
     ("/app/lib/spotter.js", include_str!("../../../../app/lib/spotter.js")), ("/app/lib/one-script.js", include_str!("../../../../app/lib/one-script.js")), ("/src/language.js", include_str!("../../../../src/language.js")),
