@@ -394,3 +394,4 @@ tr.us{background:rgba(120,205,255,.09)}
 @media (min-width:701px){.hero .film figcaption{margin-top:calc(26px + 3.4vw)}}
 #compare > p { margin: 40px 0 16px; max-width: 74ch; }
 #compare > .fine { margin: 28px 0 0; }
+.can{margin:14px 0 0}.can>div{display:flex;flex-wrap:wrap;gap:2px 20px;padding:9px 0;border-bottom:1px solid var(--line,rgba(120,150,190,.28))}.can dt{flex:0 0 min(17rem,100%);font-weight:600}.can dd{flex:1 1 16rem;margin:0;color:var(--soft)}

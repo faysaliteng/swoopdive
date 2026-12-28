@@ -7,6 +7,7 @@
  *   {{top}} {{foot}} the head line and the foot line that all pages share
  *   {{film id}}      a film of site/films.json, {{talk id}} the words of that run, {{scene id}} both; without a recording the words stand alone
  *   {{table id}}     a table of site/tables.json
+ *   {{commands}}     what can be said without an AI, from the very list of the app (app/lib/voice-list.js)
  *   {{jobs …}}       the jobs of the big test from site/scenarios.json (made by scripts/site-scenarios.js); <!--jobs-->…<!--/jobs--> and scenarios.html are only there when that list is
  *   <!--next-->…<!--/next-->  what belongs to the coming version: only there when site/site.json says "next": true
  * Files that change get a mark of their content into their address, so that nobody sees an old one.
@@ -97,6 +98,8 @@ const JOBS = {
     return `<section id="jobs"><div class="tile"><div><h2>${JOBS.title(all)}</h2><p class="score"><b>${about.sum.right}</b> of ${about.sum.of} right</p>${about.rule ? `<p>In the newest round. At the very first try it was ${about.firstTry.right} of ${about.firstTry.of}; then we repaired faults.</p>` : ''}<p>${about.rule ? 'Jobs' : 'One run each,'} in ${new Set(jobs.map((j) => j.lang).filter(Boolean)).size} languages, with ${esc(about.model)}. We wrote them ourselves, and those that went wrong stand there too.</p><a class="quiet" href="scenarios.html">See all jobs</a></div>${four.length ? `<div class="four">${four.map((j) => `<img src="films/s/${j.id}.webp" width="${j.film.width}" height="${j.film.height}" alt="${esc(`${j.group}: “${short(j.words[0].en || j.words[0].say)}”`)}" loading="lazy" decoding="async">`).join('')}</div>` : ''}</div></section>`;
   },
 };
+/** The page shows what the app itself shows on its page “Commands”; a test says every line of it to the app. Their own commands have a part of the page to themselves. */
+const commands = () => require('../app/lib/voice-list').GROUPS.filter(([name]) => name !== 'Your own commands').map(([name, l], i) => `<section id="say-${i + 1}">\n  <h2>${esc(name)}</h2>\n  <dl class="can">\n${l.map(([say, does]) => `    <div><dt>${esc(say.includes('“') ? say : `“${say}”`)}</dt><dd>${esc(does)}</dd></div>`).join('\n')}\n  </dl>\n</section>`).join('\n\n');
 const short = (t) => (t.length > 70 ? `${t.slice(0, 68).replace(/\s+\S*$/, '')} …` : t);
 function job(j) {
   const tag = (l) => (l && l !== 'en' ? ` lang="${l}"${/^(ar|fa|he|ur)$/.test(l) ? ' dir="rtl"' : ''}` : ''); const at = `films/s/${j.id}`; const first = (j.words || [])[0]; const head = `<p class="no"><a href="#${j.id}">${j.n}</a> ${[j.group, j.lang && (NAMES[j.lang] || j.lang), j.mode && (j.mode === 'ask' ? 'Ask first' : 'Auto')].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</p>`;
@@ -128,6 +131,7 @@ function build(to = path.join(from, 'dist'), { next = json('site.json').next, wi
   for (const f of fs.readdirSync(from).filter((n) => /\.html$/.test(n) && !n.startsWith('part-') && (jobs || n !== 'scenarios.html'))) {
     let p = read(f).replaceAll('{{top}}', part.top).replaceAll('{{foot}}', part.foot);
     p = p.replace(/<!--next-->([\s\S]*?)<!--\/next-->\n?/g, (_, x) => (next ? x : '')).replace(/<!--now-->([\s\S]*?)<!--\/now-->\n?/g, (_, x) => (next ? '' : x)).replace(/<!--jobs-->([\s\S]*?)<!--\/jobs-->\n?/g, (_, x) => (jobs ? x : ''));
+    if (p.includes('{{commands}}')) p = p.replace('{{commands}}', () => commands());
     p = p.replace(/\{\{jobs ([a-z]+)\}\}/g, (_, what) => JOBS[what](jobs));
     p = p.replace(/\{\{scene ([a-z0-9-]+)\}\}([\s\S]*?)\{\{\/scene\}\}/g, (_, id, inner) => scene(need(id), inner)).replace(/\{\{film ([a-z0-9-]+)( first)?\}\}/g, (_, id, first) => film(need(id), { eager: !!first })).replace(/\{\{talk ([a-z0-9-]+)\}\}/g, (_, id) => talk(need(id)));
     p = p.replace(/\{\{table ([a-z0-9-]+)\}\}/g, (_, id) => { if (!T[id]) throw new Error(`site/tables.json has no table "${id}"`); return table(T[id]); }).replaceAll('{{version}}', version).replaceAll('{{linux}}', json('site.json').linux || version);
