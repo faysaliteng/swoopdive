@@ -8,7 +8,7 @@ const { spawn } = require('child_process'); const { strokes, brief, MOST, STAYS 
 function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform = process.platform } = {}) {
   const win = platform === 'win32'; const lin = platform === 'linux';
   let child = null; let ready = null; let up = null; let text = ''; let last = null; let ending = null; let idle = null; let side = false; const seen = [];
-  let drawn = []; let ui = 1; let wiping = null; // what is drawn on the screen: each with its strokes; how large a point is there; when it goes by itself
+  let shot = null; /* what is being taken for the user just now: { end(result), going, cut } */ let drawn = []; let ui = 1; let wiping = null; // what is drawn on the screen: each with its strokes; how large a point is there; when it goes by itself
   const paint = (fresh) => { const all = []; let k = 0; drawn.forEach((d, i) => { if (i < fresh) k += d.strokes.length; all.push(...d.strokes); }); tell({ draw: all, fresh: k }); };
   function start() {
     // Unit tests never put anything on the real screen.
@@ -24,9 +24,9 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
       let buf = '';
       c.stdout.on('data', (d) => {
         buf += String(d); const lines = buf.split('\n'); buf = lines.pop();
-        for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'ready') { if (e.ui > 0) ui = Number(e.ui); res(Number(e.pid) || 1); } else if (e.evt === 'click') { seen.push([e.x, e.y]); if (seen.length > 500) seen.shift(); } }
+        for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'ready') { if (e.ui > 0) ui = Number(e.ui); res(Number(e.pid) || 1); } else if (e.evt === 'going' && shot && shot.here) shot.going(); else if (e.evt === 'shot' && shot && shot.here) shot.end(e); else if (e.evt === 'click') { seen.push([e.x, e.y]); if (seen.length > 500) seen.shift(); } }
       });
-      const gone = () => { res(0); if (child === c) { child = null; ready = null; up = null; } };
+      const gone = () => { res(0); if (shot && shot.here === c) shot.end({ ok: false, error: 'the helper has ended' }); if (child === c) { child = null; ready = null; up = null; } };
       c.on('error', gone); c.on('exit', gone);
     });
     const mine = up; ready = Promise.race([mine, new Promise((res) => { const t = setTimeout(() => res(0), readyMs); mine.then(() => clearTimeout(t)); })]);
@@ -66,6 +66,25 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     },
     /** What is drawn there, in words. */
     drawn: () => drawn.map((d) => d.says),
+    /**
+     * Takes a picture or a film for the user (shots.js): what the helper says of it when it is done. `onGoing`: the film has its first picture.
+     * On Windows the sign's own process takes it, because a new one needs seconds to start there; elsewhere one of its own.
+     */
+    async shoot(a, { onGoing = () => {} } = {}) {
+      if (shot) return { ok: false, error: 'a film is still being taken' }; if (spawnFn === spawn && process.env.NODE_TEST_CONTEXT) return { ok: false, error: 'no pictures in a unit test' };
+      if (win && !child && !start()) return { ok: false, error: 'the helper does not start' }; const pid = win ? 0 : ready ? await ready : 0; const bin = win ? '' : binPath || (lin ? require('./linux-helper').locate() : require('./helper-client').locateHelper()); if (!win && !bin) return { ok: false, error: 'the helper is missing' };
+      return new Promise((res) => {
+        let limit = null; const mine = { going: () => { try { onGoing(); } catch (_) {} } }; mine.end = (e) => { if (shot !== mine) return; shot = null; clearTimeout(limit); const { evt, ...r } = e; res(r); }; shot = mine;
+        limit = setTimeout(() => { try { if (mine.child) mine.child.kill('SIGKILL'); } catch (_) {} mine.end({ ok: false, error: 'it took too long' }); }, (a.film ? (a.seconds || 0) * 1000 : 0) + 40000); if (limit.unref) limit.unref();
+        if (win) { mine.here = child; mine.cut = () => tell({ cut: true }); tell({ shoot: a }); return; }
+        let c; try { c = spawnFn(bin, ['--shoot'], { stdio: ['pipe', 'pipe', 'ignore'] }); } catch (e) { mine.end({ ok: false, error: String((e && e.message) || e) }); return; } mine.child = c;
+        let buf = ''; c.stdout.on('data', (d) => { buf += String(d); const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'going') mine.going(); else if (typeof e.ok === 'boolean') mine.end(e); } });
+        c.stdin.on('error', () => {}); c.on('error', (e) => mine.end({ ok: false, error: String((e && e.message) || e) })); c.on('exit', () => setTimeout(() => mine.end({ ok: false, error: 'the helper has ended' }), 200));
+        mine.cut = () => { try { c.stdin.write('stop\n'); } catch (_) {} }; try { c.stdin.write(`${JSON.stringify({ ...a, ...(pid ? { badge: pid } : {}) })}\n`); } catch (_) {}
+      });
+    },
+    /** The film that is being taken ends now. */
+    cut() { if (shot && shot.cut) shot.cut(); },
     /** Something is typed: a small wave where the pointer stands. */
     pulse() { tell({ pulse: true }); },
     /** The person keeps their own arrow: SwoopDive's works beside it. */
@@ -94,6 +113,7 @@ function createSign(badge, onEvent = () => {}) {
       pulse: () => { if (badge.pulse) badge.pulse(); },
       menu: (items) => { if (badge.menu) badge.menu(items); },
       ...(badge.draw ? { draw: (d, pts, rect) => badge.draw(d, pts, rect), drawn: () => badge.drawn() } : {}),
+      ...(badge.shoot ? { shoot: (a, o) => badge.shoot(a, o), cut: () => badge.cut() } : {}),
       beside: (on, inFront = false) => { beside = on ? (inFront ? 'mouse' : 'app') : false; if (badge.beside) badge.beside(on); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'SwoopDive is done' : 'SwoopDive has stopped') : badge.hide()),
       pid: () => badge.pid(),

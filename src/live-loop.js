@@ -42,7 +42,7 @@
  * Everything with a side effect is injected (tests run with a fake session, a fake native layer and fakes
  * for the watcher and the monitor); nothing is stored except the journal.
  */
-const drawing = require('./drawing'); const { browserIn } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
+const drawing = require('./drawing'); const pictures = require('./shots'); const { browserIn } = require('./simple'); const systemAsks = require('./system-asks'); const { profile: speedProfile } = require('./speed');
 const { chunksOf } = require('./loop'); const userFiles = require('./files');
 /** Three words in a row are a sentence and no list of tags: macOS would "correct" words in it while they are typed (colour, organisation, a name), so the helper types it another way. A field that makes a tag of each word at the comma gets every key by itself. */
 const inSentences = (s) => /\p{L}+ \p{L}+ \p{L}+/u.test(s) && !/@/.test(s);
@@ -212,7 +212,7 @@ const SHUT = { user: { status: 'stopped', code: 'sharing_stopped', message: 'You
 function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
-    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null,
+    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsDir = '',
     pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
@@ -311,7 +311,7 @@ function createLiveLoop(deps = {}) {
     let lastPic = 0; const isNew = (id, seen0 = lastSeen) => id !== seen0 && !(id > seen0 && id <= lastPic); // what changed while the controls were read is in that picture already
     let coords = 'px';
 
-    const stillGood = () => r.status === 'running';
+    const stillGood = () => r.status === 'running'; const shots1 = pictures.createShots({ shoot: (x, o) => hud.shoot(x, o), platform, ...(shotsDir ? { dir: shotsDir } : {}) });
     /** The time is over. What the person took for an answer, or had the mouse for, does not count. */
     const late = () => !r.asking && !r.paused && now() > r.startedAt + r.askedMs + r.timing.pausedMs + maxMs;
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
@@ -1318,11 +1318,11 @@ function createLiveLoop(deps = {}) {
           // A thin light line changes the picture but not the coarse grid by which changes are told: after their own hand any new picture counts, and without one it is looked at all the same after a longer rest.
           while (!why && stillGood()) {
             await sleep(120); const T = r.theirs; const v = await look(); if (!v0 && !T.did) v0 = v; const other = !!v && !!v0 && (v.id !== v0.id || (T.did && v.any !== v0.any)); const quiet = now() - T.last;
-            if (r.spokeAt > t0) why = 'spoke'; else if (T.did && quiet >= rest && ((other && (v.still >= 500 || quiet >= rest * 2)) || quiet >= rest * 3)) why = 'did'; else if (!T.did && calm && other && v.still >= rest) why = 'did'; else if (now() - Math.max(t0, T.last) >= patience) why = 'none';
+            if (r.spokeAt > t0) why = 'spoke'; else if ((r.cutAt || 0) > t0) why = 'signal'; else if (T.did && quiet >= rest && ((other && (v.still >= 500 || quiet >= rest * 2)) || quiet >= rest * 3)) why = 'did'; else if (!T.did && calm && other && v.still >= rest) why = 'did'; else if (now() - Math.max(t0, T.last) >= patience) why = 'none';
           }
           r.theirs = null; r.asking = false; r.askedMs += now() - t0; r.graceUntil = now() + graceMs; r.idleTurns = why === 'none' ? (r.idleTurns || 0) + 1 : 0; r.lastUserInputAt = now() - 1; r.minFrame = r.seq + 1; r.paused = false; if (!stillGood()) return finish({ ok: false, reason: 'stopped' });
           label('SwoopDive is watching your screen'); emit({ type: 'swoopdive', kind: 'resumed', lesson: true, runId: r.runId, afterMs: now() - t0 }); log({ kind: 'your_turn_done', why, ms: now() - t0 });
-          return finish({ ok: true, waitedMs: now() - t0, note: why === 'spoke' ? 'They said something: it stands below.' : why === 'did' ? 'They did something and rest now. The picture shows how it looks after it. Hold it against what you asked for: is it there, is it that and not something else, is it where and how it should be? Tell them what you see, kindly and truly, then what comes next. Only when nothing but a beginning of it is there, write yours again without a word.' : `They have done nothing and said nothing for ${Math.round(patience / 60000) || 1.5} minutes. ${r.idleTurns > 2 ? 'End here, kindly, and remember where they stopped.' : 'Offer help in one short sentence, or wait on.'}` });
+          return finish({ ok: true, waitedMs: now() - t0, note: why === 'spoke' ? 'They said something: it stands below.' : why === 'signal' ? 'What you made ready has gone off.' : why === 'did' ? 'They did something and rest now. The picture shows how it looks after it. Hold it against what you asked for: is it there, is it that and not something else, is it where and how it should be? Tell them what you see, kindly and truly, then what comes next. Only when nothing but a beginning of it is there, write yours again without a word.' : `They have done nothing and said nothing for ${Math.round(patience / 60000) || 1.5} minutes. ${r.idleTurns > 2 ? 'End here, kindly, and remember where they stopped.' : 'Offer help in one short sentence, or wait on.'}` });
         }
         // Showing how: SwoopDive's own pointer goes to the control and the sign says what to do there; the user does it.
         case 'point': {
@@ -1346,6 +1346,19 @@ function createLiveLoop(deps = {}) {
           }
           const m = fr ? fr.meta : frameMeta; const r1 = a.r ? Number(a.r) / ((m && m.scale) || 1) : 0; const on = hud.draw({ kind, color: a.color, dashed: a.dashed, thick: a.thick, thin: a.thin, text: a.text ? hide(String(a.text)) : '', name: a.name, ...(r1 ? { r: r1 } : {}) }, pts.map((p) => [p.x, p.y]), rect);
           return finish(on === false ? { ok: false, reason: 'that is no drawing: draw arrow, line, curve, circle, box, highlight, underline, cross, check or text' } : { ok: true });
+        }
+        case 'picture': case 'film': { // for the user: into the clipboard and a file, not for the AI
+          if (!hud.shoot) return finish({ ok: false, reason: 'this version of SwoopDive cannot take pictures for the user: use the program the system has for it' }); const film = call.name === 'film'; const ended = (g) => (g && g.ok ? finish({ ok: true, note: pictures.told(g, { film, platform }) }) : finish({ ok: false, reason: `the ${film ? 'film' : 'picture'} was not taken: ${(g && g.error) || 'no answer'}` }));
+          if (film && a.on === 'stop') { const f = r.film; if (!f) return finish({ ok: false, reason: 'nothing is being filmed' }); r.film = null; hud.cut(); return ended(await f); }
+          if (r.film) return finish({ ok: false, reason: 'a film is still being taken: film stop ends it' }); const m = fr ? fr.meta : frameMeta; let area = null; const pts = (Array.isArray(a.path) ? a.path : []).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], m) : null));
+          if (pts.length) { if (pts.length !== 2 || pts.some((p) => !p)) return finish({ ok: false, reason: 'a corner of that part is outside the picture' }); const [p, q] = pts; area = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), h: Math.abs(p.y - q.y) }; }
+          else if (a.name) { /* anything that bears the name, a picture or a table too, the largest of them; else as a click finds it */ const v = engine && engine.last ? engine.last() : null; const called = String(a.name).trim().toLowerCase(); const large = (e) => e.frame.w * e.frame.h; const it = ((v && v.elements) || []).filter((e) => e.frame && e.frame.w >= 8 && e.frame.h >= 8 && String(e.label || '').trim().toLowerCase() === called).sort((p, q) => large(q) - large(p))[0]; const own = it ? { el: it } : await Promise.race([byItsName(String(a.name)), sleep(1500).then(() => null)]); const f = own && own.el && own.el.frame; if (!f || !(f.w >= 8) || !(f.h >= 8)) return finish({ ok: false, reason: `"${String(a.name).slice(0, 60)}" is nothing here whose size is known: say the part by its corners, x y > x y` }); area = { x: f.x, y: f.y, w: f.w, h: f.h }; }
+          else { const v = engine && engine.last ? engine.last() : null; const w = !a.screen && v && v.windowFrame; const s = r.scope && r.scope.area; area = w && w.w >= 40 ? { x: w.x, y: w.y, w: w.w, h: w.h } : s || (m && m.pointsWidth > 0 ? { x: Number(m.originX) || 0, y: Number(m.originY) || 0, w: m.pointsWidth, h: m.pointsHeight } : null); }
+          if (!area || area.w < 4 || area.h < 4) return finish({ ok: false, reason: 'that part is too small: give two corners of it, x y > x y' }); area = { x: Math.round(area.x), y: Math.round(area.y), w: Math.round(area.w), h: Math.round(area.h) };
+          const only = oneWindow && oneWindow.on && oneWindow.on() && oneWindow.current ? (oneWindow.current() || {}).id || 0 : 0; let began = null; const going = new Promise((res) => { began = res; });
+          const all = shots1.take({ area, film, ms: a.ms, title: a.title ? hide(String(a.title)) : '', hide: native.hidden ? native.hidden() : [], own: [ownPid].filter(Boolean), ...(excludeBundle ? { excludeBundle } : {}), ...(only ? { only } : {}) }, { onGoing: () => began(true) }); log({ kind: film ? 'film' : 'picture', w: area.w, h: area.h });
+          if (film && a.on === 'start') { const first = await Promise.race([going, all]); if (first !== true) return ended(first); r.film = all; return finish({ ok: true, note: 'It is being filmed from now on, until film stop.' }); }
+          let g = null; all.then((x) => { g = x || {}; }); while (!g) { await sleep(film ? 40 : 10); if (!stillGood()) { hud.cut(); if (!film) break; await all; } } return ended(g || { error: 'stopped' });
         }
         case 'move': { if (r.mode === 'show') return finish({ ok: false, reason: SHOWING }); const pt = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); if (!pt) return finish({ ok: false, reason: 'that point is outside the picture' }); try { await native.move(pt); } catch (e) { return finish({ ok: false, reason: String(e && e.message || e) }); } cursor(pt.x, pt.y, 'move', false); return finish({ ok: true }); }
         case 'confirm': {
@@ -2313,6 +2326,7 @@ function createLiveLoop(deps = {}) {
     log({ kind: 'run_end', ...summary, timing: { ...summary.timing, steps: undefined } });
     emit({ type: 'swoopdive', kind: 'live', runId: r.runId, ok: true, streaming: false });
     emit({ type: 'swoopdive', kind: 'ended', ...summary });
+    if (r.film) { r.film = null; try { hud.cut(); } catch (_) {} } // it is saved with what it has
     try { hud.clear && hud.clear(); } catch (_) {}
     return summary;
   }
@@ -2539,7 +2553,7 @@ function lastOfWay(a) { if (a.x2 == null && a.y2 == null && Array.isArray(a.path
 /** Steps a person is told of when they begin, not only when they are done. */
 /** "report.docx", "notes.txt - Notepad": a window that shows a file. */
 const FILE_NAME = /[^\s.]\.[a-z][a-z0-9]{1,4}(?=$|[\s*)\]–—-])/i;
-const SHOWN = new Set(['draw', 'open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn', 'yours']);
+const SHOWN = new Set(['draw', 'picture', 'film', 'open', 'click', 'drag', 'type', 'key', 'scroll', 'wait', 'point', 'react', 'turn', 'yours']);
 const clampTo = (v, most) => Math.max(-most, Math.min(most, Math.round(Number(v) || 0)));
 const CARD_STANDS = 'a card stands in a form that is not paid yet: until then nothing is made ready that goes off by itself. Do the steps one by one';
 /** What is missing in a reflex, or nothing. */
@@ -2565,6 +2579,7 @@ function describeCall(c) {
     case 'type': return a.card != null || a.address != null ? `type the ${walletRules.partSaid(a)}` : `type (${String(a.text || '').length} chars)`;
     case 'key': return Array.isArray(a.row) ? `play ${a.row.map(([k]) => k).join(' ').slice(0, 60)}` : `key ${String(a.combo || '')}`;
     case 'yours': return 'your turn';
+    case 'picture': case 'film': return pictures.brief({ ...a, film: c.name === 'film' });
     case 'draw': return a.shape === 'clear' ? 'clear the drawing' : `draw ${drawing.brief({ ...a, kind: a.shape })}`;
     case 'point': return `point to ${JSON.stringify(String(a.name || a.target || a.text || '').slice(0, 40))}`;
     case 'open': return `open ${JSON.stringify(userFiles.brief(a.app).slice(0, 80))}`;

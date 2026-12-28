@@ -22,8 +22,8 @@ test('a snap is told while it still counts: within a fifth of a second', () => {
 });
 
 test('the line: when snap, when I snap my fingers, when clap always', () => {
-  for (const t of ['when snap: click Send', 'when I snap my fingers: click Send', 'when clap: click Send', 'when I clap my hands: click Send', 'when I hear a snap: click Send', 'when you hear a clap: click Send', 'when the user snaps their fingers: click Send']) { const x = readLine(t); assert.ok(x && x.when && x.when.snap, t); assert.strictEqual(x.when.left, 1, t); assert.strictEqual(x.when.quick, true, t); assert.strictEqual(x.steps[0].name, 'Send', t); }
-  assert.strictEqual(readLine('when snap always: key right').when.left, 1000); assert.strictEqual(readLine('when snap x3: key right').when.left, 3); assert.ok(readLine('when heard snap: click Send').when.any, 'the word is no snap'); assert.ok(!readLine('when sound: click Send').when.snap); assert.strictEqual(readLine('when snap click Send').when.snap, true);
+  for (const t of ['when snap: click Send', 'when I snap my fingers: click Send', 'when clap: click Send', 'when I clap my hands: click Send', 'when I hear a snap: click Send', 'when you hear a clap: click Send', 'when the user snaps their fingers: click Send']) { const x = readLine(t); assert.ok(x && x.when && x.when.snap, t); assert.strictEqual(x.when.left, 1, t); assert.strictEqual(x.when.quick, false, `${t}: a click is no reflex, it may send`); assert.strictEqual(x.steps.length, 0, t); assert.strictEqual(x.when.steps[0].name, 'Send', t); }
+  assert.strictEqual(readLine('when snap always: key right').when.left, 1000); assert.strictEqual(readLine('when snap always: key right').when.quick, true); assert.strictEqual(readLine('when snap x3: key right').when.left, 3); assert.ok(readLine('when heard snap: click Send').when.any, 'the word is no snap'); assert.ok(!readLine('when sound: click Send').when.snap); assert.strictEqual(readLine('when snap click Send').when.snap, true);
 });
 
 const ears = (o = {}) => { const x = { on: 0, off: 0, ear: 0 }; x.ears = { able: () => true, start: async () => { x.ear++; return { ok: true }; }, stop: async () => {}, snaps: { start: async (e) => { x.e = e; if (o.no) return { ok: false, error: o.no }; x.on++; return { ok: true }; }, stop: async () => { x.off++; } } }; return x; };
@@ -42,4 +42,19 @@ test('a microphone that cannot be opened is told, and nobody waits for ever', as
 
 test('a key pressed by hand is told from one that our own hands pressed', async () => {
   const at = async (a) => computer({ native: { activity: async () => a } }).loop.byHand(); assert.strictEqual(await at({ keyIdleMs: 200, clickIdleMs: 9000, sincePostMs: 90000 }), true); assert.strictEqual(await at({ keyIdleMs: 200, clickIdleMs: 9000, sincePostMs: 195 }), false); assert.strictEqual(await at({ keyIdleMs: 5000, clickIdleMs: 9000, sincePostMs: 90000 }), false); assert.strictEqual(await at({ keyIdleMs: 5000, clickIdleMs: 230 }), true);
+});
+
+/** A whole job: what the AI writes is made up, the hands say what they did. */
+const { createChatDriver } = require('../src/chat-driver'); const { createLiveList } = require('../src/early');
+function job(answers, o = {}) {
+  const x = { asked: [], done: [], e: null, ear: 0 }; const enc = new TextEncoder(); const fetchFn = async (u, q) => { x.asked.push(JSON.stringify(JSON.parse(q.body).messages.slice(-1))); const text = answers[x.asked.length - 1] || 'stop There is no more.'; return new Response(new ReadableStream({ async start(c) { for (const p of text.match(/[\s\S]{1,9}/g)) { c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`)); await rest(1); } c.enqueue(enc.encode('data: [DONE]\n\n')); c.close(); } }), { status: 200, headers: { 'content-type': 'text/event-stream' } }); };
+  const shown = (said) => ({ content: [{ type: 'text', text: said }], screen: `Screen ${x.done.length + 1}, all of it:\n"${x.done.length ? 'Sent' : 'Send'}" button 5,5`, whole: true, rich: true });
+  const begin = () => { const list = createLiveList({}); const did = (async () => { for (let i = 0; ; i++) { const s = await list.at(i); if (s === undefined) break; list.start(i); await rest(2); x.done.push(s.name || s.combo || s.action); } return shown('1 step done.'); })(); return { push: (s) => list.push(s), end: () => { list.end(); return did; }, drop: () => list.end(), begun: () => list.begun, past: async () => true, get length() { return list.length; } }; };
+  const tools = { call: async (name, a) => (name === 'swoopdive_finish' ? { content: [{ type: 'text', text: `Job ended (done): ${a.say || a.result} [1 actions, 1.0 s]` }] } : shown('Started.')), begin, moment: async () => '' };
+  const snaps = { start: async (e) => { x.e = e; return { ok: true }; }, stop: async () => {} }; const ears = { able: () => false, start: async () => { x.ear++; return { ok: false, error: 'there is no speech model' }; }, stop: async () => {}, snaps }; const d = createChatDriver({ baseUrl: 'https://ai.example.org/v1', apiKey: 'svc_0123456789', model: 'm', tools: () => tools, fetchFn, retryMs: 1, hands: 'lines' });
+  x.run = d.run({ task: 'Wait until I snap my fingers, then send this mail', ears }); x.stop = () => d.stop(); return x;
+}
+for (const first of ['listen\nwhen snap: click Send', 'when snap: click Send\nlisten', 'when snap: click Send']) test(`a whole job waits for the snap and needs no speech model: ${JSON.stringify(first)}`, async () => {
+  const x = job([`${first}\n`, 'done Sent | It is sent.\n']); for (let i = 0; i < 200 && !x.e; i++) await rest(5); assert.ok(x.e, 'the microphone is open'); await rest(80); assert.deepStrictEqual(x.done, []); assert.strictEqual(x.asked.length, 1, `the AI is left alone: ${x.asked[1]}`);
+  const t0 = Date.now(); await x.e.onSnap({}); for (let i = 0; i < 200 && !x.done.length; i++) await rest(2); assert.deepStrictEqual(x.done, ['Send']); assert.ok(Date.now() - t0 < 300, `${Date.now() - t0} ms`); const r = await x.run; assert.strictEqual(r.status, 'done', JSON.stringify(r).slice(0, 300)); assert.ok(!/speech model|no action line/.test(x.asked.join('')), 'nobody speaks of a speech model');
 });
