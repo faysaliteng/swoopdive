@@ -49,14 +49,14 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   const fresh = (mode, id, frames = [], patience = NOTHING) => ({ id, mode, patience, frames, from: at - frames.reduce((n, f) => n + f.length, 0), start: at, first: null, last: null, on: false, text: '', upto: -1, asked: 0, end: 0, own: speaking });
   /** Only what was spoken, without the silence around it, five seconds of it at most: the last ones, or with `whole` all of it. */
   function speech(t, whole) { const to = t.on ? at : t.last; const by = beside(t); const a = Math.max(t.first, t.from, by ? at - by.from : 0, whole ? 0 : to - ms(5000)); const out = new Float32Array(Math.max(0, to - a)); let i = t.from; for (const f of t.frames) { const s = Math.max(0, a - i); const e = Math.min(f.length, to - i); if (e > s) out.set(f.subarray(s, e), i + s - a); i += f.length; } return out; }
-  const voice = (t, whole) => { const s = t.first == null ? null : speech(t, whole); try { return s && s.length > ms(300) && who ? who(s) : null; } catch (_) { return null; } };
+  const voice = (t, whole) => { const s = t.first == null ? null : speech(t, whole); try { const k = s && t.mixed ? s.filter((x) => x !== 0) : s; return k && k.length > ms(300) && who ? who(k) : null; } catch (_) { return null; } };
   /** Is it the user who speaks there? Without a voice to compare with, everybody is. */
   /** How loud, in dB: a frame, and the voice of a sentence (its fifth loudest frame: a click is none). How loud they usually are is learned from what was meant for us; what comes back of our own voice is much softer, the echo filter has been at it. */
   const sizes = new WeakMap(); const size = (f) => { let x = sizes.get(f); if (x === undefined) { let e = 0; for (let i = 0; i < f.length; i++) e += f[i] * f[i]; x = 10 * Math.log10(e / (f.length || 1) + 1e-10); sizes.set(f, x); } return x; };
   let usual = null; const level = (t) => { const l = []; let i = t.from; for (const f of t.frames) { if (i + f.length > t.first) l.push(size(f)); i += f.length; } l.sort((a, b) => b - a); return l.length > 4 ? l[4] : -100; };
   /** Where somebody as loud as they are begins, over our own voice; null: nobody. */
   const onset = (t) => { let i = t.from; let run = 0; for (const f of t.frames) { i += f.length; if (i <= t.first) continue; run = size(f) > usual - SOFT ? run + 1 : 0; if (run === 4) return i - 4 * f.length; } return null; };
-  const theirs = (t, named = false) => !owner || own1.is(voice(t), named) || !!t.mixed;
+  const theirs = (t, named = false) => !owner || own1.is(voice(t), named, t.last - t.first < ms(1500)); // of a sentence in which two spoke, what is left has to be theirs
   const limit = (text, t) => (t.teach ? LIMITS.more : text && t.short === text ? ANSWERS : isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || (hangs(text) ? LIMITS.hangs : LIMITS.more));
   /** Where the speaker is to be heard, when others are too. Not while a name is still being listened for, and not in a sentence that is read out. */
   const beside = (t) => (t.mode === 'wake' || t.teach || t.first == null ? null : near.beside());
@@ -219,7 +219,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     /** The name it answers to, and how the model writes it. */
     name: nameIs,
     /** Answer to this voice only, or to everybody (null). A stop word counts from anybody. */
-    owner(voice) { owner = Array.isArray(voice) && voice.length ? Float32Array.from(voice) : null; own1.set(owner); },
+    owner(voice, usual) { owner = Array.isArray(voice) && voice.length ? Float32Array.from(voice) : null; own1.set(owner, usual); },
     /** The key is still down: pauses no longer end the turn. */
     hold(id) { if (turn && turn.id === id && turn.mode === 'tap') turn.mode = 'hold'; },
     /** These words are all that was asked for: when nothing follows them, it need not wait as long. */
