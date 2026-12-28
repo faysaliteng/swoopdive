@@ -68,11 +68,11 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
     drawn: () => drawn.map((d) => d.says),
     /**
      * Takes a picture or a film for the user (shots.js): what the helper says of it when it is done. `onGoing`: the film has its first picture.
-     * On Windows the sign's own process takes it, because a new one needs seconds to start there; elsewhere one of its own.
+     * On Windows the sign's own process takes it, because a new one needs seconds to start there; on Linux one of its own; on a Mac the helper that watches the screen (native.shoot).
      */
     async shoot(a, { onGoing = () => {} } = {}) {
       if (shot) return { ok: false, error: 'a film is still being taken' }; if (spawnFn === spawn && process.env.NODE_TEST_CONTEXT) return { ok: false, error: 'no pictures in a unit test' };
-      if (win && !child && !start()) return { ok: false, error: 'the helper does not start' }; const pid = win ? 0 : ready ? await ready : 0; const bin = win ? '' : binPath || (lin ? require('./linux-helper').locate() : require('./helper-client').locateHelper()); if (!win && !bin) return { ok: false, error: 'the helper is missing' };
+      if (win && !child && !start()) return { ok: false, error: 'the helper does not start' }; const bin = win ? '' : binPath || require('./linux-helper').locate(); if (!win && !bin) return { ok: false, error: 'the helper is missing' };
       return new Promise((res) => {
         let limit = null; const mine = { going: () => { try { onGoing(); } catch (_) {} } }; mine.end = (e) => { if (shot !== mine) return; shot = null; clearTimeout(limit); const { evt, ...r } = e; res(r); }; shot = mine;
         limit = setTimeout(() => { try { if (mine.child) mine.child.kill('SIGKILL'); } catch (_) {} mine.end({ ok: false, error: 'it took too long' }); }, (a.film ? (a.seconds || 0) * 1000 : 0) + 40000); if (limit.unref) limit.unref();
@@ -80,9 +80,10 @@ function createBadge({ binPath = null, spawnFn = spawn, readyMs = 1500, platform
         let c; try { c = spawnFn(bin, ['--shoot'], { stdio: ['pipe', 'pipe', 'ignore'] }); } catch (e) { mine.end({ ok: false, error: String((e && e.message) || e) }); return; } mine.child = c;
         let buf = ''; c.stdout.on('data', (d) => { buf += String(d); const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) { let e; try { e = JSON.parse(l); } catch (_) { continue; } if (e.evt === 'going') mine.going(); else if (typeof e.ok === 'boolean') mine.end(e); } });
         c.stdin.on('error', () => {}); c.on('error', (e) => mine.end({ ok: false, error: String((e && e.message) || e) })); c.on('exit', () => setTimeout(() => mine.end({ ok: false, error: 'the helper has ended' }), 200));
-        mine.cut = () => { try { c.stdin.write('stop\n'); } catch (_) {} }; try { c.stdin.write(`${JSON.stringify({ ...a, ...(pid ? { badge: pid } : {}) })}\n`); } catch (_) {}
+        mine.cut = () => { try { c.stdin.write('stop\n'); } catch (_) {} }; try { c.stdin.write(`${JSON.stringify(a)}\n`); } catch (_) {}
       });
     },
+    takes: win || lin,
     /** The film that is being taken ends now. */
     cut() { if (shot && shot.cut) shot.cut(); },
     /** Something is typed: a small wave where the pointer stands. */
@@ -113,7 +114,7 @@ function createSign(badge, onEvent = () => {}) {
       pulse: () => { if (badge.pulse) badge.pulse(); },
       menu: (items) => { if (badge.menu) badge.menu(items); },
       ...(badge.draw ? { draw: (d, pts, rect) => badge.draw(d, pts, rect), drawn: () => badge.drawn() } : {}),
-      ...(badge.shoot ? { shoot: (a, o) => badge.shoot(a, o), cut: () => badge.cut() } : {}),
+      ...(badge.shoot && badge.takes !== false ? { shoot: (a, o) => badge.shoot(a, o), cut: () => badge.cut() } : {}),
       beside: (on, inFront = false) => { beside = on ? (inFront ? 'mouse' : 'app') : false; if (badge.beside) badge.beside(on); },
       clear: () => (badge.done ? badge.done(4000, endedWell ? 'SwoopDive is done' : 'SwoopDive has stopped') : badge.hide()),
       pid: () => badge.pid(),

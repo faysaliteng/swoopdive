@@ -146,8 +146,8 @@ func shootMode() (code int) {
 		res["bytes"] = st.Size()
 	}
 	res["file"] = out
-	want, told := r["clip"].(bool)
-	res["clip"] = (want || !told) && handOver(forms)
+	want, _ := r["clip"].(bool)
+	res["clip"] = want && handOver(forms)
 	send(res)
 	return 0
 }

@@ -40,22 +40,22 @@ function fileFor({ dir, title = '', film = false, ending, now = new Date(), exis
   let name = String(title).normalize('NFC').replace(/\.(?:png|jpe?g|gif|mp4|mov|webm)$/i, '').replace(/[\u0000-\u001f<>:"/\\|?*\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim();
   if (/^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(name)) name = `${name} 1`;
   if (!name) name = `${film ? 'Film' : 'Picture'} ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
-  for (let i = 1; ; i++) { const f = p.join(dir, `${name}${i > 1 ? ` ${i}` : ''}.${ending}`); if (i > 999 || !exists(f)) return f; }
+  for (let i = 1; ; i++) { const f = p.join(dir, `${name}${i > 1 ? ` ${i}` : ''}.`); if (i > 999 || !(film ? ['mp4', 'gif'] : [ending]).some((e) => exists(f + e))) return f + ending; } /* on Linux it is known only later which of the two a film becomes */
 }
 /** The same place, as the user's file windows understand it and without the name of the user in it. */
 const said = (file, { platform = process.platform, home = os.homedir() } = {}) => (file.toLowerCase().startsWith(home.toLowerCase() + (platform === 'win32' ? '\\' : '/')) ? `${platform === 'win32' ? '%USERPROFILE%' : '~'}${file.slice(home.length)}` : file);
 
 /**
- * What the loop uses. `take({ area, film, ms, title, hide, own, ... })` → { ok, file, said, width, height, bytes, seconds, clip } or { ok: false, error };
+ * What the loop uses. `dir`: another folder than the user's; `board` (Mac, for tests): another clipboard than theirs. `take({ area, film, ms, title, hide, own, ... })` → { ok, file, said, width, height, bytes, seconds, clip } or { ok: false, error };
  * `shoot(a, { onGoing })` is the helper's part.
  */
-function createShots({ shoot, platform = process.platform, home = os.homedir(), dir = '', now = () => new Date(), exists = fs.existsSync, make = (d) => fs.mkdirSync(d, { recursive: true }) } = {}) {
+function createShots({ shoot, platform = process.platform, home = os.homedir(), dir = '', board = '', now = () => new Date(), exists = fs.existsSync, make = (d) => fs.mkdirSync(d, { recursive: true }) } = {}) {
   const at = () => dir || folder({ platform, home });
   return {
     async take({ film = false, ms = 0, title = '', ...a }, o = {}) {
       const to = at(); try { make(to); } catch (e) { return { ok: false, error: `the folder ${said(to, { platform, home })} cannot be made: ${String((e && e.message) || e).slice(0, 160)}` }; }
       const file = fileFor({ dir: to, title, film, ending: film ? (platform === 'linux' ? 'gif' : 'mp4') : 'png', now: now(), exists, platform });
-      let r; try { r = await shoot({ ...a, film, ...(film ? { seconds: (ms || LONGEST * 1000) / 1000 } : {}), out: file, clip: true }, o); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+      let r; try { r = await shoot({ ...a, film, ...(film ? { seconds: (ms || LONGEST * 1000) / 1000 } : {}), out: file, clip: true, ...(board ? { board } : {}) }, o); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
       if (!r || !r.ok) return { ok: false, error: String((r && r.error) || 'the helper gave no answer').slice(0, 300) }; const f = r.file || file; return { ...r, file: f, said: said(f, { platform, home }) };
     },
   };

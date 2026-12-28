@@ -212,7 +212,7 @@ const SHUT = { user: { status: 'stopped', code: 'sharing_stopped', message: 'You
 function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
-    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsDir = '',
+    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsTo = {},
     pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
@@ -311,7 +311,7 @@ function createLiveLoop(deps = {}) {
     let lastPic = 0; const isNew = (id, seen0 = lastSeen) => id !== seen0 && !(id > seen0 && id <= lastPic); // what changed while the controls were read is in that picture already
     let coords = 'px';
 
-    const stillGood = () => r.status === 'running'; const shots1 = pictures.createShots({ shoot: (x, o) => hud.shoot(x, o), platform, ...(shotsDir ? { dir: shotsDir } : {}) });
+    const stillGood = () => r.status === 'running'; const cutFilm = () => { try { if (native.shootCut) native.shootCut(); else hud.cut(); } catch (_) {} }; const shots1 = pictures.createShots({ shoot: async (x, o) => { if (!native.shoot) return hud.shoot(x, o); const pid = hud.pid ? await hud.pid() : 0; return native.shoot({ ...x, ...(pid ? { badge: pid } : {}) }, o); }, platform, ...shotsTo });
     /** The time is over. What the person took for an answer, or had the mouse for, does not count. */
     const late = () => !r.asking && !r.paused && now() > r.startedAt + r.askedMs + r.timing.pausedMs + maxMs;
     /** The target app's snapshot (pid, name, password-field masks, front window) — cheap, read before a frame goes out. */
@@ -1348,8 +1348,8 @@ function createLiveLoop(deps = {}) {
           return finish(on === false ? { ok: false, reason: 'that is no drawing: draw arrow, line, curve, circle, box, highlight, underline, cross, check or text' } : { ok: true });
         }
         case 'picture': case 'film': { // for the user: into the clipboard and a file, not for the AI
-          if (!hud.shoot) return finish({ ok: false, reason: 'this version of SwoopDive cannot take pictures for the user: use the program the system has for it' }); const film = call.name === 'film'; const ended = (g) => (g && g.ok ? finish({ ok: true, note: pictures.told(g, { film, platform }) }) : finish({ ok: false, reason: `the ${film ? 'film' : 'picture'} was not taken: ${(g && g.error) || 'no answer'}` }));
-          if (film && a.on === 'stop') { const f = r.film; if (!f) return finish({ ok: false, reason: 'nothing is being filmed' }); r.film = null; hud.cut(); return ended(await f); }
+          if (!hud.shoot && !native.shoot) return finish({ ok: false, reason: 'this version of SwoopDive cannot take pictures for the user: use the program the system has for it' }); const film = call.name === 'film'; const ended = (g) => (g && g.ok ? finish({ ok: true, note: pictures.told(g, { film, platform }) }) : finish({ ok: false, reason: `the ${film ? 'film' : 'picture'} was not taken: ${(g && g.error) || 'no answer'}` }));
+          if (film && a.on === 'stop') { const f = r.film; if (!f) return finish({ ok: false, reason: 'nothing is being filmed' }); r.film = null; cutFilm(); return ended(await f); }
           if (r.film) return finish({ ok: false, reason: 'a film is still being taken: film stop ends it' }); const m = fr ? fr.meta : frameMeta; let area = null; const pts = (Array.isArray(a.path) ? a.path : []).map((p) => (Array.isArray(p) ? toPoint(p[0], p[1], m) : null));
           if (pts.length) { if (pts.length !== 2 || pts.some((p) => !p)) return finish({ ok: false, reason: 'a corner of that part is outside the picture' }); const [p, q] = pts; area = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(p.x - q.x), h: Math.abs(p.y - q.y) }; }
           else if (a.name) { /* anything that bears the name, a picture or a table too, the largest of them; else as a click finds it */ const v = engine && engine.last ? engine.last() : null; const called = String(a.name).trim().toLowerCase(); const large = (e) => e.frame.w * e.frame.h; const it = ((v && v.elements) || []).filter((e) => e.frame && e.frame.w >= 8 && e.frame.h >= 8 && String(e.label || '').trim().toLowerCase() === called).sort((p, q) => large(q) - large(p))[0]; const own = it ? { el: it } : await Promise.race([byItsName(String(a.name)), sleep(1500).then(() => null)]); const f = own && own.el && own.el.frame; if (!f || !(f.w >= 8) || !(f.h >= 8)) return finish({ ok: false, reason: `"${String(a.name).slice(0, 60)}" is nothing here whose size is known: say the part by its corners, x y > x y` }); area = { x: f.x, y: f.y, w: f.w, h: f.h }; }
@@ -1358,7 +1358,7 @@ function createLiveLoop(deps = {}) {
           const only = oneWindow && oneWindow.on && oneWindow.on() && oneWindow.current ? (oneWindow.current() || {}).id || 0 : 0; let began = null; const going = new Promise((res) => { began = res; });
           const all = shots1.take({ area, film, ms: a.ms, title: a.title ? hide(String(a.title)) : '', hide: native.hidden ? native.hidden() : [], own: [ownPid].filter(Boolean), ...(excludeBundle ? { excludeBundle } : {}), ...(only ? { only } : {}) }, { onGoing: () => began(true) }); log({ kind: film ? 'film' : 'picture', w: area.w, h: area.h });
           if (film && a.on === 'start') { const first = await Promise.race([going, all]); if (first !== true) return ended(first); r.film = all; return finish({ ok: true, note: 'It is being filmed from now on, until film stop.' }); }
-          let g = null; all.then((x) => { g = x || {}; }); while (!g) { await sleep(film ? 40 : 10); if (!stillGood()) { hud.cut(); if (!film) break; await all; } } return ended(g || { error: 'stopped' });
+          let g = null; all.then((x) => { g = x || {}; }); while (!g) { await sleep(film ? 40 : 10); if (!stillGood()) { cutFilm(); if (!film) break; await all; } } return ended(g || { error: 'stopped' });
         }
         case 'move': { if (r.mode === 'show') return finish({ ok: false, reason: SHOWING }); const pt = toPoint(a.x, a.y, fr ? fr.meta : frameMeta); if (!pt) return finish({ ok: false, reason: 'that point is outside the picture' }); try { await native.move(pt); } catch (e) { return finish({ ok: false, reason: String(e && e.message || e) }); } cursor(pt.x, pt.y, 'move', false); return finish({ ok: true }); }
         case 'confirm': {
@@ -2314,6 +2314,7 @@ function createLiveLoop(deps = {}) {
     try { if (engine && result && (result.status === 'done' || result.status === 'asked')) { const v = r.lastView && r.lastView.actions === r.actions && now() - r.lastView.at < 1000 ? r.lastView.v : await engine.see({ app: r.app || undefined }); evidence = { frameId: lastSentFrame, app: v.snapshot && v.snapshot.app ? v.snapshot.app.name : '', text: String(v.text || '').slice(0, 600) }; } } catch (_) {}
     // A pre-opened session belongs to its owner (it is kept warm for the next run); one opened here is closed.
     try { if (r.session && r.session !== given) r.session.close(); else if (given && given.setHandler) given.setHandler(null); } catch (_) {}
+    if (r.film) { const f = r.film; r.film = null; cutFilm(); await Promise.race([Promise.resolve(f).catch(() => null), sleep(20000)]); } // it is saved with what it has, before its helper goes
     try { await watcher.stop(); } catch (_) {}
     if (purse) purse.over();
     if (r.beside) { try { await native.beside(false); } catch (_) {} }
@@ -2326,7 +2327,6 @@ function createLiveLoop(deps = {}) {
     log({ kind: 'run_end', ...summary, timing: { ...summary.timing, steps: undefined } });
     emit({ type: 'swoopdive', kind: 'live', runId: r.runId, ok: true, streaming: false });
     emit({ type: 'swoopdive', kind: 'ended', ...summary });
-    if (r.film) { r.film = null; try { hud.cut(); } catch (_) {} } // it is saved with what it has
     try { hud.clear && hud.clear(); } catch (_) {}
     return summary;
   }
