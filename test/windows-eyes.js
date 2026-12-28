@@ -52,7 +52,7 @@ const must = (ok, why) => { if (!ok) throw new Error(typeof why === 'string' ? w
     const square = async () => { const e = await native.eyes({ ask: [{ color: [224, 32, 32] }] }); const q = (e.saw[0] || []).find((v) => Math.abs((v[4] - v[2]) - 40 * R) <= 4 && Math.abs((v[5] - v[3]) - 40 * R) <= 4); return q ? { x: q[0], y: q[1], at: e.at } : null; };
     for (let i = 0; i < 6; i++) {
       let was = null; for (let k = 0; k < 500 && !was; k++) { const q = await square(); if (q && q.x > page.x + 40 * R && q.x < page.x + 160 * R) was = q; else await sleep(20); } must(was, 'it did not come by'); await sleep(2500);
-      const p1 = live.where(was, was.at, 25); if (!p1 || p1.gone) { out.push(p1 ? 'gone' : 'unknown'); continue; } const c = Date.now(); await native.hand({ do: 'click', x: Math.round(p1.x), y: Math.round(p1.y) }); const q = await square(); out.push(q ? Math.round(p1.x - (q.x - 180 * R * (q.at - c) / 1000)) : 'not seen');
+      const p1 = live.where(was, was.at, 25); if (!p1 || p1.gone) { out.push(p1 ? 'gone' : 'unknown'); say(`     it stood at ${Math.round(was.x)},${Math.round(was.y)} ${Date.now() - was.at} ms ago; ways: ${live.ways.join(' | ')}`); continue; } const c = Date.now(); await native.hand({ do: 'click', x: Math.round(p1.x), y: Math.round(p1.y) }); const q = await square(); out.push(q ? Math.round(p1.x - (q.x - 180 * R * (q.at - c) / 1000)) : 'not seen');
     }
     const rate = Math.round(live.looks / ((Date.now() - t1) / 1000)); over = true; const said = `off by ${out.join(', ')} points on the screen (the square is ${40 * R} wide and went on by ${Math.round(450 * R)}); ${rate} looks a second`; must(out.every((v) => Math.abs(v) <= 20 * R), said); return said;
   });

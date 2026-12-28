@@ -66,7 +66,8 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
     for (let i = 0; i < 6; i++) {
       const end = k.way[k.way.length - 1]; if (c.looked - end.t <= SHORT) return k; const l = [];
       for (const q of c.things.values()) {
-        const b = q.way[0]; const dt = b.t - end.t; if (q === k || dt < -300 || dt > 1200 || q.way[q.way.length - 1].t <= end.t) continue; const s = dt / 1000;
+        const b = q.way[0]; const dt = b.t - end.t; if (q === k || dt > 1200 || q.way[q.way.length - 1].t <= end.t) continue; const s = dt / 1000;
+        if (dt < 0) { const p = placeAt(q.way, end.t); const off = p ? Math.hypot(p.x - end.x, p.y - end.y) : Infinity; if (off <= Math.max(end.w, end.h) / 2) l.push({ q, off }); continue; } // two names for one thing for a while
         const off = Math.hypot(b.x - end.x - k.vx * s, b.y - end.y - k.vy * s); if (off <= Math.max(end.w, end.h) + Math.hypot(k.vx, k.vy) * Math.abs(s) / 2) l.push({ q, off });
       }
       l.sort((a, b) => a.off - b.off); if (!l.length || (l[1] && l[1].off < l[0].off * 2 + 8)) return k; k = l[0].q;
@@ -82,7 +83,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
     if (!pt || !Number.isFinite(at)) return null; let best = null; const ahead = [];
     for (const c of colors.values()) for (const k of c.things.values()) {
       const then = placeAt(k.way, at); if (!then) continue; const off = Math.max(Math.abs(pt.x - then.x) - then.w / 2, Math.abs(pt.y - then.y) - then.h / 2);
-      if (off <= NEAR) { const size = then.w * then.h; const rank = Math.max(0, off) * 1e6 + size; if (!best || rank < best.rank) best = { c, k, then, rank, pt }; continue; }
+      if (off <= NEAR) { const size = then.w * then.h; const rank = (c.looked - k.way[k.way.length - 1].t > SHORT ? 4e6 : 0) + Math.max(0, off) * 1e6 + size; /* one that is still seen comes first */ if (!best || rank < best.rank) best = { c, k, then, rank, pt }; continue; }
       const p = present(c, k, 0); if (Math.hypot(p.x - then.x, p.y - then.y) < 12) continue;
       const passed = k.way.some((q) => q.t >= at && Math.abs(pt.x - q.x) <= q.w / 2 && Math.abs(pt.y - q.y) <= q.h / 2) || [100, 300, 600, 1000].some((d) => { const q = present(c, k, 0); return Math.abs(pt.x - q.x - k.vx * d / 1000) <= q.w / 2 && Math.abs(pt.y - q.y - k.vy * d / 1000) <= q.h / 2; });
       if (passed) ahead.push({ c, k, then: { ...then, x: pt.x, y: pt.y }, from: then, pt });
@@ -104,6 +105,6 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
       const p = tell(hit, ms); if (p && !p.gone) { last = { x: p.x, y: p.y }; since = now(); p.moved = Math.hypot(p.x - from.x, p.y - from.y); } return p;
     };
   }
-  return { take, start() { if (!running) running = run(); return running; }, where, get looks() { return looks; }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
+  return { take, start() { if (!running) running = run(); return running; }, where, get looks() { return looks; }, get ways() { return [...colors].flatMap(([name, c]) => [...c.things].map(([id, k]) => { const a = k.way[0]; const b = k.way[k.way.length - 1]; return `${name} ${id}: ${Math.round(a.x)},${Math.round(a.y)} ${a.w}x${a.h} ${Math.round(a.t - c.looked)} ms to ${Math.round(b.x)},${Math.round(b.y)} ${b.w}x${b.h} ${Math.round(b.t - c.looked)} ms`; })); }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
 }
 module.exports = { createLiveThings, placeAt };
