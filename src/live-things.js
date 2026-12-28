@@ -88,13 +88,16 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
       const passed = k.way.some((q) => q.t >= at && Math.abs(pt.x - q.x) <= q.w / 2 && Math.abs(pt.y - q.y) <= q.h / 2) || [100, 300, 600, 1000].some((d) => { const q = present(c, k, 0); return Math.abs(pt.x - q.x - k.vx * d / 1000) <= q.w / 2 && Math.abs(pt.y - q.y - k.vy * d / 1000) <= q.h / 2; });
       if (passed) ahead.push({ c, k, then: { ...then, x: pt.x, y: pt.y }, from: then, pt });
     }
-    return best || (ahead.length === 1 ? ahead[0] : null);
+    if (best || ahead.length < 2) return best || ahead[0] || null;
+    // Several went over that place since. What lay there is under the first of them that closed over it, and goes along with that one, whatever passes there later.
+    const over = ahead.map((h) => { const q = h.k.way.find((w) => w.t >= at && Math.abs(pt.x - w.x) <= w.w / 2 && Math.abs(pt.y - w.y) <= w.h / 2); return { h, t: q ? q.t : Infinity }; }).sort((a, b) => a.t - b.t);
+    return over[0].t < Infinity && over[1].t - over[0].t >= 120 ? over[0].h : null;
   }
   function tell(hit, ms) {
     const { c, then, pt } = hit; const k = hit.k = heir(c, hit.k); if (c.looked - k.way[k.way.length - 1].t > SHORT) return { gone: true };
     const p = present(c, k, ms); const share = (v, half) => Math.max(-0.8, Math.min(0.8, half ? v / half : 0)); // the same spot of it, never at its very edge
     const x = p.x + share(pt.x - then.x, then.w / 2) * p.w / 2; const y = p.y + share(pt.y - then.y, then.h / 2) * p.h / 2; const from = hit.from || then;
-    return { x, y, vx: c.on ? k.vx : 0, vy: c.on ? k.vy : 0, moved: Math.hypot(p.x - from.x, p.y - from.y) };
+    return { x, y, w: p.w, h: p.h, vx: c.on ? k.vx : 0, vy: c.on ? k.vy : 0, moved: Math.hypot(p.x - from.x, p.y - from.y) };
   }
   /** The thing at `pt` in a picture taken at `at`, kept hold of: (ms) → where it is then, as `where` tells it, for as long as it is wanted. Also one that only begins to move later. */
   function take(pt, at) {
@@ -105,6 +108,8 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
       const p = tell(hit, ms); if (p && !p.gone) { last = { x: p.x, y: p.y }; since = now(); p.moved = Math.hypot(p.x - from.x, p.y - from.y); } return p;
     };
   }
-  return { take, start() { if (!running) running = run().finally(() => { running = null; }); return running; }, where, get looks() { return looks; }, get ways() { return [...colors].flatMap(([name, c]) => [...c.things].map(([id, k]) => { const a = k.way[0]; const b = k.way[k.way.length - 1]; return `${name} ${id}: ${Math.round(a.x)},${Math.round(a.y)} ${a.w}x${a.h} ${Math.round(a.t - c.looked)} ms to ${Math.round(b.x)},${Math.round(b.y)} ${b.w}x${b.h} ${Math.round(b.t - c.looked)} ms`; })); }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
+  /** For how many ms nothing of what is followed has moved. */
+  const calm = () => { let last = -Infinity; for (const c of colors.values()) for (const k of c.things.values()) { const e = k.way[k.way.length - 1]; for (let i = k.way.length - 2; i >= 0; i--) if (Math.hypot(k.way[i].x - e.x, k.way[i].y - e.y) >= 4) { last = Math.max(last, k.way[i + 1].t); break; } } return now() - last; };
+  return { take, calm, start() { if (!running) running = run().finally(() => { running = null; }); return running; }, where, get looks() { return looks; }, get ways() { return [...colors].flatMap(([name, c]) => [...c.things].map(([id, k]) => { const a = k.way[0]; const b = k.way[k.way.length - 1]; return `${name} ${id}: ${Math.round(a.x)},${Math.round(a.y)} ${a.w}x${a.h} ${Math.round(a.t - c.looked)} ms to ${Math.round(b.x)},${Math.round(b.y)} ${b.w}x${b.h} ${Math.round(b.t - c.looked)} ms`; })); }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
 }
 module.exports = { createLiveThings, placeAt };

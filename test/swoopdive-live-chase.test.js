@@ -38,3 +38,9 @@ test('a thing that has not moved yet is held where it is, and followed when it g
   const s = rig([{ color: 'green', at: (t) => [t < 6000 ? 300 : 300 + (t - 6000) * 0.1, 300] }]); s.live.start(); await s.go(3000); const st = s.chase.start({ x: 300, y: 300, at: s.now() - 500, hold: true, ms: 20000 }); await s.go(20); assert.equal((await st).ok, true); await s.go(8000);
   const l = s.did.filter((d) => d.do === 'move').pop(); const p = s.place(0, l.t); assert.ok(Math.abs(l.x - p.x) < 22, `${l.x} ${p.x}`); const e = s.chase.stop(); await s.go(100); await e; const u = s.did[s.did.length - 1]; assert.equal(u.do, 'up'); assert.ok(Math.abs(u.x - s.place(0, u.t).x) < 22 && Math.abs(u.y - 300) < 4, `let go of at its place, not elsewhere: ${JSON.stringify(u)}`); await s.end();
 });
+
+test('a thing that was only lifted and set down again is not clicked yet: only when it has gone somewhere and all that moves has come to rest', async () => {
+  const way = (t) => (t < 1000 ? [200, 300] : t < 1300 ? [200, 300 - (t - 1000) / 6] : t < 1800 ? [200, 250] : t < 2100 ? [200, 250 + (t - 1800) / 6] : t < 3300 ? [200, 300] : t < 4300 ? [200 + (t - 3300) * 0.4, 300] : [600, 300]); // up, down, 1.2 s of rest, then off to its new place
+  const last = (t) => (t < 4300 ? [800, 500] : t < 5600 ? [800 - (t - 4300) * 0.2, 500] : [540, 500]); const r = rig([{ color: 'red', at: way }, { color: 'red', at: last }]); r.live.start(); await r.go(1700); const p = r.place(0); await r.chase.start({ x: p.x, y: p.y, at: r.now(), click: true, ms: 20000 });
+  await r.go(8000); const c = r.did.filter((d) => d.do === 'click'); assert.equal(c.length, 1); assert.ok(c[0].t > 5600, `not before the other one rests too: ${c[0].t}`); assert.ok(Math.abs(c[0].x - 600) < 20 && Math.abs(c[0].y - 300) < 20, JSON.stringify(c)); await r.end();
+});
