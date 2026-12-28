@@ -33,7 +33,7 @@ function disk(app, out) {
   try {
     run('/usr/bin/ditto', [app, path.join(box, `${NAME}.app`)]); fs.symlinkSync('/Applications', path.join(box, 'Applications')); fs.copyFileSync(path.join(__dirname, 'mac', 'DS_Store'), path.join(box, '.DS_Store'));
     // in two steps: made and packed in one, the same app came to 4.6 MB or to 5.7 MB, as it happened
-    const plain = path.join(tmp, 'plain.dmg'); run('/usr/bin/hdiutil', ['create', '-srcfolder', box, '-volname', `${NAME} ${version}`, '-fs', 'HFS+', '-format', 'UDRO', '-quiet', plain]); run('/usr/bin/hdiutil', ['convert', plain, '-format', 'ULMO', '-ov', '-quiet', '-o', to]); run('/usr/bin/hdiutil', ['verify', '-quiet', to]);
+    const plain = path.join(tmp, 'plain.dmg'); for (let k = 1; ; k++) { try { run('/usr/bin/hdiutil', ['create', '-srcfolder', box, '-volname', `${NAME} ${version}`, '-fs', 'HFS+', '-format', 'UDRO', '-ov', '-quiet', plain]); break; } catch (e) { if (k >= 4) throw e; run('/bin/sleep', [String(k * 2)]); } } /* on a busy Mac it is refused now and then, and goes a moment later */ run('/usr/bin/hdiutil', ['convert', plain, '-format', 'ULMO', '-ov', '-quiet', '-o', to]); run('/usr/bin/hdiutil', ['verify', '-quiet', to]);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); } return to;
 }
 

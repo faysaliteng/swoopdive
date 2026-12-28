@@ -2787,7 +2787,7 @@ public static class Helper {
     static Dictionary<string, object> Make(Dictionary<string, object> r) {
       Dictionary<string, object> c = Get(r, "area") as Dictionary<string, object>; if (c == null) throw new HelperError("area", "which part of the screen?");
       Rectangle a = Rectangle.Intersect(new Rectangle((int)Num(c, "x", 0), (int)Num(c, "y", 0), (int)Num(c, "w", 0), (int)Num(c, "h", 0)), SystemInformation.VirtualScreen); if (a.Width < 4 || a.Height < 4) throw new HelperError("area", "that part is on no screen");
-      string file = Str(r, "out"); bool clip = !(Get(r, "clip") is bool) || Yes(r, "clip"); Veil.Begin(r); for (int i = 0; i < 3; i++) if (Native.DwmFlush() != 0) Thread.Sleep(20); // until the drawing is let in
+      string file = Str(r, "out"); bool clip = Yes(r, "clip"); Veil.Begin(r); for (int i = 0; i < 3; i++) if (Native.DwmFlush() != 0) Thread.Sleep(20); // until the drawing is let in
       using (Look look = new Look(a)) {
         Take(look, a);
         if (!Yes(r, "film")) {
