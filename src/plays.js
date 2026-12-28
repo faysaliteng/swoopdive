@@ -5,69 +5,8 @@
  * picture: it sees where the things of a color are and how fast they go, works out where they will be, and is there in time. The AI looks on meanwhile, changes a value or writes a
  * better one. The language is small-js.js: such a program reaches nothing but the eyes and hands given here, no file, no network, nothing of SwoopDive.
  */
-const { program, strangers, textOf } = require('./small-js'); const { createSlide } = require('./slide'); const { colorOf, nameOfColor, shadesOf } = require('./colors');
+const { program, strangers, textOf } = require('./small-js'); const { createSlide } = require('./slide'); const { createTracks, pace } = require('./tracks'); const { colorOf, nameOfColor, shadesOf } = require('./colors');
 const LONGEST = 600000; const PLAIN = /^(?:return|enter|delete|backspace|forwarddelete)$|\+./i;
-/** The even way through some points of time: [place now, speed a second], and how far off the worst of them lies. */
-function line(l, of) {
-  const n = l.length; const t0 = l[n - 1].t; let st = 0; let sv = 0; let stt = 0; let stv = 0; for (const p of l) { const t = (p.t - t0) / 1000; st += t; sv += p[of]; stt += t * t; stv += t * p[of]; }
-  const d = n * stt - st * st; const v = Math.abs(d) < 1e-9 ? 0 : (n * stv - st * sv) / d; const at = (sv - v * st) / n; let off = 0; for (const p of l) off = Math.max(off, Math.abs(at + v * (p.t - t0) / 1000 - p[of])); return { at, v, off };
-}
-/** How fast it goes: over the last two seconds where it goes evenly, which is the exactest, otherwise over the last moments. */
-function pace(l) {
-  const span = (x) => x[x.length - 1].t - x[0].t; const few = (x) => span(x) < 90 || (x.length < 3 && span(x) < 300); if (l.length < 2 || few(l)) return { vx: 0, vy: 0 }; // two looks are enough when they lie well apart
-  for (const back of [2000, 700, 250]) { const p = l.filter((x) => l[l.length - 1].t - x.t <= back); if (p.length < 2 || few(p)) continue; const x = line(p, 'x'); const y = line(p, 'y'); if (back === 250 || (x.off < 2 && y.off < 2)) return { vx: x.v, vy: y.v }; }
-  return { vx: 0, vy: 0 };
-}
-/** Gives each row a column of its own so that all together cost the least (the Hungarian way); -1 for a row that is better left without one, at the price `alone`. */
-function pairUp(cost, alone) {
-  const n = cost.length; const c = n ? cost[0].length : 0; const m = c + n; const price = (i, j) => (j < c ? cost[i][j] : alone); const u = new Array(n + 1).fill(0); const v = new Array(m + 1).fill(0); const row = new Array(m + 1).fill(0); const from = new Array(m + 1).fill(0);
-  for (let i = 1; i <= n; i++) {
-    row[0] = i; let j0 = 0; const low = new Array(m + 1).fill(Infinity); const done = new Array(m + 1).fill(false);
-    do {
-      done[j0] = true; const i0 = row[j0]; let step = Infinity; let j1 = 0;
-      for (let j = 1; j <= m; j++) { if (done[j]) continue; const x = price(i0 - 1, j - 1) - u[i0] - v[j]; if (x < low[j]) { low[j] = x; from[j] = j0; } if (low[j] < step) { step = low[j]; j1 = j; } }
-      for (let j = 0; j <= m; j++) { if (done[j]) { u[row[j]] += step; v[j] -= step; } else low[j] -= step; }
-      j0 = j1;
-    } while (row[j0]);
-    do { const j1 = from[j0]; row[j0] = row[j1]; j0 = j1; } while (j0);
-  }
-  const out = new Array(n).fill(-1); for (let j = 1; j <= c; j++) if (row[j]) out[row[j] - 1] = j - 1; return out;
-}
-/** How long a thing that is out of sight keeps its name: one that went evenly may come out again behind what hides it; at the place of one that stood still, the next thing is a new one. */
-const HIDDEN = 600; const BEHIND = 3000;
-/**
- * Which area of this picture is which one of the last. All are matched together, by where each should be by now, so that two alike that pass each other keep their names.
- * Two that touch are seen as one area: it carries the name of the nearer one, `with` holds the names of the others in it, and each is followed on inside it.
- */
-function createTracks() {
-  let list = []; let last = 0; const quick = (k) => Math.hypot(k.vx, k.vy);
-  /** Several in one area: whichever should be the furthest out on a side is the one that ends there; what lies inside goes on as it went. */
-  const spread = (a, l) => {
-    const out = l.map((o) => ({ x: o.at.x, y: o.at.y }));
-    for (const [of, long, size] of [['x', a.w, 'w'], ['y', a.h, 'h']]) for (const side of [-1, 1]) { const edge = a[of] + side * long / 2; let far = 0; l.forEach((o, i) => { if (side * (o.at[of] + side * o.k[size] / 2) > side * (l[far].at[of] + side * l[far].k[size] / 2)) far = i; }); if (l[far].k[size] <= long + 6) out[far][of] = edge - side * l[far].k[size] / 2; }
-    return out;
-  };
-  const note = (k, at, t) => { k.x = at.x; k.y = at.y; k.way.push({ t, x: at.x, y: at.y }); while (k.way.length > 200 || t - k.way[0].t > 2000) k.way.shift(); Object.assign(k, { seen: t }, pace(k.way)); const p = k.way.filter((q) => t - q.t <= 90); k.next = p.length > 2 ? { x: line(p, 'x').v, y: line(p, 'y').v } : { x: k.vx, y: k.vy }; };
-  return (areas, t) => {
-    list = list.filter((k) => t - k.seen < (quick(k) > 30 && k.way.length > 5 && !k.in ? BEHIND : HIDDEN) && !(k.in && t - k.in > BEHIND));
-    /** For the next picture its speed of just now counts, for a longer time out of sight the one it had all along. */ const now = list.map((k) => { const dt = (t - k.seen) / 1000; return dt < 0.15 ? { x: k.x + k.next.x * dt, y: k.y + k.next.y * dt } : { x: k.x + k.vx * dt, y: k.y + k.vy * dt }; });
-    const within = (a, j) => Math.abs(now[j].x - a.x) <= a.w / 2 + 4 && Math.abs(now[j].y - a.y) <= a.h / 2 + 4; const holds = areas.map((a) => list.reduce((s, k, j) => (t - k.seen <= 250 && within(a, j) ? s + k.size : s), 0));
-    const cost = areas.map((a, i) => list.map((k, j) => {
-      const gone = t - k.seen; const went = quick(k) * gone / 1000; const d = Math.hypot(now[j].x - a.x, now[j].y - a.y); const size = Math.max(a.w, a.h, k.w, k.h); const room = gone < HIDDEN ? Math.max(10, size * 0.8) + went * 0.5 : Math.max(10, size * 0.5) + went * 0.1;
-      if (d > room || (a.size > k.size * 2.5 && holds[i] < a.size * 0.8) || k.size > a.size * 2.5) return 1e6; const off = Math.max(2, size * 0.1) + went * 0.25; const other = holds[i] > k.size * 1.2 ? 0 : (Math.abs(a.w - k.w) + Math.abs(a.h - k.h)) / (3 + (k.w + k.h) * 0.1); /* another size speaks against it, unless several are in there */ return Math.min(6, d * d / (2 * off * off) + other * other / 2) + d / room + (gone < HIDDEN ? 0 : 0.9);
-    }));
-    const found = pairUp(cost, 8); const mine = areas.map((a, i) => (found[i] >= 0 ? list[found[i]] : null)); const others = areas.map(() => []);
-    list.forEach((k, j) => { // one that is not seen by itself, though it should be where another area is: it is in there
-      if (mine.includes(k) || t - k.seen > 250) return; const i = areas.findIndex((a, n) => mine[n] && within(a, j)); if (i >= 0) others[i].push({ k, at: now[j] });
-    });
-    return areas.map((a, i) => {
-      let k = mine[i]; if (!k) { k = { id: ++last, way: [], w: a.w, h: a.h, size: a.size }; list.push(k); } const l = others[i]; const known = () => t - k.way[0].t;
-      if (!l.length) { const { x, y, ...rest } = a; Object.assign(k, rest); delete k.in; note(k, a, t); return { ...a, vx: k.vx, vy: k.vy, id: k.id, known: known() }; }
-      const all = [{ k, at: now[list.indexOf(k)] }, ...l]; const to = spread(a, all);
-      all.forEach((o, n) => { note(o.k, to[n], t); o.k.in = o.k.in || t; }); return { ...a, vx: k.vx, vy: k.vy, id: k.id, with: l.map((o) => o.k.id), known: known() };
-    });
-  };
-}
 /**
  * @param {string} o.source  the program
  * @param {number} o.ms  how long it may go on
@@ -105,7 +44,7 @@ function createPlay({ source, first = '', ms = 60000, eyes, hand, toPoint, toSee
     const q = { ...color(c), within: box(b) }; const key = JSON.stringify(q); let k = tracks.get(key); await may(); const e = await see({ ask: [q] }); if (!k) { k = { frame: -1, last: [], track: createTracks() }; tracks.set(key, k); if (tracks.size > 60) tracks.delete(tracks.keys().next().value); }
     if (e.frame === k.frame) return k.last.map((a) => ({ ...a }));
     const l = (e.saw[0] || []).map(([x, y, x0, y0, x1, y1, n]) => { const m = toSeen({ x, y }); const p = toSeen({ x: x0, y: y0 }); const z = toSeen({ x: x1, y: y1 }); return { x: m.x, y: m.y, w: z.x - p.x, h: z.y - p.y, left: p.x, top: p.y, right: z.x, bottom: z.y, size: n * scale * scale, color: Array.isArray(c) ? [...c] : String(c) }; });
-    k.frame = e.frame; k.last = k.track(l, e.at).map((a) => ({ ...a, t: clock(e.at) })); const young = moving ? k.last.filter((a) => a.known < 900) : []; if (young.length) { const l2 = await moved(); for (const a of young) { const m = l2.find((x) => Math.abs(x.x - a.x) <= Math.max(4 * scale, a.w * 0.6) && Math.abs(x.y - a.y) <= Math.max(4 * scale, a.h * 0.6) && x.w < a.w * 2.5 + 8 * scale && a.w < x.w * 2.5 + 8 * scale); if (m) { a.vx = m.vx; a.vy = m.vy; } } } for (const a of k.last) delete a.known; return k.last.map((a) => ({ ...a }));
+    k.frame = e.frame; k.last = k.track(l, e.at).map((a) => ({ ...a, t: clock(e.at) })); if (process.env.SWOOPDIVE_PROGRAMS) { try { require('node:fs').appendFileSync(`${process.env.SWOOPDIVE_PROGRAMS}.areas`, `${JSON.stringify([key.length, String(c), Math.round(e.at), Date.now(), k.last.map((x) => [x.id, Math.round(x.x), Math.round(x.y), Math.round(x.w), Math.round(x.h), Math.round(x.size), ...(x.with ? [x.with] : [])])])}\n`); } catch (_) { /* only a test looks at it */ } } const young = moving ? k.last.filter((a) => a.known < 900) : []; if (young.length) { const l2 = await moved(); for (const a of young) { const m = l2.find((x) => Math.abs(x.x - a.x) <= Math.max(4 * scale, a.w * 0.6) && Math.abs(x.y - a.y) <= Math.max(4 * scale, a.h * 0.6) && x.w < a.w * 2.5 + 8 * scale && a.w < x.w * 2.5 + 8 * scale); if (m) { a.vx = m.vx; a.vy = m.vy; } } } for (const a of k.last) delete a.known; return k.last.map((a) => ({ ...a }));
   };
   /** Where it will be so many ms from now, by its place in the last picture, the time since then and its speed. */
   const ahead = (a, in1 = 0) => { if (!a || typeof a !== 'object') bad('ahead needs a thing, as areas or moves give it'); const s = (clock() - num(a.t, 'its time') + num(in1, 'ms')) / 1000; return { x: a.x + (a.vx || 0) * s, y: a.y + (a.vy || 0) * s }; };
