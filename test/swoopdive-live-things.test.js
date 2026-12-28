@@ -107,3 +107,9 @@ test('live: a control that still stands there is clicked where it stands, whatev
   pc = moves([{ color: 'red', at: (t) => (t < 4000 ? [100 + t * 0.05, 250] : null) }, { color: 'red', at: (t) => [400 + 200 * Math.sin(t / 900), 450] }]); await pc.begin('press what moves'); await pc.pass(500); const g = pc.frames[pc.frames.length - 1]; const was = pc.at(0, g.capturedAt); await pc.pass(6000);
   const q = await pc.do('click', { target: 'the red square', x: Math.round(was.x), y: 250 }); assert.strictEqual(q.ok, false); assert.strictEqual(q.stale, true); assert.strictEqual(pc.clicks(), 0); await pc.end();
 });
+
+test('what lay at a place is under the first thing that closed over it, and goes along with that one, whatever passes there later', async () => {
+  const lid = (t) => (t < 2600 ? [300, 250] : t < 2900 ? [300, 250 + (t - 2600) / 6] : t < 4200 ? [300, 300] : [Math.min(700, 300 + (t - 4200) * 0.4), 300]); // set down on it, rests, is moved away
+  const other = (t) => [Math.max(120, 700 - Math.max(0, t - 4200) * 0.4), 380 - Math.min(80, Math.max(0, t - 4200) * 0.2)]; const s = screen([{ color: 'red', at: (t) => (t < 1200 ? [300, 300 - Math.min(50, t / 10)] : lid(t)) }, { color: 'red', at: other }]);
+  s.live.start(); await s.go(2300); const taken = s.now(); await s.go(4500); const p = s.live.where({ x: 300, y: 312 }, taken); assert.ok(p, 'it is known where it is'); assert.ok(inside(p, s.place(0)), JSON.stringify([p, s.place(0), s.place(1)])); await s.end();
+});
