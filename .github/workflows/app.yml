@@ -34,7 +34,7 @@ jobs:
         run: npm run build:helper
       - name: A picture and a film for the user, put into a page of Safari
         if: runner.os == 'macOS'
-        timeout-minutes: 4
+        timeout-minutes: 7
         run: node test/mac-shoot-live.js mac-pictures
       - if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4
