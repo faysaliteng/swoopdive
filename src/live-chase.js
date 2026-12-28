@@ -23,7 +23,7 @@ function createChase({ live, hand, now = Date.now, sleep = (ms) => new Promise((
         if (o.click && rest && t - rest >= (moved ? RESTS : RESTS * 4)) { await hand({ do: 'move', ...last }); await hand({ do: 'click', ...last }); own.done = true; own.why = 'done'; return; }
         await sleep(STEP);
       }
-    } catch (e) { own.why = String((e && e.message) || e).slice(0, 160); } finally { if (down) await Promise.resolve(hand({ do: 'up' })).catch(() => null); own.on = false; }
+    } catch (e) { own.why = String((e && e.message) || e).slice(0, 160); } finally { if (down) await Promise.resolve(hand({ do: 'up', ...last })).catch(() => null); own.on = false; }
   }
   const tell = (c) => (c ? { ok: true, on: c.on, spots: c.spots.slice(-8), why: c.why, done: c.done, lagMs: c.lagMs, lagMax: c.lagMax, lostMs: c.lostMs } : { ok: true, on: false, spots: [], why: '' });
   return {

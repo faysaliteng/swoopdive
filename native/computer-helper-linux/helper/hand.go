@@ -87,6 +87,9 @@ func (s *Screen) handCmd(r D) D {
 		if !fist.gripped {
 			return did()
 		}
+		if r["x"] == nil || r["y"] == nil { // where the hand is
+			x, y = fist.at.X, fist.at.Y
+		}
 	case "click", "down", "move", "keydown":
 	default:
 		fail("bad_request", "this is no deed of the hand: "+what)

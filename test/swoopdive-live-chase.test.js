@@ -36,5 +36,5 @@ test('it is clicked once it has come to rest, and let go of when it has gone', a
 
 test('a thing that has not moved yet is held where it is, and followed when it goes', async () => {
   const s = rig([{ color: 'green', at: (t) => [t < 6000 ? 300 : 300 + (t - 6000) * 0.1, 300] }]); s.live.start(); await s.go(3000); const st = s.chase.start({ x: 300, y: 300, at: s.now() - 500, hold: true, ms: 20000 }); await s.go(20); assert.equal((await st).ok, true); await s.go(8000);
-  const l = s.did.filter((d) => d.do === 'move').pop(); const p = s.place(0, l.t); assert.ok(Math.abs(l.x - p.x) < 22, `${l.x} ${p.x}`); const e = s.chase.stop(); await s.go(100); await e; await s.end();
+  const l = s.did.filter((d) => d.do === 'move').pop(); const p = s.place(0, l.t); assert.ok(Math.abs(l.x - p.x) < 22, `${l.x} ${p.x}`); const e = s.chase.stop(); await s.go(100); await e; const u = s.did[s.did.length - 1]; assert.equal(u.do, 'up'); assert.ok(Math.abs(u.x - s.place(0, u.t).x) < 22 && Math.abs(u.y - 300) < 4, `let go of at its place, not elsewhere: ${JSON.stringify(u)}`); await s.end();
 });
