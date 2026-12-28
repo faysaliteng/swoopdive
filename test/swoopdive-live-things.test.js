@@ -66,6 +66,12 @@ test('a thing that is covered for a moment is the same one afterwards', async ()
   assert.ok(right >= 9, `${right} of 10; ${wrong.join(' | ')}`);
 });
 
+test('one thing with two names for a while: the name that goes on is followed', async () => {
+  // at the edge of the window a piece of it is seen first, then all of it beside the piece, then only all of it
+  const way = (t) => [100 + t * 0.18, 300]; const s = screen([{ color: 'red', at: way }, { color: 'red', w: 20, h: 40, at: (t) => (t > 1500 && t < 3200 ? [way(t)[0] + 4, 300] : null) }], { pace: 80 });
+  s.live.start(); await s.go(2900); const taken = s.now(); const was = s.place(0); await s.go(2000); assert.ok(inside(s.live.where(was, taken), s.place(0)), JSON.stringify([s.live.where(was, taken), s.place(0), s.live.ways])); await s.end();
+});
+
 test('while nothing moves the eyes are not asked at all, and they rest again afterwards', async () => {
   const s = screen([{ color: 'red', at: (t) => [t < 5000 ? 300 : Math.min(600, 300 + (t - 5000) * 0.3), 300] }]); s.live.start(); await s.go(4800); assert.equal(s.asked(), 0); assert.ok(s.hunts() > 8 && s.hunts() < 25, String(s.hunts()));
   await s.go(3000); const busy = s.asked(); assert.ok(busy > 20, String(busy)); await s.go(6000); const later = s.asked(); await s.go(3000); assert.equal(s.asked(), later); await s.end();
