@@ -23,7 +23,13 @@ const STOP = [
   '停', '停止', '停下', '停下来', '停一下', '取消', '别动', '住手', // zh
   'ストップ', '止まれ', '止まって', '止めて', '止めろ', 'とめて', 'とまれ', 'やめて', 'やめろ', '中止', 'キャンセル', // ja
   '멈춰', '멈춰요', '멈추세요', '그만', '그만해', '정지', '중지', '취소', '스톱', // ko
+  'stop scrolling', 'stop the scrolling', 'stop scrolling down', 'stop scrolling up', 'stop dictating', 'stop dictation', 'stop the dictation', 'end dictation', 'end the dictation', 'stop reading', // what goes on until it is told so (onward.js)
+  'hör auf zu scrollen', 'nicht mehr scrollen', 'scrollen stoppen', 'diktat beenden', 'diktat ende', 'ende diktat', 'arrête de défiler', 'arrête de faire défiler', 'arrête la dictée', 'fin de la dictée', 'deja de desplazar', 'deja de desplazarte', 'para de desplazar', 'termina el dictado', 'fin del dictado',
+  'pare de rolar', 'para de rolar', 'fim do ditado', 'smetti di scorrere', 'fine dettatura', 'स्क्रॉल बंद करो', 'स्क्रॉल करना बंद करो', 'स्क्रॉल रोको', 'लिखना बंद करो', 'স্ক্রল বন্ধ করো', 'স্ক্রল করা বন্ধ করো', 'স্ক্রল থামাও', 'লেখা বন্ধ করো',
 ];
+/** While the page scrolls by itself: another pace, or the other way. '' for everything else. */
+const PACE = { faster: ['faster', 'a bit faster', 'a little faster', 'scroll faster', 'speed up', 'schneller', 'etwas schneller', 'plus vite', 'más rápido', 'mais rápido', 'più veloce', 'और तेज', 'तेज', 'আরও জোরে', 'আরো জোরে', 'জোরে'], slower: ['slower', 'a bit slower', 'a little slower', 'scroll slower', 'slow down', 'too fast', 'langsamer', 'etwas langsamer', 'zu schnell', 'moins vite', 'plus lentement', 'más despacio', 'más lento', 'mais devagar', 'più piano', 'più lento', 'धीरे', 'और धीरे', 'আস্তে', 'আরও আস্তে', 'আরো আস্তে'],
+  up: ['up', 'go up', 'scroll up', 'back up', 'the other way', 'nach oben', 'hoch', 'vers le haut', 'arriba', 'para cima', 'su', 'ऊपर', 'উপরে', 'ওপরে'], down: ['down', 'go down', 'scroll down', 'back down', 'nach unten', 'runter', 'vers le bas', 'abajo', 'para baixo', 'giù', 'नीचे', 'নিচে', 'নীচে'] };
 /** A pause, and going on after it; like a stop word only when nothing else is said. */
 const PAUSE = ['wait', 'wait a moment', 'wait a minute', 'wait a second', 'hold on', 'hang on', 'pause', 'pause it', 'one moment', 'not yet', 'warte', 'warte mal', 'moment', 'moment mal', 'einen moment', 'attends', 'attendez', 'un moment', 'espera', 'espere', 'un momento', 'aspetta', 'aspetti', 'pausa', 'espera aí', 'wacht', 'wacht even', 'poczekaj', 'czekaj', 'подожди', 'подождите', 'пауза', 'зачекай', 'bekle', 'انتظر', 'रुको ज़रा', 'इंतज़ार करो', 'অপেক্ষা করো', 'অপেক্ষা করুন', '等一下', '等等', '待って', 'ちょっと待って', '잠깐', '잠깐만', '기다려'];
 const ON = ['go on', 'continue', 'carry on', 'keep going', 'resume', 'go ahead', 'proceed', 'weiter', 'mach weiter', 'weitermachen', 'fortfahren', 'continue maintenant', 'vas-y', 'allez-y', 'reprends', 'sigue', 'continúa', 'continua', 'adelante', 'vai avanti', 'avanti', 'riprendi', 'continue agora', 'ga door', 'ga verder', 'doorgaan', 'kontynuuj', 'dalej', 'продолжай', 'продолжайте', 'дальше', 'продовжуй', 'далі', 'devam', 'devam et', 'تابع', 'استمر', 'जारी रखो', 'आगे बढ़ो', 'চালিয়ে যাও', '继续', '続けて', '계속', '계속해'];
@@ -33,6 +39,7 @@ const flat = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[�
 const STOPS = new Set(STOP.map(flat)); const PAUSES = new Set(PAUSE.map(flat)); const ONS = new Set(ON.map(flat)); const POLITE = PLEASE.map(flat).sort((a, b) => b.length - a.length);
 const NO_SPACES = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/;
 
+const PACED = Object.entries(PACE).map(([k, l]) => [k, new Set(l.map(flat))]); const paceOf = (text) => (PACED.find(([, w]) => only(text, w)) || [''])[0];
 /** Is this only a stop word? Also said twice, or with a please. */
 const isStop = (text) => only(text, STOPS); const isPause = (text) => only(text, PAUSES); const isGoOn = (text) => only(text, ONS);
 function only(text, WORDS) {
@@ -175,4 +182,4 @@ const HANGS = new Set(('the a and or but because if to of from with for my your 
   + ' থেকে এবং আর কিন্তু কারণ যদি যে জন্য জন্যে দিয়ে সাথে সঙ্গে আমার তোমার আপনার আমাদের একটা একটি এই সেই মধ্যে তারপর তাহলে' + ' और लेकिन क्योंकि अगर कि से का की के को लिए मेरा मेरी मेरे तुम्हारा तुम्हारी तुम्हारे आपका आपकी आपके अपना अपनी अपने एक फिर').split(' ').map((w) => flat(w)));
 function hangs(text) { const raw = String(text || '').trim(); if (!raw) return false; if (/(?:[,،、:;-]|\.\.\.|…)$/u.test(raw)) return true; const w = flat(raw).split(' ').filter(Boolean); return w.length > 1 && !/[?!？！]$/.test(raw) && HANGS.has(w[w.length - 1]); }
 function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ours / n >= 0.6) return [n, ours]; const w = flat(text).split(' ').filter(Boolean); const h = w.length >> 1; return [n, Math.max(ours, inRow(w.slice(0, h).join(' '), own)[1] + inRow(w.slice(h).join(' '), own)[1])]; }
-module.exports = { echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };

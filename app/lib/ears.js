@@ -8,7 +8,7 @@
  * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.
  * A television or other people do not keep a turn open and are not written down: who of them is the speaker, near.js knows.
  */
-const { isStop, aloneStop, hasStop, called, calledOther, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
+const { flat, paceOf, isStop, aloneStop, hasStop, called, calledOther, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
 const { heard } = require('./quick'); const { createNear } = require('./near');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, open: 650, more: 1000, hangs: 1900 }; // ms of silence
@@ -41,7 +41,7 @@ const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at
  */
 const LIKE = 0.36; // how alike two voices are at least when it is one person (measured with 21 readers: of short calls one in a hundred of the own is missed, one or two in a hundred of others get through)
 function createEars({ vad, write, emit, who = null, spot = () => null, platform = process.platform, clock = () => Date.now() }) {
-  let turn = null; let wake = false; let speaking = null; let open = false; let atWork = false; let loudly = null; let at = 0; // samples since the start
+  let turn = null; let wake = false; let speaking = null; let open = false; let atWork = false; let onward = ''; let mine = { stop: new Set(), pace: new Set() }; let loudly = null; let at = 0; // samples since the start
   let ring = []; let kept = 0; // the last moments, before a turn starts
   let former = null; // a short sentence that was not for us as far as we understood it, for a moment
   let said = null; // the last sentence, for a moment: `readings` may ask for it
@@ -146,7 +146,10 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     if (quiet < LOOK) return;
     if (!covers(t)) { if (!running) ask(t); return; }
     const { text } = t; const rest = called(text);
-    if (aloneStop(text)) { turn = null; emit({ kind: 'stop', text }); return; } // "Stock it": while a job runs it can mean nothing else
+    if (aloneStop(text) || mine.stop.has(flat(text))) { turn = null; emit({ kind: 'stop', text }); return; } // "Stock it": while a job runs it can mean nothing else
+    // The page scrolls by itself, and one word changes that; or everything that is said is written down. Neither needs the name. Where their voice is known, only theirs counts for the writing.
+    if (rest == null && onward === 'roll' && (paceOf(text) || mine.pace.has(flat(text)))) { turn = null; emit({ kind: 'onward', text }); return; }
+    if (rest == null && onward === 'write' && text && !(owner && !theirs(t))) { turn = null; emit({ kind: 'onward', text }); return; }
     if (rest == null && t.before) { if (!running) together(t); return; }
     // While a job runs, what the user adds to it needs no name. That takes a voice to compare with: without one it stays with the name, or everybody in the room would steer the job.
     if (rest == null && atWork && owner && t.last - t.first >= ms(ADDED) && text.split(/\s+/).length > 1 && !calledSomebody(text) && theirs(t)) { t.free = t.work = true; ours(t, text); return; }
@@ -236,6 +239,10 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     wake(on) { wake = !!on; former = null; if (!wake && turn && turn.mode === 'wake') turn = null; ring = []; kept = 0; },
     /** A job runs, and the user may add to it without the name. */
     work(on) { atWork = !!on; },
+    /** Something goes on until they say so: 'roll' or 'write', or '' when nothing does. */
+    onward(what) { onward = String(what || ''); },
+    /** Their own words for a stop and for another pace. */
+    words(w) { mine = { stop: new Set((w && w.stop) || []), pace: new Set((w && w.pace) || []) }; },
     /** The app itself is talking (its words), or not (null). */
     speaking(text, free = false) { speaking = text == null ? null : String(text); open = speaking != null && !!free; if (speaking == null) loudly = null; if (turn && turn.mode === 'wake' && speaking != null) turn.own = speaking; },
     state: () => ({ turn: turn && { id: turn.id, mode: turn.mode }, wake, sound: (turn ? turn.frames.length + (turn.before ? turn.before.frames.length : 0) : 0) + ring.length + (former ? former.frames.length : 0) }),

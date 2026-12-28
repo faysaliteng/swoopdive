@@ -212,7 +212,7 @@
 
   <section id="look" hidden>
     <h1>Look and voice</h1>
-    <div class="tabs" role="tablist" aria-label="Look and voice"><button role="tab" id="tab-look-bar" data-words="theme, colour, color, transparent, opacity, size, smaller, bigger, look, box, floating" data-page="look-bar" aria-controls="look-bar">Floating bar</button><button role="tab" id="tab-look-voice" data-words="microphone, speech, talk, listen, read aloud, sound, mute" data-page="look-voice" aria-controls="look-voice">Voice</button><button role="tab" id="tab-look-keys" data-words="hotkey, keys, shortcut" data-page="look-keys" aria-controls="look-keys">Keyboard shortcuts</button></div>
+    <div class="tabs" role="tablist" aria-label="Look and voice"><button role="tab" id="tab-look-bar" data-words="theme, colour, color, transparent, opacity, size, smaller, bigger, look, box, floating" data-page="look-bar" aria-controls="look-bar">Floating bar</button><button role="tab" id="tab-look-voice" data-words="microphone, speech, talk, listen, read aloud, sound, mute" data-page="look-voice" aria-controls="look-voice">Voice</button><button role="tab" id="tab-look-words" data-words="voice commands, own commands, say, phrase, custom, macro" data-page="look-words" aria-controls="look-words">Commands</button><button role="tab" id="tab-look-keys" data-words="hotkey, keys, shortcut" data-page="look-keys" aria-controls="look-keys">Keyboard shortcuts</button></div>
     <div id="look-bar" role="tabpanel" aria-labelledby="tab-look-bar" hidden>
       <section id="bar-card" aria-label="Floating bar">
         <p>What floats on the screen, and what stands beside the work while a job runs. The theme and the design are for this window, too. You see every change at once.</p>
@@ -255,7 +255,7 @@
       <div id="voice-get-home"><div id="voice-get" hidden><div class="row"><span id="voice-get-text" class="grow" role="status"></span><button id="voice-get-stop">Stop</button></div><progress id="voice-get-bar" max="1" value="0" aria-label="Download"></progress></div></div>
       <h2 id="talks-title">It talks back</h2>
       <div class="card sets">
-        <div class="set" data-words="read aloud, mute, silent, sound, speak, answer"><label><span>When it talks</span><select id="talks"><option value="off">Never</option><option value="asked">When I talked to it</option><option value="always">Always</option></select></label><p class="more" hidden>It tells you the result and asks its questions aloud, in the language you used. The voice is made on this computer: nothing you hear is sent anywhere, and it is a computer’s voice, not a person’s.</p></div>
+        <div class="set" data-words="read aloud, mute, silent, sound, speak, answer"><label><span>When it talks</span><select id="talks"><option value="off">Only when I ask it to read something</option><option value="asked">When I talked to it</option><option value="always">Always</option></select></label><p class="more" hidden>It tells you the result and asks its questions aloud, in the language you used. The voice is made on this computer: nothing you hear is sent anywhere, and it is a computer’s voice, not a person’s.</p></div>
         <div id="talks-more">
         <div class="set" data-words="female, male, natural voice, sound"><label><span>Voice</span><select id="talkVoice"></select></label></div>
         <div class="set" data-words="tone, friendly, calm"><label><span>Way of talking</span><select id="talkTone"><option value="natural">Natural</option><option value="warm">Warm, like a good friend</option><option value="cheerful">Cheerful</option><option value="calm">Calm</option><option value="brief">Short and businesslike</option></select></label></div>
@@ -275,6 +275,21 @@
         </div>
       </div>
       <details class="about"><summary>Where the voices come from</summary><p id="voice-credit"></p><p id="talk-credit"></p></details>
+    </div>
+    <div id="look-words" role="tabpanel" aria-labelledby="tab-look-words" hidden>
+      <h2 id="words-title">Your own commands</h2>
+      <p class="soft">Say or type your words, and SwoopDive does what stands behind them. You can also say it: “When I say movie time, open YouTube”.</p>
+      <form id="words-form" class="card form">
+        <label>When I say<input id="words-say" maxlength="80" dir="auto" autocomplete="off" placeholder="movie time"></label>
+        <label>do this<textarea id="words-does" rows="2" maxlength="1000" dir="auto" placeholder="Open YouTube, then full screen"></textarea></label>
+        <p class="soft">Anything you could tell SwoopDive: a simple command, several of them, or a whole job for the AI.</p>
+        <div class="row"><button id="words-save" class="main">Add</button><button type="button" id="words-stop" hidden>Cancel</button></div>
+      </form>
+      <ul id="words-list" class="list" aria-labelledby="words-title"></ul>
+      <p class="soft" id="words-none">You have no commands of your own yet.</p>
+      <h2>What you can always say</h2>
+      <p class="soft">These work at once, without an AI. The most common ones also work in German, French, Spanish, Portuguese and Italian. Everything else you say goes to the AI.</p>
+      <div id="words-can"></div>
     </div>
     <div id="look-keys" role="tabpanel" aria-labelledby="tab-look-keys" hidden>
       <p class="soft">They work in every app. Click a field and press the keys you want; Backspace turns that shortcut off.</p>
@@ -558,6 +573,7 @@
 <script src="absent.js"></script>
 <script src="log.js"></script>
 <script src="skills.js"></script>
+<script src="words.js"></script>
 <script src="schedule.js"></script>
 <script src="wallet.js"></script>
 <script src="reach.js"></script>
