@@ -18,14 +18,54 @@ function pace(l) {
   for (const back of [2000, 700, 250]) { const p = l.filter((x) => l[l.length - 1].t - x.t <= back); if (p.length < 2 || few(p)) continue; const x = line(p, 'x'); const y = line(p, 'y'); if (back === 250 || (x.off < 2 && y.off < 2)) return { vx: x.v, vy: y.v }; }
   return { vx: 0, vy: 0 };
 }
-/** Which area of this picture is which one of the last: the nearest to where each should be by now, about as large. */
+/** Gives each row a column of its own so that all together cost the least (the Hungarian way); -1 for a row that is better left without one, at the price `alone`. */
+function pairUp(cost, alone) {
+  const n = cost.length; const c = n ? cost[0].length : 0; const m = c + n; const price = (i, j) => (j < c ? cost[i][j] : alone); const u = new Array(n + 1).fill(0); const v = new Array(m + 1).fill(0); const row = new Array(m + 1).fill(0); const from = new Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    row[0] = i; let j0 = 0; const low = new Array(m + 1).fill(Infinity); const done = new Array(m + 1).fill(false);
+    do {
+      done[j0] = true; const i0 = row[j0]; let step = Infinity; let j1 = 0;
+      for (let j = 1; j <= m; j++) { if (done[j]) continue; const x = price(i0 - 1, j - 1) - u[i0] - v[j]; if (x < low[j]) { low[j] = x; from[j] = j0; } if (low[j] < step) { step = low[j]; j1 = j; } }
+      for (let j = 0; j <= m; j++) { if (done[j]) { u[row[j]] += step; v[j] -= step; } else low[j] -= step; }
+      j0 = j1;
+    } while (row[j0]);
+    do { const j1 = from[j0]; row[j0] = row[j1]; j0 = j1; } while (j0);
+  }
+  const out = new Array(n).fill(-1); for (let j = 1; j <= c; j++) if (row[j]) out[row[j] - 1] = j - 1; return out;
+}
+/** How long a thing that is out of sight keeps its name: one that went evenly may come out again behind what hides it; at the place of one that stood still, the next thing is a new one. */
+const HIDDEN = 600; const BEHIND = 3000;
+/**
+ * Which area of this picture is which one of the last. All are matched together, by where each should be by now, so that two alike that pass each other keep their names.
+ * Two that touch are seen as one area: it carries the name of the nearer one, `with` holds the names of the others in it, and each is followed on inside it.
+ */
 function createTracks() {
-  let list = []; let last = 0;
+  let list = []; let last = 0; const quick = (k) => Math.hypot(k.vx, k.vy);
+  /** Several in one area: whichever should be the furthest out on a side is the one that ends there; what lies inside goes on as it went. */
+  const spread = (a, l) => {
+    const out = l.map((o) => ({ x: o.at.x, y: o.at.y }));
+    for (const [of, long, size] of [['x', a.w, 'w'], ['y', a.h, 'h']]) for (const side of [-1, 1]) { const edge = a[of] + side * long / 2; let far = 0; l.forEach((o, i) => { if (side * (o.at[of] + side * o.k[size] / 2) > side * (l[far].at[of] + side * l[far].k[size] / 2)) far = i; }); if (l[far].k[size] <= long + 6) out[far][of] = edge - side * l[far].k[size] / 2; }
+    return out;
+  };
+  const note = (k, at, t) => { k.x = at.x; k.y = at.y; k.way.push({ t, x: at.x, y: at.y }); while (k.way.length > 200 || t - k.way[0].t > 2000) k.way.shift(); Object.assign(k, { seen: t }, pace(k.way)); const p = k.way.filter((q) => t - q.t <= 90); k.next = p.length > 2 ? { x: line(p, 'x').v, y: line(p, 'y').v } : { x: k.vx, y: k.vy }; };
   return (areas, t) => {
-    const pairs = []; list = list.filter((k) => t - k.seen < 600);
-    areas.forEach((a, i) => { for (const k of list) { const dt = (t - k.seen) / 1000; const d = Math.hypot(k.x + k.vx * dt - a.x, k.y + k.vy * dt - a.y); const size = Math.max(a.w, a.h, k.w, k.h); if (d <= Math.max(10, size * 0.8) + Math.hypot(k.vx, k.vy) * dt * 0.5 && a.size <= k.size * 2.5 && k.size <= a.size * 2.5) pairs.push({ i, k, d }); } });
-    const taken = new Set(); const used = new Set(); for (const p of pairs.sort((a, b) => a.d - b.d)) { if (taken.has(p.i) || used.has(p.k)) continue; taken.add(p.i); used.add(p.k); areas[p.i].k = p.k; }
-    return areas.map((a) => { let { k } = a; delete a.k; if (!k) { k = { id: ++last, way: [] }; list.push(k); } k.way.push({ t, x: a.x, y: a.y }); while (k.way.length > 200 || t - k.way[0].t > 2000) k.way.shift(); Object.assign(k, a, { seen: t }, pace(k.way)); return { ...a, vx: k.vx, vy: k.vy, id: k.id, known: t - k.way[0].t }; });
+    list = list.filter((k) => t - k.seen < (quick(k) > 30 && k.way.length > 5 && !k.in ? BEHIND : HIDDEN) && !(k.in && t - k.in > BEHIND));
+    /** For the next picture its speed of just now counts, for a longer time out of sight the one it had all along. */ const now = list.map((k) => { const dt = (t - k.seen) / 1000; return dt < 0.15 ? { x: k.x + k.next.x * dt, y: k.y + k.next.y * dt } : { x: k.x + k.vx * dt, y: k.y + k.vy * dt }; });
+    const within = (a, j) => Math.abs(now[j].x - a.x) <= a.w / 2 + 4 && Math.abs(now[j].y - a.y) <= a.h / 2 + 4; const holds = areas.map((a) => list.reduce((s, k, j) => (t - k.seen <= 250 && within(a, j) ? s + k.size : s), 0));
+    const cost = areas.map((a, i) => list.map((k, j) => {
+      const gone = t - k.seen; const went = quick(k) * gone / 1000; const d = Math.hypot(now[j].x - a.x, now[j].y - a.y); const size = Math.max(a.w, a.h, k.w, k.h); const room = gone < HIDDEN ? Math.max(10, size * 0.8) + went * 0.5 : Math.max(10, size * 0.5) + went * 0.1;
+      if (d > room || (a.size > k.size * 2.5 && holds[i] < a.size * 0.8) || k.size > a.size * 2.5) return 1e6; const off = Math.max(2, size * 0.1) + went * 0.25; const other = holds[i] > k.size * 1.2 ? 0 : (Math.abs(a.w - k.w) + Math.abs(a.h - k.h)) / (3 + (k.w + k.h) * 0.1); /* another size speaks against it, unless several are in there */ return Math.min(6, d * d / (2 * off * off) + other * other / 2) + d / room + (gone < HIDDEN ? 0 : 0.9);
+    }));
+    const found = pairUp(cost, 8); const mine = areas.map((a, i) => (found[i] >= 0 ? list[found[i]] : null)); const others = areas.map(() => []);
+    list.forEach((k, j) => { // one that is not seen by itself, though it should be where another area is: it is in there
+      if (mine.includes(k) || t - k.seen > 250) return; const i = areas.findIndex((a, n) => mine[n] && within(a, j)); if (i >= 0) others[i].push({ k, at: now[j] });
+    });
+    return areas.map((a, i) => {
+      let k = mine[i]; if (!k) { k = { id: ++last, way: [], w: a.w, h: a.h, size: a.size }; list.push(k); } const l = others[i]; const known = () => t - k.way[0].t;
+      if (!l.length) { const { x, y, ...rest } = a; Object.assign(k, rest); delete k.in; note(k, a, t); return { ...a, vx: k.vx, vy: k.vy, id: k.id, known: known() }; }
+      const all = [{ k, at: now[list.indexOf(k)] }, ...l]; const to = spread(a, all);
+      all.forEach((o, n) => { note(o.k, to[n], t); o.k.in = o.k.in || t; }); return { ...a, vx: k.vx, vy: k.vy, id: k.id, with: l.map((o) => o.k.id), known: known() };
+    });
   };
 }
 /**
