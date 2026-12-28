@@ -13,6 +13,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
+static PLAYS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(vec![]); // sounds played by this process itself, so that they are not in what it hears of the computer
 static KEYS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(vec![]); // the floating windows that may have the keyboard at the moment
 define_class!(
     #[unsafe(super(NSPanel))]
@@ -162,6 +163,9 @@ pub fn call(app: &AppHandle, op: &str, a: &Value, _body: &[u8]) -> Answer {
         "app.state" => { let dark = ns_app.effectiveAppearance().name().to_string().contains("Dark"); ok(json!({ "hidden": ns_app.isHidden(), "active": ns_app.isActive(), "calm": space.accessibilityDisplayShouldReduceMotion(), "dark": dark })) }
         "app.hide" => { ns_app.hide(None); ok(Value::Null) } "app.show" => { ns_app.unhide(None); ok(Value::Null) } "app.focus" => { if !crate::unseen() { #[allow(deprecated)] ns_app.activateIgnoringOtherApps(yes(a, "steal")); } ok(Value::Null) }
         "app.dock" if crate::unseen() => ok(Value::Null), "app.dock" => { ns_app.setActivationPolicy(if yes(a, "on") { NSApplicationActivationPolicy::Regular } else { NSApplicationActivationPolicy::Accessory }); ok(Value::Null) }
+        "app.play" => { let p = NSString::from_str(text(a, "path")); let v = num(a, "volume").unwrap_or(1.0) as f32; let mut row = PLAYS.lock().unwrap_or_else(|e| e.into_inner()); row.retain(|s| { let s = *s as *mut AnyObject; let on: bool = unsafe { msg_send![s, isPlaying] }; if !on { let _: () = unsafe { msg_send![s, release] }; } on });
+            let s: *mut AnyObject = unsafe { msg_send![class!(NSSound), alloc] }; let s: *mut AnyObject = unsafe { msg_send![s, initWithContentsOfFile: &*p, byReference: false] }; if s.is_null() { return ok(json!(false)); } let _: () = unsafe { msg_send![s, setVolume: v] }; let on: bool = unsafe { msg_send![s, play] }; row.push(s as usize); ok(json!(on)) }
+        "app.playStop" => { for s in PLAYS.lock().unwrap_or_else(|e| e.into_inner()).drain(..) { let s = s as *mut AnyObject; let _: bool = unsafe { msg_send![s, stop] }; let _: () = unsafe { msg_send![s, release] }; } ok(Value::Null) }
         "app.beep" => { #[link(name = "AppKit", kind = "framework")] extern "C" { fn NSBeep(); } unsafe { NSBeep() }; ok(Value::Null) }
         "app.login" | "app.loginIs" => { let s: *mut AnyObject = unsafe { msg_send![class!(SMAppService), mainAppService] }; if op == "app.loginIs" { let v: isize = unsafe { msg_send![s, status] }; return ok(json!(v == 1)); } let none: *mut *mut AnyObject = std::ptr::null_mut(); let good: bool = if yes(a, "on") { unsafe { msg_send![s, registerAndReturnError: none] } } else { unsafe { msg_send![s, unregisterAndReturnError: none] } }; ok(json!(good)) }
         "allow.is" => ok(json!(match text(a, "k") { k @ ("microphone" | "camera") => hears(k), "screen" => if unsafe { CGPreflightScreenCaptureAccess() } { "granted" } else { "denied" }, _ => "granted" })),

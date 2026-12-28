@@ -51,7 +51,7 @@ function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
   const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
   const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null), usb: () => set().callUsb === true }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
-  const speaker = createSpeaker({ line, heard: (s) => { if (tape) tape.ours(s); }, make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
+  const speaker = createSpeaker({ line, heard: (s) => { if (tape) tape.ours(s); }, aloud: o.aloud ? { play: (s) => { if (set().callAloud !== false) o.aloud.play(s); }, stop: () => o.aloud.stop() } : null, make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
   const ear = o.ear || { able: () => false, start: async () => ({ ok: false, error: 'nothing here can hear' }), own() {}, close() {} };
   const on = new Set(); const awake = (who) => (is) => { const all = on; const was = all.size; if (is) all.add(who); else all.delete(who); if (!!was !== !!all.size && o.awake) o.awake(!!all.size); if (mouth && mouth.stay) mouth.stay(!!all.size); };
 
@@ -75,7 +75,7 @@ function createAbsent(o) {
     try { r = await f({ ready, said: (x) => { if (t) t.line(x.me, x.text); } }); } finally { clearInterval(care); tape = null; if (ear.tape) ear.tape(null); if (r && r.open) { shut = setTimeout(() => { line.close(); }, 60000); if (shut.unref) shut.unref(); } else await line.close(); }
     const kept1 = t ? t.end({ who, why: r && r.why }) : {}; if (kept1.sound || kept1.text) tell({ kind: 'call_kept', ...kept1 }); return { ...r, ...(r && r.open && hands.pid ? { older: await line.older(await hands.pid(place)) } : {}), ...(kept1.error ? { untaped: kept1.error } : {}), tape: kept1.sound || kept1.text || '', voice: opened.ok };
   }
-  const out = createOutCall({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for
+  const out = createOutCall({ speaker, ear, hands, now, clear: () => line.on(), ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for
   const talk = createCallTalk({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}), ask });
   /** The emergency mode finds no button by itself: an AI looks, and may do nothing but this one call or this one message. */
   async function help(what, contact, text) {
