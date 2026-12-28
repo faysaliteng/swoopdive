@@ -213,7 +213,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsTo = {},
-    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, listMs = 250, listReadyMs = LIST_READY, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, startMs = 20000, listMs = 250, listReadyMs = LIST_READY, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   /** How long a step that nobody has to say yes to can be stopped before it is done: 0 where the user has switched that off. Read before every step. */
@@ -393,13 +393,13 @@ function createLiveLoop(deps = {}) {
      * An app that had to start first is not there at once. Wait until it is known (and, briefly, has a window): without
      * its name there is no grant, no Terminal rule and no window to limit the picture to. False when it never came.
      */
-    const awaitApp = async () => {
+    const awaitApp = async (late = false) => { // `late`: it was only just started, so its window has to come and to be filled before anything is done in it
       if (!engine || !r.app) return true;
-      let snap = null;
+      let snap = null; let was = -1;
       for (let k = 0; k < 40 && stillGood(); k++) {
-        snap = await appSnapshot();
-        if (snap && snap.app && (snap.windowFrame || k >= 10)) break;
-        await sleep(200);
+        snap = await appSnapshot(); const has = snap && snap.elements ? snap.elements.length : 0;
+        if (snap && snap.app && (late ? (snap.windowFrame && has >= 5 && has === was) || k >= 39 : snap.windowFrame || k >= 10)) break;
+        was = has; await sleep(late ? 350 : 200);
       }
       if (snap && snap.app) { noteApp(snap); r.justRead = { snap, at: now() }; return true; }
       r.appInfo = null; r.pid = 0; // never the app before it: that one's grant does not count here
@@ -647,7 +647,8 @@ function createLiveLoop(deps = {}) {
       const term = TERMINALS.test(n);
       const windowOf = async () => { try { const v = await engine.see({ app: n }); return (v.snapshot && v.snapshot.windowFrame) || null; } catch (_) { return null; } };
       const before = term && openTerminal && !r.ownWindow && engine ? await windowOf() : null;
-      const isIt = (f) => !!(f && f.app && String(f.app.name || '').toLowerCase() === n.toLowerCase());
+      const flat = (t) => String(t || '').replace(/\p{Cf}/gu, '').trim().toLowerCase().replace(/\.app$/, ''); let same = 0;
+      const isIt = (f) => !!(f && f.app && (flat(f.app.name) === flat(n) || (f.app.file && flat(f.app.file) === flat(n)) || (f.app.bundleId && flat(f.app.bundleId) === flat(n)) || (same && f.app.pid === same)));
       const was = term ? false : isIt(await frontNow()); let opened = null;
       if (term && openTerminal && !r.ownWindow) await openTerminal(n);
       else if (opener) opened = await (async () => opener(n))().catch((e) => { throw /Unable to find application|Command failed/i.test(String(e && e.message)) ? Object.assign(new Error(`Unable to find application named '${n}'. It is not on this computer. Do not get it from the internet unless the user asked for that: use another program if the task allows one, or end the job and say what is missing.`), { code: 'no_app' }) : e; });
@@ -658,6 +659,12 @@ function createLiveLoop(deps = {}) {
       for (const t1 = now(); !known && now() - t1 < switchSettleMs && stillGood();) {
         if (!term && isIt(await frontNow())) break;
         await sleep(Math.min(30, switchSettleMs));
+      }
+      // Still another app in front: this one is only starting, or it did not come by itself. Nothing is typed into the other one: it is waited for and called again, and when it never comes, that is said.
+      let late = false;
+      if (!term && !known && !was && native.platform === 'darwin' && native.activate && typeof native.front === 'function') {
+        let at = await frontNow(); for (const t1 = now(); at && !isIt(at) && now() - t1 < startMs && stillGood();) { late = true; try { const v = await native.activate(n, { waitMs: 700 }); const p = v && v.front && v.front.pid; if (p) { same = p; at = await frontNow(); continue; } } catch (_) { /* not there yet */ } await sleep(250); at = await frontNow(); }
+        if (at && at.app && !isIt(at) && stillGood()) throw Object.assign(new Error(`${n} did not come to the front, ${at.app.name || 'another app'} is there`), { code: 'not_front' }); r.frontChangedAt = now();
       }
       const named = !!r.app;
       if (named || wide) r.app = n; // a named target follows the app SwoopDive moved to; so does a capture of one app
@@ -672,7 +679,7 @@ function createLiveLoop(deps = {}) {
         r.ownWindow = own || last || {};
         r.frontChangedAt = now();
       }
-      const there = await awaitApp();
+      const there = await awaitApp(late);
       // The whole screen: from here on whatever is in front counts, so the next click may be in any app (each with its own grant).
       if (wide && (there || !named)) r.app = ''; // also when it did not come, or goes by another name: only a job that began with it has nothing else to look at
       return there;
@@ -1391,7 +1398,7 @@ function createLiveLoop(deps = {}) {
       // Input: the point, the element under it (evidence), judge, grant, audit, act.
       const aims = ['click', 'drag', 'scroll'].includes(call.name) || (call.name === 'react' && a.x != null);
       if (call.name === 'react') { const why = reactWrong(a, platform); if (why) return finish({ ok: false, reason: why }); if (a.when === 'program' ? !(native.eyes && native.hand) : !native.react && (a.when !== 'armed' || a.does)) return finish({ ok: false, reason: 'this computer has no reflexes; use wait and click' }); }
-      if (call.name === 'key' && Array.isArray(a.row) && a.row.some(([k]) => /^(return|enter|delete|backspace|forwarddelete)$|\+/i.test(String(k).trim()))) return finish({ ok: false, reason: 'play takes only plain keys, like letters, space or an arrow' });
+      if (call.name === 'key' && Array.isArray(a.row) && !(a.row.length <= 40 && a.row.every(([k]) => String(k).trim().toLowerCase() === 'backspace')) /* taking back what was just written is nothing but that key */ && a.row.some(([k]) => /^(return|enter|delete|backspace|forwarddelete)$|\+/i.test(String(k).trim()))) return finish({ ok: false, reason: 'play takes only plain keys, like letters, space or an arrow' });
       if (call.name === 'turn' && !native.turn) return finish({ ok: false, reason: 'the mouse cannot be turned here' });
       if (call.name === 'key' && CLOSES.test(String(a.combo || '').replace(/\s+/g, '')) && !CLOSING.test(`${r.task} ${r.words}`) && !(r.made > 0 && r.made--)) return finish({ ok: false, reason: 'closing a window or an app was not asked for, and what is open may be the user\'s own; go on without closing anything' });
       if (call.name === 'key' && /^(cmd|ctrl|command|control|meta)\+(shift\+)?[nt]$/i.test(String(a.combo || '').replace(/\s+/g, ''))) r.made = (r.made || 0) + 1; // what the job opened it may close

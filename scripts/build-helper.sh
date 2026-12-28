@@ -54,3 +54,6 @@ fi
 chmod 755 "$OUT"
 codesign --force --sign - "$OUT" >/dev/null 2>&1 || [[ $RELEASE -eq 0 ]] || { echo "[computer-helper] could not be signed" >&2; exit 1; }
 echo "[computer-helper] built $OUT ($(lipo -archs "$OUT" 2>/dev/null || echo host)) version $("$OUT" --version)"
+# The microphone for calls lies beside it: "SwoopDive Voice", which the user can install from the window.
+voice="$(cd "$(dirname "$0")/.." && pwd)/build/voice-mac"; mkdir -p "$voice"; bash "$(dirname "$0")/../native/voice-mac/build.sh" "$voice" >/dev/null
+codesign --force --sign - "$voice/SwoopDive Voice.driver" >/dev/null 2>&1 || true; echo "[computer-helper] built $voice/SwoopDive Voice.driver"

@@ -21,13 +21,14 @@ const TONES = {
 };
 const MOST = 220; const LEAST = 24;
 /** A text in pieces that can be said one after the other: whole sentences, the very short ones with the next, a very long one cut at a comma. */
-function pieces(text) {
+function pieces(text, soon = false) { // `soon`: somebody waits on the phone, so the first piece is short, and is heard sooner
   const out = []; const t = String(text || '').replace(/\s*\n+\s*/g, '. ').replace(/([.!?…:;,।॥۔؟])\.(?=\s)/g, '$1').replace(/\s+/g, ' ').trim();
   for (const s of t.match(/.+?(?:(?<!\d|\b(?:Mr|Mrs|Ms|Dr|Prof|St|No|Nr|vs|ca|bzw|z\.\s?B|d\.\s?h))[.!?…]+["”’»)\]]*(?=\s|$)|[。！？]+["”’」』)]*|[।॥۔؟]+["”’)]*(?=\s|$)|$)\s*/gu) || []) { // “25. Januar” and “Dr. Kim” are no end
-    let one = s.trim(); if (!one) continue; if (out.length && out[out.length - 1].length < LEAST) one = `${out.pop()} ${one}`;
+    let one = s.trim(); if (!one) continue; if (out.length && out[out.length - 1].length < (soon && out.length === 1 ? 6 : LEAST)) one = `${out.pop()} ${one}`;
     while (one.length > MOST) { const at = Math.max(one.lastIndexOf(', ', MOST), one.lastIndexOf('; ', MOST), one.lastIndexOf('、', MOST), one.lastIndexOf('，', MOST)); const cut = at > LEAST ? at + 1 : one.lastIndexOf(' ', MOST) > LEAST ? one.lastIndexOf(' ', MOST) : MOST; out.push(one.slice(0, cut).trim()); one = one.slice(cut).trim(); }
     if (one) out.push(one);
   }
+  if (soon && out.length && out[0].length > 70) { const at = /^.{18,70}?[,;:،、，](?=\s|$)/u.exec(out[0]); if (at) out.splice(0, 1, at[0], out[0].slice(at[0].length).trim()); }
   return out;
 }
 

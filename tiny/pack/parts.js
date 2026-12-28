@@ -14,6 +14,7 @@ const PARTS = [
   { part: 'licences', from: 'app/licenses', to: 'app/app/licenses' }, { part: 'licences', from: 'LICENSE.md', to: 'app/LICENSE.md' }, { part: 'licences', from: 'TRADEMARKS.md', to: 'app/TRADEMARKS.md' },
   { part: 'licences', from: 'tiny/js/vendor/LICENSES.txt', to: 'app/licenses-js.txt' }, { part: 'licences', from: 'tiny/licenses-rust.txt', to: 'app/licenses-rust.txt', make: 'node tiny/pack/licenses.js <target triple>' },
   { part: 'helper', on: 'darwin', from: 'build/computer-helper/akron-computer-helper', to: 'app/build/computer-helper/akron-computer-helper', program: true, make: 'npm run build:helper' },
+  { part: 'voice', on: 'darwin', from: 'build/voice-mac/SwoopDive Voice.driver', to: 'app/build/voice-mac/SwoopDive Voice.driver', make: 'npm run build:helper' },
   { part: 'helper', on: 'win32', from: 'native/computer-helper-win', to: 'app/native/computer-helper-win' },
   { part: 'helper', on: 'linux', from: 'build/computer-helper-linux/{arch}/akron-linux-helper', to: 'computer-helper-linux/akron-linux-helper', program: true, make: 'npm run build:helper:linux' },
 ];
