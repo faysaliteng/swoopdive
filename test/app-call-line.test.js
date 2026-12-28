@@ -21,7 +21,7 @@ test('it rings, and the program listens to another microphone: the call stays, a
   const x = call(['MacBook Air Microphone']); const r = await x.run(); assert.deepStrictEqual([r.answered, r.open, r.uses, x.hung, x.said.length], [false, true, 'MacBook Air Microphone', 0, 0]);
 });
 test('it changes over by itself while it rings, or nobody can tell: the talk goes on', async () => {
-  for (const mic of [['MacBook Air Microphone', 'MacBook Air Microphone', true], [null]]) { const x = call(mic); const p = x.run(); await rest(160); x.hear('Hello?'); const r = await p; assert.deepStrictEqual([r.answered, r.open, x.hung], [true, undefined, 1]); assert.ok(x.said[0].startsWith('Hello')); }
+  for (const mic of [['MacBook Air Microphone', 'MacBook Air Microphone', true], [null]]) { const x = call(mic, 90000); const p = x.run(); await rest(160); x.hear('Hello?'); const r = await p; assert.deepStrictEqual([r.answered, r.open, x.hung], [true, undefined, 1]); assert.ok(x.said[0].startsWith('Hello')); }
 });
 test('the recording: the other side left, SwoopDive right, each at its time, and the text beside it', () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tape-')), 'SwoopDive Calls'); let t = new Date(2026, 11, 28, 11, 46).getTime(); const tape = createTape({ dir, now: () => t }); tape.line(true, 'Hello.'); tape.ours(sound(0.5, 4410, 44100)); t += 1000; tape.theirs(new Float32Array(1600).fill(-0.25)); tape.line(false, 'হ্যালো'); const r = tape.end({ who: 'My gp: a/b' });
