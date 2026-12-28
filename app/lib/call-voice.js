@@ -62,28 +62,42 @@ function createCallTalk({ speaker, ear, hands, ask, now = Date.now, sleep = wait
   };
 }
 
+const HOLD = { en: 'One moment, please, I will check that.', de: 'Einen Moment bitte, ich kläre das kurz.', fr: 'Un instant, s\'il vous plaît, je vérifie.', es: 'Un momento, por favor, lo compruebo.', it: 'Un momento, per favore, verifico.', pt: 'Um momento, por favor, vou verificar.', pl: 'Chwileczkę, już to sprawdzam.', hi: 'एक क्षण, मैं पता करता हूँ।', bn: 'এক মুহূর্ত, আমি জেনে নিচ্ছি।' };
 /** Said when the AI has no first words ready in time. */
 const OUT = { en: 'Hello, this is {who}. One moment, please.', de: 'Hallo, hier ist {who}. Einen Moment bitte.', fr: 'Bonjour, ici {who}. Un instant, s\'il vous plaît.', es: 'Hola, soy {who}. Un momento, por favor.', it: 'Buongiorno, sono {who}. Un momento, per favore.', pt: 'Olá, aqui é {who}. Um momento, por favor.', hi: 'नमस्ते, मैं {who} बोल रहा हूँ। एक क्षण।', bn: 'হ্যালো, আমি {who} বলছি। এক মুহূর্ত।' };
-const WHO = { en: 'the AI assistant of {name}', de: 'der KI-Assistent von {name}', fr: 'l\'assistant IA de {name}', es: 'el asistente de IA de {name}', it: 'l\'assistente IA di {name}', pt: 'o assistente de IA de {name}', hi: '{name} का एआई सहायक', bn: '{name}-এর এআই সহকারী' };
-const AN = { en: 'an AI assistant', de: 'ein KI-Assistent', fr: 'un assistant IA', es: 'un asistente de IA', it: 'un assistente IA', pt: 'um assistente de IA', hi: 'एक एआई सहायक', bn: 'একজন এআই সহকারী' };
+const WHO = { en: 'the digital assistant of {name}', de: 'der digitale Assistent von {name}', fr: 'l\'assistant numérique de {name}', es: 'el asistente digital de {name}', it: 'l\'assistente digitale di {name}', pt: 'o assistente digital de {name}', hi: '{name} का डिजिटल सहायक', bn: '{name}-এর ডিজিটাল সহকারী' };
+const AN = { en: 'a digital assistant', de: 'ein digitaler Assistent', fr: 'un assistant numérique', es: 'un asistente digital', it: 'un assistente digitale', pt: 'um assistente digital', hi: 'एक डिजिटल सहायक', bn: 'একজন ডিজিটাল সহকারী' };
 
 /**
  * A call that the user asked for and in which SwoopDive speaks. The call has been started; here it is waited for the other side, and then talked until it is settled.
  * The answer is thought of as soon as a piece of what they say is written down, and is dropped again when they go on speaking: so the pause before it is the shortest there is.
  * @param {function} ask ({ heard, open, bye }) → the next words, with GOODBYE at the end when it is over
  */
-function createOutCall({ speaker, ear, hands, now = Date.now, sleep = wait, most = 15 * 60000, rings = 70000, still = 15000, pause = 450 }) {
+function createOutCall({ speaker, ear, hands, clear = () => false, now = Date.now, sleep = wait, most = 15 * 60000, rings = 70000, still = 15000, pause = 450 }) {
   let cut = false;
   return {
     stop() { cut = true; speaker.hush(); ear.close(); },
-    async run({ place, person, me = '', name = '', lang = 'en', ask, said = () => {}, ready = null }) {
+    async run({ place, person, me = '', name = '', lang = 'en', ask, said = () => {}, ready = null, user = null, patience = 120000, soothe = 22000 }) {
       cut = false; const heard = []; let queue = []; let quiet = now(); let speaks = 0; let deaf = ''; let tongue = lang; const t0 = now(); const theirs = () => speaks > 0 && now() - speaks < 60000;
       if (!ear.able()) return { answered: false, heard, why: 'the other side cannot be heard, because no speech model is on this computer: it comes with the page Look and voice' };
       let soon = ''; // what they have said so far, written down while the piece is not finished
       const begun = ear.start({ language: '', quick: true, onPartial: (p) => { soon = String((p && p.pause && p.text) || '').trim(); }, onPiece: (p) => { soon = ''; const text = String((p && p.text) || '').trim(); if (text) queue.push(text); quiet = now(); }, onSpeech: (on) => { if (!on) speaks = 0; else if (!speaks) speaks = now(); quiet = now(); }, onLost: (e) => { deaf = String(e || 'no sound'); } }).then((r) => { if (!r.ok) deaf = r.error; }, (e) => { deaf = (e && e.message) || 'no sound'; });
-      const words = async (x) => { try { const r = String((await ask(x)) || ''); const bye = /\bGOODBYE\b/.test(r); return { text: r.replace(/[\s*_"(\[]*\bGOODBYE\b[\s*_".)\]]*/g, ' ').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim(), bye }; } catch (_) { return { text: '', bye: false, lost: true }; } };
-      const say = async (text) => { heard.push({ me: true, text }); said({ me: true, text }); speaks = 0; ear.own(true); await speaker.say({ text, lang: langOf(text, tongue) || tongue }); ear.own(false); quiet = now(); }; // what was still being written down of them meanwhile stays in the row
-      const state = async () => { const s = await hands.state(place, [person]).catch(() => null); return s && s.ok ? s.state : null; }; let end = 'over'; let kept = false; // the call stays, although the talk has not begun
+      const words = async (x) => { try { let r = String((await ask({ ...x, holds: !!user })) || ''); const q = /[\s*_(\[]*\bASK\b[*_]*\s*:\s*([\s\S]+)$/.exec(r); if (q) r = r.slice(0, q.index); const bye = /\bGOODBYE\b/.test(r); return { text: r.replace(/[\s*_"(\[]*\bGOODBYE\b[\s*_".)\]]*/g, ' ').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim(), bye, q: q && user ? q[1].replace(/\bGOODBYE\b/g, ' ').replace(/[*_\])]+\s*$/, '').replace(/\s+/g, ' ').trim() : '' }; } catch (_) { return { text: '', bye: false, lost: true }; } };
+      /** `clear`: our voice goes straight into the call and is not in the sound of the computer, so they are heard while it speaks: what they say is not lost, and when they cut in for longer than a word it is quiet at once. */
+      const say = async (text) => {
+        const item = { me: true, text }; heard.push(item); said({ me: true, text }); speaks = 0; const free = clear() === true; if (!free) ear.own(true); let over = false; const t = now(); const all = Promise.resolve(speaker.say({ text, lang: langOf(text, tongue) || tongue })).then(() => { over = true; }, () => { over = true; });
+        if (!free) { await all; ear.own(false); quiet = now(); return; } while (!over && !cut) { await sleep(50); if (speaks && now() - speaks > 900 && now() - t > 900) { item.cut = true; speaker.hush(); break; } } if (!theirs()) quiet = now();
+      }; // what was still being written down of them meanwhile stays in the row
+      const state = async () => { const s = await hands.state(place, [person]).catch(() => null); return s && s.ok ? s.state : null; }; let end = 'over'; let kept = false;
+      /** They hold the line, and the user is asked. What they say meanwhile is answered, and nobody waits in silence. → false: the call is gone */
+      const hold = async (q) => {
+        let got = null; user.ask(q).then((a) => { got = { text: String(a || '').trim() }; }, () => { got = { text: '' }; }); const t = now(); let told = now(); let looked = now(); let gone = 0;
+        while (!cut && !got && now() - t < patience) {
+          await sleep(80); if (now() - looked > 2000) { looked = now(); if ((await state()) === '') { if (++gone > 1) { user.drop(); return false; } } else gone = 0; } if (theirs()) continue;
+          const spoke = queue.length && now() - quiet >= pause; if (!spoke && now() - told < soothe) continue; if (spoke) { const text = queue.splice(0).join(' '); heard.push({ me: false, text }); said({ me: false, text }); } const w = await words({ heard, holding: q }); if (got || cut) break; if (w.text) await say(w.text); told = now(); if (w.bye) { user.drop(); return false; }
+        }
+        if (!got) user.drop(); heard.push({ user: true, q, text: got ? got.text : '' }); return true;
+      }; // the call stays, although the talk has not begun
       try {
         const first = words({ heard, open: true }); let wrong = 0; let checked = !ready; /* does the program of the call listen to our voice? Asked while it rings, and once more when somebody has answered */ const way = async () => { const r = await ready(); if (r === true) checked = true; wrong = typeof r === 'string' ? wrong + 1 : 0; return r; }; let seen = false; let none = 0; let answered = false; let looked = 0;
         while (!cut && !answered) { // it rings until somebody speaks, or the clock of the call runs
@@ -101,6 +115,7 @@ function createOutCall({ speaker, ear, hands, now = Date.now, sleep = wait, most
           if (theirs()) continue;
           if (!queue.length) { if (now() - quiet > still) { if (poked++ > 1) { end = 'the other side said nothing any more'; break; } const w = await words({ heard: [...heard, { me: false, text: '(silence)' }] }); if (!queue.length && !theirs() && w.text) { await say(w.text); if (w.bye) break; } else quiet = now(); } continue; }
           if (now() - quiet < pause) continue; const n = asked; const w = await next; if (cut) break; if (theirs() || queue.length > n) continue; const text = queue.splice(0, n).join(' '); heard.push({ me: false, text }); said({ me: false, text }); tongue = langOf(text, tongue) || tongue; poked = 0; asked = 0; next = null; about = '';
+          if (w.q) { await say(w.text || (HOLD[tongue] || HOLD.en)); if (cut || !(await hold(w.q))) break; soon = ''; const a = await words({ heard }); if (cut) break; if (a.text) await say(a.text); if (a.bye || a.lost) break; continue; }
           await say(w.text || (PASS[tongue] || PASS.en).replace(/\{name\}/g, me || 'them')); if (w.bye || w.lost) { const t = now(); while (!cut && now() - t < 1800 && !theirs() && !queue.length) await sleep(60); if (w.lost || !(theirs() || queue.length)) break; }
         }
       } finally { ear.close(); if (!cut && !kept) await hands.hangUp(place, [person]).catch(() => {}); }

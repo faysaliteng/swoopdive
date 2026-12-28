@@ -75,7 +75,7 @@ function createAbsent(o) {
     try { r = await f({ ready, said: (x) => { if (t) t.line(x.me, x.text); } }); } finally { clearInterval(care); tape = null; if (ear.tape) ear.tape(null); if (r && r.open) { shut = setTimeout(() => { line.close(); }, 60000); if (shut.unref) shut.unref(); } else await line.close(); }
     const kept1 = t ? t.end({ who, why: r && r.why }) : {}; if (kept1.sound || kept1.text) tell({ kind: 'call_kept', ...kept1 }); return { ...r, ...(r && r.open && hands.pid ? { older: await line.older(await hands.pid(place)) } : {}), ...(kept1.error ? { untaped: kept1.error } : {}), tape: kept1.sound || kept1.text || '', voice: opened.ok };
   }
-  const out = createOutCall({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for
+  const out = createOutCall({ speaker, ear, hands, now, clear: () => line.on(), ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for
   const talk = createCallTalk({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}), ask });
   /** The emergency mode finds no button by itself: an AI looks, and may do nothing but this one call or this one message. */
   async function help(what, contact, text) {

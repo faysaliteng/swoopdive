@@ -218,7 +218,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (e.kind === 'ended') { setImmediate(improve); room = !!e.passed; asked = !e.passed && e.status === 'done' && /[?？؟]\W*$/.test(String(e.message || '')); if (e.quiet) { said = ''; return; } } // in a call nothing is said aloud: the other one would hear it
     if (e.kind === 'started' && reader) reader.look().catch(() => {}); if (e.kind === 'started') { said = ''; short = !!e.quick; wanted = aloudAsked(e.task); quiet(); if (mouth && !short && (s().talks === 'always' || spokenJob || wanted)) mouth.warm(); return; }
     if (e.kind === 'switched') short = false; if (e.kind === 'paused') { if (e.still && (s().talks === 'always' || (spokenJob && s().talks !== 'off'))) say(LET_GO); return; }
-    if (e.lesson && e.kind === 'your_turn') { theirs = true; if (spokenJob) owed = place; if (e.what && !e.again && (s().talks === 'always' || (spokenJob && s().talks !== 'off'))) say(e.what); else next(); return; }
+    if (e.lesson && e.kind === 'your_turn') { theirs = true; if (spokenJob) owed = place; if (e.what && !e.again && (s().talks === 'always' || (e.call && s().talks !== 'off') || (spokenJob && s().talks !== 'off'))) say(e.what); else next(); return; }
     if (e.lesson) { theirs = false; owed = ''; if (turn && turn.next && !turn.spoke) { op('cancel', turn.id); over(); tell({ text: '', final: true, rest: true, was: '' }); } return; }
     if (e.kind === 'ended') theirs = false;
     const why = ((spokenJob && s().talks !== 'off') || wanted) && e.kind === 'ended' && e.status !== 'stopped'; if (e.kind === 'ended') wanted = false; // spoken to, it answers; and what they asked to have read to them is said aloud, whatever is set

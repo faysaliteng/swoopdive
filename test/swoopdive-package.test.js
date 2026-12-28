@@ -102,3 +102,7 @@ test('package: the guides are in it and in the app, and are found from where the
   const { PARTS } = require('../tiny/pack/parts'); assert.ok(PARTS.some((p) => p.from === 'guides' && !p.on), 'they are in every package of the app');
   const at = temp(); for (const d of ['src', 'guides']) fs.cpSync(path.join(root, d), path.join(at, 'core', d), { recursive: true }); const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require("./core/src/guides").ours().list().length))'], { cwd: at, encoding: 'utf8' }); fs.rmSync(at, { recursive: true, force: true }); assert.strictEqual(r.stdout, String(own.length), r.stderr);
 });
+
+test('every part of the Mac helper is in its build', () => {
+  const fs = require('fs'); const path = require('path'); const root = path.join(__dirname, '..'); const sh = fs.readFileSync(path.join(root, 'scripts', 'build-helper.sh'), 'utf8'); for (const f of fs.readdirSync(path.join(root, 'native', 'computer-helper-mac')).filter((x) => x.endsWith('.swift'))) assert.ok(sh.includes(f), `${f} is not in scripts/build-helper.sh`);
+});
