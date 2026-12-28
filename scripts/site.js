@@ -122,7 +122,7 @@ function build(to = path.join(from, 'dist'), { next = json('site.json').next, wi
   fs.copyFileSync(path.join(root, 'docs', 'paper', 'swoopdive-paper.pdf'), path.join(to, 'swoopdive-paper.pdf')); // made by scripts/paper.js
   for (const f of ['logo.svg', 'logo.png']) fs.copyFileSync(path.join(root, 'assets', f), path.join(to, f));
   for (const f of fs.readdirSync(from).filter((n) => /\.(css|js|txt|jpg)$/.test(n) || n === '_headers')) if (/\.jpg$/.test(f)) fs.copyFileSync(path.join(from, f), path.join(to, f)); else put(f, read(f));
-  const mark = (u) => { const f = path.join(to, u); return `${u}?v=${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 8)}`; };
+  const mark = (u) => { const f = path.join(to, u); return `${u}?v=${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10)}`; };
   const part = { top: read('part-top.html'), foot: read('part-foot.html') };
   const need = (id) => { if (!F[id]) throw new Error(`site/films.json has no film "${id}"`); return F[id]; };
   for (const f of fs.readdirSync(from).filter((n) => /\.html$/.test(n) && !n.startsWith('part-') && (jobs || n !== 'scenarios.html'))) {
