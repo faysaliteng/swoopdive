@@ -28,10 +28,10 @@ function placeAt(way, t) {
  * @param {() => number} o.area              how large the screen is, in points
  */
 function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  const colors = new Map(); let looks = 0; let frame = 0; let running = null; let hunted = -1e9;
+  const colors = new Map(); let looks = 0; let frame = 0; let running = null; let hunted = -1e9; let idle = 0; // for so many looks nothing has moved
 
   const hunt = async () => {
-    hunted = now(); const l = (await moving()) || [];
+    hunted = now(); const l = (await moving()) || []; idle = l.length ? 0 : idle + 1;
     for (const m of l) {
       if (!Array.isArray(m.color) || m.w * m.h > area() / 4) continue; const name = nameOfColor(m.color); if (!name || !colorOf(name)) continue;
       const c = colors.get(name); if (c) { c.moved = now(); continue; }
@@ -55,7 +55,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
   async function run() {
     for (;;) {
       const s = state(); if (s === 'over') return; if (s !== 'go') { await sleep(100); continue; }
-      try { if (now() - hunted >= HUNT) await hunt(); if (!(await look())) await sleep(120); else await sleep(8); } catch (_) { await sleep(500); } // the eyes may be shut for a moment
+      try { if (now() - hunted >= (idle > 8 ? HUNT * 2 : HUNT)) await hunt(); if (!(await look())) await sleep(120); else await sleep(8); } catch (_) { await sleep(500); } // the eyes may be shut for a moment
     }
   }
 
