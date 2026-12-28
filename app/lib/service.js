@@ -515,11 +515,13 @@ function createService(o) {
   const minds = (f, on) => [agent, seeing, quickTools].filter((x) => x && typeof x[f] === 'function').map((x) => x[f](!!on)).some(Boolean);
   /** "Don't" to the question at the end of a job: nothing is done, and a later "yes" to something else no longer means it. */
   function leaveIt() { const x = talked().slice(-1)[0]; if (busy || !x || !['send', 'pay', 'delete'].includes(waitsFor(x))) return { ok: false, did: 'nothing' }; const past = { at: Date.now(), task: 'Don’t', app: '', status: 'done', message: 'It was not done. It is left open as it is.', actions: 0, ms: 0, by: '' }; talked().push(talkOf(past)); try { store.past(past); } catch (_) {} return { ok: true, did: 'no' }; }
-  async function writing(on) { if (busy) busy.writes = !!on; if (on || !(busy && busy.rests)) await hands(!!on); return { ok: true }; }
+  async function writing(on) { if (busy) busy.writes = !!on; if (on || !(busy && (busy.rests || busy.minds))) await hands(!!on); return { ok: true }; }
+  /** They are saying "no", "wait" or the like, and the rest of the sentence is still to come: nothing more is done until it was said. */
+  async function mind(on) { if (!busy || busy.stopped || busy.onward || !!busy.minds === !!on) return { ok: false }; busy.minds = !!on; if (on || !(busy.rests || busy.writes)) await hands(!!on); return { ok: true }; }
   /** The user wants it to wait: the hands rest, however long that is, until they want it to go on. Without a word: the other way round. */
   async function rest(on = !(busy && busy.rests)) {
     if (!busy || busy.stopped) return { ok: false, did: 'nothing', why: 'Nothing is running.' }; const did = on ? 'rest' : 'goon'; if (busy.rests === !!on) return { ok: true, did };
-    busy.rests = !!on; send({ kind: 'rests', on: !!on }); if (on || !busy.writes) await hands(!!on, 'you paused it'); if (!on && own && busy) own.wentOn(); return { ok: true, did };
+    busy.rests = !!on; send({ kind: 'rests', on: !!on }); if (on || !(busy.writes || busy.minds)) await hands(!!on, 'you paused it'); if (!on && own && busy) own.wentOn(); return { ok: true, did };
   }
   /** Words about the memory itself: "remember that …", "forget that …", "what do you remember?". No AI is asked and nothing is touched. */
   function about(text) {
@@ -662,7 +664,7 @@ function createService(o) {
     /** The list of the floating bar: what is set up, the models of one of them, and which one does the jobs from now on (ai-switch.js). */
     ai: (p) => ai.press(p || {}),
     addFiles: ({ paths } = {}) => files.add(paths), pasteFile: (p) => files.paste(p || {}), dropFile: ({ id } = {}) => files.drop(id),
-    steer: ({ text } = {}) => steerWith(text), rest: ({ on } = {}) => rest(typeof on === 'boolean' ? on : undefined),
+    mind: ({ on } = {}) => mind(!!on), steer: ({ text } = {}) => steerWith(text), rest: ({ on } = {}) => rest(typeof on === 'boolean' ? on : undefined),
     /** From the box: a word to the job, a stop word, or the next job. */
     tell: ({ text } = {}) => say(text),
     resume: () => ({ ok: !!(busy && agent && agent.resume()) }),

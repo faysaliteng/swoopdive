@@ -9,13 +9,13 @@
  */
 const { VOICES, SPEAKS, needsIndia } = require('./mouth'); const { voiceFor } = require('./name-voice'); const mega = (m) => Math.round(m.bytes / 1e6); const languageOf = (l) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(l) || l; } catch (_) { return l; } };
 const HERE = { bn: 'স্বাভাবিক কণ্ঠগুলো এসে গেছে। এখন আমি এভাবেই কথা বলি।', mr: 'नैसर्गिक आवाज आले आहेत. आता मी असा बोलतो.', gu: 'કુદરતી અવાજો આવી ગયા છે.', pa: 'ਕੁਦਰਤੀ ਆਵਾਜ਼ਾਂ ਆ ਗਈਆਂ ਹਨ।', ta: 'இயல்பான குரல்கள் வந்துவிட்டன.', te: 'సహజమైన గొంతులు వచ్చేశాయి.', kn: 'ಸಹಜ ಧ್ವನಿಗಳು ಬಂದಿವೆ.', ml: 'സ്വാഭാവിക ശബ്ദങ്ങൾ എത്തി.', ne: 'प्राकृतिक आवाजहरू आइपुगे।', hi: 'प्राकृतिक आवाज़ें आ गई हैं। अब मैं ऐसे बोलता हूँ।', de: 'Die natürlichen Stimmen sind da. So klinge ich jetzt.', fr: 'Les voix naturelles sont là. Voilà comment je parle maintenant.', es: 'Las voces naturales ya están aquí. Así sueno ahora.' };
-const { isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear'); const { aloud: aloudAsked } = require('./onward'); const { createSnaps } = require('./snap'); const { namesIn } = require('./wording');
+const { turnsRound, isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear'); const { aloud: aloudAsked } = require('./onward'); const { createSnaps } = require('./snap'); const { namesIn } = require('./wording');
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
 const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
 const RETRY = 5 * 60000; const NEXT = 45000; const ANSWER = 120000; const REPLY = 20000; // after a job it listens this long for what comes next; after a question of its own longer: looking for a card or a number takes a while
 const IDLE = 5 * 60000; // the engine gives its memory back after this long without use
-const WAITS = [1000, 3000, 10000, 30000, 60000]; // on standby: when what broke is tried again
+const MINDS = 5000; const WAITS = [1000, 3000, 10000, 30000, 60000]; // on standby: when what broke is tried again
 const STEADY = 30000; // this long without a fault, and the next one is a new one
 const LANGUAGES = ['', 'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'tr', 'ar', 'hi', 'bn', 'zh', 'ja', 'ko', 'sv', 'da', 'fi', 'cs', 'el', 'ro', 'hu', 'id', 'vi', 'th', 'fa',
   'gu', 'pa', 'ta', 'te', 'kn', 'ml', 'mr', 'ne', 'as', 'or', 'ur', 'si', 'he', 'ps', 'ku', 'sw', 'ha', 'yo', 'ig', 'zu', 'am', 'so', 'af', 'ms', 'fil', 'jv', 'my', 'km', 'lo', 'mn', 'kk', 'uz', 'az', 'hy', 'ka', 'bg', 'hr', 'sr', 'bs', 'sk', 'sl', 'mk', 'sq', 'lt', 'lv', 'et', 'nb', 'is', 'ca', 'eu', 'gl', 'cy', 'ga', 'yue'];
@@ -142,6 +142,9 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   /** Right after an answer it listens for the next sentence, so “between two jobs” is mostly the moment when nobody said anything more. */
   function over() { clearTimeout(ended); turn = null; sound(); if (better === 'now' || better === 'names') { const t = setTimeout(improve, 400); if (t.unref) t.unref(); } }
 
+  /** The beginning of a sentence says that it turns the job round: the hands wait for the rest of it, but not for ever when it never comes. */
+  let minding = null; function minds(on) { if (!!minding === on || !service.call) return; clearTimeout(minding); minding = null; if (on) { minding = setTimeout(() => minds(false), MINDS); if (minding.unref) minding.unref(); } Promise.resolve(service.call('mind', { on })).catch(() => {}); }
+
   function heard(m) {
     if (m.kind === 'alive') { lives(m); return; }
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
@@ -158,10 +161,10 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (!turn || (m.id !== undefined && m.id !== turn.id)) return;
     if (m.kind === 'speech') { turn.spoke = true; turn.spokeAt = now(); warm(); return; }
     if (m.kind === 'near') { turn.near = true; if (cards) tell({ speaks: true }); return; } // somebody near the microphone, and not the television
-    if (m.kind === 'partial') { if (turn.from !== 'teach') tell({ text: m.text, ...(cards && (turn.near || (card && m.text && card.is(m.text))) ? { speaks: true } : {}) }); if (cards && card && m.text && card.is(m.text)) op('enough', turn.id, m.text); return; }
+    if (m.kind === 'partial') { if (turn.from !== 'teach' && isBusy() && turnsRound(m.text)) minds(true); if (turn.from !== 'teach') tell({ text: m.text, ...(cards && (turn.near || (card && m.text && card.is(m.text))) ? { speaks: true } : {}) }); if (cards && card && m.text && card.is(m.text)) op('enough', turn.id, m.text); return; }
     if (m.kind === 'error') { tell({ error: m.text }); return; }
     if (m.kind === 'final' && turn.from === 'teach') { over(); taught(m); return; }
-    if (m.kind === 'final') { const { from, next: again, spokeAt } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) { learnt(m.text); act(m.text, from, again, spokeAt, () => readings(m.id)).finally(() => { if (!turn) improve(); }); } else forCard(); }
+    if (m.kind === 'final') { const { from, next: again, spokeAt } = turn; over(); tell({ text: m.text, final: true, nothing: !m.text && !again, rest: !m.text && !!again, was: from }); if (m.text) { learnt(m.text); act(m.text, from, again, spokeAt, () => readings(m.id)).finally(() => { minds(false); if (!turn) improve(); }); } else { minds(false); forCard(); } }
   }
   const isBusy = () => service.busy();
   /** How else the sentence of a moment ago can be read, when it could not be done as it was: [] when nothing is known any more. */

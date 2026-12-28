@@ -575,3 +575,15 @@ test('voice: a short “stop” that is written as another word stops a job when
   const b = room(); b.ears.wake(true); await b.play(400, 'Start', 'the', 'engine', 1500); assert.deepStrictEqual(b.events.map((e) => e.kind), ['passed']); const c = room(); c.ears.wake(true); await c.play(300, 'Hey', 'SwoopDive,', 'start', 1500); assert.strictEqual(c.of('stop').length, 0); assert.strictEqual(c.of('final')[0].text, 'start');
   const { nearlyStop, aloneStop } = require('../app/lib/words'); assert.ok(!nearlyStop('start') && aloneStop('start') && aloneStop('Stop.') && !aloneStop('start again') && !aloneStop('starting'));
 });
+
+test('voice: how a sentence begins tells whether it turns the job round, in many languages', () => {
+  const { turnsRound } = require('../app/lib/words'); for (const s of ['no, green', 'No', 'wait, don’t send it', 'Actually, make it Sam', "don't send it, just a draft", 'stop the music', 'nein, doch grün', 'attends, pas celui-là', 'না, পাঠিও না', 'नहीं, हरा', '不要发送', 'nie, zielony']) assert.ok(turnsRound(s), s);
+  for (const s of ['', 'make it blue', 'also add Sam', 'nobody knows', 'notes, please', 'order two more', 'now the next one', 'এটা পাঠাও', 'নাম লেখো']) assert.ok(!turnsRound(s), s);
+});
+
+test('voice: while a sentence that turns the job round is still being said, the hands wait; they go on when it was heard, or when nothing more comes', async () => {
+  const x = desk({ busy: true }); const calls = []; x.service.call = async (op, p) => { calls.push([op, p.on]); return { ok: true }; }; x.voice.begin();
+  x.hears({ kind: 'partial', id: 1, text: 'make' }); assert.deepStrictEqual(calls, []); x.hears({ kind: 'final', id: 1, text: 'make it blue' }); await rest(); assert.deepStrictEqual(calls, []);
+  x.voice.begin(); const { id } = { id: x.posts.filter((p) => p.op === 'begin').pop().args[1] }; x.hears({ kind: 'partial', id, text: 'no' }); x.hears({ kind: 'partial', id, text: 'no make it' }); assert.deepStrictEqual(calls, [['mind', true]]); x.hears({ kind: 'final', id, text: 'No, make it green.' }); await rest(); assert.deepStrictEqual([calls, x.said.pop()], [[['mind', true], ['mind', false]], 'No, make it green.']);
+  x.voice.begin(); const n = x.posts.filter((p) => p.op === 'begin').pop().args[1]; x.hears({ kind: 'partial', id: n, text: 'wait' }); x.hears({ kind: 'final', id: n, text: '' }); await rest(); assert.deepStrictEqual(calls.slice(2), [['mind', true], ['mind', false]]); x.voice.close();
+});
