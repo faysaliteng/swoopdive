@@ -28,7 +28,7 @@ function createMacNative({ helper, helperDir = '', side = null, leaveAsks = null
     status: () => h.status(),
     ping: () => h.ping(),
     /** SwoopDive's voice as the microphone of a call (Line.swift): { do: state | open | say | hush | close }. */
-    line: (a) => h.call('line', compact(a)),
+    line: (a) => h.call('line', compact(a), a && a.do === 'fresh' ? { timeoutMs: 70000 } : {}), // a program may take twenty seconds to end
     tree: (args) => h.call('ax_tree', compact(args)),
     node: (args) => h.call('ax_node', compact(args)),
     clickAt: ({ x, y, button = 'left', clicks = 1, pid, menu, pressMs, hold, real }) => h.call('click', compact({ real: real || undefined, x, y, button, clicks, pid, pressMs, hold: hold || undefined, menu: menu || undefined, noGlide: pid ? true : undefined })),

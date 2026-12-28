@@ -73,7 +73,7 @@ function createAbsent(o) {
     clearTimeout(shut); const opened = line.on() ? { ok: true } : await line.open(); const t = set().callTape !== false ? createTape({ dir: o.tapes || path.join(os.homedir(), 'SwoopDive Calls'), now }) : null; tape = t; if (t && ear.tape) ear.tape((x) => t.theirs(x)); let r = null;
     const ready = opened.ok && hands.pid ? async () => line.taken(await hands.pid(place)) : null;
     try { r = await f({ ready, said: (x) => { if (t) t.line(x.me, x.text); } }); } finally { tape = null; if (ear.tape) ear.tape(null); if (r && r.open) { shut = setTimeout(() => { line.close(); }, 60000); if (shut.unref) shut.unref(); } else await line.close(); }
-    const kept1 = t ? t.end({ who, why: r && r.why }) : {}; if (kept1.sound || kept1.text) tell({ kind: 'call_kept', ...kept1 }); return { ...r, ...(kept1.error ? { untaped: kept1.error } : {}), tape: kept1.sound || kept1.text || '', voice: opened.ok };
+    const kept1 = t ? t.end({ who, why: r && r.why }) : {}; if (kept1.sound || kept1.text) tell({ kind: 'call_kept', ...kept1 }); return { ...r, ...(r && r.open && hands.pid ? { older: await line.older(await hands.pid(place)) } : {}), ...(kept1.error ? { untaped: kept1.error } : {}), tape: kept1.sound || kept1.text || '', voice: opened.ok };
   }
   const out = createOutCall({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for
   const talk = createCallTalk({ speaker, ear, hands, now, ...(o.sleep ? { sleep: o.sleep } : {}), ask });

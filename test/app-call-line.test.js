@@ -29,3 +29,12 @@ test('the recording: the other side left, SwoopDive right, each at its time, and
   const text = fs.readFileSync(r.text, 'utf8'); assert.match(text, /\[00:00\] SwoopDive: Hello\.\n\[00:01\] My gp: a\/b: হ্যালো/); if (process.platform !== 'win32') assert.strictEqual(fs.statSync(r.sound).mode & 0o77, 0, 'only the user can read it'); const again = createTape({ dir, now: () => t - 1000 }); again.line(true, 'x'); assert.match(again.end({ who: 'My gp: a/b' }).text, / \(2\)\.txt$/);
   assert.deepStrictEqual(createTape({ dir }).end({ who: 'x' }), {}, 'nobody spoke: nothing is kept'); assert.strictEqual(clean('..\\..\\evil\u202e/x'), 'evil x'); const bad = createTape({ dir: path.join(r.text, 'no') }); bad.line(true, 'x'); assert.match(bad.end({ who: 'x' }).error, /could not be written/);
 });
+
+test('call line: before dialling, a program that is too old for the microphone is started anew, and the voice is ready only when SwoopDive is the one that talks', async () => {
+  const did = []; const line = createCallLine({ native: () => ({ line: async (x) => { did.push(x.do); return x.do === 'fresh' ? { ok: true, restarted: ['WhatsApp'] } : x.do === 'state' ? { ok: true, older: x.pid === 5 } : { ok: true, there: true }; } }) });
+  assert.deepStrictEqual(await line.ahead('Call Anna on WhatsApp', false), { ok: false, restarted: ['WhatsApp'] }); assert.ok(!line.on()); assert.deepStrictEqual(await line.ahead('Call the hotel on WhatsApp and book a room'), { ok: true, restarted: ['WhatsApp'] }); assert.ok(line.on());
+  assert.deepStrictEqual(did, ['fresh', 'fresh', 'open']); assert.strictEqual(await line.older(5), true); assert.strictEqual(await line.older(6), false); assert.strictEqual(await line.older(0), false); await line.close(); assert.ok(!line.on());
+});
+test('call words: which orders are calls, and in which SwoopDive talks', () => {
+  const c = require('../src/call-words'); for (const [t, d, s] of [['Call Anna on WhatsApp', true, false], ['Call the Hotel Seaview and book a room', true, true], ['Ring Tom and ask whether he comes', true, true], ['Ruf im Hotel an und reserviere ein Zimmer', true, true], ['হোটেলে কল করে রুম বুক করো', true, true], ['Book a table online', false, false], ['I called him yesterday, write him a mail', false, false]]) assert.deepStrictEqual([c.dials(t), c.talks(t)], [d, s], t);
+});

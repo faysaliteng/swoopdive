@@ -795,11 +795,11 @@ func runningApp(_ q: String) -> NSRunningApplication? {
     let lower = want.lowercased().replacingOccurrences(of: ".app", with: "")
     if let hit = apps.first(where: { $0.bundleIdentifier?.lowercased() == want.lowercased() }) { return hit }
     let regular = apps.filter { $0.activationPolicy == .regular }
-    if let hit = regular.first(where: { ($0.localizedName ?? "").lowercased() == lower }) { return hit }
-    if let hit = apps.first(where: { ($0.localizedName ?? "").lowercased() == lower }) { return hit }
+    if let hit = regular.first(where: { appName($0).lowercased() == lower }) { return hit }
+    if let hit = apps.first(where: { appName($0).lowercased() == lower }) { return hit }
     // The name in the Applications folder can be another one than the app gives itself: "Visual Studio Code" runs as "Code".
     if let hit = regular.first(where: { ($0.bundleURL?.deletingPathExtension().lastPathComponent ?? "").lowercased() == lower }) { return hit }
-    return regular.first(where: { ($0.localizedName ?? "").lowercased().contains(lower) })
+    return regular.first(where: { appName($0).lowercased().contains(lower) })
 }
 /// The app in front right now. NSWorkspace learns of app switches through the main run loop, which this helper (it
 /// blocks on stdin) does not run by itself: without a turn of it here the answer stays the app that was in front
@@ -817,9 +817,11 @@ func frontApp() -> NSRunningApplication? {
     let f = NSWorkspace.shared.frontmostApplication
     return f.map { Asker.asks($0.processIdentifier) } == true ? NSRunningApplication(processIdentifier: Asker.beneath()) : f
 }
+/// Some apps put a sign nobody sees into their name ("\u{200E}WhatsApp"): it is left out, or the app would never be the one that was named.
+func appName(_ ra: NSRunningApplication) -> String { String(String.UnicodeScalarView((ra.localizedName ?? "").unicodeScalars.filter { $0.properties.generalCategory != .format })).trimmingCharacters(in: .whitespaces) }
 func appInfo(_ ra: NSRunningApplication?) -> [String: Any] {
     guard let ra = ra else { return [:] }
-    return ["name": ra.localizedName ?? "", "bundleId": ra.bundleIdentifier ?? "", "pid": Int(ra.processIdentifier)]
+    return ["name": appName(ra), "bundleId": ra.bundleIdentifier ?? "", "pid": Int(ra.processIdentifier), "file": ra.bundleURL?.deletingPathExtension().lastPathComponent ?? ""]
 }
 
 // MARK: - Beside the person
@@ -4562,6 +4564,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--record") { runRecord(i + 1 < 
 if CommandLine.arguments.contains("--badge") { runBadge() }
 if CommandLine.arguments.contains("--reader") { runReader() }
 if CommandLine.arguments.contains("--play") { runPlay() }
+if let i = CommandLine.arguments.firstIndex(of: "--line") { guard i + 1 < CommandLine.arguments.count, let pid = pid_t(CommandLine.arguments[i + 1]) else { exit(2) }; Darwin.signal(SIGINT, SIG_IGN); Darwin.signal(SIGHUP, SIG_IGN); Darwin.signal(SIGTERM, SIG_IGN); while kill(pid, 0) == 0 && getppid() == pid { sleepMs(300) }; Line.one.mend(); exit(0) }
 if let i = CommandLine.arguments.firstIndex(of: "--web") { if i + 1 < CommandLine.arguments.count, let pid = pid_t(CommandLine.arguments[i + 1]) { runWebGuard(pid) }; exit(2) }
 // Ctrl-C in the terminal reaches this process too: it ends when its input is closed, with no button left down.
 Darwin.signal(SIGINT, SIG_IGN); Darwin.signal(SIGHUP, SIG_IGN)

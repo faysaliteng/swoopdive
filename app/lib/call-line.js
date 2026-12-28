@@ -17,6 +17,10 @@ function createCallLine({ native }) {
     /** Resolves as soon as the sound is on its way: { ok, ms }. */
     say: (s) => ask({ do: 'say', pcm: pcm(s), rate: s.rate }),
     hush() { if (on) ask({ do: 'hush' }); },
+    /** Before anything is dialled. A program that was started before the microphone was installed does not know it: when it is named in `text` and not in a call, it is started anew. → { restarted: [names] } */
+    async ahead(text, speaks = true) { const f = await ask({ do: 'fresh', text: String(text || '').slice(0, 4000) }); if (speaks) { const r = await ask({ do: 'open' }); on = r.ok === true; } return { ok: on, restarted: Array.isArray(f.restarted) ? f.restarted : [] }; },
+    /** Has this program been running since before the microphone was installed? */
+    async older(pid) { return pid ? (await ask({ do: 'state', pid })).older === true : false; },
     async close() { if (!on) return; on = false; await ask({ do: 'close' }); },
     /** Does the program of the call listen to it? true, or the name of the microphone it has open instead; null when that cannot be told. */
     async taken(pid) { if (!on || !pid) return null; const { uses } = await ask({ do: 'state', pid }); return !Array.isArray(uses) || !uses.length ? null : uses.some((n) => n.includes(NAME)) ? true : uses[0]; },
