@@ -44,3 +44,6 @@ test('the helper is started anew in the middle of a call: the line is opened aga
   open = false; assert.strictEqual(await line.keep(), true); assert.ok(open, 'there again before the next sentence'); did.length = 0; assert.strictEqual(await line.keep(), true); assert.deepStrictEqual(did, ['state']); await line.close(); did.length = 0; await line.keep(); assert.deepStrictEqual(did, [], 'after the call nothing is opened any more');
 });
 test('the voice of a call has a process of its own on the Mac', () => { const t = fs.readFileSync(path.join(__dirname, '..', 'src', 'native-mac.js'), 'utf8'); assert.match(t, /line: \(a\) => \(helper \? h : lineOf\(helperDir\)\)\.call\('line'/); });
+test('the microphone calls itself a USB one only when the user has ticked that', async () => {
+  for (const tick of [false, true]) { const h = helper(); const line = createCallLine({ native: h.native, usb: () => tick }); await line.dress(); await line.open(); await line.close(); await line.ahead('call Anna on the phone and talk to her'); assert.deepStrictEqual(h.asked.filter((a) => 'usb' in a).map((a) => [a.do, a.usb]), [['dress', tick], ['open', tick], ['open', tick]]); }
+});

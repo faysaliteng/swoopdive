@@ -50,7 +50,7 @@ function theTurn({ heard, last, config, person, bye, not = '' }) {
 function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
   const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
-  const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null) }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
+  const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null), usb: () => set().callUsb === true }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
   const speaker = createSpeaker({ line, heard: (s) => { if (tape) tape.ours(s); }, make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
   const ear = o.ear || { able: () => false, start: async () => ({ ok: false, error: 'nothing here can hear' }), own() {}, close() {} };
   const on = new Set(); const awake = (who) => (is) => { const all = on; const was = all.size; if (is) all.add(who); else all.delete(who); if (!!was !== !!all.size && o.awake) o.awake(!!all.size); if (mouth && mouth.stay) mouth.stay(!!all.size); };
