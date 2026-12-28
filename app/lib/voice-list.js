@@ -6,7 +6,7 @@ const GROUPS = [
   ]],
   ['Scroll', [
     ['scroll down', 'One step. Also “up”, “a bit” and “a lot”.', 'quick'], ['page down', 'One whole page.', 'quick'], ['go to the top', 'To the beginning of the page. Also “go to the bottom”.', 'quick'],
-    ['start scrolling down', 'It scrolls by itself until you say “stop scrolling”.', 'onward'], ['scroll down slowly', 'By itself, slowly.', 'onward'], ['faster', 'While it scrolls by itself. Also “slower”, “up” and “down”.', 'pace'], ['stop scrolling', 'It stops.', 'stop'],
+    ['start scrolling down', 'It scrolls by itself until you say “stop scrolling”.', 'onward'], ['scroll down slowly', 'By itself, slowly.', 'onward'], ['faster', 'While it scrolls by itself. Also “slower”, “scroll up” and “scroll down”.', 'pace'], ['stop scrolling', 'It stops.', 'stop'],
   ]],
   ['Write by voice', [
     ['start dictation', 'It writes down everything you say, where your cursor is. A pause ends nothing.', 'onward'], ['new line', 'While it writes. Also “new paragraph”.', 'piece'], ['scratch that', 'While it writes: the last piece goes away again.', 'piece'], ['stop dictating', 'It stops writing.', 'stop'],
