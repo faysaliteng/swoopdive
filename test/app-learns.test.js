@@ -67,3 +67,7 @@ test('learns: a job that went well twice begins at once, when the user has that 
   const off = await knows({ knownStart: false }); assert.strictEqual((await off.job(NEW)).known(), null); off.finish({ way: WAY }); await off.idle(); await off.service.call('set', { knownStart: true }); assert.ok((await off.job(NEW)).known()); await off.service.call('set', { knownStart: false }); assert.strictEqual(off.runs[off.runs.length - 1].known(), null, 'at once'); off.finish(); await off.idle();
   const mem = await knows(); await mem.service.call('set', { memory: false }); assert.strictEqual((await mem.job(NEW)).known(), null); mem.finish(); await mem.idle(); const wait = await knows(); await wait.job('write a mail to Kim', { message: 'Shall I send it?' }); assert.strictEqual((await wait.job(NEW)).known(), null, 'a question waits'); wait.finish(); await wait.idle();
 });
+
+test('box: while the AI writes a long text it says how far that is, and nothing of the text', async () => {
+  const x = desk({}); await x.job('write a program', null); const n = x.events.length; x.evt({ kind: 'writes', letters: 950 }); const told = x.events.slice(n); assert.deepStrictEqual(told.map((e) => [e.kind, e.next]), [['step', ['Type a long text, 900 letters written so far']]]); x.finish({}); await x.idle();
+});

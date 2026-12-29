@@ -14,7 +14,7 @@ const { createRawLog } = require('./raw-log'); const { createHeard, fromCall } =
 
 /** The speed setting, for Claude Code. */
 const CLAUDE = { fast: { model: 'haiku', effort: 'low' }, balanced: { model: 'sonnet', effort: 'low' }, deliberate: { model: 'opus', effort: 'low' } };
-const QUIET = new Set(['next', 'usage', 'frame', 'model_text', 'warm', 'warm_closed', 'turn', 'doing']);
+const QUIET = new Set(['next', 'usage', 'frame', 'model_text', 'writes', 'warm', 'warm_closed', 'turn', 'doing']);
 const { inWords } = require('./steps');
 const NOT_ME = /^\W*not\s?for\s?me\W*$/i;
 
@@ -438,7 +438,7 @@ function createService(o) {
       note = `${keys.because(why, mine.name)} Claude Code goes on with it.`; lean = true; by = 'claude'; takes(mine, by); send({ kind: 'switched', by, text: note });
       if (mine.did.length) extra = `\n\nPart of this may be done already (${mine.did.slice(-20).join('; ')}). Look first, and do only what is missing.`;
     }
-    const own = mine.with; const out = await own.run({ ears: earsFor(mine), context: more, memory: known, plans: mine.plans, skills, files: note ? given1('claude') : theirs, before, ...(note ? {} : { known: begins(task, app, mine) }), task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (understood(e)) return undefined; if (e.kind === 'model_text' || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
+    const own = mine.with; const out = await own.run({ ears: earsFor(mine), context: more, memory: known, plans: mine.plans, skills, files: note ? given1('claude') : theirs, before, ...(note ? {} : { known: begins(task, app, mine) }), task: `${task}${app ? `\n\nThe app for it: ${app}` : ''}${extra}`, onEvent: (e) => { if (understood(e)) return undefined; if (['model_text', 'writes'].includes(e.kind) || !(own.here && own.here())) step(e); return send(e.kind === 'started' ? { ...e, task } : e.kind === 'ended' && note ? { ...e, note } : e); } });
     return after(out);
   }
 
