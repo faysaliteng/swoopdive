@@ -215,7 +215,7 @@ function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
     emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsTo = {},
-    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, startMs = 20000, listMs = 250, listReadyMs = LIST_READY, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
+    pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 1500, givesWay = null, handBackMs = 10000, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, startMs = 20000, listMs = 250, listReadyMs = LIST_READY, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
   /** How long a step that nobody has to say yes to can be stopped before it is done: 0 where the user has switched that off. Read before every step. */
@@ -2164,7 +2164,7 @@ function createLiveLoop(deps = {}) {
       emit({ type: 'swoopdive', kind: 'nack', runId: r.runId, command: safe, frameId: fid, why: 'user input since' });
       reply([{ id: c.id, name: c.name, result: { ok: false, stale: true, hand: true, reason: r.dark ? handOff() : r.byWish ? 'the user has SwoopDive wait; wait for the next frame' : 'the user acted after that frame; wait for the next one' } }]);
     };
-    r.yieldTo = (reason, kind) => { if (r.paused) return; r.paused = true; r.byWish = kind === 'writing'; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason, ...(r.writes ? { writing: true } : {}), ...(r.dark ? { dark: r.dark, until: DARK[r.dark][2] } : {}) }); log({ kind: 'pause', reason: kind }); for (const c of queue.splice(0, queue.length)) refuse(c); if (r.wakeUp) r.wakeUp(); };
+    r.yieldTo = (reason, kind) => { if (r.paused) return; r.paused = true; r.byWish = kind === 'writing'; seenAt = null; emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, reason, ...(r.writes ? { writing: true } : r.used ? { yours: true } : {}), ...(r.dark ? { dark: r.dark, until: DARK[r.dark][2] } : {}) }); log({ kind: 'pause', reason: kind }); for (const c of queue.splice(0, queue.length)) refuse(c); if (r.wakeUp) r.wakeUp(); };
     /** The system itself asks the person something. Each question is told once, to them and to the AI; one that is over ends the waiting for it. */
     r.asked = new Set(); r.question = ''; r.refused = 0; const asking = systemAsks.wordsFor(platform);
     const question = (q) => {
@@ -2216,19 +2216,22 @@ function createLiveLoop(deps = {}) {
           // The hand that just pressed Allow is still moving, and that click itself may be reported late: neither is a takeover (a key is).
           const fromCard = now() < r.graceUntil && (e.kind === 'mouse' || (e.kind === 'click' && (e.at || now()) < r.graceUntil - graceMs + 200));
           // Beside the person only one thing is in the way: their hand in the very app SwoopDive works in.
+          // Whoever clicks, types or scrolls has the computer, in whatever window: it is theirs until they hand it back, by a word, by the button, or by letting go for a while. A mouse that only moves is no such thing.
+          const waits = !!(givesWay && givesWay()); const uses = () => { if (r.used) return; r.used = true; if (r.paused && !r.writes && !r.dark) emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, yours: true, reason: 'you are using the computer' }); };
+          if (e.type === 'input' && waits && r.paused && (r.used || (r.beside && e.kind !== 'mouse')) && !(e.kind === 'click' && (e.at || now()) < r.graceUntil - graceMs + 200)) { uses(); r.handAt = r.lastUserInputAt = now(); return; }
           if (e.type === 'input' && r.beside && !e.same) {
             if (e.kind === 'mouse' || r.asking || r.paused || r.asksWho) return;
             if (typeof native.person !== 'function') { hand({ ...e, same: true }); return; }
             r.asksWho = true; const mine = r.appInfo && r.appInfo.pid;
             // A click in another window has only just brought that one to the front.
-            Promise.resolve(e.kind === 'click' ? sleep(80) : null).then(() => native.person()).then(async (p) => { const open = r.question; if (open && p && !p.asks) await watcher.status(); r.asksWho = false; if ((p && p.asks) || open !== r.question) return; /* it was the answer to a question of the system */ if (p && p.front && mine && p.front.pid === mine) hand({ ...e, same: true }); }).catch(() => { r.asksWho = false; });
+            Promise.resolve(e.kind === 'click' ? sleep(80) : null).then(() => native.person()).then(async (p) => { const open = r.question; if (open && p && !p.asks) await watcher.status(); r.asksWho = false; if ((p && p.asks) || open !== r.question) return; /* it was the answer to a question of the system */ if (p && p.front && ((mine && p.front.pid === mine) || (waits && p.front.pid !== ownPid))) hand({ ...e, same: true }); }).catch(() => { r.asksWho = false; });
             return;
           }
           if (e.type === 'input' && e.kind !== 'mouse' && r.field) r.field.open = false; // their hand came near it: from now on what stands there may be half a password
           if (e.type === 'input') { r.handAt = now(); if (r.mode === 'show') { if (e.kind !== 'mouse') r.didAt = now(); return; } } // being shown something, it is their hand that works
           if (e.type === 'input' && r.pill && r.pill.card && (e.kind === 'mouse' || e.kind === 'click')) { if (e.kind === 'click') r.pill.clickAt = r.pill.clickAt || now(); return; } // moving the mouse stops nothing; a click may be one on the card
           if (e.type === 'input' && !r.asking && !fromCard) {
-            r.lastUserInputAt = e.at || now();
+            r.lastUserInputAt = e.at || now(); if (waits && e.kind !== 'mouse') uses();
             // Yield: what is queued was planned on frames older than this input; drop it (the nack path answers each).
             r.yieldTo(e.kind === 'key' ? 'you typed' : e.kind === 'scroll' ? 'you scrolled' : e.kind === 'click' ? 'you clicked' : 'you moved the mouse', e.kind);
           }
@@ -2249,16 +2252,16 @@ function createLiveLoop(deps = {}) {
           const t0 = now();
           // However long it takes: a hand on the mouse never ends a job. Now and then they are told what it waits for.
           for (let told = t0; stillGood() && !r.endWith;) {
-            if (!(r.writes || r.dark || now() - r.lastUserInputAt < resumeAfterMs)) { if (watcher.onAway) await watcher.status(); if (!r.dark) break; } // they have let go, and there is a picture
+            if (!(r.writes || r.dark || now() - r.lastUserInputAt < (r.used ? handBackMs : resumeAfterMs))) { if (watcher.onAway) await watcher.status(); if (!r.dark) break; } // they have let go, and there is a picture
             if (r.dark) { // a locked screen is looked at again and again, and nothing is done before there is a new picture
               await sleep(500); await watcher.status(); told = now(); const most = r.dark === 'broken' ? brokenMs : lockedMs;
               if (r.dark && now() - r.darkAt >= most) r.endWith = { status: 'failed', code: 'no_picture', message: `${DARK[r.dark][1]} for ${most < 90000 ? `${Math.round(most / 1000)} seconds` : `${Math.round(most / 60000)} minutes`}, so SwoopDive has ended this job. Nothing was done in that time. Start it again to go on.` };
               continue;
             }
-            await sleep(r.writes ? 40 : 100); if (r.writes) told = now(); if (now() - told >= tellMs) { told = now(); emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, still: true, reason: 'you are using the mouse or keyboard' }); }
+            await sleep(r.writes ? 40 : 100); if (r.writes) told = now(); if (now() - told >= tellMs) { told = now(); emit({ type: 'swoopdive', kind: 'paused', runId: r.runId, still: true, ...(r.used ? { yours: true } : {}), reason: 'you are using the mouse or keyboard' }); }
           }
           if (!stillGood()) break; if (r.endWith) continue;
-          r.paused = false; r.timing.pausedMs += now() - t0;
+          r.paused = false; r.used = false; r.timing.pausedMs += now() - t0;
           r.minFrame = r.seq + 1;
           emit({ type: 'swoopdive', kind: 'resumed', runId: r.runId, afterMs: now() - t0 });
           if (unsaid != null) label(unsaid); log({ kind: 'resume', afterMs: now() - t0 });
@@ -2390,7 +2393,7 @@ function createLiveLoop(deps = {}) {
   /** The user has said something: what waits ends, a stop before a press does not end in the press, and a list ends between two steps. What is being done at this moment is done to its end. */
   function halt() { const r = current; if (r && r.status === 'running') { r.cutAt = now(); r.halts = (r.halts || 0) + 1; } }
   async function hold(on, why = 'you are writing') {
-    const r = current; if (!r || r.status !== 'running') return false; if (!on) { if (r.writes) { r.writes = false; r.lastUserInputAt = 0; } return true; }
+    const r = current; if (!r || r.status !== 'running') return false; if (!on) { if (r.writes || r.used) { r.writes = r.used = false; r.lastUserInputAt = 0; r.graceUntil = now() + graceMs; } return true; }
     r.writes = true; if (r.yieldTo) r.yieldTo(why, 'writing'); for (let i = 0; i < 50 && r.busy && r.status === 'running'; i++) await sleep(20); return true;
   }
 
