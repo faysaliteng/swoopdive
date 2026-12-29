@@ -1,0 +1,57 @@
+name: Live eyes, tried
+# The live eyes on a real Mac and a real Windows PC (test/live-eyes.js), on Linux as well, first the old way, then with them. Only for the test branch eyes-try.
+on:
+  push:
+    branches: [eyes-try]
+permissions:
+  contents: read
+concurrency:
+  group: eyes-try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  eyes:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+        n: [1, 2, 3, 4]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - if: runner.os == 'Linux'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: native/computer-helper-linux/helper/go.mod
+          cache-dependency-path: native/computer-helper-linux/helper/go.sum
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q; sudo apt-get install -yq xvfb openbox dbus at-spi2-core x11-utils
+          npm run build:helper:linux -- x64
+          cd native/computer-helper-linux/helper; go vet .; go test .
+      - if: runner.os == 'macOS'
+        run: npm run build:helper
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File native/computer-helper-win/AkronUiaHelper.ps1 --version
+          Get-ScheduledTask -TaskName ServerManager -ErrorAction SilentlyContinue | Disable-ScheduledTask | Out-Null; Set-ItemProperty HKLM:\SOFTWARE\Microsoft\ServerManager DoNotOpenServerManagerAtLogon 1 -Type DWord -ErrorAction SilentlyContinue
+          Get-Process ServerManager -ErrorAction SilentlyContinue | Stop-Process -Force
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'; New-Item $k -Force | Out-Null; Set-ItemProperty $k Debugger "$env:SystemRoot\System32\systray.exe"
+      - name: With and without the look-ahead, in turn
+        timeout-minutes: 16
+        shell: bash
+        run: |
+          cp src/foretell.js "$RUNNER_TEMP/f.js"; bad=0
+          for w in ahead straight ahead straight; do
+            cp "$RUNNER_TEMP/f.js" src/foretell.js
+            [ $w = straight ] && printf '%s\n' "module.exports = { createForetell: () => ({ saw() {}, at: () => null }) };" > src/foretell.js
+            echo "== WAY $w"; node test/live-eyes.js || bad=1
+          done
+          cp "$RUNNER_TEMP/f.js" src/foretell.js; exit 0
