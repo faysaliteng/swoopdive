@@ -340,6 +340,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     const unseen = (s) => (fresh && (s.action === 'type' || (s.action === 'key' && /(?:^|\+)(?:delete|backspace|del|return|enter|space)$|^(?:cmd|ctrl|primary)\+[xv]$/.test(combo(s)))) ? { unseen: { by: fresh, told: titles } } : {});
     const after = (s) => { if (s.action === 'open') fresh = 'open'; else if (s.action === 'key' && /^(?:cmd|ctrl|primary)\+(?:shift\+|alt\+)?n$/.test(combo(s))) fresh = 'new'; else if (s.action === 'click') fresh = NEW.test(String(s.name || s.target || '').split(/\s+[>›→]\s+/).pop().trim()) ? 'new' : ''; else if (s.action === 'type') fresh = ''; };
     const live = !!list && list.live === true; // still being written: see early.js
+    // A click on a bare place is judged by what the screen says stands there. Where it says nothing, the line after it having begun is enough: the click is wanted then, and nobody waits for the end of a long answer.
+    const stays = (s) => { if (s.action !== 'click' || s.x == null || s.name || s.target || s.button || s.hover) return lasting(s); const l = told.find((k) => k.endsWith(` ${s.x},${s.y}`) || k.includes(` ${s.x},${s.y} `)); const m = l && /"([^"]+)"/.exec(l); return !!m && lasting({ ...s, name: m[1] }); };
     const known = live && !!(list.args && list.args.known); // begun by the host before the AI has answered: see known.js
     if (!live && (!Array.isArray(list) || !list.length || list.length > MOST)) return say(`steps must be a list of 1 to ${MOST} steps.`, true);
     const from = caller.view(); let r = null; const before = plainText(read); const given = String(expect || '').trim();
@@ -358,8 +360,8 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     let last = null; let look = null; // what the screen says, as long as nothing was done since
     let looked = false; // several looks in one answer are one look: whoever watches a light asks so
     for (let i = 0; ; i++) {
-      const s = live ? numbered(await list.at(i)) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? numbered(await list.at(i + 1)) : list[i + 1];
-      if (live) { if (lasting(s)) await list.all(); if (list.broken) break; list.start(i); }
+      const s = live ? numbered(await list.at(i)) : i < list.length ? list[i] || {} : undefined; if (s === undefined) break; const next = live ? numbered(await list.near(i + 1)) : list[i + 1];
+      if (live) { if (stays(s)) await list.all(); if (list.broken) break; list.start(i); }
       const at = `Step ${i + 1} of ${live ? '…' : list.length}`; const v = caller.view(); if (halted !== h0) { r = r || await send('look', {}); r.isError = true; r.content[0].text = `${at.replace('…', i + 1)}${!live && i + 1 < list.length ? ' (later ones were not done)' : ''}: Not done: ${SPOKE}. ${r.content[0].text}`; return r; }
       if ((s.if || s.unless) && !along(last, s)) { const c = await holds(s, look); look = c.read; out = c.ok ? null : s; if (c.ok && !job) break; } last = s; if (along(out, s) || out === s) { skipped++; continue; }
       look = null;
@@ -507,7 +509,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   function begin(name, head = {}) {
     // Who watches the job sees the next moves too; described, never with the text that is typed.
     const list = createLiveList(head, (l) => { try { onEvent({ kind: 'next', commands: l.slice(0, 5).map(require('./claude-driver').describe) }); } catch (_) {} }); const t0 = Date.now(); const done = call(name, { ...head, steps: list }); done.catch(() => {});
-    return { push: list.push, begun: () => list.begun, past: (n) => Promise.race([list.past(n), done.then(() => false, () => false)]), t0, end: (args) => { list.end(args); return done; }, drop: () => { list.drop(); return done; } };
+    return { push: list.push, soon: list.soon, begun: () => list.begun, past: (n) => Promise.race([list.past(n), done.then(() => false, () => false)]), t0, end: (args) => { list.end(args); return done; }, drop: () => { list.drop(); return done; } };
   }
   /** Started when the client connects, so that the first job does not wait for it. Nothing is looked at; one that gets no job in ten minutes ends again and comes back with the first. */
   let ahead = null;

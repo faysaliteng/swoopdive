@@ -63,6 +63,7 @@ function createService(o) {
   const step = (e) => {
     if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
     else if (e.kind === 'next') emit({ at: Date.now(), kind: 'step', next: (e.commands || []).map((c) => inWords(c, { platform })).filter(Boolean).slice(0, 3) });
+    else if (e.kind === 'writes') emit({ at: Date.now(), kind: 'step', next: [`Type a long text, ${Math.floor(e.letters / 100) * 100} letters written so far`] });
     else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); noteStep(e, did); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? toRead(e.why) : {}) }); }
     else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
   };
