@@ -2602,6 +2602,9 @@ function bears(el, target) {
   if (!name) return false;
   // What kind of control it is may be said with more words in the target ("Article drop-down list"), never left out of the control's own name.
   const kindless = words(raw(target).replace(/(\s+(key|button|link|icon|item|tab|text|input|entry|number|field|combo|box|check|checkbox|sign|drop-?down|down|drop|select|list|menu|spinner))+$/, '').trim());
+  if (raw(target) === raw(el.label)) return true;
+  // "Post text" and "Post field" ask for a place to write in: never the button "Post" beside it, also not while the field is still on its way.
+  if (/\s(?:text|input|entry|field)$/.test(raw(target)) && /^(?:button|link|radio.*|tab.*|menu item|menu bar item)$/.test(el.kind) && !/\s(?:text|input|entry|field)$/.test(raw(el.label))) return false;
   if (name === plain(target) || words(raw(el.label)) === kindless) return true;
   // "Click a word" loses its article on the way here, but the field may be called "A word": the article of its own name may be missing.
   const bare = raw(el.label).replace(/^an?\s+/, ''); return bare !== raw(el.label) && bare.length > 1 && (words(bare) === plain(target) || words(bare) === kindless);
