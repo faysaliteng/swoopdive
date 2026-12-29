@@ -419,12 +419,14 @@ async function theJob({ ask, f, t, text, context = '', memory = null, skills = n
       else if (!drawn) told.push(near ? `(This is the ${way === 'up' ? 'beginning of the list, nothing comes before it. ' : 'end of the list, nothing comes after it. '}${rolled.gap ? `Part of it went by unseen on the way: scroll ${way === 'up' ? 8 : -8} until you have read what is missing.)` : `${rolled.sure ? 'You have been told all of it: do' : 'Do'} now what you read it for.)`}` : `(Nothing moved: what lies there does not go further ${way}. If another list or text is to move, say its place: scroll ${way === 'up' ? -20 : 20} at X Y.)`);
     } else if (mover && !still) rolled = null;
     const paints = drawn && (!r.rich || !ends || ends.action === 'drag' || ends.action === 'look' || /Under the point: image\b/.test(split(r).said));
-    if (still && open && !r.isError && t.news && !waits && !bare) { const x = await t.news({ ms: paints ? 300 : idle ? 1200 : 2500 }).done; if (mine.stopped) return end('stopped', 'You stopped it.'); if (x) { const over1 = ended(x); if (over1) return over1; idle = 0; show(after(r, x), told.join('\n'), words, looks); continue; } }
+    // What is typed, scrolled or pressed on a plain key is there at once or not at all: the AI is asked in the same moment, and hears of it by itself when something still comes. Only a click and a Return may be on their way for a moment: pressed twice, they would do it twice.
+    const last2 = reader.steps.filter((s) => !['wait', 'look'].includes(s.action)).pop(); const atOnce = !!last2 && (['type', 'scroll'].includes(last2.action) ? !/[\r\n]\s*$/.test(String(last2.text || '')) : last2.action === 'drag' ? last2.value != null : last2.action === 'key' && !/return|enter|space|cmd|ctrl|meta|win|alt|option/i.test(String(last2.combo || '')));
+    if (still && open && !r.isError && t.news && !waits && !bare && !atOnce) { const x = await t.news({ ms: paints ? 200 : idle ? 400 : 800 }).done; if (mine.stopped) return end('stopped', 'You stopped it.'); if (x) { const over1 = ended(x); if (over1) return over1; idle = 0; show(after(r, x), told.join('\n'), words, looks); continue; } }
     // What the last line did is to be seen, but there is nothing to go on with yet: the next page is on its way. One question at the right moment instead of two.
-    if (!still && r.brings === false && (r.figures || []).every((x) => said1.includes(x)) && open && !r.isError && t.news && !waits && !words.length && acted) {
+    if (!still && r.brings === false && (r.figures || []).every((x) => said1.includes(x)) && open && !r.isError && t.news && !waits && !words.length && acted && !atOnce) {
       const t0 = now(); const x = await t.news({ ms: slowest }).done; if (mine.stopped) return end('stopped', 'You stopped it.');
-      if (x) { const over1 = ended(x); if (over1) return over1; slowest = Math.min(1500, Math.max(slowest, (now() - t0) * 1.5)); idle = 0; show(after(r, x), told.join('\n'), words, looks); continue; }
-      slowest = Math.max(200, slowest / 2);
+      if (x) { const over1 = ended(x); if (over1) return over1; slowest = Math.min(1000, Math.max(slowest, (now() - t0) * 1.5)); idle = 0; show(after(r, x), told.join('\n'), words, looks); continue; }
+      slowest = Math.max(100, slowest / 2);
     }
     idle = r.hand ? 0 : (still && !waits && (!drawn || mute > 60)) || (r.isError && !r.screen) ? idle + 1 : 0; waited = still && waits ? waited || t1 : 0; if (waited && now() - waited > 30 * 60000) idle = 9;
     if (idle >= 9) return end('failed', 'Nothing on the screen changed any more, whatever was tried.');
