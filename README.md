@@ -117,6 +117,7 @@ On the random test it did best of the seven programs we ran, ours included, and 
 - **Fast.** One click takes 0.16 to 0.26 s, a spoken simple command starts 0.3 to 2 s after your last word, and a job you have shown it once runs again without any AI.
 - **It keeps up with moving things.** It works out where a ball or a cup will be and is there in time, and it listens for a word or a tune while it works.
 - **Live eyes, on Mac, Windows and Linux.** An AI answers two or three seconds after it saw the picture, and by then a moving thing is somewhere else. SwoopDive's own eyes follow whatever moves all along, so the click lands on the thing that was meant, wherever it is by then, and it can hold the mouse button on it. [How that was measured](#live-eyes).
+- **It waits while you use the computer.** Click, type or scroll, and it steps back. It goes on when you say "go on", press *Go on*, or have touched nothing for ten seconds. If you would rather work side by side, choose that under *While I use the computer*.
 - **Allowed from the start, stopped at once.** One order does the whole job. Choose [Ask first](#ask-first-or-auto) and it waits for your yes; Escape twice stops it.
 - **Small.** The program is about 5 MB to download, written in Rust, with no browser inside. The voices, about 830 MB, come by themselves once at the first start; you can also start without them.
 
@@ -629,7 +630,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | as you choose: it asks before it sends or buys, or none for what your prompt names; always 3 seconds before paying and before deleting something you never spoke of |
 | Passwords and one-time codes | – | filled in by SwoopDive itself, without asking you |
-| You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
+| You use the computer meanwhile | it lets go when you take the mouse | it waits until you hand the computer back: say “go on”, press *Go on*, or leave mouse and keyboard alone for ten seconds. In the settings you can let it work on beside you |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
 
