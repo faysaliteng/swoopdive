@@ -140,7 +140,7 @@ function createService(o) {
   /** From the live engine: an end that Claude Code can go on from is not shown as one. */
   const live = (e) => {
     if (e.kind === 'blind') { noPictures(); return; } if (e.kind === 'asks_first') { heldBack(e); return; } if (e.kind === 'went') { wentOut(e); return; } if (understood(e)) return;
-    if (!(busy && here(busy.by) && e.kind !== 'model_text')) step(e); // those come from its tools
+    if (!(busy && here(busy.by) && !['model_text', 'writes'].includes(e.kind))) step(e); // those come from its tools
     const why = e.kind === 'ended' && busy && !busy.stopped ? keys.cause(e) : ''; if (why && theClaude()) return;
     send(why ? { ...e, message: keys.because(why, busy.name || nameOf(busy.by)) } : e);
   };

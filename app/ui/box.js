@@ -87,7 +87,7 @@ const hint = () => { slim(); invite(); $('talk').classList.toggle('ears', ears);
 /** The keys of a shortcut, the way they stand on the keyboard. */
 const keysOf = (x, platform) => (!x ? '' : platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 /** What is written already and comes next; while nothing is, it reads the screen. */
-const next = (list) => say('next', working ? (list && list.length ? `Next: ${list.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ')}` : 'Next: it reads the screen and decides') : '');
+const next = (list) => say('next', working ? (list && list.length ? `Next: ${list.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ')}` : 'Next: the AI is thinking') : '');
 /** Files dropped, pasted or chosen: the next words take them along. */
 const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) told(r.why || r.error, true, 12000); if (r.ok !== false) write(true); } }); const lies = (f) => { gifts.show(f); slim(); };
 function begin(task, can, at = Date.now()) {
