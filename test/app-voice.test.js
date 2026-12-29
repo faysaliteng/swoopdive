@@ -204,7 +204,7 @@ function jobs({ key = false, front = 'Notes', answer = null, slow = 0, claude = 
       run: ({ task, context, onEvent }) => { d.tasks.push(task); d.contexts = [...(d.contexts || []), context || '']; on = onEvent; on({ kind: 'started', task }); on({ kind: 'action', command: 'open browser', ms: 5, ok: true }); on({ kind: 'model_text', text: 'thinking' }); return new Promise((res) => { end = res; }); }, finish: (e) => { const f = end; end = null; const r = { actions: 1, ms: 9, ...e }; on({ kind: 'ended', ...r }); f(r); }, stop: () => { if (end) d.finish({ status: 'stopped', message: 'You stopped it.' }); return true; } };
     x.drivers.push(d); return d;
   };
-  const tools = { createBadge: () => ({}), createSign: (_b, f) => { x.signs = (x.signs || 0) + 1; return { hud: {}, emit: f }; }, askWithDialog: async () => false, createSwoopDiveTools: ({ createAgent }) => { createAgent({}); return { call: async (name, a) => { if (slow) await rest(slow); x.calls.push([name.replace(/^swoopdive_/, ''), a]); if (opens && a && a.action === 'open') x.front = a.app === 'browser' ? 'Safari' : a.app; return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 1, 100×100 pixels.' }] }; }, close: async () => {}, ...(person ? { person } : {}) }; } };
+  const tools = { createBadge: () => ({ hide() {} }), createSign: (_b, f) => { x.signs = (x.signs || 0) + 1; return { hud: {}, emit: f }; }, askWithDialog: async () => false, createSwoopDiveTools: ({ createAgent }) => { createAgent({}); return { call: async (name, a) => { if (slow) await rest(slow); x.calls.push([name.replace(/^swoopdive_/, ''), a]); if (opens && a && a.action === 'open') x.front = a.app === 'browser' ? 'Safari' : a.app; return (answer && answer(name, a)) || { content: [{ type: 'text', text: 'Done. Picture 1, 100×100 pixels.' }] }; }, close: async () => {}, ...(person ? { person } : {}) }; } };
   x.service = createService({ core, tools, store, cipher: null, dir: temp(), platform: 'darwin', browserMs: 40, installed: async (n) => apps.includes(n), emit: (e) => x.events.push(e), away: async () => { x.away = (x.away || 0) + 1; }, back() {}, access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(temp(), 'c.json') }); x.store = store;
   x.keys = () => x.calls.filter((c) => c[1] && c[1].action === 'key').map((c) => c[1].combo); x.idle = async () => { for (let i = 0; i < 400 && x.service.busy(); i++) await rest(5); assert.ok(!x.service.busy()); }; return x;
 }
@@ -593,4 +593,63 @@ test('voice: "this one" reaches the AI with the thing their own mouse was on, fo
   x.service.call('points', { on: true }); await rest(420); const job = x.service.say('make this one a bit bigger and tell me', { spoken: true }); for (let i = 0; i < 200 && !(x.drivers[0] && x.drivers[0].tasks.length); i++) await rest(5); const d = x.drivers[0];
   assert.match(d.contexts[0], /the button “Red” in Shop \(50 % from the left and 10 % from the top of the screen\)/); assert.doesNotMatch(d.tasks[0], /Red/); title = 'Green'; x.service.call('points', { on: true }); await rest(420); await x.service.say('now this one too', { spoken: true }); assert.match(d.steers.pop(), /^now this one too\n\n\(Where their own mouse rested .*the button “Green”/);
   x.service.call('points', { on: true }); await rest(420); await x.service.say('and make it blue', { spoken: true }); assert.strictEqual(d.steers.pop(), 'and make it blue'); await x.service.say('this one as well'); assert.strictEqual(d.steers.pop(), 'this one as well'); d.finish({ status: 'done', message: 'ok' }); await job; await x.idle();
+});
+
+test('service: stop revokes queued quick commands before they can start', async () => {
+  for (const delay of [false, true]) {
+    let begin, finish;
+    const started = new Promise(resolve => { begin = resolve; });
+    const halted = new Promise(resolve => { finish = resolve; });
+    const x = jobs({answer: name => {
+      if (name === 'swoopdive_start') { begin(); return halted; }
+    }});
+    try {
+      await x.service.say('undo', {spoken: true});
+      await started;
+      const queued = x.service.say('copy', {spoken: true});
+      if (delay) await new Promise(resolve => setImmediate(resolve));
+      await x.service.stop();
+      finish({content: [{type: 'text', text: 'Ready'}]});
+      const result = await queued;
+      await x.idle();
+      assert.strictEqual(result.did, 'nothing');
+      assert.strictEqual(x.calls.filter(([name]) => name === 'start').length, 1);
+      assert.deepStrictEqual(x.keys(), []);
+      await x.service.say('redo', {spoken: true});
+      await x.idle();
+      assert.deepStrictEqual(x.keys(), ['cmd+shift+z']);
+    } finally {
+      finish({isError: true});
+      await x.service.close();
+    }
+  }
+});
+
+test('service: a delayed app check cannot open a window after stop', async () => {
+  let entered, release;
+  const started = new Promise(resolve => { entered = resolve; });
+  const probe = new Promise(resolve => { release = resolve; });
+  const x = jobs({apps: {includes() { entered(); return probe; }}});
+  try {
+    await x.service.say('open YouTube', {spoken: true});
+    await started;
+    await x.service.stop();
+    release(true);
+    await x.idle();
+    assert.ok(!x.calls.some(([, p]) => p?.action === 'open'));
+  } finally {
+    release(false);
+    await x.service.close();
+  }
+});
+
+test('service: stop prevents dispatch even during initial command classification', async () => {
+  const x = jobs();
+  try {
+    const queued = x.service.say('undo', {spoken: true});
+    await x.service.stop();
+    assert.strictEqual((await queued).did, 'nothing');
+    await x.idle();
+    assert.deepStrictEqual(x.keys(), []);
+  } finally { await x.service.close(); }
 });

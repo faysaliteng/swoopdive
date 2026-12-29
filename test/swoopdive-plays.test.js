@@ -241,3 +241,15 @@ test('a thing that goes evenly keeps its name behind what hides it; the next one
   const track = createTracks(); let l; const x = (t) => 100 + t * 0.2; for (let t = 0; t < 700; t += 16) l = track([{ x: x(t), y: 50, w: 20, h: 20, size: 400 }], t); const { id } = l[0]; for (let t = 704; t < 2200; t += 16) assert.equal(track([], t).length, 0); l = track([{ x: x(2208), y: 50, w: 20, h: 20, size: 400 }], 2208); assert.equal(l[0].id, id);
   const still = createTracks(); for (let t = 0; t < 700; t += 16) l = still([{ x: 100, y: 50, w: 20, h: 20, size: 400 }], t); const before = l[0].id; l = still([{ x: 100, y: 50, w: 20, h: 20, size: 400 }], 1500); assert.notEqual(l[0].id, before);
 });
+
+test('program: stop releases a held drag even if capture never responds, a late result cannot click', async () => {
+  const did = []; let finish;
+  const p = createPlay({ source: 'down(4,4); next(); click(5,5)', toPoint: (x,y) => ({x,y}),
+    eyes: () => new Promise(y => { finish = y; }), hand: async q => { did.push(q.do); return { ok: true }; } });
+  await new Promise(y => setImmediate(y));
+  assert.deepStrictEqual(did, ['down']);
+  const end = p.stop(); p.stop();
+  try { assert.deepStrictEqual(did, ['down', 'off']); }
+  finally { finish({ ok: true, frame: 2, at: 5, saw: [] }); await end; }
+  assert.deepStrictEqual(did, ['down', 'off']);
+});
