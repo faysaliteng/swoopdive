@@ -9,7 +9,17 @@
 
 SwoopDive gives your AI a real mouse and a real keyboard. It opens your apps, clicks, types, checks the result and tells you when it is done, in your own language. **Free, open source, on Mac, Windows and Linux, with the AI you already have.** The open alternative to ChatGPT Skydive.
 
-**New: it makes the call for you.** It uses the programs on your computer with mouse and keyboard, as you do, and now it also talks in them: "Call the hotel and book a room for Saturday, up to 130 pounds", "Call Mum and tell her that I arrive at half past six", "Call my doctor and ask for an appointment", "Call the office and find a time for a meeting". **[Listen to a call](https://swoopdive.com/#calls)** (a test: the other side is another AI, and nobody was rung). [What was tried, and where it works](#calls-messages-and-shopping).
+### 📞 New: it calls any number and talks like a person
+
+Give it a number or a name, and say what it is about. SwoopDive dials in the calling program on your Mac, talks in a natural voice, lets the other side finish, answers, asks back, and says goodbye when all is settled. Then it tells you what came of it.
+
+- "Call the hotel and book a room for Saturday, up to 130 pounds."
+- "Call Mum and tell her that I arrive at half past six."
+- "Call my doctor and ask for an appointment."
+
+When only you can decide, it asks them to hold the line, asks you, and goes on with your answer. **[Listen to a call](https://swoopdive.com/#calls)** (a test: the other side is another AI, and nobody was rung).
+
+It reaches every number that your calling program can reach. With WhatsApp, which we tried with real calls, these are all numbers that use WhatsApp. Calls work on a Mac so far. [What was tried, and where it works](#calls-messages-and-shopping).
 
 ### Download
 

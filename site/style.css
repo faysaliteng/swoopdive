@@ -52,6 +52,9 @@ section>p+.fine,section>.fine{max-width:52rem;margin-top:22px}
 .hero{padding-top:clamp(24px,2.8vw,44px)!important}
 .hero .words{display:grid;gap:22px 40px;margin-bottom:clamp(26px,3vw,38px)}
 .offer{display:grid;gap:20px;align-content:end;max-width:31rem}
+.callnew{display:inline-flex;align-items:center;gap:12px;padding:11px 20px 11px 14px;border:1px solid var(--edge);border-radius:18px;background:var(--sheen),linear-gradient(180deg,var(--pane),var(--pane-low));box-shadow:inset 0 1px 0 var(--light);color:var(--ink);text-decoration:none;line-height:1.4}
+.callnew svg{flex:none}.callnew u{text-underline-offset:3px}.callnew:hover{border-color:var(--ink)}
+.listen{max-width:46rem;margin-bottom:26px}.listen h3{margin:0 0 12px}.listen audio{display:block;width:100%}.listen .fine{margin-top:12px}.listen p:last-child{margin-bottom:0}
 .get{display:flex;flex-wrap:wrap;gap:12px}
 .store{display:inline-flex;border-radius:9px}.store img{display:block;width:auto;height:50px}.get .button,.get .quiet{gap:10px;padding-inline:18px 22px}.get .button img,.get .quiet img{width:22px;height:26px;object-fit:contain}.get .button img[src*="sys-mac"]{filter:brightness(0);opacity:.85}
 .start .top .take{display:none}
