@@ -224,7 +224,7 @@ const SHUT = { user: { status: 'stopped', code: 'sharing_stopped', message: 'You
 function createLiveLoop(deps = {}) {
   const {
     native, watcher, gate, grants, confirm, requestGrant, engine = null, judge = null, monitor = null, hud = {}, audit = () => {}, journal = null,
-    emit = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsTo = {},
+    emit: emitAll = () => {}, speak = null, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), openApp = null, openTerminal = null, apps = null, files = null, openFile = null, usualApp = null, oneWindow = null, shotsTo = {},
     pointerPace = 'normal', fps = 2, scale = 0.5, captureSide = 2048, shortSide = 768, grid = 100, resumeAfterMs = 600, givesWay = null, handBackMs = 1200, excludeBundle = '', ownPid = 0, asksFirst = null, cards = null, saidBefore = null, strange = null, fence = null, leaveAsks = () => false, keyDelayMs = 20, swift = true, longTextDelayMs = 5, keysMs = 15000, switchSettleMs = 300, startMs = 20000, listMs = 250, listReadyMs = LIST_READY, saveMs = 600, askMs = 15000, tabMs = 900, followMs = 400, idleNudgeMs = 4000, maxNudges = 6, graceMs = 1500, cardMs = 120000, tellMs = 15000, lockedMs = 30 * 60000, brokenMs = 60000, managers = null, approvals = 'task', humanChecks = false, pauseMs = 3000, stopFor = null, handoverMs = 0, trustGiven = false, vault = null, wallet = null, walletShut = null, saidNow = null, onDid = null, ownPointer = true, ownName = 'SwoopDive', platform = process.platform, fileState = fileThere, mail = null, guides = ours(),
   } = deps;
   for (const k of ['native', 'watcher', 'gate', 'grants', 'confirm']) if (!deps[k]) throw new Error(`createLiveLoop needs ${k}`);
@@ -255,6 +255,8 @@ function createLiveLoop(deps = {}) {
   const log = (e) => { try { journal && journal.append({ at: now(), ...e }); } catch (_) {} };
   const auditSoft = (e) => { try { audit(e); } catch (_) {} };
   let current = null; let reel = null;
+  /** The user's own stop is over the moment it comes: whoever waits for the job is told at once, and what was under way (a reading of the screen, which takes a second and more while a program is busy) is let run out behind it. The next job waits for that. */
+  const AT_ONCE = /^(?:user|voice|esc2|cancelled|stopped by the client)$/; let left = null; let held = null; const emit = (e) => { if (!(current && current.told)) emitAll(e); };
   /** What the wallet types, and which card stands in a form that is not paid yet (wallet-hand.js). Nothing of it without a wallet, as over the MCP server. */
   const purse = wallet ? createWalletHand({ wallet, shut: walletShut, native, cover: (d) => { try { engine && engine.cover && engine.cover(d); } catch (_) {} }, now, sleep, platform }) : null;
   const mailSvc = mail || createTempMail();
@@ -266,7 +268,9 @@ function createLiveLoop(deps = {}) {
     const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
     return { frames: t.frames, commands: t.obsToCmd.length, obsToCmdMs: avg(t.obsToCmd), queueMs: avg(t.queue), execMs: avg(t.exec), nacks: t.nacks, pausedMs: t.pausedMs, askedMs: t.askedMs || 0, firstCommandMs: t.firstCommandMs, steps: t.steps.slice() };
   }
-  function stop(reason = 'user') { if (!current || current.status !== 'running') return false; current.stopReason = reason; current.status = 'stopping'; try { current.abort.abort(); } catch (_) {} current.wakeUp && current.wakeUp(); return true; }
+  function stop(reason = 'user') {
+    if (held && !held.off) { held.off = reason; return true; } if (!current || current.status !== 'running') return false; current.stopReason = reason; current.status = 'stopping'; try { if (native.letGo) native.letGo(); } catch (_) {} try { current.abort.abort(); } catch (_) {} current.wakeUp && current.wakeUp(); if (current.quit && !current.film && !current.ended && AT_ONCE.test(reason)) current.quit(); return true;
+  }
   /** The host ends the job, with a sentence of its own for the person: the one window it was for is gone. */
   function end(result) { if (!current || current.status !== 'running') return false; current.ended = result; return stop('ended'); }
   function steer(text, { aside = false } = {}) {
@@ -287,7 +291,13 @@ function createLiveLoop(deps = {}) {
    *   `wish`: how the user wants it done (a skill). It is told to the model and is no part of the task: whatever is looked up in the task or in the user's words does not find it.
    *   `words`: what the user said themselves, where a chat model wrote the task: only their words allow a payment without a card.
    */
-  async function run({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null, wish = '' } = {}) {
+  async function run(o) {
+    if (held || (current && current.status === 'running')) throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
+    let off = ''; if (left) { held = { off: '' }; await left; off = held.off; held = null; }
+    let quit; const soon = new Promise((res) => { quit = res; }); const whole = work(o, quit); const mine = whole.catch(() => {}).then(() => { if (left === mine) left = null; }); left = mine; if (off) stop(off);
+    return Promise.race([whole, soon]);
+  }
+  async function work({ task, app = '', session: given = null, openSession, speed = 'balanced', maxMs = 600000, mode = 'drive', view = 'screen', words = null, wish = '' } = {}, quit = () => {}) {
     if (!task || !String(task).trim()) throw Object.assign(new Error('SwoopDive needs a task'), { code: 'no_task' });
     if (current && current.status === 'running') throw Object.assign(new Error('SwoopDive is already running'), { code: 'busy' });
     if (!given && typeof openSession !== 'function') throw Object.assign(new Error('SwoopDive needs a live-video model (a realtime session)'), { code: 'no_live' });
@@ -296,6 +306,10 @@ function createLiveLoop(deps = {}) {
       actions: 0, framesSent: 0, startedAt: now(), lastUserInputAt: 0, abort: new AbortController(), frontChangedAt: 0, frames: new Map(), session: null, backend: '', pid: 0, appInfo: null, endWith: null, mode: ['background', 'show'].includes(mode) ? mode : 'drive',
       verified: false, busy: false, asking: false, held: false, expired: false, minFrame: 0, seq: 0, scope: null, ownWindow: null, idle: false, idleSince: 0, nudges: 0, closerUntil: 0, closerInARow: 0, graceUntil: 0, waits: 0, looks: 0, heardAt: 0, unseen: 0, askedMs: 0, wakeUp: null, scrolled: 0, mark: null, same: { key: '', n: 0 }, trail: '', spot: null, handAt: 0, dark: '', wasDark: '', darkAt: 0, losses: 0, managers: [], veiled: new Set(), timing: { frames: 0, obsToCmd: [], queue: [], exec: [], nacks: 0, pausedMs: 0, firstCommandMs: null, steps: [] } };
     current = r;
+    r.quit = () => {
+      const out = { status: 'stopped', message: `Stopped (${r.stopReason}).`, runId: r.runId, actions: r.actions, frames: r.framesSent, ms: now() - r.startedAt, live: true, backend: r.backend, mode: r.mode, timing: summarize({ ...r.timing, askedMs: r.askedMs }), evidence: null };
+      emit({ type: 'swoopdive', kind: 'live', runId: r.runId, ok: true, streaming: false }); emit({ type: 'swoopdive', kind: 'ended', ...out }); r.told = true; try { hud.clear && hud.clear(); } catch (_) {} quit(out);
+    };
     try { audit({ actor: 'swoopdive', runId: r.runId, action: 'run', decision: 'started', detail: { task: hide(r.task).slice(0, 200), app, mode: 'live' } }); } catch (e) {
       r.status = 'failed';
       const summary = { status: 'failed', message: 'The audit ledger could not be written, so SwoopDive did not start.', runId: r.runId, live: true, ms: 0 };
@@ -2342,7 +2356,7 @@ function createLiveLoop(deps = {}) {
             r.busy = false;
             continue;
           }
-          r.blind = false;
+          r.blind = false; if (!stillGood()) { reply(results, true); r.busy = false; break; } // nothing is looked at any more after a stop
           let effect = null; if (r.goesTo) await pageComes();
           try { effect = await watcher.settle(r.mark ? { quietMs: call.name === 'scroll' ? 90 : 60, budgetMs: Math.max(call.name === 'scroll' ? 900 : 0, prof.settleBudgetMs || 500), intervalMs: 12, since: r.mark, tree: true, sleep } : { quietMs: 150, budgetMs: prof.settleBudgetMs || 500, intervalMs: 50, sleep }); } catch (_) {}
           if (key && r.mark && res.ok !== false && effect && effect.changed === false && !res.check) {

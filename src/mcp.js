@@ -460,8 +460,14 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
     if (taught.job !== job) Object.assign(taught, { job, guide: guides.forJob(prior.task, { more: BY_TOOL, had: taught.had }), begun: false }); if (begins(name, a)) taught.begun = true;
     return [asked, taught.guide.at((caller.view() || {}).where, taught.begun)].filter(Boolean).join('\n\n');
   }
+  /** What a stopped job had under way, such as a reading of the screen, runs out before the next one begins. */
+  const under = new Set(); const during = (p) => { under.add(p); const off = () => under.delete(p); p.then(off, off); return p; };
   async function call(name, a = {}) {
-    if (glance) await glance; const had = toldAt; const ask = guides ? guides.asked(a) : { text: '', only: false }; if (ask.only) { if (job) stillThere(); return say(ask.text); }
+    if (name === 'swoopdive_start' && under.size) { let t1 = null; await Promise.race([Promise.allSettled([...under]), new Promise((res) => { t1 = setTimeout(res, 8000); })]); clearTimeout(t1); }
+    return name === 'swoopdive_stop' ? callNow(name, a) : during(callNow(name, a));
+  }
+  async function callNow(name, a = {}) {
+    if (glance && name !== 'swoopdive_stop') await glance; const had = toldAt; const ask = guides ? guides.asked(a) : { text: '', only: false }; if (ask.only) { if (job) stillThere(); return say(ask.text); }
     post = []; const out = await does(name, a); const f = caller.view(); if (out && out.hand && !inWords) delete out.isError; if (post.length && out && out.content && out.content[0]) out.content[0].text += ` ${post.join(' ')}`;
     if (!inWords && job && f && f.where && f.where.silent && out && out.content && out.content.length > 1) out.content[0].text += ` ${f.where.app} does not answer just now: it hangs or is busy. What was done may still come, so do not do it again; wait and look.`;
     const more = guides && out && !out.waiting && out.content ? lesson(name, a, ask.text) : ''; if (more) out.content[0].text += `\n\n${more}`;
