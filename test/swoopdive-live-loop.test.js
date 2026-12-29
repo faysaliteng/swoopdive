@@ -769,8 +769,8 @@ test('a spoken wish to throw something out is a wish to delete, in many language
   for (const w of ['do not throw anything away',"don't throw the clip out",'never get rid of my files','wirf nichts weg','nimm nichts raus','ne jette rien','no quites la foto','do not discard the changes','gooi niets weg','ne supprime rien']) assert.ok(forbids(w, 'delete'), w);
 });
 
-test('live: whoever clicks or types has the computer; it waits past the short rest, until they hand it back or let go for ten seconds', async () => {
-  for (const [how, kind, waits, least, most] of [['they let go', 'click', true, 10000, 13000], ['they say so', 'key', true, 0, 3000], ['only the mouse moved', 'mouse', true, 1400, 4000], ['the setting is off', 'click', false, 1400, 4000]]) {
+test('live: whoever clicks or types has the computer; it goes on the moment they let go, and never makes them wait for it', async () => {
+  for (const [how, kind, waits, least, most] of [['they let go', 'click', true, 550, 1100], ['they stop typing', 'key', true, 1100, 1800], ['they say so', 'key', true, 0, 600], ['only the mouse moved', 'mouse', true, 500, 1100], ['the setting is off', 'click', false, 500, 1100]]) {
     const sub = []; const monitor = { start: () => {}, stop: () => {}, on: (fn) => { sub.push(fn); return () => {}; }, status: () => ({}) };
     const h = harness({ monitor, more: { givesWay: () => waits } }); const s = fakeSession(); const run = h.loop.run({ task: 'type', openSession: s.open }); await settle();
     h.advance(50); sub[0]({ type: 'input', kind, at: h.now() }); if (how === 'they say so') await h.loop.hold(false);
