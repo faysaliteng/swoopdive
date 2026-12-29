@@ -26,20 +26,20 @@ It reaches every number that your calling program can reach. With WhatsApp, whic
 One click starts the download.
 
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
 </p>
 <p>
 <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="212" height="58" alt="Download from the Microsoft Store"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
 </p>
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
 </p>
 
-Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.0/SwoopDive-0.15.0-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.1/SwoopDive-0.15.1-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
 
 ### Works with the AI you have
 
@@ -127,7 +127,7 @@ On the random test it did best of the seven programs we ran, ours included, and 
 - **Fast.** One click takes 0.16 to 0.26 s, a spoken simple command starts 0.3 to 2 s after your last word, and a job you have shown it once runs again without any AI.
 - **It keeps up with moving things.** It works out where a ball or a cup will be and is there in time, and it listens for a word or a tune while it works.
 - **Live eyes, on Mac, Windows and Linux.** An AI answers two or three seconds after it saw the picture, and by then a moving thing is somewhere else. SwoopDive's own eyes follow whatever moves all along, so the click lands on the thing that was meant, wherever it is by then, and it can hold the mouse button on it. [How that was measured](#live-eyes).
-- **It waits while you use the computer.** Click, type or scroll, and it steps back. It goes on when you say "go on", press *Go on*, or have touched nothing for ten seconds. If you would rather work side by side, choose that under *While I use the computer*.
+- **It waits while you use the computer.** Click, type or scroll, and it steps back. It goes on by itself the moment you let go: about half a second after a click or a scroll, about a second after the last key. If you would rather work side by side, choose that under *While I use the computer*.
 - **Allowed from the start, stopped at once.** One order does the whole job. Choose [Ask first](#ask-first-or-auto) and it waits for your yes; Escape twice stops it.
 - **Small.** The program is about 5 MB to download, written in Rust, with no browser inside. The voices, about 830 MB, come by themselves once at the first start; you can also start without them.
 
@@ -640,7 +640,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | as you choose: it asks before it sends or buys, or none for what your prompt names; always 3 seconds before paying and before deleting something you never spoke of |
 | Passwords and one-time codes | – | filled in by SwoopDive itself, without asking you |
-| You use the computer meanwhile | it lets go when you take the mouse | it waits until you hand the computer back: say “go on”, press *Go on*, or leave mouse and keyboard alone for ten seconds. In the settings you can let it work on beside you |
+| You use the computer meanwhile | it lets go when you take the mouse | it lets you, and goes on by itself the moment you let go of mouse and keyboard. In the settings you can let it work on beside you |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
 
