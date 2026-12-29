@@ -1,6 +1,6 @@
 ![SwoopDive: lets your AI use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
 
-# SwoopDive
+# SwoopDive - ChatGPT Skydive alternative
 
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
