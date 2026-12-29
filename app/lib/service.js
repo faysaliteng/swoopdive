@@ -35,7 +35,7 @@ function createService(o) {
   /** What the user reads of a step that was not done. The rest of such a sentence is meant for the AI: which step of how many, what to do now, which picture. */
   const toRead = (why) => { const t = String(why || '').replace(/\s+/g, ' ').replace(/^Step \d+ of \d+[^:]*: /, '').replace(/^Not done(?: yet)?: /, '').replace(/\.?\s*Picture \d+, .*$/, '').trim(); return /^The user wants to be asked before anything is/.test(t) ? { held: true, why: 'waits for your yes' } : { why: t.split(';')[0].slice(0, 120) }; };
   const { core, tools, store, emit: out1 = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
-  let silent = null; /* the user is in a call: { at } */ let agent = null; let busy = null; let quickTools = null; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0;
+  let silent = null; /* the user is in a call: { at } */ let agent = null; let busy = null; let quickTools = null; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0; let stops = 0; /* how often it was stopped: what was said before that and has not begun yet does not begin any more */
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform, desktopFiles: core.desktopFiles });
   const badge = o.badge || tools.createBadge();
   /** One window only, which screen. While one window only is open to the AI it hears nothing of earlier jobs, files and notes either: those are of other windows. */
@@ -336,7 +336,7 @@ function createService(o) {
       if (mine.stopped || r.isError || ended()) break;
       const { web, elsewhere, site, ...s } = todo[i];
       if (s.action === 'roll' || s.action === 'write') { const e = await (s.action === 'roll' ? rolling : dictating)(t, s, mine, r); n += e.n; if (!mine.stopped && e.bad) { r = e.r; at = s; break; } await t.call('swoopdive_stop'); return end('done', e.said); }
-      if (site && !(await installed(s.app))) { todo.splice(i--, 1, ...quick.site(site, platform)); continue; }
+      const there = !site || await installed(s.app); if (mine.stopped) break; if (!there) { todo.splice(i--, 1, ...quick.site(site, platform)); continue; }
       // An address is only typed into a browser. With another app in front, the user's own one is opened, and a new tab in it.
       if (web && !(await inBrowser())) {
         if (!browser) { browser = true; todo.splice(i--, 1, { action: 'open', app: 'browser' }, { ...todo[i + 1], combo: s.combo.replace(/l$/, 't') }); continue; }
@@ -485,6 +485,7 @@ function createService(o) {
   }
 
   async function stop() {
+    stops++;
     if (own && own.recording()) { await own.recordStop(); if (!busy) return { ok: true }; }
     if (!busy) { if (!schedule || !schedule.calling()) return { ok: false }; schedule.stop(); return { ok: true }; }
     busy.stopped = true; if (absent) absent.callOff(); if (busy.own) { own.stop(); if (!busy.own.inner) return { ok: true }; }
@@ -545,6 +546,7 @@ function createService(o) {
   }
   /** What was said: a stop word, a word to the running job, or the next job. */
   async function say(text, { spoken = false, open = false, readings = null, heard = '' } = {}) {
+    const era = stops; const NOT = { ok: false, did: 'nothing', why: 'You stopped it.' };
     pointed = [spoken ? await pointing.told(text).catch(() => '') : '', heard].filter(Boolean).join(' ');
     const raw1 = String(text || '').trim(); const mean1 = ownWords.does(raw1).trim(); const t = busy && busy.onward === 'write' && !isStop(mean1) ? raw1 : mean1; if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
     { const m = !(busy && busy.onward === 'write') && ownWords.said(t, { busy: !!busy && !busy.quick }); if (m) return m; }
@@ -561,8 +563,8 @@ function createService(o) {
     if (busy && isPause(t)) return rest(true); if (busy && busy.rests && isGoOn(t)) return rest(false); if (busy && !busy.quick && !busy.away) { const m = await ai.said(t, { spoken }); if (m) return m; }
     if (busy && busy.own && !busy.own.inner) { const w = own.said(t); if (w === 'go') return rest(false); return { ok: false, did: 'nothing', error: w }; }
     if (busy && !busy.quick) { const r = await steerWith(t, open); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
-    if (busy) { const mine = ++next; await running; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
-    const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) };
+    if (busy) { const mine = ++next; await running; if (era !== stops) return NOT; if (mine !== next || busy) return { ok: false, did: 'nothing', why: 'You said something newer, so that one is done.' }; } // simple commands are over in a moment: the newest one follows
+    if (era !== stops) return NOT; const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) };
   }
   /** Its own settings, changed by what the user says or types (own-settings.js). */
   const itself = createOwnSettings({ settings: () => store.settings(), set: (patch) => call('set', patch), hears: o.hears || null, brings: o.brings || null, signIn: (id) => {

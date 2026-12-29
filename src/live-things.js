@@ -3,7 +3,7 @@
  * Where a thing is now that stood somewhere else in the picture the AI saw. An answer takes a second or more, and by then a thing that moves has gone on. So while a job runs, the eyes
  * follow whatever moves on the screen, and a place in an older picture becomes the thing that was there, wherever it is now. Nothing is asked of the eyes while nothing moves.
  */
-const { createTracks } = require('./tracks');
+const { createTracks } = require('./tracks'); const { createForetell } = require('./foretell');
 const { colorOf, nameOfColor, shadesOf } = require('./colors');
 
 const KEPT = 12000; /* so long the way of a thing is known: longer than an answer takes */ const RESTS = 3000; const MOST = 6; const HUNT = 250; const LOOK = 33; const NEAR = 8; const SHORT = 350; /* unseen for less than this it is still there, by the way it went */
@@ -46,7 +46,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
     on.forEach((c, i) => {
       const seen = (Array.isArray(e.saw[i]) ? e.saw[i] : []).map(([x, y, x0, y0, x1, y1, n]) => ({ x, y, w: x1 - x0, h: y1 - y0, left: x0, top: y0, right: x1, bottom: y1, size: n })).filter((a) => a.w * a.h <= area() / 4);
       c.looked = e.at; for (const a of c.track(seen, e.at)) {
-        let k = c.things.get(a.id); if (!k) { k = { way: [] }; c.things.set(a.id, k); } k.way.push({ t: e.at, x: a.x, y: a.y, w: a.w, h: a.h }); k.vx = a.vx || 0; k.vy = a.vy || 0; while (k.way.length > 2 && e.at - k.way[0].t > KEPT) k.way.shift();
+        let k = c.things.get(a.id); if (!k) { k = { way: [], fore: createForetell() }; c.things.set(a.id, k); } k.way.push({ t: e.at, x: a.x, y: a.y, w: a.w, h: a.h }); k.vx = a.vx || 0; k.vy = a.vy || 0; k.fore.saw({ t: e.at, x: a.x, y: a.y, w: a.w, h: a.h, vx: k.vx, vy: k.vy }); while (k.way.length > 2 && e.at - k.way[0].t > KEPT) k.way.shift();
       }
       for (const [id, k] of c.things) if (e.at - k.way[k.way.length - 1].t > KEPT) c.things.delete(id);
     });
@@ -60,7 +60,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
   }
 
   /** The thing itself, at this moment and so many ms on. */
-  const present = (c, k, ms) => { const p = k.way[k.way.length - 1]; const s = c.on ? Math.max(0, Math.min(400, now() + ms - p.t)) / 1000 : 0; return { x: p.x + k.vx * s, y: p.y + k.vy * s, w: p.w, h: p.h }; };
+  const present = (c, k, ms) => { const p = k.way[k.way.length - 1]; const f = c.on && k.fore.at(p.t + Math.max(0, Math.min(400, now() + ms - p.t))); return { x: f ? f.x : p.x, y: f ? f.y : p.y, w: p.w, h: p.h }; }; // it need not go straight on
   /** Something goes over a thing for a moment (the pointer, another thing), and it is taken for a new one afterwards: the one that began where this one would have been is it. Two such ones: nobody knows. */
   function heir(c, k) {
     for (let i = 0; i < 6; i++) {
