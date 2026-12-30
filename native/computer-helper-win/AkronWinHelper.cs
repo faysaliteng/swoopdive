@@ -516,6 +516,7 @@ public static class Helper {
   static Dictionary<string, object> Open(string app, bool fresh) {
     string q = app.Trim(), low = q.ToLowerInvariant();
     if (q.Length == 0 || q.Length > 120 || q.IndexOfAny(new char[] { '/', '\\', ':', '"', '<', '>', '|', '~', '\n', '\r' }) >= 0) throw new HelperError("bad_target", "apps are opened by name only");
+    if (low == "notes") { int exact; if (menuReader == null || menu == null) StartMenu(low); InMenu(low, out exact); if (exact != 0) { q = "Notepad"; low = "notepad"; } } // Windows has no app of that name: its own is Notepad, unless one called Notes is installed
     if (!fresh) {
       long came = clock.ElapsedMilliseconds; IntPtr h = WindowOf(q);
       if (h == IntPtr.Zero && Coming(low)) while (h == IntPtr.Zero && clock.ElapsedMilliseconds - came < 1500) { Thread.Sleep(25); h = WindowOf(q); }
@@ -578,12 +579,14 @@ public static class Helper {
     if (menu == null || rank > 0 && age > 30000) { ReadMenu(); menuReader.Join(6000); id = InMenu(low, out rank); }
     return id;
   }
+  static readonly System.Text.RegularExpressions.Regex PAPER = new System.Text.RegularExpressions.Regex("\\.(txt|md|rtf|pdf|html?|url|chm|hlp|docx?|log|ini|xml|xps)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
   static string InMenu(string low, out int rank) {
     List<string[]> items = menu ?? new List<string[]>();
     string best = null; int len = 0; rank = 99;
     foreach (string[] i in items.ToArray()) {
       string n = (i[0] ?? "").ToLowerInvariant(), id = i[1] ?? "";
       if (id.Length == 0 || id.IndexOf('"') >= 0 || id.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
+      if (n != low && PAPER.IsMatch(id)) continue; // "Release Notes" beside a program is a text, no app
       int k = n == low ? 0 : n == "microsoft " + low || n == "windows " + low || n == "google " + low ? 1 : n.StartsWith(low + " ") ? 2 : n.EndsWith(" " + low) ? 3 : 99;
       if (k < rank || (k == rank && k < 99 && n.Length < len)) { rank = k; best = id; len = n.Length; }
     }

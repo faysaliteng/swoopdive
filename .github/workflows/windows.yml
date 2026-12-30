@@ -28,7 +28,11 @@ jobs:
         run: |
           New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
           Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: Simple commands, Escape twice
+        shell: pwsh
+        run: node test/windows-simple.js
       - name: Real apps
+        if: always()
         shell: pwsh
         run: node test/windows-live.js pictures
       - name: Show me once, and do it again without an AI

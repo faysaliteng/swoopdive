@@ -1,0 +1,36 @@
+'use strict';
+require('./helpers/by-hand');
+/**
+ * Simple commands on a real Windows desktop, through the app's own service and without an AI: each one ends well, and how long it took. Then what issue 1 found: "open Notes"
+ * opens Notepad and no text called "Release Notes", and Escape twice, pressed as a person does, ends a job that waits for an app without a window. CI runs it (windows.yml).
+ */
+const fs = require('fs'); const os = require('os'); const path = require('path'); const { spawn } = require('child_process');
+const { createWinNative } = require('../src/native'); const { powershell } = require('../src/win-helper');
+const { createStore } = require('../app/lib/store'); const { createService } = require('../app/lib/service');
+if (process.platform !== 'win32') { console.error('This check needs Windows.'); process.exit(2); }
+const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); }); const must = (ok, why) => { if (!ok) throw new Error(why); };
+const ps = (code) => new Promise((r) => { const c = spawn(powershell(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', code], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('close', () => r(out.trim())); });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simple-')); const cipher = { encrypt: (s) => Buffer.from(s).toString('base64'), decrypt: (s) => Buffer.from(s, 'base64').toString() };
+const store = createStore({ dir, cipher }); store.set({ agreed: true, voice: false }); const events = [];
+const service = createService({ core: require('..'), tools: { ...require('../src/mcp'), createBadge: () => ({ show() {}, hide() {}, close() {} }), createSign: () => ({ hud: {} }), askWithDialog: async () => true }, store, cipher, dir, platform: 'win32', installed: async () => true, emit: (e) => events.push({ ...e, at: Date.now() }), access: { list: () => [], open() {} }, entry: { command: process.execPath, args: [], env: {} }, claudeFile: path.join(dir, 'c.json') });
+const looks = createWinNative(); const front = async () => JSON.stringify((await looks.front()).front);
+const say = async (t) => { events.length = 0; const t0 = Date.now(); const r = await service.say(t); must(r && r.ok && r.quick, `“${t}”: ${JSON.stringify(r)}`); return t0; };
+const ended = async (ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(5)) { const e = events.find((x) => x.kind === 'ended'); if (e && !service.busy()) return e; } return null; };
+const bad = []; const check = async (name, f) => { const t = Date.now(); try { console.log(`ok   ${name} (${Date.now() - t} ms): ${await f() || ''}`); } catch (e) { bad.push(name); console.log(`FAIL ${name}: ${e.message}`); await service.stop(); await ended(16000); } };
+const all = async (list) => { const slow = []; const out = []; for (const t of list) { const t0 = await say(t); const e = await ended(); must(e && e.status === 'done', `“${t}”: ${JSON.stringify(e)}`); out.push(`${t} ${e.at - t0}`); if (e.at - t0 > 3000) slow.push(t); await sleep(250); } must(!slow.length, `slow: ${slow.join(', ')} | ${out.join(' | ')}`); return out.join(' | '); };
+
+(async () => {
+  const menu = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'); fs.mkdirSync(menu, { recursive: true }); const text = path.join(dir, 'Release Notes.txt'); fs.writeFileSync(text, 'what is new'); const quiet = path.join(dir, 'quiet.vbs'); fs.writeFileSync(quiet, 'WScript.Sleep 20000');
+  await ps(`$w = New-Object -ComObject WScript.Shell; $a = $w.CreateShortcut('${path.join(menu, 'Release Notes.lnk')}'); $a.TargetPath = '${text}'; $a.Save(); $b = $w.CreateShortcut('${path.join(menu, 'Quiet Thing.lnk')}'); $b.TargetPath = "$env:SystemRoot\\System32\\wscript.exe"; $b.Arguments = '"${quiet}"'; $b.Save()`); await sleep(5000);
+  await check('open Calculator, type 12*34, press return', async () => { const t0 = await say('open Calculator, type 12*34, press return'); const e = await ended(); must(e && e.status === 'done', JSON.stringify(e)); await sleep(600); const s = JSON.stringify(await looks.tree({ app: 'Calculator' })); must(/408/.test(s), 'no 408'); return `${e.at - t0} ms, it says 408`; });
+  await check('open Notes, wait 1 s, type "Hello"', async () => { const t0 = await say('open Notes, wait 1 s, type "Hello"'); const e = await ended(); must(e && e.status === 'done', JSON.stringify(e)); const f = await front(); must(/notepad/i.test(f) && !/release/i.test(f), f); await sleep(400); must(/Hello/.test(JSON.stringify(await looks.tree({ app: 'Notepad' }))), 'the word is not there'); return `${e.at - t0} ms, 1000 of them asked for`; });
+  await check('commands in a text', () => all(['select all', 'copy that', 'press the right arrow', 'press enter', 'paste', 'undo', 'redo', 'type "one more line"', 'press page down', 'press page up', 'scroll down', 'scroll up', 'go to the bottom of the page', 'scroll to the top', 'zoom in', 'zoom out', 'reset zoom', 'press tab', 'press escape', 'press shift+end', 'cut that', 'press home']));
+  await check('commands in a browser', async () => { const t0 = await say('open Edge'); const e = await ended(40000); must(e && e.status === 'done', JSON.stringify(e)); await sleep(3000); return `open Edge ${e.at - t0} | ${await all(['new tab', 'next tab', 'previous tab', 'close tab', 'reopen the last tab', 'reload', 'go back', 'go forward', 'zoom in', 'zoom out', 'reset zoom', 'scroll down', 'scroll up', 'page down', 'page up', 'press f6', 'press escape'])}`; });
+  const waits = async () => { await say('open Quiet Thing, type "too late"'); await sleep(2500); must(service.busy(), `it did not wait for the app: ${JSON.stringify(events.filter((x) => x.kind === 'ended'))}`); };
+  await check('Escape twice, by hand, while an app without a window is opened', async () => {
+    await waits(); const at = Number(await ps(`Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public class U{[DllImport("user32.dll")]public static extern void keybd_event(byte k,byte s,int f,IntPtr e);}'; foreach($i in 1,2){ [U]::keybd_event(27,0,0,[IntPtr]::Zero); [U]::keybd_event(27,0,2,[IntPtr]::Zero); if($i -eq 1){ Start-Sleep -Milliseconds 120 } }; [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()`));
+    const e = await ended(3000); must(e, 'it still runs three seconds later'); must(e.status === 'stopped', JSON.stringify(e)); must(e.at - at < 700, `${e.at - at} ms`); return `over ${e.at - at} ms after the second press`; });
+  await check('the button Stop at the same place', async () => { await sleep(14000); await waits(); const at = Date.now(); await service.stop(); const e = await ended(3000); must(e && e.status === 'stopped', JSON.stringify(e)); must(e.at - at < 700, `${e.at - at} ms`); return `over after ${e.at - at} ms`; });
+  await check('the next job after it', async () => { const t0 = await say('open Notepad, type "again"'); const e = await ended(30000); must(e && e.status === 'done', JSON.stringify(e)); return `${e.at - t0} ms`; });
+  await service.close(); looks.stop(); console.log(bad.length ? `failed: ${bad.join('; ')}` : 'all passed'); process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.log(`FAIL ${e.stack}`); process.exit(1); });

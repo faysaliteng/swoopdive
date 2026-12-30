@@ -5,7 +5,7 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 /** Words of the user, of a page or of an app: a line of their own that runs the way they are written. `apart`: inside of another line. */
 const asWritten = (text, tag = 'span', ...kids) => { const n = el(tag, { className: 'as-written' }, text, ...kids); n.dir = 'auto'; return n; }; /** The buttons of a line in a list: they stay together. */ const does = (...b) => el('span', { className: 'does' }, ...b); const apart = (text) => `\u2068${text}\u2069`;
 const NAMES = { openai: 'OpenAI', gemini: 'Google Gemini' };
-const NOTES = document.documentElement.classList.contains('linux') ? 'Text Editor' : 'Notes'; // no desktop for Linux has a program called Notes
+const NOTES = document.documentElement.classList.contains('linux') ? 'Text Editor' : document.documentElement.classList.contains('win32') ? 'Notepad' : 'Notes'; // only a Mac has a program called Notes
 const EXAMPLES = ['open Calculator, type 12*34, press return', 'scroll down', 'press page down', `open ${NOTES}, wait 1 s, type "Hello"`]; if (NOTES !== 'Notes') { $('task').placeholder = `Open ${NOTES} and write a shopping list with milk and eggs`; $('app').placeholder = NOTES; }
 const TALK = 'Click and talk, or hold while you talk'; const MB = (n) => `${Math.round(n / 1e6)} MB`;
 let ownSeen = ''; // the instructions as they were last read: what is being written is not overwritten
