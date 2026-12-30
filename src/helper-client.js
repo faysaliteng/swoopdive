@@ -218,7 +218,7 @@ function createHelperClient(o = {}) {
   /** Is a click, a drag, a key, a text or a turn of the mouse going on just now? Until it is over nothing else is answered. */
   const holds = () => [...flying.values()].some((f) => /^(?:click|drag|key|turn|type)$/.test(f.cmd));
   /** Ends a long press, a rest, a held key, a text, a long line or turn that is going on: the helper lets go as soon as anything comes in. An empty line is no request. */
-  function letGo() { if (child && holds()) { try { child.stdin.write('\n'); return true; } catch (_) {} } return false; }
+  function letGo() { if (child && (holds() || (platform === 'win32' && [...flying.values()].some((f) => f.cmd === 'open')))) { try { child.stdin.write('\n'); return true; } catch (_) {} } return false; }
 
   /** Raw call: resolves the helper's JSON answer (ok true or false); rejects HelperUnavailable. */
   function request(cmd, args = {}, { timeoutMs, renew: fresh } = {}) {

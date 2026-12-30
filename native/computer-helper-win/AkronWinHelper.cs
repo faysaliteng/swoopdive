@@ -514,9 +514,14 @@ public static class Helper {
   static readonly string[] SHELLS = { "terminal", "windows terminal", "powershell", "windows powershell", "command prompt", "cmd", "console" };
   /// Starts an app by the name it has in the Start menu, or brings the one that runs to the front. Never a path, a link or a command line.
   static Dictionary<string, object> Open(string app, bool fresh) {
+    if (app.Trim().ToLowerInvariant() == "notes") { // Windows has no app of that name: its own is Notepad, unless one called Notes is installed
+      int exact; StartMenu("notes"); InMenu("notes", out exact); if (exact != 0) { Dictionary<string, object> d = OpenApp("Notepad", fresh); d["as"] = "Notepad"; return d; }
+    }
+    return OpenApp(app, fresh);
+  }
+  static Dictionary<string, object> OpenApp(string app, bool fresh) {
     string q = app.Trim(), low = q.ToLowerInvariant();
     if (q.Length == 0 || q.Length > 120 || q.IndexOfAny(new char[] { '/', '\\', ':', '"', '<', '>', '|', '~', '\n', '\r' }) >= 0) throw new HelperError("bad_target", "apps are opened by name only");
-    if (low == "notes") { int exact; if (menuReader == null || menu == null) StartMenu(low); InMenu(low, out exact); if (exact != 0) { q = "Notepad"; low = "notepad"; } } // Windows has no app of that name: its own is Notepad, unless one called Notes is installed
     if (!fresh) {
       long came = clock.ElapsedMilliseconds; IntPtr h = WindowOf(q);
       if (h == IntPtr.Zero && Coming(low)) while (h == IntPtr.Zero && clock.ElapsedMilliseconds - came < 1500) { Thread.Sleep(25); h = WindowOf(q); }
@@ -540,7 +545,7 @@ public static class Helper {
     long asked = clock.ElapsedMilliseconds; // a browser's very first start takes ten seconds and more
     string program = low.IndexOf("edge") >= 0 ? "msedge" : low.IndexOf("chrome") >= 0 ? "chrome" : low.IndexOf("brave") >= 0 ? "brave" : low.IndexOf("firefox") >= 0 ? "firefox" : null; bool again = false;
     for (int k = 0; clock.ElapsedMilliseconds - asked < (again ? 22000 : 15000); k++) {
-      Thread.Sleep(15);
+      Thread.Sleep(15); if (post != null && post.Calls) break; // the job was stopped: nobody waits for this app any more
       // Once in a while Windows starts a browser and nothing comes of it, not even a process: then it is asked a second time.
       if (!again && !fresh && program != null && clock.ElapsedMilliseconds - asked > 5000) { again = true; if (Process.GetProcessesByName(program).Length == 0) { string id2 = StartMenu(low), exe2 = id2 == null ? Program(low) : null; if (id2 != null) StartApp(id2); else if (exe2 != null) Process.Start(new ProcessStartInfo(exe2) { UseShellExecute = true }); via += ", twice"; } }
       foreach (IntPtr h in AppWindows()) if (!before.Contains(h)) {
