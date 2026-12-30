@@ -272,7 +272,7 @@ function createService(o) {
     }
     return agent;
   }
-  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, journal: ledger(x.journal), ...now1, asksFirst, saidBefore, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, marks: theMarks(), ...watched }));
+  const byHand = () => quickTools || (quickTools = tools.createSwoopDiveTools({ createAgent: (x) => (hand = core.createAgent({ ...x, ...(platform === 'win32' ? { emit: escaped(x.emit) } : {}), journal: ledger(x.journal), ...now1, asksFirst, saidBefore, ownPid: process.pid, ...(o.bundle ? { excludeBundle: o.bundle } : {}), ...(o.agentOptions || {}) })), confirm: asked1, badge, approvals: now1.approvals, humanChecks: now1.humanChecks, marks: theMarks(), ...watched }));
   const words = (r) => (((r || {}).content || []).find((c) => c.type === 'text') || { text: '' }).text;
 
   /** Is a browser in front? An address typed anywhere else would land in the user's text. Unknown counts as yes only where there is nothing to ask. */
@@ -325,7 +325,10 @@ function createService(o) {
     return { n, said: n ? `Written down: ${n} ${n === 1 ? 'piece' : 'pieces'}.` : 'Nothing was written.' };
   }
   async function runQuick(task, steps, spoken = false, readings = null) {
-    const t = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
+    const t1 = byHand(); const t0 = Date.now(); let n = 0; const mine = busy; const todo = [...steps];
+    // Windows: an app that shows no window of its own is waited for up to 15 seconds. Stop and Escape twice do not wait for that.
+    const over = platform === 'win32' ? new Promise((res) => { mine.halt = () => res({ content: [{ type: 'text', text: '' }] }); }) : null;
+    const t = over ? { call: (name, a) => (/^swoopdive_steps?$/.test(name) ? Promise.race([t1.call(name, a), over]) : t1.call(name, a)) } : t1;
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
     let r = await t.call('swoopdive_start', { task }); const ended = () => /^Job ended|^No job is running/.test(words(r));
@@ -489,7 +492,7 @@ function createService(o) {
     stops++;
     if (own && own.recording()) { await own.recordStop(); if (!busy) return { ok: true }; }
     if (!busy) { if (!schedule || !schedule.calling()) return { ok: false }; schedule.stop(); return { ok: true }; }
-    busy.stopped = true; if (absent) absent.callOff(); if (busy.own) { own.stop(); if (!busy.own.inner) return { ok: true }; }
+    busy.stopped = true; if (busy.halt) busy.halt(); if (absent) absent.callOff(); if (busy.own) { own.stop(); if (!busy.own.inner) return { ok: true }; }
     if (busy.quick) await byHand().call('swoopdive_stop'); else if (busy.by === 'claude') { if (driver) driver.stop(); } else if (here(busy.by)) { const x = busy.by === 'plan' ? plan : chat; if (x) x.stop(); } else if (agent) agent.stop('user');
     return { ok: true };
   }
