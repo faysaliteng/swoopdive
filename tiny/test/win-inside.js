@@ -5,7 +5,8 @@ const see = (...a) => { const t = execFileSync(EYES, a.map(String), { encoding: 
 /** The hand beside the engine: `see` holds the whole app still until it is through, and what the app has to do while the mouse moves (take a click on the card, follow a drag) cannot happen. */
 const hand = (...a) => new Promise((yes, no) => { execFile(EYES, a.map(String), { windowsHide: true }, (e) => (e ? no(e) : yes())); });
 const must = (ok, why) => { if (!ok) throw new Error(typeof why === 'string' ? why : JSON.stringify(why)); }; const until = async (f, ms, why) => { const t = Date.now(); let v; while (Date.now() - t < ms) { v = await f(); if (v) return v; await sleep(100); } throw new Error(typeof why === 'function' ? why() : why); };
-async function check(name, f) { const t = Date.now(); try { const v = await f(); console.log(`ok   ${name} (${Date.now() - t} ms)${v === undefined ? '' : `: ${typeof v === 'string' ? v : JSON.stringify(v)}`}`); return true; } catch (e) { console.log(`FAIL ${name} (${Date.now() - t} ms): ${String((e && e.message) || e).slice(0, 900)}`); try { shot(`failed-${name.replace(/\W+/g, '-').slice(0, 40)}`); } catch (_) { /* no eyes */ } return false; } }
+let checks = 0; let failed = 0; const tell = (s) => console.log(`\n${s}`); // on a line of its own: the program writes its times into the same file
+async function check(name, f) { checks++; const t = Date.now(); try { const v = await f(); tell(`ok   ${name} (${Date.now() - t} ms)${v === undefined ? '' : `: ${typeof v === 'string' ? v : JSON.stringify(v)}`}`); return true; } catch (e) { failed++; tell(`FAIL ${name} (${Date.now() - t} ms): ${String((e && e.message) || e).slice(0, 900)}`); try { shot(`failed-${name.replace(/\W+/g, '-').slice(0, 40)}`); } catch (_) { /* no eyes */ } return false; } }
 const mine = () => see('windows', process.pid); /** The small button that the bar leaves behind counts as gone: its window is the same one. */
 const titled = (re) => { const w = mine().find((x) => re.test(x.title)); return w && w.visible && BAR.test(w.title) && w.at[2] <= 120 ? { ...w, visible: false, small: true } : w; }; const BAR = /^SwoopDive bar$/; const WIN = /^SwoopDive \(test build/;
 
@@ -132,7 +133,7 @@ const PARTS = {
     await check('the wallet is emptied', async () => { const r = await service.call('wallet', { action: 'clear' }); const w = await service.call('wallet', {}); must(r.ok && !w.cards.length, [r, w]); });
   },
   /** A whole call with the app as a person has it: the order, the button in the page, the talk, the end, and what the user is told. Anna's page (win-phone.js) says what it heard and when. */
-  async call({ service, store, voice, models }) {
+  async call({ win, service, store, voice, models }) {
     demo(store); const phone = async () => (await fetch(`${process.env.PHONE}/all`)).json(); const at = (l, kind, i) => { const x = l.find((y) => y.kind === kind && (i === undefined || y.i === i || y.turn === i)); return x && x.at; };
     await check('the app fetches its speech model', async () => { const r = await voice.get('quick'); must(r.ok && models.has('quick'), r); return models.list().filter((m) => m.has || m.there).map((m) => m.id || m); });
     await says([['click Start voice call'], ['talk Anna | Ask her whether she is coming to dinner tonight, and at what time. Begin in English.'], ['done Anna | She comes at seven.']]);
@@ -143,6 +144,7 @@ const PARTS = {
     await check('she did not wait long for an answer', () => { const waits = l.filter((x) => x.kind === 'anna has said').map((x) => { const h = l.find((y) => y.kind === 'hears the caller' && y.at > x.at); return h ? h.at - x.at : null; }).filter((x) => x !== null); must(waits.length >= 2 && waits.every((x) => x < 6000), waits); return waits.map((x) => `${x} ms`).join(', '); });
     await check('what she said was understood, and stands in the record of the call', () => { const dir = path.join(require('os').homedir(), 'SwoopDive Calls'); const all = fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(String) : []; const t = all.filter((f) => /\.(?:txt|md)$/i.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'); for (const f of all) if (fs.statSync(path.join(dir, f)).isFile()) fs.copyFileSync(path.join(dir, f), path.join(out, `record-${path.basename(f)}`)); must(/seven|7/i.test(t) && /dinner/i.test(t), [all, t.slice(0, 900)]); return t.replace(/\s+/g, ' ').slice(0, 700); });
     // A call that is ordered in two sentences: SwoopDive asks something, and the answer has no word of a call in it. It must still speak, and ask nobody for their name.
+    win.hide(); await sleep(800); // her page is in front again, as it is for somebody who is about to call
     const from = Date.now(); await says([['done Anna | Is Anna the one in this window?']]); await check('a call is ordered, and it has a question', async () => { const r = await service.call('run', { task: 'Call Anna and tell happy new year.' }); must(r && r.ok, r); await sleep(1500); await over(service, 60000); return store.jobs().past[0].message; });
     await says([['click Start voice call'], ['talk Anna | For the user: wish her a happy new year. Begin in English.'], ['done Anna | She says thank you.']]);
     await check('the answer to it is no order to stay silent: the call is spoken in', async () => { const r = await service.call('run', { task: 'Yes, that is her name in this window.' }); must(r && r.ok, r); await sleep(9000); shot('in-the-second-call'); await over(service, 150000); const p = store.jobs().past[0]; must(p && p.status === 'done', p); const l2 = (await phone()).filter((x) => x.at >= from); const f = l2.filter((x) => x.kind === 'the caller has finished'); must(at(l2, 'ended') && f.length >= 1 && f[0].ms > 1000, l2); return { 'she heard': f.map((x) => `${x.ms} ms`).join(', '), 'first word after ms': at(l2, 'hears the caller') - at(l2, 'anna has said') }; });
@@ -156,6 +158,6 @@ const PARTS = {
   },
 };
 exports.start = async (all) => {
-  const errors = []; process.on('uncaughtException', (e) => { errors.push(e); console.log('ERROR', (e && e.stack) || e); }); const part = PARTS[process.env.PART]; try { await part(all); } catch (e) { console.log(`FAIL ${process.env.PART}: ${(e && e.stack) || e}`); }
-  if (errors.length) console.log(`FAIL ${errors.length} errors nobody took`); console.log('over'); await Promise.race([all.service.close(), sleep(3000)]).catch(() => {}); all.app.exit(0);
+  const errors = []; process.on('uncaughtException', (e) => { errors.push(e); console.log('ERROR', (e && e.stack) || e); }); const part = PARTS[process.env.PART]; try { await part(all); } catch (e) { failed++; tell(`FAIL ${process.env.PART}: ${(e && e.stack) || e}`); }
+  if (errors.length) { failed++; tell(`FAIL ${errors.length} errors nobody took`); } tell(`over: ${checks} checks, ${failed} failed`); await Promise.race([all.service.close(), sleep(3000)]).catch(() => {}); all.app.exit(0);
 };
