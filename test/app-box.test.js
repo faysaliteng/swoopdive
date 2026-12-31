@@ -51,6 +51,13 @@ test('box: Enter sends, Shift and Enter begin a new line; the two choices stand 
   const page = app('ui/box.html'); assert.match(page, /id="sends" role="group"[^>]*><button[^>]*id="ask"[^>]*>Ask first<\/button><button[^>]*id="auto"[^>]*>Auto<\/button>/); assert.match(js, /if \(auto === \(how === 'auto'\)\) return;/); assert.ok(!/id="(?:ask|auto)"[^>]*aria-pressed="true"/.test(page), 'until the setting is known neither is lit'); assert.match(js, /let auto = null;/);
 });
 
+test('box: a press on “Pause” pauses, though the press itself is a use of the mouse and has made “Go on” of the button before the finger is up', () => {
+  const js = app('ui/box.js'); const wired = js.slice(js.indexOf("$('rest').addEventListener('pointerdown'"), js.indexOf("\n", js.indexOf("$('rest').addEventListener('pointerdown'"))); const state = /let yours = false;.*?const handed = \(on\) => \{.*?\};/s.exec(js)[0];
+  const run = (steps, rests = false) => { let at = 10000; const on = {}; const said = []; const el = { textContent: 'Pause', addEventListener: (k, f) => { on[k] = f; } }; const handed = new Function('$', 'api', 'performance', 'rests', `${state} ${wired}; return handed;`)((id) => (id === 'rest' ? el : { addEventListener() {} }), { call: (_n, a) => said.push(a.on) }, { now: () => at }, rests); for (const s of steps) { if (typeof s === 'number') at += s; else if (typeof s === 'boolean') handed(s); else on[s](); } return said; };
+  assert.deepStrictEqual(run(['pointerdown', 20, true, 90, 'click']), [true], 'told while it is held down'); assert.deepStrictEqual(run([true, 15, 'pointerdown', 700, 'click']), [true], 'told a moment before, and a slow finger'); assert.deepStrictEqual(run(['pointerdown', 20, true, 650, false, 10, 'click']), [true]); assert.deepStrictEqual(run([true, 30, 'click']), [true], 'by the keyboard');
+  assert.deepStrictEqual(run([true, 3000, 'pointerdown', 100, 'click']), [false], 'it has said “Go on” for a while'); assert.deepStrictEqual(run(['pointerdown', 100, 'click'], true), [false], 'it was paused'); assert.deepStrictEqual(run(['pointerdown', 100, 'click']), [true]);
+});
+
 test('box: how long it took stands in figures, also over an hour, and a long path is shortened in its middle', () => {
   const js = app('ui/box.js'); const { took, short } = new Function(`${js.split('\n').filter((l) => /^const (two|LONG) = /.test(l)).join('\n')} return { took, short };`)();
   assert.deepStrictEqual([0, 9960, 59990, 60000, 75000, 3599000, 3735400].map((ms) => took(ms)), ['0.0 s', '9.9 s', '59 s', '1:00 min', '1:15 min', '59:59 min', '1:02:15 h']); assert.strictEqual(took(9960, true), '9 s');

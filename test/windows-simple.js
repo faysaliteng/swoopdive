@@ -33,5 +33,6 @@ const all = async (list) => { const slow = []; const out = []; for (const t of l
     const e = await ended(3000); must(e, 'it still runs three seconds later'); must(e.status === 'stopped', JSON.stringify(e)); must(e.at - at < 700, `${e.at - at} ms`); return `over ${e.at - at} ms after the second press`; });
   await check('the button Stop at the same place', async () => { await sleep(14000); await waits(); const at = Date.now(); await service.stop(); const e = await ended(3000); must(e && e.status === 'stopped', JSON.stringify(e)); must(e.at - at < 700, `${e.at - at} ms`); return `over after ${e.at - at} ms`; });
   await check('the next job after it', async () => { const t0 = await say('open Notepad, type "again"'); const e = await ended(30000); must(e && e.status === 'done', JSON.stringify(e)); must(e.at - t0 < 5000, `${e.at - t0} ms: it still waited for the app of the stopped job`); return `${e.at - t0} ms`; });
-  await service.close(); looks.stop(); console.log(bad.length ? `failed: ${bad.join('; ')}` : 'all passed'); process.exit(bad.length ? 1 : 0);
+  await service.close(); looks.stop(); await ps('Get-Process notepad, CalculatorApp, Calculator, win32calc -ErrorAction SilentlyContinue | Stop-Process -Force'); // the checks after this one begin with an empty text
+  console.log(bad.length ? `failed: ${bad.join('; ')}` : 'all passed'); process.exit(bad.length ? 1 : 0);
 })().catch((e) => { console.log(`FAIL ${e.stack}`); process.exit(1); });
