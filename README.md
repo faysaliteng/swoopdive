@@ -75,7 +75,7 @@ On 31 December 2026 we searched the code of 30 open projects of this kind for ea
 
 Claude, ChatGPT, Grok and OpenCode are tested on a Mac. Copilot, Cursor and Kimi Code are built from their documentation and not tried yet.
 
-**With a key, from 26 services or any other that speaks their format**
+**With a key, from 27 services or any other that speaks their format**
 
 <p>
 <a href="#which-ai-to-use"><img src="assets/readme/ai-claude.svg" width="96" height="88" alt="Anthropic Claude"></a>
