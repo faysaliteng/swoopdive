@@ -22,6 +22,17 @@ function placeAt(way, t) {
 }
 
 /**
+ * Has this thing gone some way by itself since `from`? What goes is seen at one place after the other, and all of it goes the same way. The mark of a list leaps from row to row between two looks, and a line that is
+ * drawn, or a bar that fills, only grows at one end: a place in a picture is not to be carried along with those.
+ */
+function goes(way, from) {
+  const l = way.filter((p, i) => p.t >= from || (i + 1 < way.length && way[i + 1].t >= from)); const both = (a, b) => (a * b > 0 ? Math.sign(a) * Math.min(Math.abs(a), Math.abs(b)) : 0);
+  const steps = []; for (let i = 1; i < l.length; i++) { const p = l[i - 1]; const q = l[i]; const dx = q.x - p.x; const dy = q.y - p.y; const w = (q.w - p.w) / 2; const h = (q.h - p.h) / 2; const s = [dx - w, dx + w, dy - h, dy + h]; steps.push({ s, far: Math.hypot(both(s[0], s[1]), both(s[2], s[3])) }); }
+  const went = [0, 0, 0, 0]; for (let i = 0; i < steps.length; i++) { const { s, far } = steps[i]; if (far >= 8 && Math.max(i ? steps[i - 1].far : 0, i + 1 < steps.length ? steps[i + 1].far : 0) < far / 5) continue; /* a leap: nothing before it and nothing after it */ s.forEach((v, k) => { went[k] += v; }); if (Math.hypot(both(went[0], went[1]), both(went[2], went[3])) >= 6) return true; } // left, right, top and bottom, each over the whole way: the eyes see an edge a little here and a little there
+  return false;
+}
+
+/**
  * @param {(q: object) => Promise} o.eyes    { ask: [{ color, wide }], after, wait } → { frame, at, saw }, in points of the screen
  * @param {() => Promise} o.moving           what moves now: [{ x, y, w, h, vx, vy, color: [r, g, b] }]
  * @param {() => string} o.state             'go', 'wait' (somebody else has the screen, or it is hidden) or 'over'
@@ -82,7 +93,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
   function find(pt, at) {
     if (!pt || !Number.isFinite(at)) return null; let best = null; const ahead = [];
     for (const c of colors.values()) for (const k of c.things.values()) {
-      const then = placeAt(k.way, at); if (!then) continue; const off = Math.max(Math.abs(pt.x - then.x) - then.w / 2, Math.abs(pt.y - then.y) - then.h / 2);
+      const then = placeAt(k.way, at); if (!then || !goes(k.way, at - 600)) continue; const off = Math.max(Math.abs(pt.x - then.x) - then.w / 2, Math.abs(pt.y - then.y) - then.h / 2);
       if (off <= NEAR) { const size = then.w * then.h; const rank = (c.looked - k.way[k.way.length - 1].t > SHORT ? 4e6 : 0) + Math.max(0, off) * 1e6 + size; /* one that is still seen comes first */ if (!best || rank < best.rank) best = { c, k, then, rank, pt }; continue; }
       const p = present(c, k, 0); if (Math.hypot(p.x - then.x, p.y - then.y) < 12) continue;
       const passed = k.way.some((q) => q.t >= at && Math.abs(pt.x - q.x) <= q.w / 2 && Math.abs(pt.y - q.y) <= q.h / 2) || [100, 300, 600, 1000].some((d) => { const q = present(c, k, 0); return Math.abs(pt.x - q.x - k.vx * d / 1000) <= q.w / 2 && Math.abs(pt.y - q.y - k.vy * d / 1000) <= q.h / 2; });
@@ -112,4 +123,4 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
   const calm = () => { let last = -Infinity; for (const c of colors.values()) for (const k of c.things.values()) { const e = k.way[k.way.length - 1]; for (let i = k.way.length - 2; i >= 0; i--) if (Math.hypot(k.way[i].x - e.x, k.way[i].y - e.y) >= 4) { last = Math.max(last, k.way[i + 1].t); break; } } return now() - last; };
   return { take, calm, start() { if (!running) running = run().finally(() => { running = null; }); return running; }, where, get looks() { return looks; }, get ways() { return [...colors].flatMap(([name, c]) => [...c.things].map(([id, k]) => { const a = k.way[0]; const b = k.way[k.way.length - 1]; return `${name} ${id}: ${Math.round(a.x)},${Math.round(a.y)} ${a.w}x${a.h} ${Math.round(a.t - c.looked)} ms to ${Math.round(b.x)},${Math.round(b.y)} ${b.w}x${b.h} ${Math.round(b.t - c.looked)} ms`; })); }, get following() { return [...colors.values()].reduce((n, c) => n + (c.on ? c.things.size : 0), 0); } };
 }
-module.exports = { createLiveThings, placeAt };
+module.exports = { createLiveThings, placeAt, goes };

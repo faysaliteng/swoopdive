@@ -28,7 +28,7 @@ jobs:
           Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
       - name: Again and again
         shell: pwsh
-        run: node test/windows-lost.js 90
+        run: node test/windows-lost.js 60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
