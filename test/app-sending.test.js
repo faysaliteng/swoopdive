@@ -65,6 +65,7 @@ test('sending: a question with a sentence after it, asked in the middle of the w
 
 test('sending: a word while it works lets it go, and the switch works in the middle of a job', async () => {
   const x = desk(); await x.job('write Lena that we come on Friday'); assert.strictEqual(x.press(), false); await x.service.say('yes, send it'); assert.strictEqual(x.press(), true); x.finish('Sent.'); await x.idle();
+  await x.service.call('set', { approvals: 'ask' }); await x.service.call('set', { approvals: 'task' }); assert.deepStrictEqual(x.events.filter((e) => e.kind === 'sends').map((e) => e.asks), [true, false], 'the bar is told at once that it asks before every step'); x.events.length = 0;
   await x.job('write Omar that Monday is fine'); assert.strictEqual(x.press(), false); await x.service.call('set', { sends: 'auto' }); assert.strictEqual(x.press(), true); assert.strictEqual(x.steers.pop(), TOLD.auto); assert.deepStrictEqual(x.events.filter((e) => e.kind === 'sends').map((e) => e.sends), ['auto']); x.finish('Sent.'); await x.idle();
   const b = await x.job('write Kim that I am late'); assert.ok(b.context.startsWith(TOLD.auto)); assert.strictEqual(x.press(), true); await x.service.call('set', { sends: 'ask' }); assert.strictEqual(x.press(), false); x.finish('Shall I send it?'); await x.idle();
 });

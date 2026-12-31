@@ -13,6 +13,13 @@ test('own settings: name, voice, mouse, look, and asking before sending', () => 
   assert.deepStrictEqual(understand('Your name is Kiri'), { name: 'Kiri' }); assert.deepStrictEqual(understand('I will call you Alex.'), { name: 'Alex' }); const s = { talkSpeed: 1, pointer: 'normal', barSize: 65, barSeen: 100, talks: 'off', talkVoice: 'F5' };
   assert.deepStrictEqual(understand('talk a bit slower', s).set, { talkSpeed: 0.9 }); assert.deepStrictEqual(understand('make your bar smaller', s).set, { barSize: 60 }, 'never smaller than it may be'); assert.strictEqual(understand('use a male voice', s).set.talks, 'always'); assert.deepStrictEqual(understand('be quiet', s).set, { talks: 'off' }); assert.deepStrictEqual(understand('move the mouse faster', s).set, { pointer: 'quick' }); assert.deepStrictEqual(understand('always ask me before sending anything', s).set, { sends: 'ask' }); assert.strictEqual(understand('open your settings', s).page, 'look');
 });
+test('own settings: whether it asks before each step is changed by a sentence, and back', () => {
+  const s = { approvals: 'task', sends: 'auto' }; for (const x of ['ask me before every step', 'Always ask me before each step.', 'please ask me for permission before every action', 'ask me for every click']) assert.deepStrictEqual(understand(x, s).set, { approvals: 'ask' }, x);
+  for (const x of ['work without asking', 'stop asking me', 'don\'t ask me before every step', 'go on without asking me first']) assert.deepStrictEqual(understand(x, { ...s, approvals: 'ask' }).set, { approvals: 'task', sends: 'auto' }, x);
+  for (const x of ['switch to auto mode', 'switch back to auto mode', 'go back to auto']) { assert.deepStrictEqual(understand(x, s).set, { sends: 'auto' }, x); assert.deepStrictEqual(understand(x, { ...s, approvals: 'ask' }).set, { approvals: 'task', sends: 'auto' }, x); }
+  assert.deepStrictEqual(understand('ask me before you send anything', s).set, { sends: 'ask' }); for (const x of ['ask Anna before every meeting', 'ask me tomorrow', 'ask in the group before every step of the plan', 'stop asking Anna']) assert.strictEqual(understand(x, s), null, x);
+  assert.deepStrictEqual(readAnswer('{"set":{"approvals":"ask"},"say":"ok"}').set, { approvals: 'ask' });
+});
 test('own settings: an answer of the AI counts only with a setting and a value that exist', () => {
   assert.deepStrictEqual(readAnswer('{"set": {"barSize": 130}, "say": "Larger."}'), { set: { barSize: 130 }, why: 'Larger.' }); assert.deepStrictEqual(readAnswer('{"set": {"barSize": 900}}').set, { barSize: 140 }); for (const t of ['', 'no', '{}', '{"set": {}}', '{"set": {"captcha": true}}', '{"set": {"services": []}}', '{"set": {"sends": "never"}}', '{"set": {"callName": "<b>"}}', '{"set": {"constructor": 1}}']) assert.strictEqual(readAnswer(t), null, t); assert.ok(!('captcha' in ALL));
 });
@@ -31,7 +38,7 @@ test('own settings: the natural voices are downloaded and used because somebody 
   answer = '{"set": {"naturalVoices": false}}'; await s.wished('use the plain voice'); assert.strictEqual(now.talkVoice, 'system');
 });
 test('own settings: every setting that the window has is known here, or it is known why not', () => {
-  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'approvals', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'heard', 'welcomed', 'nameFirst', 'voiceAll', 'agreed', 'voiceAt', 'smallAt', 'ownWords', 'voicePicked', 'voiceUsual']; // voiceUsual: measured while it learns the voice; which AI: ai-switch.js; their own commands: own-words.js; keys, the tick for robot checks and what no person sets stay in the window
+  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'heard', 'welcomed', 'nameFirst', 'voiceAll', 'agreed', 'voiceAt', 'smallAt', 'ownWords', 'voicePicked', 'voiceUsual']; // voiceUsual: measured while it learns the voice; which AI: ai-switch.js; their own commands: own-words.js; keys, the tick for robot checks and what no person sets stay in the window
   assert.deepStrictEqual(Object.keys(DEFAULTS).filter((k) => !ALL[k] && !not.includes(k)), []);
 });
 
