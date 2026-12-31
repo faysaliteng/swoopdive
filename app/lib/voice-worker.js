@@ -3,7 +3,7 @@
  * The speech engine in a process of its own (Electron's utilityProcess): the app never waits for it, and its memory is
  * given back when it ends. Samples come in, text goes out; nothing is written to disk and nothing goes to a network.
  */
-const { createEars, RATE } = require('./ears'); const { langOf, known, kin } = require('../../src/language'); const { oneScript, meant, inLetters, doubtful, better, signs } = require('./one-script');
+const { createEars, RATE } = require('./ears'); const { langOf, known, kin } = require('../../src/language'); const { circles, outOf, oneScript, meant, inLetters, doubtful, better, signs } = require('./one-script');
 const port = process.parentPort; const say = (m) => port.postMessage(m);
 const LANG = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', bn: 'Bengali', zh: 'Chinese', ja: 'Japanese', ko: 'Korean', sv: 'Swedish', da: 'Danish', fi: 'Finnish', cs: 'Czech', el: 'Greek', ro: 'Romanian', hu: 'Hungarian', id: 'Indonesian', vi: 'Vietnamese', th: 'Thai', fa: 'Persian', bg: 'Bulgarian', hr: 'Croatian', sk: 'Slovak', sl: 'Slovenian', lt: 'Lithuanian', lv: 'Latvian', et: 'Estonian', ca: 'Catalan', ms: 'Malay', fil: 'Filipino', mk: 'Macedonian', sr: 'Serbian', nb: 'Norwegian', no: 'Norwegian', yue: 'Cantonese' };
 let ears = null; let language = ''; let code = ''; let home = ''; let elsewhere = false; let waiting = []; let early = 0; let writing = 0; // since when a sentence is being written down
@@ -28,7 +28,9 @@ async function load({ model, precise, vad, platform, lang, pieces, quick, home: 
     platform, emit: say, who, spot: () => spotter, ...(pieces && quick ? { breath: 0.4, least: 0.2, soon: 100, notes: require('./sounds').createSounds({ emit: say }) } : {}),
     vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
     write: async (samples) => { writing = Date.now(); long = Math.round((samples.length * 1000) / RATE); try {
-      const read = async (l) => { const s = recogniser.createStream(); if (l) s.setOption('language', l); s.acceptWaveform({ sampleRate: RATE, samples }); return oneScript((await recogniser.decodeAsync(s)).text, code); };
+      const once = async (l, x) => { const s = recogniser.createStream(); if (l) s.setOption('language', l); s.acceptWaveform({ sampleRate: RATE, samples: x }); return (await recogniser.decodeAsync(s)).text; };
+      // It wrote in circles: the same sound comes once more a little later and softer, then without the language, and what is only a circle is nothing that anybody has said.
+      const read = async (l) => { const t = await once(l, samples); if (!circles(t)) return oneScript(t, code); const x = new Float32Array(samples.length + 2400); samples.forEach((v, i) => { x[i + 2400] = v * 0.8; }); const again = await once(l, x); return oneScript(outOf([t, again, ...(circles(again) && l ? [await once('', x)] : [])]), code); };
       let text = await read(elsewhere ? '' : language); failed = 0; if (pieces) return text;
       // Bengali in Hindi letters, or the other way round: it is read once more as what it was, and where the model cannot be told the language, the letters are changed.
       // The same for every other pair of near languages: whoever spoke Italian before does not speak Portuguese now, only because the sentence is short.
