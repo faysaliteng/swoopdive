@@ -166,6 +166,13 @@ function createRawLog({ dir = '', cipher = null, days = () => 7, hide = (t) => t
   /** All of it goes now, with what waits to be written; what happens after this call is the first line of the new log. */
   const clear = () => { wait = []; return inTurn(async () => { await wipe(); return true; }).then((ok) => (ok ? { ok: true } : { ok: false, error: trouble })); };
 
+  /** The lines of these jobs go, wherever they stand: `spans` [{ at, to }]. What was heard just before an order belongs to it. */
+  const drop = (spans) => inTurn(async () => {
+    const mine = (e) => spans.some((s) => (e.j ? e.j === s.at : e.t >= s.at - 15000 && e.t <= s.to)); await write(); mem = mem.filter((e) => !mine(e));
+    if (can()) for (const f of await look()) { if (!spans.some((s) => startOf(f.day) - DAY <= s.to && startOf(f.day) + 2 * DAY >= s.at)) continue; const stay = []; const broken = []; let out = 0; if (!(await through(f.name, (list, line) => { if (!list) { broken.push(line); return; } for (const e of list) if (mine(e)) out++; else stay.push(e); }))) return false; if (out) await rewrite(f, stay, broken); }
+    all = null; view = null; sums = null; rev++; return true;
+  }).then((ok) => (ok ? { ok: true } : { ok: false, error: trouble || 'The log cannot be read.' }));
+
   const first = (list, t) => { let a = 0; let b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m].t < t) a = m + 1; else b = m; } return a; };
   /** The entries that fit: of a day, of a job, only what went wrong, or with these words. What was found is kept, and only new entries are looked at again. */
   async function fitting({ day = '', job = 0, errors = false, text = '' } = {}) {
@@ -207,6 +214,6 @@ function createRawLog({ dir = '', cipher = null, days = () => 7, hide = (t) => t
   }
   /** The app quits: what waits is written. */
   async function close(text = 'SwoopDive was closed') { if (closed) return; log('app', { text, did: 'stop' }, { shy: true }); closed = true; clearTimeout(timer); clearTimeout(idle); await inTurn(write); all = null; }
-  return { log, know, begin, close, flush, page, cuts, save, clear, clean: () => inTurn(clean), status, inTurn };
+  return { log, know, begin, close, flush, page, cuts, save, clear, drop, clean: () => inTurn(clean), status, inTurn };
 }
 module.exports = { createRawLog, cover, DAYS, LIMIT, labelOf };
