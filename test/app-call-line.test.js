@@ -63,3 +63,7 @@ test('the computer\'s own voice as sound: the voice of the language, the words n
   for (const platform of ['darwin', 'win32']) { did.length = 0; const s = await createPlainVoice({ platform, run, dir })({ text: 'Geheim', lang: 'de-DE' }); assert.deepStrictEqual([s.rate, [...s.samples]], [22050, [0.5, -0.5]]); assert.ok(!JSON.stringify(did.map((x) => x[1])).includes('Geheim')); assert.strictEqual(did.at(-1)[2].input, 'Geheim'); assert.deepStrictEqual(fs.readdirSync(dir), []); }
   assert.strictEqual(await createPlainVoice({ platform: 'darwin', run, dir })({ text: 'Hei', lang: 'fi' }), null, 'no such voice'); assert.strictEqual(await createPlainVoice({ platform: 'linux', run, dir })({ text: 'Hello', lang: 'en' }), null); assert.strictEqual(wav(Buffer.from('nothing')), null);
 });
+
+test('a cable that is there and cannot be opened is said to be there: only the reason is another one', async () => {
+  const line = createCallLine({ native: () => ({ line: async (x) => (x.do === 'state' ? { ok: true, there: true } : { ok: false, error: 'there is neither a loudspeaker nor headphones' }) }) }); assert.deepStrictEqual(await line.open(), { ok: false, there: true, error: 'there is neither a loudspeaker nor headphones' }); assert.strictEqual(line.on(), false);
+});

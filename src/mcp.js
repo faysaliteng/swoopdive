@@ -17,7 +17,7 @@ const gate = require('./gate'); const userFiles = require('./files');
 const { LEFT, checksFor } = require('./human-check');
 const { readScreen } = require('./screen-words'); const inList = require('./rows'); const boards = require('./board'); const onBoard = require('./chess-board'); const { search, at: chessAt } = require('./chess'); const { colorOf } = require('./colors'); const { createScreenStream } = require('./screen-stream'); const { createLiveList, lasting, MOST } = require('./early'); const { ahead: iconsAhead } = require('./icons');
 const { deep } = require('./words'); const { createMarks, MANY, BY_HAND } = require('./marks');
-const { lastOfWay } = require('./live-loop'); const { begins, BY_TOOL } = require('./guides');
+const { lastOfWay } = require('./live-loop'); const { begins, BY_TOOL, ours } = require('./guides');
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TERMINAL_HOST = /terminal|iterm|warp|ghostty|kitty|alacritty|hyper|wezterm|tabby/i;
@@ -523,7 +523,7 @@ function createSwoopDiveTools({ createAgent, confirm = askWithDialog, badge = cr
   let ahead = null;
   function warm() {
     try {
-      const n = theAgent().native; if (!n || typeof n.ping !== 'function') return; Promise.resolve(n.ping()).then(() => (typeof n.loadReader === 'function' ? n.loadReader() : null)).then(() => iconsAhead()).catch(() => {});
+      const n = theAgent().native; if (!n || typeof n.ping !== 'function') return; Promise.resolve(n.ping()).then(() => (typeof n.loadReader === 'function' ? n.loadReader() : null)).then(() => iconsAhead()).catch(() => {}).then(() => ours().ahead()).catch(() => {});
       clearTimeout(ahead); ahead = setTimeout(() => { const end = n.stop || n.restart; if (!prior && typeof end === 'function') end(); }, 600000); if (ahead.unref) ahead.unref();
     } catch (_) {}
   }

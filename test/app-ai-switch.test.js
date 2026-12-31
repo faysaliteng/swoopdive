@@ -105,6 +105,11 @@ test('ai: the hands that come up with the app are the ones the first job uses: w
   for (const [o, want] of [[{ claude: false, saved: [] }, 'for simple commands'], [{ use: CLAUDE }, 'for an AI']]) { const x = await desk(o); x.warmed.length = 0; x.service.ready(); assert.deepStrictEqual(x.warmed, [want]); await x.service.close(); }
 });
 
+test('ai: who begins to write is likely to want a job soon: hands and eyes come up again after a long rest, and not while a job runs', async () => {
+  const x = await desk({ use: CLAUDE }); const later = () => new Promise((r) => { setTimeout(r, 170); }); x.warmed.length = 0; await x.service.writing(true); assert.deepStrictEqual(x.warmed, [], 'the keyboard comes first'); await later(); assert.deepStrictEqual(x.warmed, ['for an AI']); await x.service.writing(false); await later(); assert.strictEqual(x.warmed.length, 1);
+  const { d } = await x.start('write a letter to Anna'); x.warmed.length = 0; await x.service.writing(true); await later(); assert.deepStrictEqual(x.warmed, []); await x.service.writing(false); d.finish(); await x.idle(); await x.service.close();
+});
+
 test('ai: how hard it thinks: recommended from the start, chosen in the list or by words, and it holds for the next job', async () => {
   const x = await desk({ use: CLAUDE }); assert.strictEqual((await x.c('ai', { action: 'list' })).thinks, 'auto'); const with1 = async () => { const { d } = await x.start('sort the files by their year'); const { effort, deeper, harder } = d.o; d.finish(); await x.idle(); return [effort, deeper, harder]; };
   assert.deepStrictEqual((await with1()).slice(0, 1), ['low'], 'little before each step'); for (const [id, effort] of [['high', 'high'], ['medium', 'medium'], ['low', 'low']]) { const r = await x.c('ai', { action: 'think', id }); assert.strictEqual(r.thinks, id); assert.strictEqual((await with1())[0], effort, id); }
