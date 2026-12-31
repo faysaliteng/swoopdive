@@ -12,7 +12,7 @@ function desk({ dir = temp(), settings = {} } = {}) {
   const core = { secrets: require('../src/secrets'), memory: require('../src/memory'), gate: { isBrowser: () => false }, createAgent: () => ({ native: {}, close: async () => {}, hold: async (h, why) => { x.holds.push([h, why]); return true; } }),
     createClaudeDriver: (o1) => ({ installed: () => true, here: () => true, warm() {}, close() {}, busy: () => !!end, steer: (t) => { x.steers.push(t); return { ok: true }; }, stop: () => { x.finish({ status: 'stopped', message: 'You stopped it.' }); return true; },
       run: (o) => { o1.tools(); x.runs.push({ ...o, hint: o.before() }); on = o.onEvent; on({ kind: 'started', task: o.task }); return new Promise((r) => { end = r; }); } }) };
-  x.finish = (e) => { const f = end; end = null; const r = { actions: 2, ms: 900, status: 'done', message: 'Done.', ...e }; on({ kind: 'ended', ...r }); f(r); };
+  x.tell = (e) => on(e); x.finish = (e) => { const f = end; end = null; const r = { actions: 2, ms: 900, status: 'done', message: 'Done.', ...e }; on({ kind: 'ended', ...r }); f(r); };
   const tools = { createBadge: () => ({ hide() {} }), createSign: () => ({ hud: {} }), askWithDialog: async () => false, createSwoopDiveTools: () => ({ hold: async (h, why) => { x.holds.push([h, why]); return true; }, call: async () => ({ content: [{ type: 'text', text: 'Done. Picture 1, 100×100 pixels.' }] }), close: async () => {} }) };
   x.service = createService({ core, tools, store: x.store, cipher: null, dir, platform: 'darwin', browserMs: 20, installed: async () => true, emit: (e) => x.events.push(e), access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(dir, 'c.json') });
   x.idle = async () => { for (let i = 0; i < 400 && x.service.busy(); i++) await rest(3); assert.ok(!x.service.busy()); };
@@ -68,6 +68,12 @@ test('history: two days at first, any other time by choice, one click clears it,
   const dir = temp(); const s = createStore({ dir, cipher }); s.set({ historyDays: 0 }); for (const h of [200, 49, 1]) s.past({ at: at(h), task: `job ${h}`, status: 'done', way: [{ action: 'open', app: 'Mail' }], message: '' }); assert.strictEqual(s.jobs().past.length, 3); const old = desk({ dir, settings: {} }); assert.strictEqual((await old.service.call('memory', {})).ways.length, 3, 'the ways of the old history come along');
   await old.service.call('set', { historyDays: 7 }); assert.strictEqual(createStore({ dir, cipher }).jobs().past.length, 2); await old.service.call('set', { historyDays: 5 }); assert.strictEqual(old.store.settings().historyDays, 2, 'only the times that can be chosen'); assert.ok(!Buffer.from(fs.readFileSync(path.join(dir, 'jobs.bin'), 'utf8'), 'hex').toString().includes('job 49'), 'not in the file any more');
   await old.service.call('unpast', { at: old.store.jobs().past[0].at }); assert.strictEqual(old.store.jobs().past.length, 0); fs.mkdirSync(path.join(dir, 'journal')); fs.writeFileSync(path.join(dir, 'journal', 'journal.jsonl'), 'x'); await old.service.call('forget'); assert.ok(!fs.existsSync(path.join(dir, 'journal', 'journal.jsonl')), 'the log of the engine goes with it');
+});
+
+test('pause: the keys of the shortcut are a use of the computer themselves, and still they pause; who has used it for a while hands it back with them', async (t) => {
+  const x = desk(); await x.job('write a long letter'); const now = Date.now(); t.mock.method(Date, 'now', () => at); let at = now; const uses = (kind) => x.tell({ type: 'swoopdive', kind, yours: kind === 'paused' });
+  uses('paused'); at += 40; assert.deepStrictEqual(await x.service.call('rest'), { ok: true, did: 'rest' }, 'their own press has just begun it'); assert.deepStrictEqual(x.holds.pop(), [true, 'you paused it']); uses('resumed'); assert.deepStrictEqual(await x.service.call('rest'), { ok: true, did: 'goon' }); assert.strictEqual(x.holds.pop()[0], false);
+  uses('paused'); at += 1000; uses('paused'); at += 1000; assert.deepStrictEqual(await x.service.call('rest'), { ok: true, did: 'goon' }, 'they had it for two seconds: this hands it back'); assert.strictEqual(x.holds.pop()[0], false);
 });
 
 test('pause: "wait" holds the hands until "go on", a word to the job or the button; a stop word stays a stop', async () => {
