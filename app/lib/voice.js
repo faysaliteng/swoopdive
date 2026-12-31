@@ -9,7 +9,7 @@
  */
 const { VOICES, SPEAKS, needsIndia } = require('./mouth'); const { voiceFor } = require('./name-voice'); const mega = (m) => Math.round(m.bytes / 1e6); const languageOf = (l) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(l) || l; } catch (_) { return l; } };
 const HERE = { bn: 'স্বাভাবিক কণ্ঠগুলো এসে গেছে। এখন আমি এভাবেই কথা বলি।', mr: 'नैसर्गिक आवाज आले आहेत. आता मी असा बोलतो.', gu: 'કુદરતી અવાજો આવી ગયા છે.', pa: 'ਕੁਦਰਤੀ ਆਵਾਜ਼ਾਂ ਆ ਗਈਆਂ ਹਨ।', ta: 'இயல்பான குரல்கள் வந்துவிட்டன.', te: 'సహజమైన గొంతులు వచ్చేశాయి.', kn: 'ಸಹಜ ಧ್ವನಿಗಳು ಬಂದಿವೆ.', ml: 'സ്വാഭാവിക ശബ്ദങ്ങൾ എത്തി.', ne: 'प्राकृतिक आवाजहरू आइपुगे।', hi: 'प्राकृतिक आवाज़ें आ गई हैं। अब मैं ऐसे बोलता हूँ।', de: 'Die natürlichen Stimmen sind da. So klinge ich jetzt.', fr: 'Les voix naturelles sont là. Voilà comment je parle maintenant.', es: 'Las voces naturales ya están aquí. Así sueno ahora.' };
-const { turnsRound, isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } = require('./words'); const { createOneEar } = require('./one-ear'); const { aloud: aloudAsked } = require('./onward'); const { createSnaps } = require('./snap'); const { namesIn } = require('./wording');
+const { turnsRound, isStop, isBye, nearlyStop, aloneStop, langOf, nameIs, spelling, flat } = require('./words'); const { PATIENCE } = require('./ears'); const { createOneEar } = require('./one-ear'); const { aloud: aloudAsked } = require('./onward'); const { createSnaps } = require('./snap'); const { namesIn } = require('./wording');
 /** What the user reads out so that it knows their voice, and how the model writes the name when they say it. Each with the first word after the name. */
 const LINES = [['open the browser and show me the news.', 'open'], ['what is on my screen right now?', 'what'], ['write a short mail to my sister, please.', 'write'], ['close this window and play some music.', 'close']];
 const ALIKE = 0.42; // each sentence against the others: less, and somebody else spoke, or the room was too loud
@@ -88,7 +88,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   }
   /** The name it answers to, and whose voice. */
   function known() {
-    const { callName, nameSpelled, voiceOnly } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
+    const { callName, nameSpelled, voiceOnly, voicePause } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (voicePause && voicePause !== (engine.pause || PATIENCE)) { op('patience', voicePause); engine.pause = voicePause; } if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
     const mine = callName !== 'SwoopDive' && models.has('spot'); if (mine || engine.spots) { post({ op: 'spot', ...(mine ? { dir: models.home('spot'), name: callName, tmp: require('os').tmpdir() } : {}) }); engine.spots = mine; }
     if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null, s().voiceUsual || 0); engine.owned = true; } working();
   }

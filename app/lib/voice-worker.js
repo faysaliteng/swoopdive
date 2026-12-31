@@ -3,7 +3,7 @@
  * The speech engine in a process of its own (Electron's utilityProcess): the app never waits for it, and its memory is
  * given back when it ends. Samples come in, text goes out; nothing is written to disk and nothing goes to a network.
  */
-const { createEars, RATE } = require('./ears'); const { langOf, known, kin } = require('../../src/language'); const { circles, outOf, labelled, oneScript, meant, inLetters, doubtful, better, signs } = require('./one-script');
+const { createEars, RATE } = require('./ears'); const { langOf, known, kin } = require('../../src/language'); const { strange, orEnglish } = require('./accent'); const { circles, outOf, labelled, oneScript, meant, inLetters, doubtful, better, signs } = require('./one-script');
 const port = process.parentPort; const say = (m) => port.postMessage(m);
 const LANG = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', bn: 'Bengali', zh: 'Chinese', ja: 'Japanese', ko: 'Korean', sv: 'Swedish', da: 'Danish', fi: 'Finnish', cs: 'Czech', el: 'Greek', ro: 'Romanian', hu: 'Hungarian', id: 'Indonesian', vi: 'Vietnamese', th: 'Thai', fa: 'Persian', bg: 'Bulgarian', hr: 'Croatian', sk: 'Slovak', sl: 'Slovenian', lt: 'Lithuanian', lv: 'Latvian', et: 'Estonian', ca: 'Catalan', ms: 'Malay', fil: 'Filipino', mk: 'Macedonian', sr: 'Serbian', nb: 'Norwegian', no: 'Norwegian', yue: 'Cantonese' };
 let ears = null; let language = ''; let code = ''; let home = ''; let elsewhere = false; let waiting = []; let early = 0; let writing = 0; // since when a sentence is being written down
@@ -37,6 +37,7 @@ async function load({ model, precise, vad, platform, lang, pieces, quick, home: 
       // The same for every other pair of near languages: whoever spoke Italian before does not speak Portuguese now, only because the sentence is short.
       if (!code && precise && !elsewhere && home && LANG[home]) { const is = langOf(text, ''); if (is && kin(is, home)) { const again = await read(LANG[home]).catch(() => ''); if (again && known(again, home) >= known(text, is)) text = again; } }
       if (!code && precise && !elsewhere) { const to = doubtful(text, home); if (to) { const again = await read(LANG[to]).catch(() => ''); if (again) text = better(text, again, to, home); } }
+      if (!code && precise && !elsewhere && strange(text, home)) text = orEnglish(text, await read('English').catch(() => '')); // English with an accent
       const to = code && code !== 'bn' && code !== 'hi' ? '' : meant(text, code || home); if (to && (!code || code === to)) text = inLetters(text, to);
       if (!code && !elsewhere) { const n = signs(text); if (n.bn > 1 && n.bn > n.hi) home = 'bn'; else if (n.hi > 1 && n.hi > n.bn) home = 'hi'; else if (!n.bn && !n.hi) { const l = langOf(text, ''); if (l && known(text, l) > 1) home = l; } } return text;
     } catch (e) { failed++; throw e; } finally { writing = 0; } },

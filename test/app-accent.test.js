@@ -1,0 +1,24 @@
+'use strict';
+require('./helpers/seal');
+/** English with an accent, and the name without a greeting. The texts are what the speech model really wrote for voices from many countries (made with a computer's voices); nothing here can be heard. */
+const test = require('node:test'); const assert = require('node:assert'); const W = require('../app/lib/words'); const { strange, orEnglish } = require('../app/lib/accent');
+const read = (first, second, home) => (strange(first, home) ? orEnglish(first, second) : first); const named = (n, f) => { W.nameIs(n, []); try { return f(); } finally { W.nameIs('', []); } };
+
+test('the name alone in front is enough: a question, an order in any language, the name and nothing else', () => named('Alex', () => {
+  for (const [t, rest] of [['Alex, what time is it?', 'what time is it?'], ['Alex, call my dentist and tell happy new year.', 'call my dentist and tell happy new year.'], ['Alex can you open Safari?', 'can you open Safari?'], ['Alex. What is the weather?', 'What is the weather?'], ['Alex, write a message to Anna.', 'write a message to Anna.'], ['Alex, good morning.', 'good morning.'], ['Alex.', ''], ['Elex, open the calculator.', 'open the calculator.'],
+    ['Alex, öffne den Taschenrechner.', 'öffne den Taschenrechner.'], ['Alex, quelle heure est-il ?', 'quelle heure est-il ?'], ['Aleks, otwórz kalkulator.', 'otwórz kalkulator.'], ['Алекс, открой калькулятор.', 'открой калькулятор.'], ['অ্যালেক্স, ক্যালকুলেটর খোলো।', 'ক্যালকুলেটর খোলো।'], ['एलेक्स, कैलकुलेटर खोलो।', 'कैलकुलेटर खोलो।']]) assert.strictEqual(W.called(t), rest, t);
+}));
+test('what is said about somebody of that name is no call, and another helper is not meant', () => named('Alex', () => {
+  for (const t of ['Alex is late.', 'Alex called me yesterday.', 'Alex, my brother, is coming.', 'Alex, who lives here, is nice.', 'Alex, Maria and Tom are coming.', 'Alex opened the door.', 'Alexa, turn on the light.', 'Alexander, come here.', 'Alex and I went home.', 'Alex, he said, was late.', 'Alex set the table.', 'Alex who called was nice.', 'I saw Alex, what a day.', 'Alex, mein Bruder, kommt.', 'Alex est là.', 'Alex, и он пришёл.', 'আলেক্স, আমার ভাই, আসছে।']) assert.strictEqual(W.called(t), null, t);
+}));
+test('SwoopDive is asked something without a greeting, too', () => {
+  for (const [t, rest] of [['SwoopDive, what time is it?', 'what time is it?'], ['Swoop dive, call my dentist.', 'call my dentist.'], ['SwoopDive, can you open Safari?', 'can you open Safari?'], ['SwoopDive, öffne den Taschenrechner.', 'öffne den Taschenrechner.']]) assert.strictEqual(W.called(t), rest, t);
+  for (const t of ['Swoop dive is a nice word', 'SwoopDive, my new app, is out.', 'SwoopDive is what I use.', 'A swoop dive into the topic']) assert.strictEqual(W.called(t), null, t);
+});
+test('English with an accent that was written down in another language is read as English', () => named('Alex', () => {
+  for (const [first, second] of [['آليكس، أوكن ذاكل كيلاتير.', 'Alex, open the calculator.'], ['Алекс, вот тайный сид.', 'Alex, what time is it?'], ['アレックス、ワットタイムイズイット。', 'Alex, what time is it?'], ['오케이 알렉스 플레이썸 뮤직 온 유튜브.', 'OK Alex, Play Some Music on YouTube.'], ['Hey Alex, breit A-Messe bis zur Anasetei am Lelit.', 'Hey Alex, write a message to Anna Zetai am Lelit.'], ['Hé Alex, call mij GP en tel happy New Year.', 'Hey Alex, call my GP and tell Happy New Year.'], ['Heer Alex.', 'Hey, Alex.']]) for (const home of ['', 'bn', 'en', 'de']) assert.strictEqual(read(first, second, home), second, `${home}: ${first}`);
+}));
+test('who speaks their own language is not turned into English, also when the model could translate it', () => named('Alex', () => {
+  for (const [first, second, home] of [['Alex, öffne den Taschenrechner.', 'Alex, open the calculator.', ''], ['Öffne Safari.', 'Open Safari.', ''], ['ইউটিউবে গান চালাও।', 'YouTube began channel.', ''], ['Alex, öppna kalkylatorn.', 'Alex, open a calculator.', ''], ['Escribe a Ana que llegó tarde.', 'Escribe Ana que llegó tarde.', ''], ['Ruf meinen Zahnarzt an.', 'Call my dentist.', 'en'], ['Appelle mon dentiste.', 'Call my dentist.', ''], ['আমার ডেন্টিস্টকে ফোন করো।', 'Call my dentist.', ''], ['এখন কয়টা বাজে?', 'What time is it now?', 'en'], ['現在几点了？', 'What time is it now?', ''], ['Который час?', 'What time is it?', 'bn'], ['كم الساعة الآن؟', 'What time is it now?', '']]) assert.strictEqual(read(first, second, home), first, first);
+}));
+test('plain English is read once: nothing gets slower', () => named('Alex', () => { for (const t of ['Hey Alex, call my dentist and tell happy new year.', 'Alex, open the calculator.', 'Hey Alex.', 'Hey, Alex.', 'What time is it?', 'Play some music on YouTube.', 'Write a message to Anna that I am late.']) assert.ok(!strange(t, 'bn'), t); for (const t of ['আমার কম্পিউটারে গান চালাও।', 'এখন আমার জন্য এটা করো।']) assert.ok(!strange(t, 'bn'), t); }));

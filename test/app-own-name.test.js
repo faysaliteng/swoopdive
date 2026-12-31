@@ -45,7 +45,7 @@ test('own name: heard by its sound although the text has it wrong, and only what
     const x = ears({ text: (s, n) => (n === 1 ? 'Hey, they were' : 'Open Calculator.') }); x.hit = { when: ms(900), begin: ms(50), end: ms(700) };
     await x.say(0.5, 2200); await x.say(0, 1500); const final = x.out.find((e) => e.kind === 'final'); assert.ok(x.kinds().includes('wake')); assert.strictEqual(final && final.text, 'Open Calculator.'); assert.strictEqual(x.kinds().filter((k) => k === 'wake').length, 1);
     const y = ears({ text: (s, n) => (n === 1 ? 'Hey diver' : 'What is new?') }); y.hit = { when: ms(800), begin: ms(50), end: ms(700) };
-    await y.say(0.5, 800); await y.say(0, 700); assert.ok(y.kinds().includes('wake')); assert.ok(!y.kinds().includes('final'), 'the name alone: it listens'); await y.say(0.5, 900); await y.say(0, 1500); assert.strictEqual(y.out.find((e) => e.kind === 'final').text, 'What is new?');
+    await y.say(0.5, 800); await y.say(0, 700); assert.ok(y.kinds().includes('wake')); assert.ok(!y.kinds().includes('final'), 'the name alone: it listens'); await y.say(0.5, 900); await y.say(0, 2600); assert.strictEqual(y.out.find((e) => e.kind === 'final').text, 'What is new?');
   } finally { W.nameIs('SwoopDive'); }
 });
 
