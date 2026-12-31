@@ -43,6 +43,12 @@ pub fn plan<R: Read + Seek>(r: R, size: u64) -> Result<Change, String> {
     }
     c.bytes.sort_unstable(); c.moved.sort_unstable(); Ok(c)
 }
+/// What a process left behind that was ended in the middle: such a piece is as large as the model.
+fn tidy(file: &Path, older: std::time::Duration) {
+    let Some((dir, name)) = file.parent().zip(file.file_stem().and_then(|n| n.to_str())) else { return }; let start = format!("{name}.");
+    for f in std::fs::read_dir(dir).into_iter().flatten().flatten() { let n = f.file_name(); let Some(n) = n.to_str() else { continue }; let Some(pid) = n.strip_prefix(&start).and_then(|n| n.strip_suffix(".part")) else { continue };
+        if !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) && f.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|t| t >= older)) { let _ = std::fs::remove_file(f.path()); } }
+}
 /// The file with the change made, written beside it and put in its place when it is whole.
 fn make(file: &Path, c: &Change) -> Result<(), String> {
     let e = |x: std::io::Error| x.to_string(); let new = file.with_extension(format!("{}.part", std::process::id()));
@@ -61,7 +67,7 @@ fn look(file: &Path) -> Result<Change, String> { let f = File::open(file).map_er
 /// Makes the file right for this processor, once. Another process may do the same at the same time: whoever is second finds it done.
 pub fn ready(file: &str) -> Result<(), String> {
     let file = Path::new(file); let c = look(file)?; if c.bytes.is_empty() { return Ok(()); }
-    make(file, &c).or_else(|why| if look(file).is_ok_and(|c| c.bytes.is_empty()) { Ok(()) } else { Err(why) })
+    tidy(file, std::time::Duration::from_secs(300)); make(file, &c).or_else(|why| if look(file).is_ok_and(|c| c.bytes.is_empty()) { Ok(()) } else { Err(why) })
 }
 
 #[cfg(test)]
@@ -89,6 +95,12 @@ mod tests {
         for (name, bytes) in [("text", b"this is no model at all".to_vec()), ("cut", { let mut m = model(&[table(3, &[2, 100], true, &[1; 200])]); m.truncate(120); m }), ("long", model(&[table(3, &[4], false, &[0x80, 1, 0, 0, 0])]))] {
             let p = there(name, &bytes); assert!(ready(p.to_str().unwrap()).is_err(), "{name}"); assert_eq!(std::fs::read(&p).unwrap(), bytes); std::fs::remove_file(p).unwrap();
         }
+    }
+    #[test]
+    fn a_piece_that_was_left_behind_goes_and_nothing_else_does() {
+        let d = std::env::temp_dir().join(format!("swoopdive-unsigned-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let all = ["decoder.int8.onnx", "decoder.int8.4711.part", "decoder.int8.mine.part", "decoder.int8.part", "encoder.int8.4711.part", "tokens.txt"]; for f in all { std::fs::write(d.join(f), f).unwrap(); }
+        let file = d.join(all[0]); tidy(&file, std::time::Duration::from_secs(300)); assert_eq!(std::fs::read_dir(&d).unwrap().count(), 6, "one that is being written now stays"); tidy(&file, std::time::Duration::ZERO);
+        let mut left: Vec<String> = std::fs::read_dir(&d).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect(); left.sort(); std::fs::remove_dir_all(&d).unwrap(); assert_eq!(left, ["decoder.int8.mine.part", "decoder.int8.onnx", "decoder.int8.part", "encoder.int8.4711.part", "tokens.txt"]);
     }
     #[test]
     fn a_change_across_the_pieces_it_is_read_in_is_whole() {

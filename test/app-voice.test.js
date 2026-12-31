@@ -424,6 +424,22 @@ test('voice: a hearing that goes in circles is no order: the sound is heard once
   assert.strictEqual(await said((h) => (h === 'again any' ? good : round)), good); assert.strictEqual(await said(() => round), '', 'nothing goes out as an order');
 });
 
+test('voice: a Bengali sentence of numbers that was written in Hindi letters is known as Bengali, and Hindi stays Hindi', () => {
+  const { meant, inLetters } = require('../app/lib/one-script');
+  for (const t of ['पनेरो आर दुइ जोग करो', 'आर बारो मिनिट पोरे बोलो', 'सतेरो आर उनिश']) { assert.strictEqual(meant(t, 'bn'), 'bn', t); assert.match(inLetters(t, 'bn'), /^[\u0980-\u09ff ]+$/, t); }
+  for (const t of ['पंद्रह और दो जोड़ो', 'बारह मिनट बाद बोलो', 'सत्रह और उन्नीस को जोड़ दो']) for (const home of ['', 'hi']) assert.strictEqual(meant(t, home), '', t);
+});
+
+test('voice: the name of the language that the model puts before a sentence is not a part of it', async () => {
+  const { labelled } = require('../app/lib/one-script');
+  for (const [t, name, text] of [['language German. Schreib bitte eine Nachricht.', 'German', 'Schreib bitte eine Nachricht.'], ['language Bengali আজ বৃষ্টি হতে পারে।', 'Bengali', 'আজ বৃষ্টি হতে পারে।'], ['language Bengali। আজ বৃষ্টি', 'Bengali', 'আজ বৃষ্টি'], ['language Marathi', 'Marathi', ''], ['language None', 'None', '']]) assert.deepStrictEqual(labelled(t), { name, text }, t);
+  for (const t of ['', 'Language German.', 'Language is a tool.', 'language models are new', 'My language German is weak', 'open Notes', 'language Germany\'s people speak']) assert.strictEqual(labelled(t), null, t);
+  const lib = {}; let heard = []; const said = async (reads, more) => { heard = []; lib.reads = (s) => { heard.push(s.language || 'any'); return reads(s.language || 'any'); }; const x = listener(lib); x.post({ op: 'load', model: {}, precise: true, lang: '', platform: 'win32', ...more }); x.post(still(1600)); await rest(20); x.post({ op: 'begin', args: ['hold', 1] }); x.post(talk(16000)); await rest(5); x.post(still(4000)); x.post({ op: 'finish', args: [1] }); await rest(40); return x.said.filter((m) => m.kind === 'final').map((m) => m.text).pop(); };
+  assert.strictEqual(await said(() => 'language German. Schreib bitte eine Nachricht.'), 'Schreib bitte eine Nachricht.'); assert.ok(heard.every((h) => h === 'any'), 'nothing is heard twice for it');
+  assert.strictEqual(await said((l) => (l === 'any' ? 'language Marathi' : l === 'Bengali' ? 'আজ বৃষ্টি হতে পারে।' : ''), { home: 'bn' }), 'আজ বৃষ্টি হতে পারে।', 'only the name: heard once more, in the language this person speaks');
+  assert.strictEqual(await said((l) => (l === 'German' ? 'Schreib eine Nachricht.' : 'language German')), 'Schreib eine Nachricht.'); assert.strictEqual(await said(() => 'language None'), '', 'nobody spoke');
+});
+
 test('standby: an engine that was never told to wait for the name is found out by itself, and the next one hears it', async () => {
   // The first engine loses the word that it is to wait for the name: it is there, it is ready, it answers, and nobody is heard.
   const notes = []; const all = []; const x = desk({ settings: { voiceWake: true, voiceStay: true }, waits: [20, 40, 40], watchMs: 10, note: (text, why) => notes.push(why), spawn: () => { const l = listener({ text: 'Hey SwoopDive, open Notes', loses: all.length ? null : (m) => m.op === 'wake' }); all.push(l); return l.engine; } });
