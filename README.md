@@ -42,6 +42,23 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
 Nothing here is a promise: [the proof](#proof) has the runs, and [who solved what](#who-solved-what) puts it side by side with ChatGPT Skydive and six free programs,
 also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
 
+## Only in SwoopDive
+
+On 31 December 2026 we searched the code of 30 open projects of this kind for each of these points, and found none of them there. [The list, and what comes nearest](docs/ONLY-HERE.md).
+
+| | What it does for you |
+| --- | --- |
+| **It phones for you** | "Call the hotel and book a double room for Saturday, up to 130 pounds." It dials on your computer, talks in a natural voice, asks them to hold the line when only you can decide, asks you, goes on with your answer and hangs up. The call is recorded for you. [More](#it-phones-for-you) |
+| **It answers for you while you are away** | Only the people you name, in your way of writing, and only what you allowed. [More](#standby-it-answers-while-you-are-away) |
+| **"Are you OK?"** | No sign of you for the time you set: it asks, louder the second time, and then calls the people you chose. [More](#emergency-are-you-ok) |
+| **It checks a talk while it runs** | Every number, date and event that is said is looked up, and stands there as true, false, partly or not clear, with the page. [More](#fact-check-while-somebody-talks-and-lessons) |
+| **It understands more than 1,600 languages** | Spoken, and turned into text on your own computer. The most we found elsewhere is 100. We tried 17 of them, and [how well it hears](#voice) differs. |
+| **It listens only in your language** | "Only react to my Bengali." What is spoken around you in another language is left alone. [More](#voice) |
+| **It pays, and the AI never sees the card** | The number stays in your Mac's Keychain, on Windows sealed for you. SwoopDive types it; the AI hears "Everyday card". [More](#the-wallet) |
+| **It makes and keeps your passwords** | A strong one for each new account, typed only on that site. |
+
+**And it goes on.** We keep developing SwoopDive, also when everybody else stops. Did we miss a project that can do one of these? [Tell us](https://github.com/faysaliteng/swoopdive/issues), and we correct it.
+
 **Free and open source**, under the [MIT licence](LICENSE.md). Come and help: [how to contribute](CONTRIBUTING.md), also without writing code.
 
 Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you](#from-deepdive-to-swoopdive).
@@ -736,6 +753,17 @@ Made with somebody in mind who cannot, or does not want to, use a mouse and a ke
 
 It can misunderstand a name, a number or a price. Listen to what it reads back before you say yes.
 
+### It phones for you
+
+Give it a number or a name, and say what it is about: "Call Mum, tell her that I arrive at half past six, and ask whether I should bring something." SwoopDive dials in the calling program on your computer, talks in a natural voice and lets the other side finish. It answers, asks back, says goodbye when all is settled, hangs up, and tells you what came of it.
+
+- **Only you can decide something?** It asks them to hold the line, asks you, and goes on with your answer. You hear both voices.
+- **Looking for a price?** It compares prices first and asks for a better one.
+- **It is honest.** It says its name and whose digital assistant it is, and that the call is recorded. When somebody asks whether it is a person, it says that it is an AI.
+- **Every call is recorded on your own computer**, unless you turn that off. Whether you may record a call depends on the law where you and the other side are.
+- **To set it up on a Mac:** *Look and voice*, *Calls it makes for you*, *Install SwoopDive Voice*. For WhatsApp also turn on *Show SwoopDive Voice as a USB microphone*; the maker of WhatsApp does not support that, so it can stop working.
+- **Tried:** two real calls in WhatsApp on a Mac, in English (in the first its voice broke off, which is repaired), and made-up calls to hotels and to family in English, Bengali and Polish. **Not tried yet:** a doctor, a meeting, FaceTime and other programs with real people. On Windows it speaks through the loudspeaker, which many programs filter out, unless a virtual cable such as VB-CABLE is installed; on Linux its microphone is new and only tried on a test machine.
+
 ### The wallet
 
 In the window, under *Wallet and passwords*, you keep cards and addresses for what you have SwoopDive buy. Give each a name, such as "Everyday card". Then write or say: "Order the lamp, send it home and pay with my everyday card."
@@ -954,6 +982,7 @@ The model does not have to see pictures: it gets the screen in words. One that c
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
 - **Always on standby.** With voice on, SwoopDive waits in the background for "Hey SwoopDive" as long as the app runs. Silence does not turn it off, and when the microphone or the speech engine goes away for
   a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
+- **Only in your language.** Say or write "Only react to my Bengali", or to any other language that the speech model knows: what is spoken around you in another one is left alone, until you say "Listen to every language again". "Stop" counts in any language. Tried with computer voices, not yet with real people talking at the same time.
 - **After a job it listens on**, for 45 seconds, or for two minutes when it has asked you something, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
   SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an
