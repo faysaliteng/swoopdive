@@ -58,7 +58,7 @@
   <p>When only you can decide, it asks them to hold the line, asks you, and goes on with your answer. You hear both voices. It says its name and whose digital assistant it is, and when somebody asks whether it is a person, it says honestly that it is an AI.</p>
   <p><b>Which numbers?</b> Every number that your calling program can reach. With WhatsApp these are all numbers that use WhatsApp; that is the program we tried with real calls. Others, such as FaceTime, are not tried yet.</p>
   <p><b>To set it up on a Mac:</b> <i>Look and voice</i>, <i>Calls it makes for you</i>, <i>Install SwoopDive Voice</i>. For WhatsApp also turn on <i>Show SwoopDive Voice as a USB microphone</i>; the maker of WhatsApp does not support that, so it can stop working.</p>
-  <p>Calls work on a Mac so far. We tried them with two real calls in WhatsApp, in English (in the first its voice broke off, which is repaired), and with made-up calls to hotels and to family in English, Bengali and Polish. Calls to a doctor or for a meeting are not tried yet. On Windows it speaks through the loudspeaker, which many programs filter out; on Linux its microphone is new and only tried on a test machine. Every call is recorded on your own computer, unless you turn that off, and it says so at the beginning.</p>
+  <p>On a Mac we tried calls with two real calls in WhatsApp, in English (in the first its voice broke off, which is repaired), and with made-up calls to hotels and to family in English, Bengali and Polish. Calls to a doctor or for a meeting are not tried yet. On Windows its voice goes straight into the call when VB-CABLE by VB-Audio is already on the PC, tried on test machines with a made-up phone page and a computer voice as the other side, not yet with real people; without it, it speaks through the loudspeaker, which many programs filter out. On Linux its microphone is new and only tried on a test machine. Every call is recorded on your own computer, unless you turn that off, and it says so at the beginning.</p>
 </section>
 
 <section id="works-with">
@@ -70,7 +70,7 @@
   <details class="more"><summary>Plan, key or your own computer</summary>
   <dl class="ways">
     <div><dt>Your plan, without a key</dt><dd>Claude, ChatGPT through Codex, Grok or OpenCode. SwoopDive starts the maker’s own program that you are signed in to, and never reads the sign-in. These four are tested on a Mac. GitHub Copilot, Cursor and Kimi Code are built from their documentation and not tried yet. Google’s Antigravity is left out, because <a href="https://antigravity.google/docs/faq">its rules do not allow it</a>. Every maker’s rules apply, and they can change.</dd></div>
-    <div><dt>A key</dt><dd>Of 26 services, among them OpenAI, Google, Anthropic, OpenRouter, Vercel, DeepSeek and xAI, or any other that speaks their format. Paste it: the app finds out whose it is and which models it offers, and keeps it encrypted.</dd></div>
+    <div><dt>A key</dt><dd>Of 27 services, among them OpenAI, Google, Anthropic, OpenRouter, Perplexity, DeepSeek and xAI, or any other that speaks their format. Paste it: the app finds out whose it is and which models it offers, and keeps it encrypted.</dd></div>
     <div><dt>Your own computer</dt><dd>Ollama, LM Studio, Jan, llama.cpp or vLLM. Then nothing of your screen leaves the computer. How good it is depends on the model.</dd></div>
   </dl>
   <p><b>What we recommend:</b> Claude Sonnet 5.6, Claude Opus 5.6, GPT-6.2 Sol or Grok 4.7. Small and cheap models manage small jobs, and miss more on hard pages.</p>
@@ -268,10 +268,23 @@
 </section>
 
 <section id="compare">
-  <div class="head">
-    <h2>Measured, also where it loses</h2>
-    <p>26 small web pages from easy to very hard, drawn just before the run, on the same Mac on 24 December 2026. Of the six open-source programs that could take part, all with Claude Sonnet 5.6, SwoopDive solved the most. ChatGPT Skydive has its own AI and got another draw the day before.</p>
+  <div class="head" id="only">
+    <h2>What only SwoopDive has</h2>
+    <p>On 31 December 2026 we searched the code of 30 open projects of this kind for each of these points and found none of them there. <a href="https://github.com/faysaliteng/swoopdive/blob/main/docs/ONLY-HERE.md">The list, and what comes nearest</a></p>
   </div>
+  <ul>
+    <li><b>It phones for you.</b> It talks, asks them to hold the line when only you can decide, asks you, goes on with your answer and hangs up.</li>
+    <li><b>It answers for you while you are away.</b> Only the people you name, in your way of writing, and only what you allowed.</li>
+    <li><b>“Are you OK?”</b> No sign of you for the time you set: it asks, louder the second time, and then calls the people you chose.</li>
+    <li><b>It checks a talk while it runs.</b> Every number, date and event that is said is looked up, with the page it stands on.</li>
+    <li><b>It understands more than 1,600 languages,</b> on your own computer. We tried 17 of them, and how well it hears differs.</li>
+    <li><b>It listens only in your language.</b> “Only react to my Bengali.” What is spoken around you in another language is left alone.</li>
+    <li><b>It pays, and the AI never sees the card.</b> SwoopDive types the number; the AI only hears “Everyday card”.</li>
+    <li><b>It makes and keeps your passwords.</b> A strong one for each new account, typed only on that site.</li>
+  </ul>
+  <p><b>And it goes on.</b> We keep developing SwoopDive, also when everybody else stops.</p>
+  <h3>Measured, also where it loses</h3>
+  <p>26 small web pages from easy to very hard, drawn just before the run, on the same Mac on 24 December 2026. Of the six open-source programs that could take part, all with Claude Sonnet 5.6, SwoopDive solved the most. ChatGPT Skydive has its own AI and got another draw the day before.</p>
   {{table draw26}}
   <h3 style="margin-top:56px;margin-bottom:12px">13 fast games with sound: all passed</h3>
   <p>Skydive-Arena is a public test by others: 13 games whose clock does not stop, most of them with speech or music. SwoopDive has passed every one of them, all levels in one go. In five of them it used what is new in 0.13: the AI writes a small program that watches and listens by itself and acts in the right moment. It took several tries. We changed SwoopDive in between, and where it says so, the AI practised on other boards first. So the average of these rounds, 931 of 1,000 points, is no fair race against Skydive’s 815; the first tries had 466.</p>
