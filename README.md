@@ -26,20 +26,20 @@ It reaches every number that your calling program can reach. With WhatsApp, whic
 One click starts the download.
 
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
 </p>
 <p>
 <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="212" height="58" alt="Download from the Microsoft Store"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
 </p>
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
 </p>
 
-Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
 
 ### 🏆 Only in SwoopDive
 
