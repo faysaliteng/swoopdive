@@ -63,6 +63,12 @@ test('own instructions: every job gets them, word for word; clearing the memory 
   await y.service.call('memory', { action: 'own', text: 'a'.repeat(9000) }); assert.strictEqual((await y.service.call('memory', {})).own.length, 4000); await y.service.call('reset', { all: true }); assert.strictEqual((await y.service.call('memory', {})).own, undefined); assert.ok(!fs.existsSync(path.join(x.dir, 'memory.bin')));
 });
 
+test('the language of an answer is the one of the order, or the one that was chosen, and never the one of a note about an earlier job', async () => {
+  const x = desk(); assert.doesNotMatch(String((await x.job('open the report', {})).context || ''), /Talk with the user in the language/, 'nothing before it, nothing to mix up'); const free = (await x.job('open the report again', {})).context; assert.match(free, /Talk with the user in the language in which they wrote or said the order of this job, your last word as well/); assert.match(free, /one language always, whatever they write in, take that one instead/); assert.match(free, /Your earlier answers are no pattern for the one now: a link, a greeting or an addition/);
+  await x.service.call('set', { answerLanguage: 'fr' }); const chosen = (await x.job('open the letter', {})).context; assert.match(chosen, /has chosen that you talk with them in French/); assert.doesNotMatch(chosen, /in which they wrote or said the order/);
+  await x.service.call('memory', { action: 'own', text: 'Put our link into every reply' }); assert.match((await x.job('write to Kim', {})).context, /for those texts, not for your own answers to them: \u00abPut our link into every reply\u00bb/);
+});
+
 test('history: two days at first, any other time by choice, one click clears it, and what is too old leaves the file as well', async () => {
   assert.strictEqual(DEFAULTS.historyDays, 2); const x = desk(); const at = (h) => Date.now() - h * 3600000; for (const h of [1, 30, 47, 49, 200]) x.store.past({ at: at(h), task: `job ${h}`, status: 'done', message: '' }); assert.deepStrictEqual(x.store.jobs().past.map((j) => j.task).sort(), ['job 1', 'job 30', 'job 47']);
   const dir = temp(); const s = createStore({ dir, cipher }); s.set({ historyDays: 0 }); for (const h of [200, 49, 1]) s.past({ at: at(h), task: `job ${h}`, status: 'done', way: [{ action: 'open', app: 'Mail' }], message: '' }); assert.strictEqual(s.jobs().past.length, 3); const old = desk({ dir, settings: {} }); assert.strictEqual((await old.service.call('memory', {})).ways.length, 3, 'the ways of the old history come along');

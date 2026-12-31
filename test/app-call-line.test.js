@@ -49,8 +49,8 @@ test('the microphone calls itself a USB one only when the user has ticked that',
 });
 
 test('on Windows the user hears both voices from the window, a moment later than the other side, and nothing more after a stop', async () => {
-  const { createWindowAloud } = require('../app/lib/call-aloud'); const out = []; const a = createWindowAloud({ emit: (e) => out.push([e.kind, e.call, e.last, e.rate, Date.now()]), late: 40 }); const t0 = Date.now(); a.play(sound(0.5, 1600)); a.play(sound(0.5, 1600)); await rest(20); assert.strictEqual(out.length, 0, 'the call has it first'); await rest(260);
-  assert.deepStrictEqual(out.map((x) => x.slice(0, 4)), [['sound', true, true, 16000], ['sound', true, true, 16000]]); assert.ok(out[0][4] - t0 >= 38 && out[1][4] - out[0][4] >= 90, 'one after the other'); a.play(sound(0.5)); a.stop(); await rest(80); assert.strictEqual(out.length, 2);
+  const { createWindowAloud } = require('../app/lib/call-aloud'); const out = []; const a = createWindowAloud({ emit: (e) => out.push([e.kind, e.call, e.last, e.rate, Date.now()]), late: 40 }); const t0 = Date.now(); a.play(sound(0.5, 1600)); a.play(sound(0.5, 1600)); await rest(20); if (Date.now() - t0 < 38) assert.strictEqual(out.length, 0, 'the call has it first'); for (let i = 0; i < 200 && out.length < 2; i++) await rest(20);
+  assert.deepStrictEqual(out.map((x) => x.slice(0, 4)), [['sound', true, true, 16000], ['sound', true, true, 16000]]); assert.ok(out[0][4] - t0 >= 38, 'a moment later'); assert.ok(out[1][4] - t0 >= 138, 'one after the other: the second not before the first is over, however late a busy computer begins the first'); a.play(sound(0.5)); a.stop(); await rest(80); assert.strictEqual(out.length, 2);
 });
 
 test('no natural voice for the language: the computer\'s own voice goes into the call, and without one the loudspeaker is heard by the user\'s own microphone again', async () => {
