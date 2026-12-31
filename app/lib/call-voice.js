@@ -17,9 +17,9 @@ const PASS = {
 const hello = (lang, name) => (HELLO[lang] || HELLO.en).replace(/\{name\}/g, name || (lang === 'en' ? 'the owner of this phone' : ''));
 
 /** Says things in a call or into the room, and knows when they are over. The next sentence is made while the one before is heard. */
-/** `aloud`: the user hears our voice too, in their headphones or from the loudspeaker. */
-function createSpeaker({ make, emit, sleep = wait, line = null, heard = null, aloud = null }) {
-  let turn = 0; const long = (s) => (s.samples.length / s.rate) * 1000;
+/** `aloud`: the user hears our voice too, in their headphones or from the loudspeaker. `plain`: the computer's own voice as sound (plain-voice.js), for a call when no natural voice can say it. */
+function createSpeaker({ make: natural, plain = null, emit, sleep = wait, line = null, heard = null, aloud = null }) {
+  let turn = 0; const make = async (x) => { const s = await natural(x); return s || !plain || !line || !line.on() ? s : plain(x).catch(() => null); }; const long = (s) => (s.samples.length / s.rate) * 1000;
   const play = async (s, mine) => { if (heard) heard(s); if (line && line.on()) { const r = await line.say(s); if (turn !== mine) { line.hush(); return false; } if (r.ok) { if (aloud) aloud.play(s); emit({ kind: 'talks', on: true }); await sleep(long(s)); return turn === mine; } } emit({ kind: 'sound', samples: s.samples, rate: s.rate, last: true, call: true }); await sleep(long(s)); return turn === mine; };
   return {
     /** Resolves when it is said: true, or false when it was cut off. */
@@ -27,7 +27,7 @@ function createSpeaker({ make, emit, sleep = wait, line = null, heard = null, al
       const mine = ++turn; if (sound) return play(sound, mine); const list = pieces(text, true); const made = []; const at = (i) => { if (i < list.length && !made[i]) made[i] = make({ text: list[i], lang }).catch(() => null); return made[i]; }; let on = 0; let open = !!more; at(0);
       const rest = more ? Promise.resolve(more).then((t) => { if (t) list.push(...pieces(t)); }, () => {}).then(() => { open = false; if (turn === mine) at(on + 1); }) : null; // `more`: what is still being written while the beginning is heard
       for (let i = 0; i < list.length || open; i++) {
-        if (i >= list.length) { await rest; if (turn !== mine) return false; if (i >= list.length) break; } on = i; const s = await at(i); if (turn !== mine) return false; if (!s) { if (open) await rest; const left = list.slice(i).join(' '); if (!left) return true; emit({ kind: 'speak', text: left, lang, call: true }); await sleep(1200 + left.length * 80); return turn === mine; } at(i + 1); if (!(await play(s, mine))) return false;
+        if (i >= list.length) { await rest; if (turn !== mine) return false; if (i >= list.length) break; } on = i; const s = await at(i); if (turn !== mine) return false; if (!s) { if (open) await rest; const left = list.slice(i).join(' '); if (!left) return true; if (line && line.on()) await line.close(); /* the loudspeaker is heard by the user's own microphone, never by ours */ emit({ kind: 'speak', text: left, lang, call: true }); await sleep(1200 + left.length * 80); return turn === mine; } at(i + 1); if (!(await play(s, mine))) return false;
       }
       return true;
     },
