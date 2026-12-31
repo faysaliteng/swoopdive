@@ -25,22 +25,26 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File native/computer-helper-win/AkronUiaHelper.ps1 --version
       - name: A sound driver
         uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
-      - name: A second one, for the user's own loudspeaker and microphone
-        shell: pwsh
-        run: |
-          $d = Join-Path $env:RUNNER_TEMP 'hifi'; New-Item -ItemType Directory $d -Force | Out-Null
-          Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip' -OutFile "$d\h.zip"; Expand-Archive "$d\h.zip" $d -Force; Get-ChildItem $d -Recurse | Format-Table FullName, Length
-          $s = (Get-ChildItem $d -Recurse -Filter '*Setup*.exe' | Select-Object -First 1).FullName; $sig = Get-AuthenticodeSignature $s; $sig | Format-List Status, @{n='who';e={$_.SignerCertificate.Subject}}
-          $st = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $st.Open('ReadWrite'); if ($sig.SignerCertificate) { $st.Add($sig.SignerCertificate) }; $st.Close()
-          $p = Start-Process $s -ArgumentList '-i','-h' -PassThru; if (-not $p.WaitForExit(60000)) { 'the setup still runs'; Stop-Process -Id $p.Id -Force }
-          foreach ($svc in 'AudioEndpointBuilder','AudioSrv') { Restart-Service $svc -Force -ErrorAction Continue }; Start-Sleep 4
-          Get-PnpDevice -Class MEDIA,AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName -AutoSize
       - name: Programs may use the microphone, and Edge opens without its welcome pages
         shell: pwsh
         run: |
           foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged') { New-Item -Path $k -Force | Out-Null; Set-ItemProperty $k -Name Value -Value Allow }
           New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
           Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: Without a cable, through the loudspeaker into a browser
+        shell: pwsh
+        run: node test/windows-call.js room
+      - name: The loudspeaker and the microphone of the user
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'own'; New-Item -ItemType Directory $d -Force | Out-Null
+          Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Audio-Driver/releases/download/25.7.14/Virtual.Audio.Driver.Signed.-.25.7.14.zip' -OutFile "$d\a.zip"; Expand-Archive "$d\a.zip" $d -Force; Get-ChildItem $d -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName)" }
+          $inf = Get-ChildItem $d -Recurse -Filter *.inf | Where-Object { $_.FullName -notmatch 'arm' } | Select-Object -First 1; $id = [regex]::Match((Get-Content $inf.FullName -Raw), '(?im)^\s*%[^%]+%\s*=\s*[^,]+,\s*(ROOT\\[\w\\-]+)').Groups[1].Value; "$($inf.FullName) $id"
+          $st = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $st.Open('ReadWrite'); Get-ChildItem $d -Recurse -Include *.cat,*.sys,*.dll | ForEach-Object { $s = Get-AuthenticodeSignature $_.FullName; "$($_.Name) $($s.Status) $($s.SignerCertificate.Subject)"; if ($s.SignerCertificate) { $st.Add($s.SignerCertificate) } }; $st.Close()
+          $dev = (Get-ChildItem 'D:\a\_actions\LABSN' -Recurse -Filter devcon.exe | Select-Object -First 1).FullName; $p = Start-Process $dev -ArgumentList 'install', "`"$($inf.FullName)`"", $id -PassThru -NoNewWindow; if (-not $p.WaitForExit(60000)) { 'the installation hangs'; Stop-Process -Id $p.Id -Force }
+          foreach ($svc in 'AudioEndpointBuilder','AudioSrv') { Restart-Service $svc -Force -ErrorAction Continue }; Start-Sleep 4
+          Get-PnpDevice -Class MEDIA,AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName -AutoSize
       - name: The voice in a call
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: node test/windows-call.js
