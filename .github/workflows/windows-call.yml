@@ -1,0 +1,46 @@
+name: Calls on Windows
+# The voice of SwoopDive in a call on a real Windows, with a real sound driver: VB-CABLE, and a second cable in the place of the user's own loudspeaker and microphone.
+on:
+  push:
+    branches: [win-call, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  call:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: The helper compiles
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File native/computer-helper-win/AkronUiaHelper.ps1 --version
+      - name: A sound driver
+        uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - name: A second one, for the user's own loudspeaker and microphone
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'hifi'; New-Item -ItemType Directory $d -Force | Out-Null
+          Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip' -OutFile "$d\h.zip"; Expand-Archive "$d\h.zip" $d -Force; Get-ChildItem $d -Recurse | Format-Table FullName, Length
+          $s = (Get-ChildItem $d -Recurse -Filter '*Setup*.exe' | Select-Object -First 1).FullName; $sig = Get-AuthenticodeSignature $s; $sig | Format-List Status, @{n='who';e={$_.SignerCertificate.Subject}}
+          $st = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $st.Open('ReadWrite'); if ($sig.SignerCertificate) { $st.Add($sig.SignerCertificate) }; $st.Close()
+          $p = Start-Process $s -ArgumentList '-i','-h' -PassThru; if (-not $p.WaitForExit(60000)) { 'the setup still runs'; Stop-Process -Id $p.Id -Force }
+          foreach ($svc in 'AudioEndpointBuilder','AudioSrv') { Restart-Service $svc -Force -ErrorAction Continue }; Start-Sleep 4
+          Get-PnpDevice -Class MEDIA,AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName -AutoSize
+      - name: Programs may use the microphone, and Edge opens without its welcome pages
+        shell: pwsh
+        run: |
+          foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged') { New-Item -Path $k -Force | Out-Null; Set-ItemProperty $k -Name Value -Value Allow }
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: The voice in a call
+        shell: pwsh
+        run: node test/windows-call.js
