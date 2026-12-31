@@ -9,7 +9,7 @@ const { colorOf } = require('../src/colors');
 /** A made-up screen of 1400 x 900: things with a place for every moment. The eyes see it 60 times a second, a little blurred; `moving` tells only what has gone some way, as the helpers do. */
 function screen(things, { blur = 1, seed = 7, pace = 12 } = {}) {
   let t = 1e6; const t0 = t; let r = seed; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 - 0.5; }; let asked = 0; let hunts = 0; let over = false; const wake = [];
-  const at = (k, ms) => { const p = k.at(ms); return p && { x: p[0], y: p[1], w: k.w || 40, h: k.h || 40 }; };
+  const at = (k, ms) => { const p = k.at(ms); return p && { x: p[0], y: p[1], w: p[2] || k.w || 40, h: p[3] || k.h || 40 }; };
   const now = () => t; const sleep = (ms) => new Promise((ok) => { wake.push({ at: t + Math.max(1, ms), ok }); });
   const eyes = async (q) => {
     asked++; await sleep(pace); const f = Math.floor((t - t0) / 16.7); const ms = f * 16.7;
@@ -70,6 +70,22 @@ test('one thing with two names for a while: the name that goes on is followed', 
   // at the edge of the window a piece of it is seen first, then all of it beside the piece, then only all of it
   const way = (t) => [100 + t * 0.18, 300]; const s = screen([{ color: 'red', at: way }, { color: 'red', w: 20, h: 40, at: (t) => (t > 1500 && t < 3200 ? [way(t)[0] + 4, 300] : null) }], { pace: 80 });
   s.live.start(); await s.go(2900); const taken = s.now(); const was = s.place(0); await s.go(2000); assert.ok(inside(s.live.where(was, taken), s.place(0)), JSON.stringify([s.live.where(was, taken), s.place(0), s.live.ways])); await s.end();
+});
+
+test('the mark of a list that leaps from row to row, and a line that grows and is wiped, are nothing that moves: a click stays where it was aimed', async () => {
+  const rows = [98, 136, 173, 211]; const wrong = []; let n = 0;
+  for (const pace of [12, 40, 90]) for (let i = 0; i < 24; i++) {
+    // Berry is marked, then Apple, then Apple and Cherry, then Berry to Date in one piece; what is aimed at has been read in the picture before
+    const at = [2000, 2300 + 7 * i, 2700 + 11 * i, 4000 + 13 * i]; const seen = (t) => (t < at[0] ? 0 : t < at[1] ? 1 : t < at[2] ? 2 : t < at[3] ? 3 : 4); const bar = (when, y, h = 37) => ({ color: 'blue', w: 300, h, at: (t) => (when.includes(seen(t)) ? [166, y] : null) });
+    const one = { color: 'blue', w: 300, h: 37, at: (t) => (seen(t) === 1 || seen(t) === 4 ? [166, rows[1]] : seen(t) === 2 || seen(t) === 3 ? [166, rows[0]] : null) }; const s = screen([one, bar([3], rows[2]), { color: 'blue', w: 6, h: 6, at: swing(1100, 700, 150, 700) }], { seed: i + 2, pace });
+    s.live.start(); await s.go(2250); const taken = s.now(); for (const [k, ms] of [[2, 200], [2, 300], [2, 500], [0, 500], [3, 700], [1, 900]]) { await s.go(ms); n++; const p = s.live.where({ x: 166, y: rows[k] }, taken, 60); if (p && (p.gone || p.moved >= 6)) wrong.push(`${pace}/${i} row ${k}: ${p.gone ? 'gone' : Math.round(p.y - rows[k])}`); const c = s.live.where({ x: 98, y: 526 }, taken, 60); if (c && (c.gone || c.moved >= 6)) wrong.push(`${pace}/${i} far away: ${JSON.stringify(c)}`); }
+    await s.end();
+  }
+  for (const pace of [12, 40, 90]) for (let i = 0; i < 12; i++) {
+    const long = (t) => Math.min(480, Math.max(0, t - 1500) * 1.2); const line = { color: 'blue', at: (t) => (t > 1510 && t < 2600 + 9 * i ? [98 + long(t) / 2, 440, long(t), 180] : null) }; const s = screen([line, { color: 'blue', w: 6, h: 6, at: swing(1100, 700, 150, 700) }], { seed: i + 5, pace });
+    s.live.start(); await s.go(2400); const taken = s.now(); await s.go(700); n++; const p = s.live.where({ x: 110, y: 500 }, taken, 60); if (p && (p.gone || p.moved >= 6)) wrong.push(`line ${pace}/${i}: ${JSON.stringify(p)}`); await s.end();
+  }
+  assert.strictEqual(wrong.length, 0, `${wrong.length} of ${n}: ${wrong.slice(0, 8).join(' | ')}`);
 });
 
 test('while nothing moves the eyes are not asked at all, and they rest again afterwards', async () => {
