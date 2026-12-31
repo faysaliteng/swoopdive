@@ -22,13 +22,17 @@ function placeAt(way, t) {
 }
 
 /**
- * Has this thing gone some way by itself since `from`? What goes is seen at one place after the other, and all of it goes the same way. The mark of a list leaps from row to row between two looks, and a line that is
- * drawn, or a bar that fills, only grows at one end: a place in a picture is not to be carried along with those.
+ * Has this thing gone some way by itself since `from`? What goes is seen at one place after the other, all of it goes the same way, and it stays about as large as it was. The mark of a list leaps from row to row
+ * between two looks, a line that is drawn or a bar that fills only grows at one end, and a rim of a letter that has the color of the mark is no thing that became the mark: a place in a picture is not to be carried along with those.
  */
 function goes(way, from) {
-  const l = way.filter((p, i) => p.t >= from || (i + 1 < way.length && way[i + 1].t >= from)); const both = (a, b) => (a * b > 0 ? Math.sign(a) * Math.min(Math.abs(a), Math.abs(b)) : 0);
-  const steps = []; for (let i = 1; i < l.length; i++) { const p = l[i - 1]; const q = l[i]; const dx = q.x - p.x; const dy = q.y - p.y; const w = (q.w - p.w) / 2; const h = (q.h - p.h) / 2; const s = [dx - w, dx + w, dy - h, dy + h]; steps.push({ s, far: Math.hypot(both(s[0], s[1]), both(s[2], s[3])) }); }
-  const went = [0, 0, 0, 0]; for (let i = 0; i < steps.length; i++) { const { s, far } = steps[i]; if (far >= 8 && Math.max(i ? steps[i - 1].far : 0, i + 1 < steps.length ? steps[i + 1].far : 0) < far / 5) continue; /* a leap: nothing before it and nothing after it */ s.forEach((v, k) => { went[k] += v; }); if (Math.hypot(both(went[0], went[1]), both(went[2], went[3])) >= 6) return true; } // left, right, top and bottom, each over the whole way: the eyes see an edge a little here and a little there
+  const l = way.filter((p, i) => p.t >= from || (i + 1 < way.length && way[i + 1].t >= from)); const both = (a, b) => (a * b > 0 ? Math.sign(a) * Math.min(Math.abs(a), Math.abs(b)) : 0); const steps = [];
+  for (let i = 1; i < l.length; i++) { const p = l[i - 1]; const q = l[i]; const dx = q.x - p.x; const dy = q.y - p.y; const w = (q.w - p.w) / 2; const h = (q.h - p.h) / 2; const s = [dx - w, dx + w, dy - h, dy + h]; const x = both(s[0], s[1]); const y = both(s[2], s[3]); const dt = Math.max(1, q.t - p.t); steps.push({ s, far: Math.hypot(x, y), vx: x / dt, vy: y / dt, other: Math.abs(q.w - p.w) > 5 + Math.max(p.w, q.w) * 0.3 || Math.abs(q.h - p.h) > 5 + Math.max(p.h, q.h) * 0.3 }); }
+  const alike = (a, b) => !!b && !b.other && b.far >= 2 && Math.hypot(a.vx - b.vx, a.vy - b.vy) <= 0.8 * Math.max(Math.hypot(a.vx, a.vy), Math.hypot(b.vx, b.vy)); let went = [0, 0, 0, 0]; let most = 0; const share = l.length > 1 && (l[l.length - 1].t - l[0].t) / (l.length - 1) > 120 ? 0.3 : 0.45; // a busy computer looks seldom: then it takes more looks to be sure
+  for (let i = 0; i < steps.length; i++) {
+    const s = steps[i]; if (s.other || (s.far >= 3 && !alike(s, steps[i - 1]) && !alike(s, steps[i + 1]))) { went = [0, 0, 0, 0]; most = 0; continue; } // a leap, with nothing like it before or after, or something else under the same name: from here it is looked at anew
+    most = Math.max(most, s.far); went = went.map((v, k) => v + s.s[k]); const far = Math.hypot(both(went[0], went[1]), both(went[2], went[3])); if (far >= 6 && most < far * share) return true; // left, right, top and bottom, each over the whole way: the eyes see an edge a little here and a little there. No single step makes up a large part of it
+  }
   return false;
 }
 
