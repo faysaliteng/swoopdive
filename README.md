@@ -26,20 +26,20 @@ It reaches every number that your calling program can reach. With WhatsApp, whic
 One click starts the download.
 
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
 </p>
 <p>
 <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="212" height="58" alt="Download from the Microsoft Store"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
 </p>
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
 </p>
 
-Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.5/SwoopDive-0.15.5-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.6/SwoopDive-0.15.6-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
 
 ### 🏆 Only in SwoopDive
 
@@ -52,7 +52,6 @@ On 31 December 2026 we searched the code of 30 open projects of this kind for ea
 | **"Are you OK?"** | No sign of you for the time you set: it asks, louder the second time, and then calls the people you chose. [More](#emergency-are-you-ok) |
 | **It checks a talk while it runs** | Every number, date and event that is said is looked up, and stands there as true, false, partly or not clear, with the page. [More](#fact-check-while-somebody-talks-and-lessons) |
 | **It understands more than 1,600 languages** | Spoken, and turned into text on your own computer. The most we found elsewhere is 100. We tried 17 of them, and [how well it hears](#voice) differs. |
-| **It listens only in your language** | "Only react to my Bengali." What is spoken around you in another language is left alone. [More](#voice) |
 | **It pays, and the AI never sees the card** | The number stays in your Mac's Keychain, on Windows sealed for you. SwoopDive types it; the AI hears "Everyday card". [More](#the-wallet) |
 | **It makes and keeps your passwords** | A strong one for each new account, typed only on that site. |
 
@@ -848,7 +847,6 @@ For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoop
 - **Password managers stay hidden.** The windows of 1Password, Bitwarden, KeePass, Apple's Passwords and others are black in every picture that goes to the AI, and their words are left out; a tick in the settings, on from the start, turns that off. The small window of a browser extension and the pages where a browser keeps passwords cannot be told from the rest of the browser, so they are not hidden.
 - **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job, one session or all of them.
 - **Sessions.** Jobs that follow each other belong together: “and one for Leo” knows what came before. Say or type “New session”, and SwoopDive begins without that. “Forget this session” takes it out of the history and the log, “Forget the last session”, “Forget the session about the invoices” or “Forget the sessions from yesterday” that one. When several fit, it names them and deletes none. “Clear the history” could mean your browser, so there it asks first. All of it without an AI, in every language it speaks; the page *History* has a button for each.
-- **Only your language.** Say "only listen to my English", or Bengali, Chinese, Arabic or any other that it can hear, or two of them, or choose it under *Look and voice*, *Voice*, *Listens to*, and what is said in another language is ignored: people in the background, the television, or you when you talk with somebody else. It is remembered. "Stop" counts in every language, and "listen to every language" takes it back. It goes by the words that were heard, so a very short foreign sentence can still get through. A part that knows the language is downloaded when it is missing.
 - **Small questions.** "What are you doing?", "how much longer?", "say that again", "are you there?", "what can you do?", "what time is it?", "speak louder", "never mind", "hide yourself": answered at once and without an AI, also in the middle of a job, which goes on undisturbed.
   Coming from an older version, whose history went further back: what is older than 2 days is deleted when 0.10.1 or a newer one starts for the first time, so copy what you still need before you update.
 - **Keyboard shortcuts.** In every app: Command+Shift+Space (Ctrl+Shift+Space on Windows) to write or talk, Command+Option+Shift+Space (Ctrl+Alt+Shift+Space) to pause a job and to go on, and one for the window, if you set it. All of them can be changed. In the bar, the up and
@@ -1195,7 +1193,6 @@ The model does not have to see pictures: it gets the screen in words. One that c
   a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
 - **You can talk while it talks.** Say what you want instead, without its name: its own voice goes down at once, and it stops when you were speaking to it. "Stop" alone ends it. In a test on the computer, with its own voice as an echo in the microphone, all 12 orders and stops that computer voices spoke into its answer were taken, 0.3 to 0.8 s after their last word. With loudspeakers in a real room this is not measured yet; if it answers itself there, use a headset.
 - **Its settings, by talking.** "Set the listening language to Bengali", "answer in Hindi", "talk slower", "make your letters bigger", "your name is Kiri": it changes the setting itself and says so. The usual ways of saying it are understood on the computer in ten languages; for anything else that one sentence, and nothing of your screen, goes to your AI. A few things stay a click in the window on purpose: keys, services, and whether it may deal with robot checks. If the speech model in use does not know the language you ask for, it changes to one that does, and downloads it if necessary.
-- **Only in your language.** Say or write "Only react to my Bengali", or to any other language that the speech model knows: what is spoken around you in another one is left alone, until you say "Listen to every language again". "Stop" counts in any language. Tried with computer voices, not yet with real people talking at the same time.
 - **After a job only its name counts.** In a test with computer voices none of 30 sentences said in the room, in English and Bengali, was taken. After a question of its own it waits 20 seconds for your
   answer. While a job runs you can add to it without the name, once you have taught it your voice; another voice is left out. A tick in the settings keeps it open for 45 seconds after every job.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an

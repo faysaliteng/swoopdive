@@ -53,7 +53,7 @@ function untangled(t) {
  * Only words that the other language does not have in the same sound.
  */
 const same = (w) => w.replace(/\u09df|\u09af\u09bc/g, 'য').replace(/\u095f|\u092f\u093c/g, 'य').replace(/[\u0901\u0981]/g, ''); const words = (l, b) => new Set(l.split(' ').map((w) => same(into(w, b))));
-const BN = words('আমি আমার আমাকে আমাদের আমরা তুমি তোমার তোমাকে তোমাদের আপনি আপনার আপনাকে এটা এটাকে ওটা সেটা কোনটা এইটা কেন কোথায় কখন কিভাবে কেমন থেকে থাকে জন্য সাথে সঙ্গে আছে আছো আছি নেই নাই ছিল ছিলাম হবে হয়েছে হয়ে গেছে গেলে দাও দেন নাও নেন যাও পাঠাও দেখাও শোনাও বানাও লেখো বলো একটা একটু দুইটা আরেকটা এখন এখানে ওখানে সেখানে আজকে কালকে এবং তারপর তারপরে তাহলে তাই চাই ভালো খারাপ করছি করছে করছো করেছি করেছে করেছো করবে করব করবো করবেন করেন নিজের নিজেই ওর ওকে তার তাকে যেটা সেই এই কিছু কোনো সব মধ্যে উপরে নিচে ভাই বন্ধু ধন্যবাদ', BENGALI); for (const w of ['সেই', 'এই', 'সব', 'ভাই', 'তার', 'নেই']) BN.delete(same(w));
+const BN = words('আমি আমার আমাকে আমাদের আমরা তুমি তোমার তোমাকে তোমাদের আপনি আপনার আপনাকে এটা এটাকে ওটা সেটা কোনটা এইটা কেন কোথায় কখন কিভাবে কেমন থেকে থাকে জন্য সাথে সঙ্গে আছে আছো আছি নেই নাই ছিল ছিলাম হবে হয়েছে হয়ে গেছে গেলে দাও দেন নাও নেন যাও পাঠাও দেখাও শোনাও বানাও লেখো বলো একটা একটু দুইটা আরেকটা এখন এখানে ওখানে সেখানে আজকে কালকে এবং তারপর তারপরে তাহলে তাই চাই ভালো খারাপ করছি করছে করছো করেছি করেছে করেছো করবে করব করবো করবেন করেন নিজের নিজেই ওর ওকে তার তাকে যেটা সেই এই কিছু কোনো সব মধ্যে উপরে নিচে ভাই বন্ধু ধন্যবাদ আর দুই এগারো বারো তেরো চোদ্দ পনেরো ষোলো সতেরো আঠারো উনিশ একশো', BENGALI); for (const w of ['সেই', 'এই', 'সব', 'ভাই', 'তার', 'নেই']) BN.delete(same(w));
 const HI = words('है हैं हूँ हूं हो था थी थे में मैं हम का को ने और यह यहां यहाँ वह वहां वहाँ मेरा मेरी मेरे मुझे तुम तुम्हारा तुम्हारी तुम्हारे आप आपका आपकी आपके क्या क्यों कहां कहाँ कैसे नहीं नही करो करना करें करता करती करते रहा रही रहे दो लो जाओ खोलो बोलो देखो वाला वाली वाले भी अब कुछ बहुत चाहिए गया गयी गई अपना अपनी अपने दीजिए कीजिए लिखो भेजो बताओ दिखाओ लिए इसे उसे इसका उसका', 0);
 const ENDS = /[\u0995-\u09b9\u09dc-\u09df]\u09c7র$|গুলো$|গুলি$|[\u0995-\u09b9]টা$|চ্ছি$|চ্ছে$|লাম$/;
 /** 'bn' or 'hi' when the text is written in the letters of the other one, else ''. `home`: what they spoke before, or want to be answered in; it decides where little speaks for either. */
@@ -79,4 +79,8 @@ function circles(text) {
 /** What counts of two or three hearings of the same sound, the first of which went in circles: the first one that does not; else what was heard twice alike, if it is made of words; else nothing. */
 function outOf(heard) { const free = heard.find((t) => t && !circles(t)); if (free) return free; const bare = (t) => (String(t).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(' '); const twice = heard.find((t, i) => t && heard.some((o, j) => j > i && bare(o) === bare(t))); return twice && circles(twice).split(' ').some((x) => [...x].length > 1) ? twice : ''; }
 
-module.exports = { circles, outOf, oneScript, meant, inLetters, doubtful, better, signs };
+/** Asked for no language, the model says first which one it hears, and its engine takes that away. Not always: on Windows, on Linux and on Intel Macs "language German. Schreib bitte …" came out as if somebody had said it
+ * (1 January 2027). { name, text } of such a hearing, or null. What a person says begins with a capital: "Language German." stays. */
+function labelled(text) { const m = /^\s*language ([A-Z][a-z]+)(?![\p{L}\p{M}\p{N}'’-])[\s.,:;।。，、]*/u.exec(String(text || '')); return m ? { name: m[1], text: text.slice(m[0].length) } : null; }
+
+module.exports = { circles, outOf, labelled, oneScript, meant, inLetters, doubtful, better, signs };

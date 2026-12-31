@@ -39,7 +39,7 @@ impl Recogniser {
         c.feat_config = features(v); c.decoding_method = w.of(v, "decodingMethod"); let k = &mut c.model_config;
         k.tokens = w.of(m, "tokens"); k.num_threads = int(m, "numThreads"); k.debug = int(m, "debug"); k.provider = w.of(m, "provider"); k.model_type = w.of(m, "modelType");
         if let Some(t) = m.get("transducer") { k.transducer = OfflineTransducerModelConfig { encoder: w.of(t, "encoder"), decoder: w.of(t, "decoder"), joiner: w.of(t, "joiner") }; }
-        if let Some(q) = m.get("qwen3Asr") { let x = &mut k.qwen3_asr; x.conv_frontend = w.of(q, "convFrontend"); x.encoder = w.of(q, "encoder"); x.decoder = w.of(q, "decoder"); x.tokenizer = w.of(q, "tokenizer"); x.hotwords = w.of(q, "hotwords"); }
+        if let Some(q) = m.get("qwen3Asr") { if crate::unsigned::needed() { for f in ["encoder", "decoder"] { if let Some(f) = q[f].as_str() { crate::unsigned::ready(f).map_err(|e| format!("The speech model could not be made ready for this processor: {e}"))?; } } } let x = &mut k.qwen3_asr; x.conv_frontend = w.of(q, "convFrontend"); x.encoder = w.of(q, "encoder"); x.decoder = w.of(q, "decoder"); x.tokenizer = w.of(q, "tokenizer"); x.hotwords = w.of(q, "hotwords"); }
         if let Some(o) = m.get("omnilingual") { k.omnilingual.model = w.of(o, "model"); }
         Ok(Recogniser { s, it: Held::new(unsafe { (s.recogniser)(&c) }, s.recogniser_drop, "The speech model")? })
     }

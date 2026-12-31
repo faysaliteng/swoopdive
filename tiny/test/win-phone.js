@@ -9,7 +9,7 @@ const PAGE = `<!doctype html><html lang=en><meta charset=utf-8><title>Test phone
 const tell=(kind,x={})=>fetch('/told',{method:'POST',body:JSON.stringify({kind,at:Date.now(),...x})}).catch(()=>{});
 const el=(i)=>document.getElementById(i); let ctx,stream,node,pcm=[],on=false,turn=0,clock=0,began=0,loud=0,quiet=0,speaks=false; const voices=[0,1,2].map((i)=>{const a=new Audio('/voice-'+i+'.wav');a.preload='auto';return a;});
 const say=(i)=>{ if(!on||i>2) return; speaks=true; loud=0; quiet=0; const a=voices[i]; a.onended=()=>{ speaks=false; loud=0; quiet=0; tell('anna has said',{i}); }; tell('anna says',{i}); a.play().catch((e)=>tell('error',{what:'her voice: '+e})); };
-el('go').onclick=async()=>{ el('go').hidden=true; el('end').hidden=false; el('state').textContent='Ringing…'; tell('rings');
+el('go').onclick=async()=>{ turn=0; loud=0; quiet=0; speaks=false; el('go').hidden=true; el('end').hidden=false; el('state').textContent='Ringing…'; tell('rings');
  try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }catch(e){ tell('error',{what:'no microphone: '+e}); return; } const t=stream.getAudioTracks()[0]; tell('microphone',{label:t.label});
  ctx=new AudioContext({sampleRate:16000}); const src=ctx.createMediaStreamSource(stream); node=ctx.createScriptProcessor(1024,1,1); src.connect(node); node.connect(ctx.destination); on=true;
  node.onaudioprocess=(e)=>{ const d=e.inputBuffer.getChannelData(0); let s=0; const o=new Int16Array(d.length); for(let i=0;i<d.length;i++){ s+=d[i]*d[i]; o[i]=Math.max(-1,Math.min(1,d[i]))*32767; } pcm.push(o); const r=Math.sqrt(s/d.length); const ms=d.length/16;
@@ -35,6 +35,7 @@ async function openPhone(dir) {
 }
 /** What the stand-in AI says in the call: it answers what Anna has said, as the rules for the talk ask for it. */
 function inCall(asked) {
+  if (/happy new year/i.test(asked)) { if (/already said goodbye/.test(asked)) return 'GOODBYE'; return /They have just answered/.test(asked) ? 'Hello Anna, this is SwoopDive, a digital assistant. I am calling to wish you a very happy new year!' : 'Thank you, all the best to you. Goodbye! GOODBYE'; }
   if (/They have just answered/.test(asked)) return 'Hello Anna, this is SwoopDive, a digital assistant. Are you coming to dinner tonight?'; if (/already said goodbye/.test(asked)) return 'GOODBYE'; if (/The time for this call is over/.test(asked)) return 'I have to go now, goodbye.';
   const last = asked.slice(asked.lastIndexOf('So far:')); if (/seven|7/i.test(last)) return 'Wonderful, then we see you at seven. Goodbye! GOODBYE'; if (/\(silence\)/.test(last)) return 'Are you still there?'; return 'And at what time will you be there?';
 }

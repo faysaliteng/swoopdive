@@ -7,6 +7,8 @@ mod engines;
 #[cfg(feature = "worker")]
 mod sounds;
 #[cfg(feature = "worker")]
+pub mod unsigned;
+#[cfg(feature = "worker")]
 pub mod worker;
 #[cfg(feature = "app")]
 pub mod app;
