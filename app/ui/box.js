@@ -92,7 +92,7 @@ const next = (list) => say('next', working ? (list && list.length ? `Next: ${lis
 const gifts = takesFiles({ list: $('files'), note: $('files-note'), plus: $('plus'), call: api.call, pathOf: api.pathOf, said: (r) => { if (r.why || r.error) told(r.why || r.error, true, 12000); if (r.ok !== false) write(true); } }); const lies = (f) => { gifts.show(f); slim(); };
 function begin(task, can, at = Date.now()) {
   if (heard && heard === task) told(''); // the job stands there itself now
-  if (!checking) noFacts(); $('answer').hidden = true; t0 = at; n = 0; working = true; reins(true); steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('skill', ''); noted(''); say('now', 'Looking at the screen'); next(); say('thought', ''); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
+  if (!checking) noFacts(); $('answer').hidden = true; t0 = at; n = 0; working = true; reins(true); steers = can; done = ''; calm = false; $('done').replaceChildren(); $('done').hidden = true; say('job', task); say('skill', ''); noted(''); say('now', 'Looking at the screen'); next(); say('thought', ''); handed(false); resting(false); state('Working'); count(); hint(); clearInterval(tick); clock(); tick = setInterval(clock, 500);
 }
 
 /** The field gets the keyboard only when it is wanted, and SwoopDive's hands rest for as long as it has it. */
@@ -201,7 +201,7 @@ api.on((e) => {
   else if (e.kind === 'idle') { heard = ''; look(); }
   else if (e.kind === 'left') { if (!working) { $('answer').hidden = true; state('Not done'); say('now', 'It was not done.'); } }
   else if (e.kind === 'ended') {
-    flop = e.status === 'failed'; working = false; reins(false); rests = false; clearInterval(tick); done = [e.message || e.status, e.note].filter(Boolean).join(' '); const good = e.status === 'done'; if (heard && !good && e.status !== 'stopped') done = iHeard(heard, done);
+    flop = e.status === 'failed'; working = false; reins(false); rests = false; handed(false); clearInterval(tick); done = [e.message || e.status, e.note].filter(Boolean).join(' '); const good = e.status === 'done'; if (heard && !good && e.status !== 'stopped') done = iHeard(heard, done);
     t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); say('skill', ''); next(); say('thought', ''); say('now', good || e.waits || e.question ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits || e.question) state('It asks you', 'ask'); if (e.waits && !e.card) { $('yes').textContent = e.yes || 'Yes, do it'; $('answer').hidden = false; } calm = !!e.quiet; if (calm) state('Quiet', 'calm'); if (checking && !e.waits && !e.question) checks(); hint();
   } else if (!working) return;
   else if (e.kind === 'switched') { steers = true; hint(); if (e.text) say('thought', e.text); }

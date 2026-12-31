@@ -523,7 +523,7 @@ function createService(o) {
   const minds = (f, on) => [agent, seeing, quickTools].filter((x) => x && typeof x[f] === 'function').map((x) => x[f](!!on)).some(Boolean);
   /** "Don't" to the question at the end of a job: nothing is done, and a later "yes" to something else no longer means it. */
   function leaveIt() { const x = talked().slice(-1)[0]; if (busy || !x || !['send', 'pay', 'delete'].includes(waitsFor(x))) return { ok: false, did: 'nothing' }; const past = { at: Date.now(), task: 'Don’t', app: '', status: 'done', message: 'It was not done. It is left open as it is.', actions: 0, ms: 0, by: '' }; talked().push(talkOf(past)); try { store.past(past); } catch (_) {} return { ok: true, did: 'no' }; }
-  async function writing(on) { if (busy) busy.writes = !!on; if (on || !(busy && (busy.rests || busy.minds))) await hands(!!on); return { ok: true }; }
+  async function writing(on) { if (on && !busy) { const t = setTimeout(() => { ready(); warm(); }, 120); if (t.unref) t.unref(); } /* a job is likely soon, as when somebody talks; the keyboard comes first */ if (busy) busy.writes = !!on; if (on || !(busy && (busy.rests || busy.minds))) await hands(!!on); return { ok: true }; }
   /** They are saying "no", "wait" or the like, and the rest of the sentence is still to come: nothing more is done until it was said. */
   async function mind(on) { if (!busy || busy.stopped || busy.onward || !!busy.minds === !!on) return { ok: false }; busy.minds = !!on; if (on || !(busy.rests || busy.writes)) await hands(!!on); return { ok: true }; }
   /** The user wants it to wait: the hands rest, however long that is, until they want it to go on. Without a word: the other way round. */

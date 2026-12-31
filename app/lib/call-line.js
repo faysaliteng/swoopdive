@@ -14,7 +14,7 @@ function createCallLine({ native, usb = () => false }) {
     on: () => on,
     /** { there, mic, uses }: whether it is installed, the computer's microphone, and those the program with this pid has open. */
     state: (pid = 0) => ask({ do: 'state', pid }),
-    async open() { const r = await ask(OPEN()); on = r.ok === true; return { ok: on, there: r.there === true, error: r.error || '' }; },
+    async open() { const r = await ask(OPEN()); on = r.ok === true; const there = r.there !== undefined || on ? r.there === true : (await ask({ do: 'state' })).there === true; return { ok: on, there, error: r.error || '' }; } /* it may be there and still not open */,
     /** Resolves as soon as the sound is on its way: { ok, ms }. */
     async say(s) { const x = { do: 'say', pcm: pcm(s), rate: s.rate }; const r = await ask(x); if (r.ok || !on) return r; const b = await ask(OPEN()); return b.ok && on ? ask(x) : r; }, // the helper was started anew and knows nothing of the call: the line is opened again, and the sentence is not lost
     /** Asked every second or two while a call goes on: when the line has gone, it is there again before the next sentence. */
