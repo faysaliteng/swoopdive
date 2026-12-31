@@ -24,11 +24,12 @@ function placeAt(way, t) {
 /**
  * Has this thing gone some way by itself since `from`? What goes is seen at one place after the other, all of it goes the same way, and it stays about as large as it was. The mark of a list leaps from row to row
  * between two looks, a line that is drawn or a bar that fills only grows at one end, and a rim of a letter that has the color of the mark is no thing that became the mark: a place in a picture is not to be carried along with those.
+ * `told`: somebody has said that it moves and wants it followed, so two like steps are enough.
  */
-function goes(way, from) {
+function goes(way, from, told = false) {
   const l = way.filter((p, i) => p.t >= from || (i + 1 < way.length && way[i + 1].t >= from)); const both = (a, b) => (a * b > 0 ? Math.sign(a) * Math.min(Math.abs(a), Math.abs(b)) : 0); const steps = [];
   for (let i = 1; i < l.length; i++) { const p = l[i - 1]; const q = l[i]; const dx = q.x - p.x; const dy = q.y - p.y; const w = (q.w - p.w) / 2; const h = (q.h - p.h) / 2; const s = [dx - w, dx + w, dy - h, dy + h]; const x = both(s[0], s[1]); const y = both(s[2], s[3]); const dt = Math.max(1, q.t - p.t); steps.push({ s, far: Math.hypot(x, y), vx: x / dt, vy: y / dt, other: Math.abs(q.w - p.w) > 5 + Math.max(p.w, q.w) * 0.3 || Math.abs(q.h - p.h) > 5 + Math.max(p.h, q.h) * 0.3 }); }
-  const alike = (a, b) => !!b && !b.other && b.far >= 2 && Math.hypot(a.vx - b.vx, a.vy - b.vy) <= 0.8 * Math.max(Math.hypot(a.vx, a.vy), Math.hypot(b.vx, b.vy)); let went = [0, 0, 0, 0]; let most = 0; const share = l.length > 1 && (l[l.length - 1].t - l[0].t) / (l.length - 1) > 120 ? 0.3 : 0.45; // a busy computer looks seldom: then it takes more looks to be sure
+  const alike = (a, b) => !!b && !b.other && b.far >= 2 && Math.hypot(a.vx - b.vx, a.vy - b.vy) <= 0.8 * Math.max(Math.hypot(a.vx, a.vy), Math.hypot(b.vx, b.vy)); let went = [0, 0, 0, 0]; let most = 0; const share = told ? 0.6 : l.length > 1 && (l[l.length - 1].t - l[0].t) / (l.length - 1) > 120 ? 0.3 : 0.45; // a busy computer looks seldom: then it takes more looks to be sure
   for (let i = 0; i < steps.length; i++) {
     const s = steps[i]; if (s.other || (s.far >= 3 && !alike(s, steps[i - 1]) && !alike(s, steps[i + 1]))) { went = [0, 0, 0, 0]; most = 0; continue; } // a leap, with nothing like it before or after, or something else under the same name: from here it is looked at anew
     most = Math.max(most, s.far); went = went.map((v, k) => v + s.s[k]); const far = Math.hypot(both(went[0], went[1]), both(went[2], went[3])); if (far >= 6 && most < far * share) return true; // left, right, top and bottom, each over the whole way: the eyes see an edge a little here and a little there. No single step makes up a large part of it
@@ -94,10 +95,10 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
    * A place ahead of a thing on its way is that thing too, when it is the only one: that is how somebody aims who knows that the picture is old.
    */
   function where(pt, at, ms = 0) { const hit = find(pt, at); return hit ? tell(hit, ms) : null; }
-  function find(pt, at) {
+  function find(pt, at, told = false) {
     if (!pt || !Number.isFinite(at)) return null; let best = null; const ahead = [];
     for (const c of colors.values()) for (const k of c.things.values()) {
-      const then = placeAt(k.way, at); if (!then || !goes(k.way, at - 600)) continue; const off = Math.max(Math.abs(pt.x - then.x) - then.w / 2, Math.abs(pt.y - then.y) - then.h / 2);
+      const then = placeAt(k.way, at); if (!then || !goes(k.way, at - 600, told)) continue; const off = Math.max(Math.abs(pt.x - then.x) - then.w / 2, Math.abs(pt.y - then.y) - then.h / 2);
       if (off <= NEAR) { const size = then.w * then.h; const rank = (c.looked - k.way[k.way.length - 1].t > SHORT ? 4e6 : 0) + Math.max(0, off) * 1e6 + size; /* one that is still seen comes first */ if (!best || rank < best.rank) best = { c, k, then, rank, pt }; continue; }
       const p = present(c, k, 0); if (Math.hypot(p.x - then.x, p.y - then.y) < 12) continue;
       const passed = k.way.some((q) => q.t >= at && Math.abs(pt.x - q.x) <= q.w / 2 && Math.abs(pt.y - q.y) <= q.h / 2) || [100, 300, 600, 1000].some((d) => { const q = present(c, k, 0); return Math.abs(pt.x - q.x - k.vx * d / 1000) <= q.w / 2 && Math.abs(pt.y - q.y - k.vy * d / 1000) <= q.h / 2; });
@@ -119,7 +120,7 @@ function createLiveThings({ eyes, moving, state, area = () => Infinity, now = Da
     let hit = null; let last = pt; let since = at; const from = pt;
     return (ms = 0) => {
       if (hit && colors.get(hit.name) !== hit.c) { hit = null; since = now(); } // it rested for long and its color was let go of: it is known again by where it lies
-      if (!hit) { hit = find(last, since); if (hit) hit.name = [...colors.entries()].find(([, c]) => c === hit.c)[0]; else { since = Math.max(since, now() - 1500); return null; } }
+      if (!hit) { hit = find(last, since, true); if (hit) hit.name = [...colors.entries()].find(([, c]) => c === hit.c)[0]; else { since = Math.max(since, now() - 1500); return null; } }
       const p = tell(hit, ms); if (p && !p.gone) { last = { x: p.x, y: p.y }; since = now(); p.moved = Math.hypot(p.x - from.x, p.y - from.y); } return p;
     };
   }
