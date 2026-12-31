@@ -1,6 +1,6 @@
 [package]
 name = "swoopdive"
-version = "0.15.3"
+version = "0.15.4"
 description = "SwoopDive without Electron: the windows in the system's own web view, the engine in a hidden one, everything else in Rust"
 authors = ["AkronLogic"]
 license = "MIT"

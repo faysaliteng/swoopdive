@@ -50,10 +50,14 @@ const BEGINS = Object.fromEntries(Object.entries({
   fr: 'achète appelle cherche demande dis écris envoie ferme joue lis mets montre ouvre réponds réserve trouve traduis', es: 'abre busca cierra compra escribe envía llama lee manda muestra pon reproduce reserva responde toca traduce',
   pt: 'abra abre busque compre envie escreva feche leia ligue mande mostre procure reproduza reserve responda toque traduza', it: 'apri cerca chiama chiudi compra invia leggi manda metti mostra prenota rispondi riproduci scrivi suona traduci',
 }).map(([l, w]) => [l, new Set(w.split(' '))])); const POLITE = new Set('please now ok okay and then so hey also bitte jetzt und dann et puis maintenant ahora y por favor agora e adesso poi can could you'.split(' '));
+/* Bengali, Hindi and Urdu written in Latin letters and mixed with English, as many people speak: words that no English sentence has. */
+const HINDI = new Set('karo karna kardo kariye karein kijiye kholo kholna chalao likho bhejo dikhao dekho batao mera meri mere mujhe mujhko tum aap kya kyun kahan nahi nahin hai hain mein jao suno bajao'.split(' '));
+const MIXED = { bn: new Set('koro koren korun kore korbe koris dao daw kholo khulo khule bondho chalu chalao lekho likho pathao dekhao dekho amar amake ami tumi apni tomar ekta ektu keno kothay hobe jao theke bolo shono baje bajao'.split(' ')), hi: HINDI, ur: HINDI };
 /** The user wants to be obeyed in these languages only: is this sentence in another one? Where it cannot be told, it is taken for one of theirs. */
 function foreign(text, allowed) {
   if (!Array.isArray(allowed) || !allowed.length) return false; const t = String(text || '').normalize('NFC').trim(); const w = wordsOf(t); if (!w.length) return false; const l = langOf(t, allowed[0]);
-  if (LATIN.test(t.replace(/[^\p{L}]/gu, '').slice(0, 40))) return !allowed.some((a) => nearTo(a, l)); // letters of their own
+  if (LATIN.test(t.replace(/[^\p{L}]/gu, '').slice(0, 40))) { if (allowed.includes(l)) return false; if ((l === 'ur' && /[ٹڈڑںےہھ]/u.test(t)) || (l === 'fa' && /[پچژگ]/u.test(t))) return !allowed.some((a) => a === 'ur' || a === 'fa'); return !allowed.some((a) => nearTo(a, l)); } // letters of their own; Arabic, Persian and Urdu share most of them
+  if (allowed.some((a) => MIXED[a] && w.some((x) => MIXED[a].has(x)))) return false; // "calculator open koro"
   const first = w.find((x) => !POLITE.has(x)); if (allowed.some((a) => BEGINS[a] && BEGINS[a].has(first))) return false; const english = w.filter((x) => ORDERS.has(x)).length;
   const most = Math.max(...allowed.map((a) => (a === 'en' ? english : known(t, a)))); if (l !== 'en' && allowed.includes(l)) return false;
   if (w.length > 2 && allowed.includes('en') && allowed.every((a) => a === 'en' || OWN_LETTERS.has(a)) && english / w.length <= 0.25) return true; if (allowed.includes(l)) return false;
