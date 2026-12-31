@@ -11,7 +11,7 @@ On 31 December 2026 we took the newest state of 30 open projects that let an AI 
 | Speech in more than 1,600 languages, turned into text on your computer | 99 or 100 where Whisper is used; the others name fewer or none. |
 | Listens only in the language you name | Not found. [Jiwa](https://github.com/AryaBandhu/jiwa) is made for Hindi, English and both mixed. |
 | A wallet: SwoopDive types the card, the AI never gets the number | Not found. Several leave card numbers to you, ask first, or keep them out of their logs. |
-| Makes a strong password for a new account and keeps it | Not found. Several never type a password, or ask first. |
+| Makes a strong password for a new account and keeps it | Not found. At least seven of them never type a password at all. |
 
 SwoopDive's own limits stand in the [README](../README.md), at each of these points.
 
