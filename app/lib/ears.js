@@ -11,7 +11,9 @@
 const { flat, piece, paceOf, isStop, aloneStop, hasStop, called, calledOther, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
 const { heard } = require('./quick'); const { createNear } = require('./near'); const { createOwnVoice } = require('./own-voice');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
-const LIMITS = { whole: 280, open: 650, more: 1000, hangs: 1900 }; // ms of silence
+const LIMITS = { whole: 280, more: 1000, hangs: 1900 }; // ms of silence that end a stop word, a short answer or a piece of a dictation, and one that is not finished
+/** ms of silence that end an order: people think while they speak, and half an order is worse than one that begins a second later. `sec` is what the user has set. */
+const PATIENCE = 2; const pauses = (sec) => { const n = (Number(sec) > 0 ? Number(sec) : PATIENCE) * 1000; return { whole: Math.min(n, 700), open: Math.round(n * 0.75), more: n, hangs: Math.round(n * 1.75) }; };
 const ANSWERS = 260; // while a card asks: the silence after words that are its whole answer
 const HANG = 100; // the detector says "silent" this long after the last sound
 const BEFORE = 300; const AFTER = 300; // silence kept or added around speech: the models miss words without it
@@ -44,7 +46,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   let ring = []; let kept = 0; // the last moments, before a turn starts
   let former = null; // a short sentence that was not for us as far as we understood it, for a moment
   let said = null; // the last sentence, for a moment: `readings` may ask for it
-  let running = null; let cost = 80; let made = 0; const near = createNear(); let owner = null; const own1 = createOwnVoice({ rate: RATE, who }); // the voice it answers to, when it is not to answer to everybody
+  let waits = pauses(); let running = null; let cost = 80; let made = 0; const near = createNear(); let owner = null; const own1 = createOwnVoice({ rate: RATE, who }); // the voice it answers to, when it is not to answer to everybody
 
   const fresh = (mode, id, frames = [], patience = NOTHING) => ({ id, mode, patience, frames, from: at - frames.reduce((n, f) => n + f.length, 0), start: at, first: null, last: null, on: false, text: '', upto: -1, asked: 0, end: 0, own: speaking });
   /** Only what was spoken, without the silence around it, five seconds of it at most: the last ones, or with `whole` all of it. */
@@ -57,7 +59,9 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
   /** Where somebody as loud as they are begins, over our own voice; null: nobody. */
   const onset = (t) => { let i = t.from; let run = 0; for (const f of t.frames) { i += f.length; if (i <= t.first) continue; run = size(f) > usual - SOFT ? run + 1 : 0; if (run === 4) return i - 4 * f.length; } return null; };
   const theirs = (t, named = false) => !owner || own1.is(voice(t), named, t.last - t.first < ms(1500)); // of a sentence in which two spoke, what is left has to be theirs
-  const limit = (text, t) => (t.teach ? LIMITS.more : text && t.short === text ? ANSWERS : isStop(text) ? LIMITS.whole : LIMITS[heard(text, platform)] || (hangs(text) ? LIMITS.hangs : LIMITS.more));
+  /** A few words right after a question of ours are the answer to it. */
+  const answer = (text, t) => t.follows && !hangs(text) && text.trim().split(/\s+/).length < 4;
+  const limit = (text, t) => (t.teach ? LIMITS.more : text && t.short === text ? ANSWERS : isStop(text) ? LIMITS.whole : hangs(text) ? waits.hangs : answer(text, t) ? Math.min(waits.more, LIMITS.more) : waits[heard(text, platform)] || waits.more);
   /** Where the speaker is to be heard, when others are too. Not while a name is still being listened for, and not in a sentence that is read out. */
   const beside = (t) => (t.mode === 'wake' || t.teach || t.first == null ? null : near.beside());
   function sound(t, until) {
@@ -222,6 +226,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     owner(voice, usual) { owner = Array.isArray(voice) && voice.length ? Float32Array.from(voice) : null; own1.set(owner, usual); },
     /** The key is still down: pauses no longer end the turn. */
     hold(id) { if (turn && turn.id === id && turn.mode === 'tap') turn.mode = 'hold'; },
+    /** How many seconds somebody may think in the middle of an order. */
+    patience(sec) { waits = pauses(sec); },
     /** These words are all that was asked for: when nothing follows them, it need not wait as long. */
     enough(id, text) { if (turn && turn.id === id) turn.short = text; },
     /** The key was let go: a moment more for the last sound, then the end. */
@@ -250,4 +256,4 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     state: () => ({ turn: turn && { id: turn.id, mode: turn.mode }, wake, sound: (turn ? turn.frames.length + (turn.before ? turn.before.frames.length : 0) : 0) + ring.length + (former ? former.frames.length : 0) }),
   };
 }
-module.exports = { createEars, RATE, LIMITS };
+module.exports = { createEars, RATE, LIMITS, PATIENCE, pauses };

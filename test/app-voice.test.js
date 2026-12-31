@@ -32,11 +32,11 @@ function room({ slow = 0, words = [], platform = 'darwin', wrong = (t) => t, who
 
 test('voice: a tap ends soon after a whole command, later after a sentence, and a pause inside a sentence does not end it', async () => {
   const a = room(); a.ears.begin('tap', 1); await a.play(500, 'new', 'tab', 2000);
-  let f = a.of('final')[0]; assert.strictEqual(f.text, 'new tab'); assert.strictEqual(f.why, 'silence'); assert.ok(f.quiet >= 280 && f.quiet <= 340, `${f.quiet} ms`);
-  const b = room(); b.ears.begin('tap', 1); await b.play(500, 'write', 'an', 'email', 700, 'to', 'Anna', 2000);
-  f = b.of('final')[0]; assert.strictEqual(f.text, 'write an email to Anna'); assert.ok(f.quiet >= 1000 && f.quiet <= 1100, `${f.quiet} ms`); assert.strictEqual(b.of('final').length, 1);
+  let f = a.of('final')[0]; assert.strictEqual(f.text, 'new tab'); assert.strictEqual(f.why, 'silence'); assert.ok(f.quiet >= 700 && f.quiet <= 780, `${f.quiet} ms`);
+  const b = room(); b.ears.begin('tap', 1); await b.play(500, 'write', 'an', 'email', 700, 'to', 'Anna', 2600);
+  f = b.of('final')[0]; assert.strictEqual(f.text, 'write an email to Anna'); assert.ok(f.quiet >= 2000 && f.quiet <= 2100, `${f.quiet} ms`); assert.strictEqual(b.of('final').length, 1);
   const h = room(); h.ears.begin('tap', 1); await h.play(500, 'তুমি', 'তোমার', 'সেটিং', 'থেকে', 1500, 'ভাষা', 'বদলাও', 2500); assert.deepStrictEqual(h.of('final').map((x) => x.text), ['তুমি তোমার সেটিং থেকে ভাষা বদলাও'], 'after \u201cfrom\u201d nobody has finished');
-  const c = room(); c.ears.begin('tap', 1); await c.play(300, 'open', 'Visual', 400, 'Studio', 1500); f = c.of('final')[0]; assert.strictEqual(f.text, 'open Visual Studio'); assert.ok(f.quiet >= 650 && f.quiet <= 740, `${f.quiet} ms`);
+  const c = room(); c.ears.begin('tap', 1); await c.play(300, 'open', 'Visual', 400, 'Studio', 2000); f = c.of('final')[0]; assert.strictEqual(f.text, 'open Visual Studio'); assert.ok(f.quiet >= 1500 && f.quiet <= 1590, `${f.quiet} ms`);
   const g = room(); g.ears.begin('tap', 1); await g.play(300, 'Hey', 'SwoopDive,', 'new', 'tab', 1500); assert.strictEqual(g.of('final')[0].text, 'new tab', 'the name is no part of it');
   const d = room({ slow: 200 }); d.ears.begin('tap', 1); await d.play(300, 'stop', 1500); f = d.of('final')[0]; assert.strictEqual(f.text, 'stop'); assert.ok(f.quiet <= 420, `the text is made during the pause: ${f.quiet} ms`);
   const e = room(); e.ears.begin('tap', 1); await e.play(8000); assert.deepStrictEqual([e.of('final')[0].why, e.of('final')[0].text, e.calls], ['nothing', '', 0]);
@@ -59,11 +59,20 @@ test('voice: hands-free hears only its name and a stop word; nothing else leaves
   const d = room(); d.ears.wake(true); await d.play('Hey', 'SwoopDive', 9000); assert.strictEqual(d.of('final')[0].why, 'nothing'); d.ears.wake(false); await d.play('Hey', 'SwoopDive', 1000); assert.strictEqual(d.of('wake').length, 1);
 });
 
+test('voice: whoever thinks in the middle of an order is not cut off, and how long it waits is a setting; “stop” and an answer do not wait', async () => {
+  const say = async (sec, ...parts) => { const x = room(); if (sec) x.ears.patience(sec); x.ears.wake(true); await x.play(400, 'Hey', 'SwoopDive,', ...parts); return x.of('final'); };
+  assert.deepStrictEqual((await say(0, 'open', 'Safari', 1200, 'and', 'look', 'for', 'a', 'train', 'to', 'Rome', 2600)).map((f) => f.text), ['open Safari and look for a train to Rome']);
+  assert.deepStrictEqual((await say(0, 'write', 'a', 'message', 'to', 'Anna', 1700, 'that', 'I', 'am', 'late', 2600)).map((f) => f.text), ['write a message to Anna that I am late']);
+  assert.deepStrictEqual((await say(0, 'call', 'my', 'dentist', 'and', 3000, 'say', 'happy', 'new', 'year', 2600)).map((f) => f.text), ['call my dentist and say happy new year'], 'after “and” nobody has finished');
+  const three = await say(3, 'write', 'a', 'message', 'to', 'Anna', 2700, 'that', 'I', 'am', 'late', 3600); assert.deepStrictEqual(three.map((f) => f.text), ['write a message to Anna that I am late']); assert.ok(three[0].quiet >= 3000 && three[0].quiet < 3100, `${three[0].quiet} ms`);
+  const one = await say(1, 'write', 'a', 'message', 'to', 'Anna', 2600); assert.ok(one[0].quiet >= 1000 && one[0].quiet < 1100, `${one[0].quiet} ms`);
+  const s = room(); s.ears.begin('tap', 1); await s.play(300, 'stop', 900); assert.ok(s.of('final')[0].quiet <= 340, 'a stop word at once'); const a = room(); a.ears.begin('tap', 1, 20000); await a.play(300, 'the', 'blue', 'one', 1500); assert.ok(a.of('final')[0].quiet <= 1100, 'a short answer');
+});
 // GitHub's Windows machine, 25 Dec 2026: "Hey SwoopDive." alone lasts 0.8 s, and the same model that writes the whole order rightly wrote something else for it ("He swooped out" here, with a little noise).
 test('voice: a call that was too short to be understood is read once more together with the order that follows it', async () => {
   const wrong = (t) => t.replace(/^Hey SwoopDive\.$/, 'He swooped out.');
   for (const slow of [0, 90, 250, 700]) { const a = room({ wrong, slow }); a.ears.wake(true); await a.play(300, 'Hey', 'SwoopDive.', 500, 'open', 'Notes', 3000); assert.strictEqual(a.of('wake').length, 1); assert.deepStrictEqual(a.of('final').map((e) => e.text), ['open Notes']); assert.strictEqual(a.of('final')[0].id, a.of('wake')[0].id); }
-  const b = room({ wrong, slow: 200 }); b.ears.wake(true); const long = 'write a mail to Anna and tell her that the train is late'.split(' '); await b.play(300, 'Hey', 'SwoopDive.', 600, ...long, 1800); assert.strictEqual(b.of('final')[0].text, long.join(' ')); assert.ok(b.of('wake')[0].t < 4500, `it wakes while the order is still being said: ${b.of('wake')[0].t} ms`);
+  const b = room({ wrong, slow: 200 }); b.ears.wake(true); const long = 'write a mail to Anna and tell her that the train is late'.split(' '); await b.play(300, 'Hey', 'SwoopDive.', 600, ...long, 2600); assert.strictEqual(b.of('final')[0].text, long.join(' ')); assert.ok(b.of('wake')[0].t < 4500, `it wakes while the order is still being said: ${b.of('wake')[0].t} ms`);
   const c = room({ wrong }); c.ears.wake(true); await c.play(300, 'Hey', 'SwoopDive.', 1500, 'open', 'Notes', 1500); assert.strictEqual(c.of('wake').length, 0, 'too long ago'); assert.ok(c.ears.state().sound < 60, 'nothing of it is kept');
   const d = room(); d.ears.wake(true); await d.play(300, 'He', 'swooped', 'down.', 500, 'Open', 'the', 'door,', 'said', 'Anna.', 500, 'Hey,', 'good', 'time.', 500, 'What', 'a', 'day', 1500); assert.deepStrictEqual([...new Set(d.events.map((e) => e.kind))], ['passed'], 'plain talk in short sentences wakes nothing');
   const e = room({ wrong }); e.ears.wake(true); await e.play(300, 'Right.', 500, 'Hey', 'SwoopDive', 'open', 'Notes', 1500); assert.deepStrictEqual(e.of('final').map((x) => x.text), ['open Notes']); assert.strictEqual(e.of('wake').length, 1);
@@ -310,7 +319,7 @@ test('voice: when a job is done only its name counts, unless it asked something;
   y.voice.aloud({ kind: 'ended', status: 'done', message: 'Done.' }); y.busy = false; y.voice.aloud({ kind: 'idle' }); await rest(); assert.deepStrictEqual(works(y), [true, false]); y.hears({ kind: 'wake', id: 'w3', free: true, work: true }); assert.strictEqual(y.voice.status().listening, false, 'one that was on its way as the job ended'); y.voice.close();
   // The ear: a sentence of theirs, at least two words; not another voice, not a call for somebody else, and nothing once the job is over.
   const ear = (mine) => { const r = room({ who: () => (mine ? [1, 0] : [0, 1]) }); r.ears.owner([1, 0]); r.ears.wake(true); r.ears.work(true); return r; };
-  const a = ear(true); await a.play(500, 'and', 'make', 'the', 'title', 'blue', 2000); assert.deepStrictEqual(a.of('final').map((e) => e.text), ['and make the title blue']); assert.deepStrictEqual([a.of('wake')[0].free, a.of('wake')[0].work], [true, true]); await a.play('hm', 1500, 'Hey', 'David,', 'come', 'here', 1500); assert.strictEqual(a.of('final').length, 1);
+  const a = ear(true); await a.play(500, 'and', 'make', 'the', 'title', 'blue', 2600); assert.deepStrictEqual(a.of('final').map((e) => e.text), ['and make the title blue']); assert.deepStrictEqual([a.of('wake')[0].free, a.of('wake')[0].work], [true, true]); await a.play('hm', 1500, 'Hey', 'David,', 'come', 'here', 1500); assert.strictEqual(a.of('final').length, 1);
   a.ears.work(false); await a.play(500, 'did', 'you', 'eat', 'already', 2000); assert.strictEqual(a.of('final').length, 1, 'the job is over'); const b = ear(false); await b.play(500, 'did', 'you', 'eat', 'already', 2000); assert.deepStrictEqual([b.of('wake').length, b.of('final').length], [0, 0], 'somebody else'); const c = room(); c.ears.wake(true); c.ears.work(true); await c.play(500, 'did', 'you', 'eat', 'already', 2000); assert.strictEqual(c.of('wake').length, 0, 'without a voice to compare with');
   // The job is told once that such a sentence may belong to somebody else. Whoever had the old setting gets the new one, and keeps what they choose from then on.
   const j = jobs({ claude: true }); await j.service.say('make a project', { spoken: true }); while (!(j.drivers[0] || { tasks: [] }).tasks.length) await rest(2); const told = []; j.drivers[0].steer = (t) => { told.push(t); return { ok: true }; }; for (const t of ['make the title blue', 'and the text grey']) await j.service.say(t, { spoken: true, open: true }); await j.service.say('and save it', { spoken: true }); assert.strictEqual(told.length, 4); assert.match(told[0], /^\(.*without saying your name.*\)$/s); assert.deepStrictEqual(told.slice(1), ['make the title blue', 'and the text grey', 'and save it']); j.drivers[0].finish({ status: 'done', message: 'Done.' }); await j.idle();
@@ -593,13 +602,13 @@ test('voice: no button has the name that was read: another reading decides, then
 });
 
 test('voice: who is already speaking when the turn opens is heard from the first word on, not from the middle', async () => {
-  const a = room(); a.ears.wake(true); await a.play(500, 'no', 'take', 'the'); a.ears.begin('tap', 9, 8000); await a.play('blue', 'one', 1500); const f = a.of('final')[0]; assert.ok(f, 'an end'); assert.deepStrictEqual([f.id, f.text], [9, 'no take the blue one']); assert.strictEqual(a.of('final').length, 1);
+  const a = room(); a.ears.wake(true); await a.play(500, 'no', 'take', 'the'); a.ears.begin('tap', 9, 8000); await a.play('blue', 'one', 2600); const f = a.of('final')[0]; assert.ok(f, 'an end'); assert.deepStrictEqual([f.id, f.text], [9, 'no take the blue one']); assert.strictEqual(a.of('final').length, 1);
   const b = room(); b.ears.wake(true); await b.play(500, 'that', 'was', 'long', 'ago', 6000); b.ears.begin('tap', 4, 8000); await b.play('yes', 1500); assert.strictEqual(b.of('final')[0].text, 'yes', 'what was over before is no part of it');
 });
 
 test('voice: a short “stop” that is written as another word stops a job when it is said alone; with the name before it, or in a sentence, the word counts as it is', async () => {
   for (const w of ['Start', 'Still.', 'STARP', 'Scort']) { const a = room(); a.ears.wake(true); await a.play(400, w, 1500); assert.deepStrictEqual(a.events.map((e) => [e.kind, e.text]), [['stop', w]], w); }
-  const b = room(); b.ears.wake(true); await b.play(400, 'Start', 'the', 'engine', 1500); assert.deepStrictEqual(b.events.map((e) => e.kind), ['passed']); const c = room(); c.ears.wake(true); await c.play(300, 'Hey', 'SwoopDive,', 'start', 1500); assert.strictEqual(c.of('stop').length, 0); assert.strictEqual(c.of('final')[0].text, 'start');
+  const b = room(); b.ears.wake(true); await b.play(400, 'Start', 'the', 'engine', 1500); assert.deepStrictEqual(b.events.map((e) => e.kind), ['passed']); const c = room(); c.ears.wake(true); await c.play(300, 'Hey', 'SwoopDive,', 'start', 2600); assert.strictEqual(c.of('stop').length, 0); assert.strictEqual(c.of('final')[0].text, 'start');
   const { nearlyStop, aloneStop } = require('../app/lib/words'); assert.ok(!nearlyStop('start') && aloneStop('start') && aloneStop('Stop.') && !aloneStop('start again') && !aloneStop('starting'));
 });
 

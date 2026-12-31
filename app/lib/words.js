@@ -104,7 +104,7 @@ const WORD = /^[\s,.!-]*([\p{L}\p{M}\p{N}'’]+)/u;
 /** Does a text begin with the name? { d: how far it is off, rest, halt: a pause was heard after it }, the closest reading of its first words. Written as more words than it has ("my new") it is off by a little. */
 function begins(t) {
   let end = 0; let said = ''; let best = null;
-  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, halt: /^\s*[,.!?…:;।、。，！？،؟-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”।、。，！？،؟-]+/, '') }; }
+  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, like: d < 0.3 || s.slice(-1) === own.sound.slice(-1), halt: /^\s*[,.!?…:;।、。，！？،؟-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”।、。，！？،؟-]+/, '') }; }
   return best;
 }
 const GREETS = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])(${HEY}|hej|ei)(?=[\\s,.!-])`, 'giu');
@@ -112,7 +112,8 @@ const GREETS = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])(${HEY}|hej|ei)(?=[\\s,.!-
 function calledOwn(t) {
   for (const g of t.matchAll(GREETS)) { const m = begins(t.slice(g.index + g[0].length)); if (m && (!m.rest ? m.d <= 0.5 || own.sound.length > 5 : NEXT.test(m.rest) || ((!m.d || (m.d <= 0.5 && m.halt)) && !/^(?:hi|he|hello|hallo|ok|okay)$/i.test(g[1])))) return m.rest; }
   for (const run of [/^[\s.…"“¿¡-]*(?:hey|hei|hej|hay|hé|he|hi|ey|ei)(?=\p{L}{2})/iu, /^[\s.…"“¿¡-]*(?:helly|hele|heli|hel|hen|ha|h)(?=\p{L}{2})/iu]) { const at = run.exec(t); const m = at && begins(t.slice(at[0].length)); if (m && (m.rest ? m.d <= 0.5 && NEXT.test(m.rest) : m.d <= (own.sound.length > 3 && /^\W*he[yi]/i.test(t) ? 0.5 : 0))) return m.rest; } // "Heymenu, open …"
-  const bare = begins(t.replace(/^[\s.…"“-]*(?:(?:a|e|ei|et|hej)[\s,.]+)?/i, '')); return bare && bare.d <= 0.5 && COMMAND.test(bare.rest) ? bare.rest : null; // the name alone, right before a plain command
+  const bare = begins(t.replace(/^[\s.…"“-]*(?:(?:a|e|ei|et|hej)[\s,.]+)?/i, '')); if (!bare || bare.d > 0.5) return null; if (COMMAND.test(bare.rest)) return bare.rest; // the name alone, right before a plain command
+  if (!bare.like || /^\W*(?:siri|alexa|cortana|google|bixby)\b/i.test(t)) return null; return spokenTo(bare) ? bare.rest : null;
 }
 /** Somebody else is called: "Hey David, …". The part that listens for the own name by its sound is generous; what the speech model wrote settles it. */
 function calledOther(text) {
@@ -121,6 +122,13 @@ function calledOther(text) {
 }
 /** The same where nobody has given it a name of their own. */
 function calledSomebody(text) { if (own) return calledOther(text); const t = String(text || ''); GREETS.lastIndex = 0; const g = GREETS.exec(t); GREETS.lastIndex = 0; const m = g && WORD.exec(t.slice(g.index + g[0].length)); return !!m && NAMES.has(flat(m[1]).replace(/'s?$/, '')); }
+/**
+ * The name without a greeting, as people call somebody: "Alex, what time is it?", "Alex call my dentist", "Alex." Behind a name that is only spoken about stands no pause and a verb in another form ("Alex called me",
+ * "Alex is late"), or what tells who it is ("Alex, my brother, …", "Alex, who lives here, …", "Alex, Maria and Tom").
+ */
+const TO_IT = /^(?:please|now|can you|could you|would you|will you|let's|(?:give|get|bring|help|remind|wake|tell|show|let) me|what(?:'s| is| are| time| day| was| do| does| did| can| will)?|how(?:'s| is| are| do| does| did| can| much| many| long| far| old| late| warm| cold)?|where(?:'s| is| are| do| can)|when(?:'s| is| are| do| does)|who(?:'s| is)|why (?:is|are|do|does|did)|open|close|start|stop|find|search|google|look|write|send|text|message|e-?mail|reply|answer|call|phone|ring|dial|book|order|buy|make|create|draw|translate|turn|switch|move|copy|paste|save|delete|remove|rename|download|install|update|go|take|add|change|check|count|calculate|compare|schedule|cancel|continue|repeat|play|pause|type|press|click|scroll|zoom|hang up|disconnect|talk|say|listen|wait|be quiet)(?![\p{L}\p{N}'])/iu;
+const ABOUT = /^(?:(?:who|which|whose|that|my|your|his|her|our|their|the|a|an|and|or|but|he|she|they|we|is|was|has|had|said|says|der|die|das|den|dem|mein\w*|dein\w*|sein\w*|ihr\w*|unser\w*|ein\w*|und|oder|er|sie|wir|ist|war|hat|qui|dont|mon|ma|mes|ton|son|sa|le|la|les|un|une|et|ou|il|elle|est|était|que|mi|tu|su|el|los|las|una|y|o|él|ella|es|era|che|mio|mia|il|lo|gli|e|lui|lei|meu|minha|seu|sua|os|as|um|uma|ele|ela|é|мой|моя|и|или|он|она|был|была|кто|который|मेर[ाीे]|और|या|वह|था|थी|है|আমার|আর|এবং|ও|সে|ছিল)(?![\p{L}\p{M}\p{N}'’])|\p{Lu}[\p{L}'’]+(?:,| (?:and|und|et|y|e|en|i|и|ve|or|oder) )\s*\p{Lu})/iu;
+const spokenTo = ({ d, halt, rest }) => (!rest ? d < 0.3 : TO_IT.test(rest) ? halt || !/^(?:(?:who|when|where|why)|[\w-]+ (?:of|is|was|and)\b)/i.test(rest) : halt && (d < 0.3 || foreign(rest)) && !(/^\p{Lu}[\p{L}'’]+(?:,| (?:and|und|et|y|e|en|i|и|ve|or|oder) )\s*\p{Lu}/u.test(rest) || ABOUT.test(rest)));
 const COMMAND = /^(?:please |now )*(?:open|close|start|stop|scroll|search|type|press|click|play|pause|switch|zoom|new tab|new window|undo|minimi[sz]e)\b(?! (?:to|of|in|into|on|and|is|was|for)\b)/i;
 /** What only the name turns into when it was said too shortly: "Hey swoop dog. Open …". "Swooped down" and the like are plain English and stay out. */
 const BROKEN = new RegExp(`^[\\s.…"“-]*(?:hey|hei|hay|hi|ey|he|a|okay|ok)[\\s,.!-]*s[pw]oop[\\s,.-]*(?:${DIVE}|(?!down)d\\p{L}{0,3}|guide)[\\s,.!?…-]+(.*)$`, 'isu');
@@ -131,6 +139,7 @@ function called(text) {
   const t = String(text || '').replace(/o{3,}/gi, 'oo'); if (/^\W*swoop ?dive\W*$/i.test(t)) return ''; const m = WAKE.exec(t); if (m) { const rest = t.slice(m.index + m[0].length).trim(); return /^hi\b|^he\b/i.test(m[0].trim()) && rest && !NEXT.test(rest) ? null : rest; }
   const said = bySound(t); if (said != null) return said;
   const s = t.replace(/[’`´]/g, "'"); const far = RUN_ON.exec(s); if (far && (far[1].trim() ? NEXT.test(far[1].trim()) : CLEAR.test(s))) return hears(far[1]); const bare = BARE.exec(s); if (bare) return hears(bare[1]);
+  const alone = /^[\s.…"“-]*swoop[\s-]?dive(?![\p{L}\p{N}'])(\s*[,.!?…:;-]+)?\s*(\S.*)$/isu.exec(s); if (alone) return spokenTo({ d: 0, halt: !!alone[1], rest: alone[2] }) ? hears(alone[2]) : null;
   const so = broken(s); if (so != null) return so; const n = NEAR.exec(s); if (!n) return null; const rest = n[2].trim(); if (rest && !n[1] && /^(?:how|what|can|could|call|look|tell|read|now|please)\b/i.test(rest)) return null; // someone of a name like it
   return rest ? (NEXT.test(rest) ? hears(rest) : null) : n[1] ? '' : null;
 }
