@@ -50,3 +50,63 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: node test/windows-call.js
+  whole:
+    # the finished app in a whole call: a page that is a phone, Anna with a spoken voice, the talk, the end, the record
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: rustup update stable --no-self-update; rustup default stable; rustc -V
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tiny/target
+            tiny/test/win/target
+          key: tiny-win-try-windows-2025-${{ hashFiles('tiny/Cargo.lock', 'tiny/test/win/Cargo.lock') }}
+          restore-keys: tiny-win-try-windows-2025-
+      - name: The app and the eyes of the test
+        shell: bash
+        run: |
+          node tiny/build.js
+          cargo build --locked --manifest-path tiny/test/win/Cargo.toml &
+          cargo build --locked --release --manifest-path tiny/Cargo.toml --features trial,tauri/custom-protocol; wait
+          ls -l tiny/target/release/*.exe tiny/test/win/target/debug/*.exe
+      - name: A sound driver
+        uses: LABSN/sound-ci-helpers@55846af113d30a2e6aa99be178b41a59ea92c759
+      - name: Programs may use the microphone, and Edge opens without its welcome pages
+        shell: pwsh
+        run: |
+          foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged') { New-Item -Path $k -Force | Out-Null; Set-ItemProperty $k -Name Value -Value Allow }
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: The loudspeaker and the microphone of the user
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'own'; New-Item -ItemType Directory $d -Force | Out-Null
+          Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Audio-Driver/releases/download/25.7.14/Virtual.Audio.Driver.Signed.-.25.7.14.zip' -OutFile "$d\a.zip"; Expand-Archive "$d\a.zip" $d -Force; Get-ChildItem $d -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName)" }
+          $inf = Get-ChildItem $d -Recurse -Filter *.inf | Where-Object { $_.FullName -notmatch 'arm' } | Select-Object -First 1; $id = [regex]::Match((Get-Content $inf.FullName -Raw), '(?im)^\s*%[^%]+%\s*=\s*[^,]+,\s*(ROOT\\[\w\\-]+)').Groups[1].Value; "$($inf.FullName) $id"
+          $st = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $st.Open('ReadWrite'); Get-ChildItem $d -Recurse -Include *.cat,*.sys,*.dll | ForEach-Object { $s = Get-AuthenticodeSignature $_.FullName; "$($_.Name) $($s.Status) $($s.SignerCertificate.Subject)"; if ($s.SignerCertificate) { $st.Add($s.SignerCertificate) } }; $st.Close()
+          $dev = (Get-ChildItem 'D:\a\_actions\LABSN' -Recurse -Filter devcon.exe | Select-Object -First 1).FullName; $p = Start-Process $dev -ArgumentList 'install', "`"$($inf.FullName)`"", $id -PassThru -NoNewWindow; if (-not $p.WaitForExit(60000)) { 'the installation hangs'; Stop-Process -Id $p.Id -Force }
+          foreach ($svc in 'AudioEndpointBuilder','AudioSrv') { Restart-Service $svc -Force -ErrorAction Continue }; for ($i = 0; $i -lt 20 -and -not (Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'OK' -and $_.FriendlyName -notmatch 'VB-Audio' }); $i++) { Start-Sleep 1 }
+          Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InstanceId) $($_.Status) $($_.Problem)" }
+          Get-PnpDevice -Class MEDIA,AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName -AutoSize
+      - name: The devices are as a user has them
+        shell: pwsh
+        run: node test/windows-call.js
+      - name: A whole call with the app
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: node tiny/test/win-try.js tiny/target/release/swoopdive.exe tiny/test/win/target/debug/wintry.exe seen call
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whole-call
+          path: seen
+          retention-days: 3
