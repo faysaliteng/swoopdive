@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /**
  * The way of SwoopDive's voice into a call on Windows, with a real sound driver, a real browser and a page that does what a program for calls does: it takes the microphone of the computer, with echo cancelling,
  * and plays the other side. Only for a test machine: VB-CABLE is installed there, and a second cable stands for the loudspeaker and the microphone of the user. `node test/windows-call.js`; with `room` the cable itself stands for loudspeaker, room and microphone, before the second device is there.

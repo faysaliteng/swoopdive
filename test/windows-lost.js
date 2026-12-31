@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/by-hand');
 /** Does every click and every line drawn by SwoopDive arrive on a page of a real browser on Windows? The same few steps again and again; the page tells every event that reaches it. `node test/windows-lost.js [rounds]` */
 if (process.platform !== 'win32' || !process.env.GITHUB_ACTIONS) { console.log('only on a test machine with Windows'); process.exit(0); }
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });

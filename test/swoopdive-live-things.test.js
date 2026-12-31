@@ -85,6 +85,13 @@ test('the mark of a list that leaps from row to row, and a line that grows and i
     const long = (t) => Math.min(480, Math.max(0, t - 1500) * 1.2); const line = { color: 'blue', at: (t) => (t > 1510 && t < 2600 + 9 * i ? [98 + long(t) / 2, 440, long(t), 180] : null) }; const s = screen([line, { color: 'blue', w: 6, h: 6, at: swing(1100, 700, 150, 700) }], { seed: i + 5, pace });
     s.live.start(); await s.go(2400); const taken = s.now(); await s.go(700); n++; const p = s.live.where({ x: 110, y: 500 }, taken, 60); if (p && (p.gone || p.moved >= 6)) wrong.push(`line ${pace}/${i}: ${JSON.stringify(p)}`); await s.end();
   }
+  // Letters have a rim of that color too: they are seen where the mark is not, and are gone where it is. And a busy machine looks seldom.
+  for (const pace of [12, 90, 160, 320]) for (let i = 0; i < 20; i++) {
+    let r = 77 + i; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; }; const when = []; for (let t = 1500; t < 9000; t += 120 + rnd() * 700) when.push({ t, row: Math.floor(rnd() * 4), more: rnd() < 0.3 }); const now1 = (t) => when.filter((w) => w.t <= t).pop() || { row: -1 }; const marked = (t, k) => now1(t).row === k || (now1(t).more && now1(t).row + 1 === k);
+    const letters = rows.flatMap((y, k) => [[4, 14], [2, 8], [6, 8], [2, 12], [4, 10], [2, 6]].map(([w, h], j) => { const x = 40 + j * 13 + Math.round(rnd() * 6); return { color: 'blue', w, h, at: (t) => (marked(t, k) ? null : [x, y - 6 + (j % 3) * 4]) }; }));
+    const s = screen([...rows.map((y, k) => ({ color: 'blue', at: (t) => (!marked(t, k) || (now1(t).more && now1(t).row + 1 === k) ? null : now1(t).more && k < 3 ? [166, (y + rows[k + 1]) / 2, 300, 75] : [166, y, 300, 37]) })), ...letters, { color: 'blue', w: 6, h: 6, at: swing(1100, 700, 150, 700) }], { seed: i + 3, pace }); s.live.start(); await s.go(3500);
+    for (let m = 0; m < 6; m++) { const taken = s.now(); await s.go(300 + rnd() * 900); for (const [x, y] of [[166, rows[m % 4]], [42, rows[(m + 1) % 4] - 6], [98, 526]]) { n++; const p = s.live.where({ x, y }, taken, 60); if (p && (p.gone || p.moved >= 6)) wrong.push(`letters ${pace}/${i} at ${x},${y}: ${p.gone ? 'gone' : `${Math.round(p.x - x)},${Math.round(p.y - y)}`}`); } } await s.end();
+  }
   assert.strictEqual(wrong.length, 0, `${wrong.length} of ${n}: ${wrong.slice(0, 8).join(' | ')}`);
 });
 
