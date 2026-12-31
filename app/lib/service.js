@@ -8,7 +8,7 @@ const keys = require('./keys');
 const claude = require('./claude');
 const { paceOf, isStop, isPause, isGoOn, wantsShown, langOf } = require('./words'); const onward = require('./onward'); const { createOwnWords } = require('./own-words'); const { createPointing } = require('./pointing'); const { GROUPS } = require('./voice-list');
 const { isBrowserName, lead } = require('./wording');
-const { createSignIn, lineOf } = require('./sign-in'); const { createOwnSettings, nameOf: nameOfLanguage, TOLD: ITSELF } = require('./own-settings'); const sessions = require('./sessions'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
+const { createSignIn, lineOf } = require('./sign-in'); const { createOwnSettings, nameOf: nameOfLanguage, TOLD: ITSELF } = require('./own-settings'); const sessions = require('./sessions'); const everyday = require('./everyday'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
 const { createAbsent, LAW, PAGES } = require('./absent'); const { createSchedule } = require('./schedule'); const { createOwnHost } = require('./own-host'); const { createKept } = require('./kept-way'); const { createJobFiles } = require('./job-files'); const { SAYS_AI } = require('./standby'); const { publicOf, namesPublic } = require('./public-lines'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
 const { createRawLog } = require('./raw-log'); const { createHeard, fromCall } = require('./log-words');
 
@@ -61,11 +61,12 @@ function createService(o) {
   const ofItself = () => `${looks() ? `\n${core.camera.HOW}` : ''}${core.callWords && core.people && core.fence && store.absent ? `\n${core.callWords.HOW}` : ''}\n${ITSELF}${schedule ? `\n${schedule.how}` : ''}${core.people && core.fence && store.absent ? `\n${PAGES}` : ''}`;
   /** For the box beside the work: what is being done now, what is done, and what the AI says about it. Nothing of it is kept. */
   const step = (e) => {
-    if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
+    if (busy && (e.kind === 'action')) busy.steps = (busy.steps || 0) + 1;
+    if (e.kind === 'doing') { const all = (e.commands || [e.command]).map((c) => inWords(c, { target: e.target, platform })).filter(Boolean); if (all.length && busy) busy.nowIs = all[0]; if (all.length) emit({ at: Date.now(), kind: 'step', now: all.slice(0, 3).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(', then ') + (all.length > 3 ? `, and ${all.length - 3} more` : '') }); }
     else if (e.kind === 'next') emit({ at: Date.now(), kind: 'step', next: (e.commands || []).map((c) => inWords(c, { platform })).filter(Boolean).slice(0, 3) });
     else if (e.kind === 'writes') emit({ at: Date.now(), kind: 'step', next: [`Type a long text, ${Math.floor(e.letters / 100) * 100} letters written so far`] });
     else if (e.kind === 'action') { const did = inWords(e.command, { under: e.under, platform }); noteStep(e, did); if (did) emit({ at: Date.now(), kind: 'step', did, ok: e.ok !== false, ...(e.ok === false ? toRead(e.why) : {}) }); }
-    else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) });
+    else if (e.kind === 'model_text' && busy && String(e.text || '').trim() && !NOT_ME.test(e.text)) { busy.thinks = hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280); emit({ at: Date.now(), kind: 'step', thought: hide(e.text).replace(/\s+/g, ' ').trim().slice(0, 280) }); }
   };
   /** The tools that work in this process tell of every step while it happens; the main window hears from them only what the user has to know. */
   const wentOut = (e) => { if (busy && e.goes === 'delete') { if (busy.wipes === 'one' && !busy.wiped) busy.wiped = e.thing || {}; return; } if (busy && busy.sends === 'one' && !busy.went) busy.went = e.thing || {}; }; // the one yes is used
@@ -539,6 +540,13 @@ function createService(o) {
     const { facts, ways } = memory.list(); const mine = facts.filter((f) => !f.app); const n = facts.length - mine.length; const rest = [mine.length > 5 ? `${mine.length - 5} more things about you` : '', n ? `${n} ${n === 1 ? 'thing' : 'things'} about your apps` : '', ways.length ? `${ways.length} ${ways.length === 1 ? 'job' : 'jobs'} I know the way for` : ''].filter(Boolean);
     return say1(!facts.length && !ways.length ? 'Nothing yet. Say “remember that …”, and I keep it.' : [...mine.slice(0, 5).map((f) => /[.!?]$/.test(f.text) ? f.text : `${f.text}.`), rest.length ? `${mine.length ? 'And ' : ''}${rest.join(', ')}.` : '', 'You see all of it under Memory.'].filter(Boolean).join(' ').replace(/^./, (c) => c.toUpperCase()));
   }
+  /** "Are you there?", "say that again", "what are you doing?": answered at once, and a running job goes on undisturbed. */
+  let lastSaid = { at: 0, text: '' };
+  function smallTalk(t) {
+    const a = everyday.asked(t, store.settings().callName); if (!a) return null; const real = busy && !busy.quick; if (real && a.what === 'never') return null; if (real && a.what === 'again' && !busy.thinks && !lastSaid.text) return null;
+    const ended = talked().slice(-1)[0]; const last = real && busy.thinks ? busy.thinks : ended && ended.said && ended.at >= lastSaid.at ? ended.said : lastSaid.text;
+    const why = everyday.answer(a, { job: real ? { steps: busy.steps || 0, ms: Date.now() - busy.at, now: busy.thinks || busy.nowIs || '' } : null, last }); if (a.what === 'hide') setTimeout(() => emit({ at: Date.now(), kind: 'hide_box' }), 1500); return { ok: true, did: 'everyday', why };
+  }
   /** "New session", "forget this session", "forget the session about the invoices", "clear the history": said to SwoopDive itself. What could mean another program, and all of it at once, waits for a yes. */
   let sessionAsk = null;
   const newSession = () => { talk = []; store.begin(Date.now()); sessionAsk = null; emit({ at: Date.now(), kind: 'memory' }); };
@@ -569,7 +577,8 @@ function createService(o) {
     const past = { at: Date.now(), task: text || (sending ? sending.yes('ask', langOf(x.said)) : 'Yes'), app: '', status: 'done', message: said.slice(0, 600), actions: 0, ms: 0, by: '' }; talked().push(talkOf(past)); try { store.past(past); } catch (_) {} return { ok: true, did: 'plan', why: said };
   }
   /** What was said: a stop word, a word to the running job, or the next job. */
-  async function say(text, { spoken = false, open = false, readings = null, heard = '' } = {}) {
+  async function say(text, how = {}) { const r = await say1(text, how); if (r && r.ok && r.why && r.did !== 'everyday') lastSaid = { at: Date.now(), text: r.why }; return r; }
+  async function say1(text, { spoken = false, open = false, readings = null, heard = '' } = {}) {
     let era = stops; const NOT = { ok: false, did: 'nothing', why: 'You stopped it.' };
     pointed = [spoken ? await pointing.told(text).catch(() => '') : '', heard].filter(Boolean).join(' ');
     const raw1 = String(text || '').trim(); const mean1 = ownWords.does(raw1).trim(); const t = busy && busy.onward === 'write' && !isStop(mean1) ? raw1 : mean1; if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
@@ -584,7 +593,7 @@ function createService(o) {
     const fresh = !busy && isStop(t) && schedule && talked().slice(-1).some((x) => (x.plans || []).some((n) => schedule.book.get(n)) && Date.now() - x.at < 600000);
     if (!busy && isStop(t) && !fresh && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: schedule && schedule.book.list().length ? 'Nothing is running. Your plans stay as they are.' : 'Nothing is running.' };
     if (badge && badge.drawn && badge.drawn().length && core.drawing && core.drawing.wipes(t)) { badge.draw(null); return { ok: true, did: 'wiped', why: 'The drawing is gone.' }; } // nobody has to think about that
-    if (busy && !busy.quick && sessions.asked(t)) return { ok: true, did: 'session', why: 'I am still working. Say it again when this job is done, or say stop first.' };
+    { const m = !(busy && busy.quick) && smallTalk(t); if (m) return m; } if (busy && !busy.quick && sessions.asked(t)) return { ok: true, did: 'session', why: 'I am still working. Say it again when this job is done, or say stop first.' };
     { const m = await itself.said(t); if (m) return m; } if (!busy) { const m = sessionWords(t) || about(t) || await ai.said(t, { spoken }) || await skillWords(t) || planYes(t) || await itself.meant(t); if (m) return m; }
     if (busy && isPause(t)) return rest(true); if (busy && (busy.rests || busy.yours) && isGoOn(t)) return rest(false); if (busy && !busy.quick && !busy.away) { const m = await ai.said(t, { spoken }); if (m) return m; }
     if (busy && busy.own && !busy.own.inner) { const w = own.said(t); if (w === 'go') return rest(false); return { ok: false, did: 'nothing', error: w }; }
@@ -691,7 +700,7 @@ function createService(o) {
     /** The jobs without an AI (own-host.js). */
     words: (p) => ({ ...ownWords.op(p || {}), ...(p && p.action === 'list' ? { can: GROUPS.map(([name, l]) => [name, l.map(([say, does]) => [say, does])]) } : {}) }),
     own: (p) => (own ? own.op(p || {}) : { ok: false, error: 'There are no jobs of this kind here.' }),
-    run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || sessionWords(String(p.task || '')) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || await itself.meant(p.task)); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
+    run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || smallTalk(String(p.task || '')) || sessionWords(String(p.task || '')) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || await itself.meant(p.task)); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
     stop,
     /** The list of the floating bar: what is set up, the models of one of them, and which one does the jobs from now on (ai-switch.js). */
     ai: (p) => ai.press(p || {}),

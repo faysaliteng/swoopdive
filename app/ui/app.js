@@ -233,7 +233,8 @@ const NEXT = 'Next in line: it starts by itself as soon as the other download is
 function drawTalk(s, v) {
   const n = v.natural; const here = !!(n && n.has); $('talks').value = s.talks; $('talks-more').hidden = s.talks === 'off' && !here; $('talk-get').hidden = !n || here; $('talk-drop').hidden = !here;
   const list = [...(here ? ['Female', 'Male'].map((sex) => Object.assign(el('optgroup', {}, ...n.voices.filter((x) => x.sex === sex).map((x) => el('option', { value: x.id, textContent: `${x.name}, ${x.sex.toLowerCase()}: ${x.about}` }))), { label: sex })) : []), el('option', { value: 'system', textContent: 'The computer’s own voice' })];
-  $('talkVoice').replaceChildren(...list); $('talkVoice').value = here ? s.talkVoice : 'system'; $('talkTone').value = s.talkTone; $('talkSpeed').value = String(s.talkSpeed);
+  $('talkVoice').replaceChildren(...list); $('talkVoice').value = here ? s.talkVoice : 'system'; $('talkTone').value = s.talkTone; $('talkSpeed').value = String(s.talkSpeed); $('talkLoud').value = String(s.talkLoud);
+  { const o = $('onlyLanguages'); const name = new Intl.DisplayNames(['en'], { type: 'language' }); const now = (s.onlyLanguages || []).join(','); if (!o.options.length) o.append(el('option', { value: '', textContent: 'Every language' }), ...[...$('voiceLanguage').options].filter((x) => x.value).map((x) => el('option', { value: x.value, textContent: `Only ${x.textContent}` }))); if (now && ![...o.options].some((x) => x.value === now)) o.append(el('option', { value: now, textContent: `Only ${s.onlyLanguages.map((l) => name.of(l)).join(', ')}` })); o.value = now; }
   const m = n && n.india; const inLine = (v.waits || []).includes('india'); $('india').hidden = !m || !here; if (m) { $('india-load').textContent = m.has ? 'Remove them' : inLine ? 'Cancel' : `Download (${MB(m.bytes)})`; $('india-load').disabled = !!v.getting && v.getting.id === 'india'; $('india-wait').hidden = !inLine; $('india-wait').textContent = inLine ? NEXT : ''; }
   $('talk-credit').textContent = n ? `${n.credit}.${m ? ` ${m.credit}.` : ''}` : ''; if (n) { $('talk-licence').href = n.licence; const waits = (v.waits || []).includes('talk'); $('talk-load').textContent = waits ? 'Cancel' : `Agree and download (${MB(n.bytes)})`; $('talk-load').classList.toggle('main', !waits); $('talk-load').disabled = !!v.getting && v.getting.id === 'talk'; $('talk-wait').hidden = !waits; $('talk-wait').textContent = waits ? NEXT : ''; }
 }
@@ -305,18 +306,18 @@ async function mic(on, bare = false) {
   }
 }
 /** The system's own voices only: nothing that is read aloud leaves the computer. */
-function speak({ text, lang }) {
+function speak({ text, lang, loud: l = 1 }) {
   const all = speechSynthesis.getVoices(); const kin = lang === 'no' ? ['no', 'nb', 'nn'] : [lang]; const own = all.filter((v) => v.localService && kin.includes(v.lang.toLowerCase().split(/[-_]/)[0]));
   if (all.length && !own.length) { quietAgain(); api.call('speaking', { text: '', none: lang }); return; } // another language's voice would stay silent or spell it out
-  const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.voice = own.find((v) => v.default) || own[0] || null;
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.volume = l; u.voice = own.find((v) => v.default) || own[0] || null;
   u.onend = u.onerror = () => { if (!speechSynthesis.pending) { quietAgain(); api.call('speaking', { text: '' }); } }; speechSynthesis.speak(u);
 }
 /** The natural voices come as sound, sentence by sentence, and are played one right after the other. */
 let out = null; let until = 0; let playing = []; let loud = null;
 /** While somebody speaks over it our own voice is hardly heard, and comes back when it was nothing. */
-function softer(on) { if (loud) loud.gain.setTargetAtTime(on ? 0.1 : 1, out.currentTime, 0.03); if (on) speechSynthesis.pause(); else speechSynthesis.resume(); }
-function play({ samples, rate, last }) {
-  if (!samples || !samples.length) return; if (!out) { out = new AudioContext(); loud = out.createGain(); loud.connect(out.destination); } out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
+let level = 1; function softer(on) { if (loud) loud.gain.setTargetAtTime((on ? 0.1 : 1) * level, out.currentTime, 0.03); if (on) speechSynthesis.pause(); else speechSynthesis.resume(); }
+function play({ samples, rate, last, loud: l = 1 }) {
+  if (!samples || !samples.length) return; if (!out) { out = new AudioContext(); loud = out.createGain(); loud.gain.value = l; level = l; loud.connect(out.destination); } if (l !== level) { level = l; softer(false); } out.resume(); const b = out.createBuffer(1, samples.length, rate); b.copyToChannel(samples instanceof Float32Array ? samples : new Float32Array(samples), 0);
   const s = out.createBufferSource(); s.buffer = b; s.connect(loud); const at = Math.max(out.currentTime + 0.03, until); s.start(at); until = at + b.duration + 0.12; playing.push(s);
   s.onended = () => { playing = playing.filter((x) => x !== s); if (last && !playing.length) { quietAgain(); api.call('speaking', { text: '' }); setTimeout(() => { if (!playing.length && out) out.suspend(); }, 500); } };
 }
@@ -448,7 +449,8 @@ for (const field of KEYS) $(field).addEventListener('keydown', (e) => {
   const k = comboOf(e); if (k) act('set', { [field]: k }, 'Saved.');
 });
 // A new voice, speed or way of talking is heard at once.
-for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
+$('onlyLanguages').addEventListener('change', () => act('set', { onlyLanguages: $('onlyLanguages').value ? $('onlyLanguages').value.split(',') : [] }, 'Saved.'));
+for (const k of ['talks', 'talkVoice', 'talkTone', 'talkSpeed', 'talkLoud']) $(k).addEventListener('change', async () => { await act('set', { [k]: k === 'talkSpeed' || k === 'talkLoud' ? Number($(k).value) : $(k).value }); if (k !== 'talks' && k !== 'talkTone') api.call('sampleVoice'); });
 $('sample').addEventListener('click', () => api.call('sampleVoice')); $('talk-drop').addEventListener('click', () => act('dropModel', { id: 'talk' }, 'The natural voices are removed.'));
 $('hello-form').addEventListener('submit', (e) => { e.preventDefault(); hello(true); }); $('hello-quiet').addEventListener('click', () => hello(false)); $('hello-name').addEventListener('input', hey);
 $('india-load').addEventListener('click', async () => { const v = (S && S.voice) || {}; const m = (v.natural || {}).india || {}; if (m.has) return act('dropModel', { id: 'india' }, 'They are removed.'); if ((v.waits || []).includes('india')) return act('stopGet', { id: 'india' }); if (offline()) return undefined; const p = api.call('getModel', { id: 'india' }); refresh(); const r = await p; if (r.ok) note('The Indian voices are here.'); else if (r.error) note(r.error, true); return refresh(); });

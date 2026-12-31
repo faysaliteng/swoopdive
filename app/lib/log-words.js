@@ -50,7 +50,7 @@ function fromCall(op, p, r) {
   if (r && r.ok === false) return r.error ? [['error', { text: r.error, step: op }]] : []; const f = Object.hasOwn(CALLS, op) ? CALLS[op](p || {}, r || {}) : null; return f ? [f] : [];
 }
 
-const HEARD = { run: 'an order', steer: 'a word to the running job', stop: '“stop”', bye: 'a goodbye', nothing: 'nothing to do', rest: '“pause”', goon: '“go on”', memory: 'something about the memory', session: 'a word about the session', text: 'words that wait in the bar', facts: 'a word about the fact check', ai: 'a word about the AI in use' };
+const HEARD = { run: 'an order', steer: 'a word to the running job', stop: '“stop”', bye: 'a goodbye', nothing: 'nothing to do', rest: '“pause”', goon: '“go on”', memory: 'something about the memory', session: 'a word about the session', everyday: 'a small question', text: 'words that wait in the bar', facts: 'a word about the fact check', ai: 'a word about the AI in use' };
 /** What a line in the emergency mode's own list says. */
 const WATCH = {
   question: () => ['It asked “Are you OK?”'], warning: () => ['The loud warning began'], asked: () => ['The user asked for help'], back: () => ['The user is back'], locked: () => ['The screen was locked'], unlocked: () => ['The screen was unlocked'], over: () => ['Everybody on the list was tried'],

@@ -103,7 +103,7 @@ async function write(on) {
 /** A job of the AI takes what is said on its way, and only then the hands go on. Simple commands (`steers` is false) take nothing: there the keyboard goes back first, they end, and this is the next job. They would wait for the field, and the field for them. */
 async function send() {
   const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } setText(''); typed = false; if (text) keep(text); const was = working && steers; const p = was ? api.call('tell', { text }) : null;
-  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(text ? `Told: “${text}”` : 'It has your file.'); } else { setText(text); told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
+  if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(r.why && r.did !== 'steer' ? r.why : text ? `Told: “${text}”` : 'It has your file.', false, r.why && r.did !== 'steer' ? 20000 : undefined); } else { setText(text); told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
   await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { setText(text); told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
 /**
@@ -171,7 +171,7 @@ function planned(s) {
 function voice(e) {
   const on = e.listening && e.from !== 'win'; const was = talking; talking = on; mic = e; ears = !!e.handsFree; if (on && !was) typed = false;
   $('talk').setAttribute('aria-pressed', String(on)); $('talk').setAttribute('aria-label', on ? 'Done talking' : 'Talk');   if ((on || was) && e.text !== undefined && !typed) { setText(e.final ? '' : e.text); $('t').scrollTop = $('t').scrollHeight; }
-  if (e.error) told(e.error, true, 12000); else if (e.stranger) told('Somebody called me, but not in your voice. Is it you? Click the microphone.', false, 6000); else if (e.next) told('I am listening: what next?', false, 0); else if (e.rest) told(e.handsFree ? `Say “Hey ${name}” to go on.` : 'Click the microphone to go on.'); else if (on) told(e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'I am listening.', false, 0); else if (was && e.nothing) told(e.handsFree ? `I am still here: say “Hey ${name}” when you want something.` : 'I did not hear any words. Try again.'); else if (was && e.final) told(iHeard(e.text)); else if (was) told(''); if (e.text && !e.error && !typed) { if (on && !e.next) air.say(e.text, { ms: 0, tail: true }); else if (was && e.final) air.say(`“${e.text}”`, { ms: 6000, tail: true }); } // what they say stands there by itself, live
+  if (e.error) told(e.error, true, 12000); else if (e.passed) told(e.passed, false, 9000); else if (e.stranger) told('Somebody called me, but not in your voice. Is it you? Click the microphone.', false, 6000); else if (e.next) told('I am listening: what next?', false, 0); else if (e.rest) told(e.handsFree ? `Say “Hey ${name}” to go on.` : 'Click the microphone to go on.'); else if (on) told(e.ending ? 'One moment…' : e.hearing ? 'Listening. Stop talking to send it.' : 'I am listening.', false, 0); else if (was && e.nothing) told(e.handsFree ? `I am still here: say “Hey ${name}” when you want something.` : 'I did not hear any words. Try again.'); else if (was && e.final) told(iHeard(e.text)); else if (was) told(''); if (e.text && !e.error && !typed) { if (on && !e.next) air.say(e.text, { ms: 0, tail: true }); else if (was && e.final) air.say(`“${e.text}”`, { ms: 6000, tail: true }); } // what they say stands there by itself, live
   hint();
 }
 async function look() {
@@ -190,6 +190,7 @@ api.on((e) => {
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { setText(e.text); told('Enter starts it.'); slim(); write(true); return; }
+  if (e.kind === 'hide_box') { api.call('hide'); return; }
   if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(iHeard(e.text, e.error || e.why), !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { lies(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
