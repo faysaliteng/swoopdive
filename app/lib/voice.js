@@ -199,7 +199,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     spokenJob = true; asking++; said = ''; let r; if (isBusy() && aloudAsked(text)) wanted = true;
     try { r = await service.say(text, { spoken: true, heard: part.told(), open: again || from === 'card', ...(other ? { readings: other } : {}) }); } catch (e) { r = { ok: false, did: 'run', error: String((e && e.message) || e).slice(0, 200) }; } finally { asking--; }
     if (!isBusy() && !asking) spokenJob = false; setImmediate(more);
-    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'skill', 'plan', 'setting'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; if (!r.ok || r.did !== 'run') asked = /[?？؟]\W*$/.test(String(r.error || r.why || '')); next(); } return r;
+    emit({ kind: 'voice_did', from, ...r, text }); if ((r.error || ['memory', 'session', 'skill', 'plan', 'setting'].includes(r.did)) && s().talks !== 'off') say(r.error || r.why); if (!isBusy() && !r.needsKey && !r.needsAccess && !r.needsYes && r.did !== 'stop') { owed = place; if (!r.ok || r.did !== 'run') asked = /[?？؟]\W*$/.test(String(r.error || r.why || '')); next(); } return r;
   }
   /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
   let cards = false; let ours = null; // what our own voice said last, and until when

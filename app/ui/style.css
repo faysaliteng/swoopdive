@@ -62,7 +62,7 @@ a { color: var(--sea); }
 .list { list-style: none; margin: 0 0 16px; padding: 0; }
 .list li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); } .list li:last-child { border-bottom: 0; }
 .list li > div { flex: 1 1 200px; min-width: 0; overflow-wrap: break-word; overflow-wrap: anywhere; } /* where the words would get less room than that, the buttons go below them */
-.list small { display: block; color: var(--soft); font-size: 13px; } .list small.bad { color: var(--bad); }
+.list li.session { margin-top: 14px; border-bottom-color: transparent; padding-bottom: 2px; } .list li.session:first-child { margin-top: 0; } .list small { display: block; color: var(--soft); font-size: 13px; } .list small.bad { color: var(--bad); }
 .list button { flex: none; padding: 5px 12px; } .does { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--on-sea); background: var(--sea); }
 .good { color: var(--good); } .bad { color: var(--bad); }

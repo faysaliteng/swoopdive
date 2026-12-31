@@ -5,8 +5,7 @@
  * macOS, DPAPI on Windows); without one they stay in memory and are gone when the app quits. The cipher is not asked
  * for anything before there is something to read or to save, and what it could not read is never written over.
  */
-const fs = require('fs');
-const path = require('path');
+const fs = require('fs'); const path = require('path'); const { nextOf } = require('./sessions');
 
 const { VOICES, TONES } = require('./mouth'); const { voiceFor } = require('./name-voice'); const { MODELS } = require('./models'); const { LOOK, CHOICES, RANGE } = require('./look');
 const DEFAULTS = { thinks: 'auto', backend: 'openai', models: { openai: '', gemini: '' }, services: [], service: '', plan: '', planModels: {}, approvals: 'task', sends: 'auto', payAsk: 'never', payLimit: 100, deleteAsk: 'never', stopFor: 3, mode: 'drive', yields: 'wait', speed: 'balanced', pointer: 'normal', shortcut: 'CommandOrControl+Shift+Space', pauseKey: 'CommandOrControl+Alt+Shift+Space', windowKey: '', openAtLogin: false, awake: 'job', history: true, historyDays: 2, logDays: 7, memory: true, knownStart: true, findSkills: true, planFast: false, talks: 'off', talkVoice: 'F5', talkSpeed: 1, talkTone: 'natural', captcha: false, hideManagers: true, systemQuestions: true, camera: true, voice: false, voiceModel: 'quick', voiceLanguage: '', heard: '', answerLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: false, nameFirst: true, voiceOnly: false, voiceUsual: 0, callName: 'SwoopDive', nameSpelled: [], ownWords: [], callTape: true, callTapeSay: true, callUsb: false, callAloud: true, voicePicked: false, welcomed: false, voiceAll: false, agreed: false, voiceAt: '', smallAt: '', shrinkAfter: 60, ...LOOK, updates: true };
@@ -100,8 +99,11 @@ function createStore({ dir, cipher = null, shop = false }) {
     prune() { const left = recent(jobs.past); if (left.length === jobs.past.length) return 0; const n = jobs.past.length - left.length; jobs.past = left; writeSealed('jobs.bin', jobs); return n; },
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); const same = jobs.saved.find((j) => j.task === String(job.task).trim().slice(0, 4000) && j.app === String(job.app || '').trim().slice(0, 80)); if (same) return same; /* the same job pressed twice is one */ saved([{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100)); return jobs.saved[0]; },
     unsave(id) { saved(jobs.saved.filter((j) => j.id !== id)); },
-    past(entry) { if (!settings.history) return; jobs.past = recent([entry, ...jobs.past]).slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
-    unpast(at) { const n = jobs.past.length; jobs.past = jobs.past.filter((j) => j.at !== at); if (jobs.past.length !== n) writeSealed('jobs.bin', jobs); return jobs.past.length !== n; },
+    past(entry) { if (!settings.history) return; jobs.past = recent([{ ...entry, s: nextOf(jobs.past, entry.at, jobs.begun) }, ...jobs.past]).slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
+    /** From here on a new session: when the last one was begun by a word, and the word itself. */
+    get begun() { return jobs.begun || 0; },
+    begin(at) { jobs.begun = at; if (settings.history) writeSealed('jobs.bin', jobs); },
+    unpast(at) { const n = jobs.past.length; const gone = new Set([at].flat()); jobs.past = jobs.past.filter((j) => !gone.has(j.at)); if (jobs.past.length !== n) writeSealed('jobs.bin', jobs); return jobs.past.length !== n; },
     /** The user's voice as a row of numbers: encrypted, on this computer only, gone when they say so. */
     voice: () => { if (!print) print = theirVoice(readSealed('voice.bin', null)); return print; },
     setVoice(v) { print = theirVoice(v); if (print) writeSealed('voice.bin', print); else fs.rmSync(at('voice.bin'), { force: true }); },

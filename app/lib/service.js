@@ -8,7 +8,7 @@ const keys = require('./keys');
 const claude = require('./claude');
 const { paceOf, isStop, isPause, isGoOn, wantsShown, langOf } = require('./words'); const onward = require('./onward'); const { createOwnWords } = require('./own-words'); const { createPointing } = require('./pointing'); const { GROUPS } = require('./voice-list');
 const { isBrowserName, lead } = require('./wording');
-const { createSignIn, lineOf } = require('./sign-in'); const { createOwnSettings, nameOf: nameOfLanguage, TOLD: ITSELF } = require('./own-settings'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
+const { createSignIn, lineOf } = require('./sign-in'); const { createOwnSettings, nameOf: nameOfLanguage, TOLD: ITSELF } = require('./own-settings'); const sessions = require('./sessions'); const { createAiSwitch, PACES } = require('./ai-switch'); const { createSkillDesk } = require('./skills'); const { createNoted } = require('./noted'); const { createInstalled } = require('./installed'); const { createFiles } = require('./files');
 const { createAbsent, LAW, PAGES } = require('./absent'); const { createSchedule } = require('./schedule'); const { createOwnHost } = require('./own-host'); const { createKept } = require('./kept-way'); const { createJobFiles } = require('./job-files'); const { SAYS_AI } = require('./standby'); const { publicOf, namesPublic } = require('./public-lines'); const { createFactCheck, asked: factsAsked, asPage } = require('./fact-check'); const { createLookUp } = require('./look-up');
 const { createRawLog } = require('./raw-log'); const { createHeard, fromCall } = require('./log-words');
 
@@ -389,10 +389,10 @@ function createService(o) {
   const talkOf = (j) => ({ ...(j.away ? { away: true } : {}), ...(j.facts && j.facts.length ? { list: listOf(j.facts) } : {}), at: j.at + (j.ms || 0), task: j.task, words: j.words || [], files: j.files || [], status: j.status, said: j.status === 'stopped' || (j.by === 'none' && j.status === 'done') ? '' : j.message });
   /** The card that the user gave in the last quarter of an hour is still known while that purchase goes on, so nobody has to say it twice. Only here in the running app, never written down; it is gone after the purchase. Passwords are not among it: they have their own place. */
   const fresh = (x) => !!x.raw && Date.now() - x.raw.at < 900000;
-  const talked = () => (talk = (talk || (store.settings().history ? store.jobs().past.slice(0, TOLD).reverse().map(talkOf) : [])).filter((x) => Date.now() - x.at < TALK).slice(-TOLD));
-  /** From the history before that: what has the same words as the job now, or, when the user speaks of earlier days, the last ones. */
+  const talked = () => (talk = (talk || (store.settings().history ? store.jobs().past.filter((j) => j.at > store.begun).slice(0, TOLD).reverse().map(talkOf) : [])).filter((x) => Date.now() - x.at < TALK).slice(-TOLD));
+  /** From the history before that, but not from the session that a new one has just put an end to: what has the same words as the job now, or, when the user speaks of earlier days, the last ones. */
   function older(task, since) {
-    if (!store.settings().history || !core.memory) return []; const past = store.jobs().past.filter((j) => j.at + (j.ms || 0) < since && j.status !== 'passed'); const like = core.memory.alike(task, past, (j) => `${j.task} ${(j.words || []).join(' ')} ${j.message || ''}`).slice(0, OLDER);
+    if (!store.settings().history || !core.memory) return []; const past = store.jobs().past.filter((j) => j.at + (j.ms || 0) < since && j.status !== 'passed'); const begun = store.begun; const like = core.memory.alike(task, past.filter((j) => !(j.at < begun && j.at > begun - TALK)), (j) => `${j.task} ${(j.words || []).join(' ')} ${j.message || ''}`).slice(0, OLDER);
     return [...new Set([...like, ...(BACK.test(task) ? past.slice(0, 25) : [])])].sort((a, b) => a.at - b.at);
   } const short = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
   const ago = (ms) => (ms < 90000 ? 'a moment ago' : ms < 5400000 ? `${Math.round(ms / 60000)} minutes ago` : ms < 129600000 ? `${Math.round(ms / 3600000)} hours ago` : `${Math.round(ms / 86400000)} days ago`);
@@ -539,6 +539,26 @@ function createService(o) {
     const { facts, ways } = memory.list(); const mine = facts.filter((f) => !f.app); const n = facts.length - mine.length; const rest = [mine.length > 5 ? `${mine.length - 5} more things about you` : '', n ? `${n} ${n === 1 ? 'thing' : 'things'} about your apps` : '', ways.length ? `${ways.length} ${ways.length === 1 ? 'job' : 'jobs'} I know the way for` : ''].filter(Boolean);
     return say1(!facts.length && !ways.length ? 'Nothing yet. Say “remember that …”, and I keep it.' : [...mine.slice(0, 5).map((f) => /[.!?]$/.test(f.text) ? f.text : `${f.text}.`), rest.length ? `${mine.length ? 'And ' : ''}${rest.join(', ')}.` : '', 'You see all of it under Memory.'].filter(Boolean).join(' ').replace(/^./, (c) => c.toUpperCase()));
   }
+  /** "New session", "forget this session", "forget the session about the invoices", "clear the history": said to SwoopDive itself. What could mean another program, and all of it at once, waits for a yes. */
+  let sessionAsk = null;
+  const newSession = () => { talk = []; store.begin(Date.now()); sessionAsk = null; emit({ at: Date.now(), kind: 'memory' }); };
+  const jobsIn = (gs) => gs.reduce((n, g) => n + g.jobs.length, 0); const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+  function dropSessions({ groups, open: now1, all }) {
+    const js = groups.flatMap((g) => g.jobs); if (all) { talk = []; if (keeper) keeper.forget(); store.forget(); wipe(); } else { store.unpast(js.map((j) => j.at)); if (keeper) for (const j of js) keeper.forget(j.at); talk = null; }
+    if (now1 || all) newSession(); if (files) files.sweep(); Promise.resolve(raw.drop(js.map((j) => ({ at: j.at, to: j.at + (j.ms || 0) })))).catch(() => {}); emit({ at: Date.now(), kind: 'memory' });
+  }
+  function sessionWords(t) {
+    const say1 = (why, more = {}) => ({ ok: true, did: 'session', why, ...more }); const waits = sessionAsk && Date.now() - sessionAsk.at < 60000 ? sessionAsk : null; sessionAsk = null;
+    if (waits && sending && sending.lets(t, { waits: true })) { dropSessions(waits); return say1(waits.all ? 'Done. My history is empty, and a new session begins. What I learned stays under Memory.' : 'Done. It is out of my history.'); }
+    const a = sessions.asked(t); if (!a) return null; if (a.op === 'new') { const had = talked().length; newSession(); return say1(had ? 'A new session. I begin without what we spoke about before; it stays in the history.' : 'A new session. Tell me what to do.'); }
+    const got = sessions.pick(a, store.jobs().past, { begun: store.begun }); const when = (g) => new Date(g.to).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    if (got.which) return say1(`I have ${got.which.length} sessions${a.words ? ` about “${a.words}”` : ''}: ${got.which.slice(0, 3).map((g) => `${when(g)}, “${short(g.jobs[g.jobs.length - 1].task, 50)}”`).join('; ')}${got.which.length > 3 ? ' and more' : ''}. Say one more word of the one you mean, or delete it under History.`);
+    if (got.none && !a.sure) return null; // then something else is meant, and it is a job
+    if (got.none) { if (a.which === 'this' && talked().length) { newSession(); return say1('Forgotten. A new session begins.'); } return say1(a.which === 'this' ? 'There is nothing in this session yet.' : a.which === 'all' ? 'My history is empty already.' : a.words ? `I find no session about “${a.words}” in my history.` : 'I find no such session in my history.'); }
+    const n = jobsIn(got.groups); const what = got.all ? `my whole history, ${many(got.groups.length, 'session', 'sessions')} with ${many(n, 'job', 'jobs')}` : got.groups.length > 1 ? `${got.groups.length} sessions with ${n} jobs` : `the session of ${when(got.groups[0])} with ${many(n, 'job', 'jobs')}`;
+    if (!a.sure) { sessionAsk = { ...got, at: Date.now() }; return say1(`Do you mean ${what}${got.groups.length === 1 ? ` (“${short(got.groups[0].jobs[got.groups[0].jobs.length - 1].task, 60)}”)` : ''}? Say yes, and I delete it. If you mean something in another program, name the program.`); }
+    dropSessions(got); return say1(got.open ? `Forgotten: ${what}. A new session begins.` : `Forgotten: ${what}.`);
+  }
   /** Words about the skills: "Skill: my invoices: …", "make a skill of what you just did". */
   const skillWords = (t) => (desk ? desk.about(t, { files: files ? files.waiting() : [], give: () => { const all = files.take(); if (all.length > 1) files.putBack(all.slice(1)); } }) : null);
   /** For one job: the plans as they are, and where its plan lines go. What it touched is known afterwards, so that a plain "yes" is the yes to that. */
@@ -553,6 +573,7 @@ function createService(o) {
     let era = stops; const NOT = { ok: false, did: 'nothing', why: 'You stopped it.' };
     pointed = [spoken ? await pointing.told(text).catch(() => '') : '', heard].filter(Boolean).join(' ');
     const raw1 = String(text || '').trim(); const mean1 = ownWords.does(raw1).trim(); const t = busy && busy.onward === 'write' && !isStop(mean1) ? raw1 : mean1; if (!t && !(files && files.has())) return { ok: false, did: 'nothing' }; if (!t && !(busy && !busy.quick)) return { ok: false, did: 'nothing', error: 'Tell me what to do with it.' };
+    if (sessionAsk && !(sending && sending.lets(t, { waits: true }))) sessionAsk = null; // whatever else is said: that question is over
     { const m = !(busy && busy.onward === 'write') && ownWords.said(t, { busy: !!busy && !busy.quick }); if (m) return m; }
     const a1 = absent && absent.said(t); if (a1) { if (busy && busy.away) await stop(); return a1; }
     if (isStop(t) && busy && busy.finish) { await busy.finish(); if (busy && busy.finish) await stop(); return { ok: true, did: 'stop' }; } if (isStop(t) && (busy || (own && own.recording()))) { await stop(); return { ok: true, did: 'stop' }; }
@@ -563,7 +584,8 @@ function createService(o) {
     const fresh = !busy && isStop(t) && schedule && talked().slice(-1).some((x) => (x.plans || []).some((n) => schedule.book.get(n)) && Date.now() - x.at < 600000);
     if (!busy && isStop(t) && !fresh && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: schedule && schedule.book.list().length ? 'Nothing is running. Your plans stay as they are.' : 'Nothing is running.' };
     if (badge && badge.drawn && badge.drawn().length && core.drawing && core.drawing.wipes(t)) { badge.draw(null); return { ok: true, did: 'wiped', why: 'The drawing is gone.' }; } // nobody has to think about that
-    { const m = await itself.said(t); if (m) return m; } if (!busy) { const m = about(t) || await ai.said(t, { spoken }) || await skillWords(t) || planYes(t) || await itself.meant(t); if (m) return m; }
+    if (busy && !busy.quick && sessions.asked(t)) return { ok: true, did: 'session', why: 'I am still working. Say it again when this job is done, or say stop first.' };
+    { const m = await itself.said(t); if (m) return m; } if (!busy) { const m = sessionWords(t) || about(t) || await ai.said(t, { spoken }) || await skillWords(t) || planYes(t) || await itself.meant(t); if (m) return m; }
     if (busy && isPause(t)) return rest(true); if (busy && (busy.rests || busy.yours) && isGoOn(t)) return rest(false); if (busy && !busy.quick && !busy.away) { const m = await ai.said(t, { spoken }); if (m) return m; }
     if (busy && busy.own && !busy.own.inner) { const w = own.said(t); if (w === 'go') return rest(false); return { ok: false, did: 'nothing', error: w }; }
     if (busy && !busy.quick) { const r = await steerWith(t, open); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
@@ -647,7 +669,7 @@ function createService(o) {
   });
   /** The password for job files lies where the passwords lie, and is the same one for SwoopDive and Akron Code. Whoever gives in another store for the passwords (a test) has to give this one in too. */
   const jobLock = o.jobLock !== undefined ? o.jobLock : o.vault || !core.createAkronLock ? null : core.createAkronLock({ platform }); const jobFiles = own && core.createShare ? createJobFiles({ core, store, host: own, schedule, lock: jobLock, vault, wallet, same: (a, b) => same(a, b), to: o.saveJobs, from: o.openJobs, platform, home: o.home, more: (l, p) => require('./quick').parse(l, p), emit: (e) => emit({ at: Date.now(), ...e }), log: (text) => jot('notice', { text }) }) : null; if (jobFiles) own.add(jobFiles.ops);
-  if (own && keeper) own.add(keeper.ops); /** The page needs to know only that there are steps to keep. */ const seen = (j) => ({ ...j, past: j.past.map(({ keep, ...x }) => (keep ? { ...x, keep: true } : x)) });
+  if (own && keeper) own.add(keeper.ops); /** The page needs to know only that there are steps to keep. */ const seen = (j) => { const gs = sessions.group(j.past); const g0 = gs[0]; return { ...j, past: j.past.map(({ keep, ...x }) => (keep ? { ...x, keep: true } : x)), sessions: gs.map((g) => ({ s: g.s, at: g.at, to: g.to, ats: g.jobs.map((x) => x.at), ...(g === g0 && sessions.isOpen(g, store.begun) ? { open: true } : {}) })) }; };
   const ops = {
     ...(absent ? absent.ops : {}),
     /** The user talks with somebody, or listens to something it opened: it says nothing and hears only its name. */
@@ -669,7 +691,7 @@ function createService(o) {
     /** The jobs without an AI (own-host.js). */
     words: (p) => ({ ...ownWords.op(p || {}), ...(p && p.action === 'list' ? { can: GROUPS.map(([name, l]) => [name, l.map(([say, does]) => [say, does])]) } : {}) }),
     own: (p) => (own ? own.op(p || {}) : { ok: false, error: 'There are no jobs of this kind here.' }),
-    run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || await itself.meant(p.task)); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
+    run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || sessionWords(String(p.task || '')) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || await itself.meant(p.task)); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
     stop,
     /** The list of the floating bar: what is set up, the models of one of them, and which one does the jobs from now on (ai-switch.js). */
     ai: (p) => ai.press(p || {}),
@@ -746,7 +768,12 @@ function createService(o) {
     unsave: ({ id } = {}) => { store.unsave(id); return { ok: true }; },
     /** One click: the history, the talk, the list of what is done, and the engine's own log. What it has learned stays. */
     forget: () => { talk = []; checked = null; if (keeper) keeper.forget(); store.forget(); wipe(); if (files) files.sweep(); return { ok: true }; },
-    unpast: ({ at: when } = {}) => { talk = null; if (keeper) keeper.forget(when); const ok = store.unpast(when); if (files) files.sweep(); return { ok }; },
+    unpast: ({ at: when } = {}) => { talk = null; if (keeper) keeper.forget(when); const j = store.jobs().past.find((y) => y.at === when); const ok = store.unpast(when); if (files) files.sweep(); if (j) Promise.resolve(raw.drop([{ at: j.at, to: j.at + (j.ms || 0) }])).catch(() => {}); return { ok }; },
+    /** The buttons of the history: a new session, or one of them away. `s`: its mark, as `sessions.group` gives it. */
+    session: ({ action, s } = {}) => {
+      if (action === 'new') { if (busy) return { ok: false, error: 'SwoopDive is working. Try again when it is done.' }; newSession(); return { ok: true }; }
+      const all = sessions.group(store.jobs().past); const g = all.find((y) => y.s === s); if (action !== 'drop' || !g) return { ok: false, error: 'This session is gone already.' }; dropSessions({ groups: [g], open: !busy && g === all[0] && sessions.isOpen(g, store.begun) }); return { ok: true };
+    },
     memory: ({ action, id, text } = {}) => {
       if (!memory) return { ok: false, error: 'There is no memory here.' };
       if (action === 'add') { const r = memory.add(text); return r.ok ? { ok: true } : { ok: false, error: r.why }; } if (action === 'own') { const r = memory.setOwn(text); return r.ok ? { ok: true } : { ok: false, error: r.why }; } if (action === 'drop') return { ok: memory.drop(String(id)) }; if (action === 'clear') { if (noted) noted.forget(); memory.clear(); return { ok: true }; } return { ok: true, ...memory.list() };
