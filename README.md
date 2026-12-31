@@ -1,12 +1,157 @@
 ![SwoopDive: lets your AI use the mouse and keyboard of your computer, macOS or Windows](assets/banner.png)
 
-# SwoopDive
+# SwoopDive - ChatGPT Skydive alternative
 
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 [![SwoopDive MCP server](https://glama.ai/mcp/servers/faysaliteng/swoopdive/badges/score.svg)](https://glama.ai/mcp/servers/faysaliteng/swoopdive)
 
-**[swoopdive.com](https://swoopdive.com)** · **The true alternative to ChatGPT Skydive, on macOS and Windows, and new [on Linux](#on-linux).** Say it or write it, and SwoopDive does it: in your apps and
-browsers, in one go, with a pointer of its own beside yours. And you choose the AI.
+### Say it or type it, and your computer does it.
+
+SwoopDive gives your AI a real mouse and a real keyboard. It opens your apps, clicks, types, checks the result and tells you when it is done, in your own language. **Free, open source, on Mac, Windows and Linux, with the AI you already have.** The open alternative to ChatGPT Skydive.
+
+### 📞 New: it calls any number and talks like a person
+
+Give it a number or a name, and say what it is about. SwoopDive dials in the calling program on your Mac, talks in a natural voice, lets the other side finish, answers, asks back, and says goodbye when all is settled. Then it tells you what came of it.
+
+- "Call the hotel and book a room for Saturday, up to 130 pounds."
+- "Call Mum and tell her that I arrive at half past six."
+- "Call my doctor and ask for an appointment."
+
+When only you can decide, it asks them to hold the line, asks you, and goes on with your answer. **[Listen to a call](https://swoopdive.com/#calls)** (a test: the other side is another AI, and nobody was rung).
+
+It reaches every number that your calling program can reach. With WhatsApp, which we tried with real calls, these are all numbers that use WhatsApp. Calls work on a Mac so far. [What was tried, and where it works](#calls-messages-and-shopping).
+
+### Download
+
+One click starts the download.
+
+<p>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
+</p>
+<p>
+<a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="212" height="58" alt="Download from the Microsoft Store"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
+</p>
+<p>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
+</p>
+
+Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.4/SwoopDive-0.15.4-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+
+### 🏆 Only in SwoopDive
+
+On 31 December 2026 we searched the code of 30 open projects of this kind for each of these points, and found none of them there. [The list, and what comes nearest](docs/ONLY-HERE.md).
+
+| | What it does for you |
+| --- | --- |
+| **It phones for you** | "Call the hotel and book a double room for Saturday, up to 130 pounds." It dials on your computer, talks in a natural voice, asks them to hold the line when only you can decide, asks you, goes on with your answer and hangs up. The call is recorded for you. [More](#calls-messages-and-shopping) |
+| **It answers for you while you are away** | Only the people you name, in your way of writing, and only what you allowed. [More](#standby-it-answers-while-you-are-away) |
+| **"Are you OK?"** | No sign of you for the time you set: it asks, louder the second time, and then calls the people you chose. [More](#emergency-are-you-ok) |
+| **It checks a talk while it runs** | Every number, date and event that is said is looked up, and stands there as true, false, partly or not clear, with the page. [More](#fact-check-while-somebody-talks-and-lessons) |
+| **It understands more than 1,600 languages** | Spoken, and turned into text on your own computer. The most we found elsewhere is 100. We tried 17 of them, and [how well it hears](#voice) differs. |
+| **It listens only in your language** | "Only react to my Bengali." What is spoken around you in another language is left alone. [More](#voice) |
+| **It pays, and the AI never sees the card** | The number stays in your Mac's Keychain, on Windows sealed for you. SwoopDive types it; the AI hears "Everyday card". [More](#the-wallet) |
+| **It makes and keeps your passwords** | A strong one for each new account, typed only on that site. |
+
+**And it goes on.** We keep developing SwoopDive, also when everybody else stops. Did we miss a project that can do one of these? [Tell us](https://github.com/faysaliteng/swoopdive/issues), and we correct it.
+
+### Works with the AI you have
+
+**With your plan, without a key**
+
+<p>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-claude.svg" width="96" height="88" alt="Claude"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-chatgpt.svg" width="96" height="88" alt="ChatGPT, through Codex"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-grok.svg" width="96" height="88" alt="Grok"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-copilot.svg" width="96" height="88" alt="GitHub Copilot"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-cursor.svg" width="96" height="88" alt="Cursor"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-kimi.svg" width="96" height="88" alt="Kimi"></a>
+</p>
+
+<a href="https://opencode.ai"><img src="assets/readme/works-with-opencode.svg" width="192" height="32" alt="Works with OpenCode"></a>
+
+Claude, ChatGPT, Grok and OpenCode are tested on a Mac. Copilot, Cursor and Kimi Code are built from their documentation and not tried yet.
+
+**With a key, from 26 services or any other that speaks their format**
+
+<p>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-claude.svg" width="96" height="88" alt="Anthropic Claude"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-chatgpt.svg" width="96" height="88" alt="OpenAI"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-gemini.svg" width="96" height="88" alt="Google Gemini"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-grok.svg" width="96" height="88" alt="xAI Grok"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-deepseek.svg" width="96" height="88" alt="DeepSeek"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-kimi.svg" width="96" height="88" alt="Moonshot Kimi"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-qwen.svg" width="96" height="88" alt="Alibaba Qwen"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-glm.svg" width="96" height="88" alt="Z.ai GLM"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-mistral.svg" width="96" height="88" alt="Mistral"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-minimax.svg" width="96" height="88" alt="MiniMax"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-cohere.svg" width="96" height="88" alt="Cohere"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-nvidia.svg" width="96" height="88" alt="NVIDIA"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-openrouter.svg" width="96" height="88" alt="OpenRouter"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-vercel.svg" width="96" height="88" alt="Vercel AI Gateway"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-huggingface.svg" width="96" height="88" alt="Hugging Face"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-groq.svg" width="96" height="88" alt="Groq"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-cerebras.svg" width="96" height="88" alt="Cerebras"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-together.svg" width="96" height="88" alt="Together AI"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-fireworks.svg" width="96" height="88" alt="Fireworks"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-deepinfra.svg" width="96" height="88" alt="DeepInfra"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-sambanova.svg" width="96" height="88" alt="SambaNova"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-novita.svg" width="96" height="88" alt="Novita AI"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-siliconflow.svg" width="96" height="88" alt="SiliconFlow"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-nebius.svg" width="96" height="88" alt="Nebius"></a>
+</p>
+
+Also TrustedRouter and Requesty.
+
+**On your own computer, so nothing of your screen leaves it**
+
+<p>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-ollama.svg" width="96" height="88" alt="Ollama"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-lmstudio.svg" width="96" height="88" alt="LM Studio"></a>
+<a href="#which-ai-to-use"><img src="assets/readme/ai-vllm.svg" width="96" height="88" alt="vLLM"></a>
+</p>
+
+Also Jan and llama.cpp. How good a model is at it depends on the model: [which AI to use](#which-ai-to-use).
+
+<sub>The names and logos belong to their makers and only say what SwoopDive runs on and works with. None of these makers is connected with SwoopDive or has endorsed it. [Where the drawings come from](assets/readme/LICENSE.md).</sub>
+
+![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
+
+*Real time, version 0.10.1 with Claude Sonnet 5.6. The mail page and the people in it are made up.*
+
+## What it has shown
+
+| The test | SwoopDive | Others |
+| --- | --- | --- |
+| **[Skydive-Arena](#fast-scenes-skydive-arena)**, a public test we did not write: 13 fast games whose clock never stops, most with speech or music | **13 of 13 passed.** The passed rounds average **931** of 1000 points; its very first tries averaged 466 | Published averages: ChatGPT Skydive 815, MiniSkydive 453, Open-Skydive 227, Freefall 200 |
+| **[The random test](#who-solved-what)**, 26 to 30 pages from easy to very hard, drawn at random | **30 of 30 in 166 s, no wrong click** (version 0.10.1 with Claude Sonnet 5.6; the engine of 0.13 took 172.5 s, also without one), and 30 of 30 with three other AIs | ChatGPT Skydive 25 of 26 with 7 wrong clicks (another draw), Freefall 19 of 25 with 39, open-skydive 15 of 26, OpenSky 13 of 26, localdive 4 of 26, DeskDive 0 of 26 |
+| **[101 everyday jobs](#101-jobs-one-by-one)** in 22 languages: mail, shops, tables, chats, emergencies | **95 of 101** in the last whole round, 82 at the very first try | not run |
+| **Nine jobs in one prompt**, in real apps | 9 of 9 in 238 s | localdive 9 of 9 in 216 s, open-skydive 9 of 9 in 732 s |
+
+On the random test it did best of the seven programs we ran, ours included, and we know of no other open program that has passed all 13 games of the Arena.
+
+**Read the small print; we wrote it ourselves.** The 931 is the best passed round of each game out of several, with three different AIs, and it may practise first, so it is no fair race against Skydive's 815. The random test and the 101 jobs are ours. Most programs ran once. [Where SwoopDive loses](#who-solved-what) stands there too, and [the pages are public](https://github.com/faysaliteng/ai-computer-use-benchmark-test): run them against any program, ours first. How it all works is in [the paper](https://swoopdive.com/paper.html).
+
+## What it can do
+
+- **Whole jobs from one sentence.** Answer the mails, fill in the form, book the table, tidy the folder, build the spreadsheet, cut the trailer. Also [the same thing a hundred times](#jobs-over-many-things), without doing any of it twice.
+- **You talk, it talks back.** Give it a name when it starts, say "Hey Kiri", and speak in one of 49 languages. It answers with natural voices in 41 languages, made on your computer. You can cut in while it talks.
+- **Your AI, your plan.** Claude, ChatGPT, Grok, Kimi, Cursor or Copilot with the plan you already pay for; any API key; or a model on your own computer. It finds what is there and helps you sign in.
+- **It changes its own settings when you ask.** "Answer in Bengali", "talk slower", "make your letters bigger": nothing has to be clicked. That matters when [you cannot use a mouse or see the screen](#if-you-do-not-see-the-screen).
+- **Fast.** One click takes 0.16 to 0.26 s, a spoken simple command starts 0.3 to 2 s after your last word, and a job you have shown it once runs again without any AI.
+- **It keeps up with moving things.** It works out where a ball or a cup will be and is there in time, and it listens for a word or a tune while it works.
+- **Live eyes, on Mac, Windows and Linux.** An AI answers two or three seconds after it saw the picture, and by then a moving thing is somewhere else. SwoopDive's own eyes follow whatever moves all along, so the click lands on the thing that was meant, wherever it is by then, and it can hold the mouse button on it. [How that was measured](#live-eyes).
+- **It waits while you use the computer.** Click, type or scroll, and it steps back. It goes on by itself the moment you let go: about half a second after a click or a scroll, about a second after the last key. If you would rather work side by side, choose that under *While I use the computer*.
+- **Allowed from the start, stopped at once.** One order does the whole job. Choose [Ask first](#ask-first-or-auto) and it waits for your yes; Escape twice stops it.
+- **Small.** The program is about 5 MB to download, written in Rust, with no browser inside. The voices, about 830 MB, come by themselves once at the first start; you can also start without them.
+
+**If you like the idea, give it a star.** That is how other people find it. And [come and help](CONTRIBUTING.md), also without writing code.
+
+<details>
+<summary><b>Everything it does, one by one</b></summary>
 
 - **Talk to it.** "Hey SwoopDive, open the browser and …" It starts, waits for the result, tells you what came out and asks what is next. What you say
   is turned into text on your own computer. Give it [a name of your own](#voice), "Hey Minu", and let it answer only to your voice.
@@ -20,7 +165,7 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
 - **Ask first, or Auto.** A switch in the bar: it prepares everything and waits for your yes before anything is sent, posted, ordered or paid for, or one command does the whole job, sending and buying included. [More](#ask-first-or-auto).
 - **Your language.** Write to it in any language your AI knows, and say yes in any of them. Spoken orders are turned into text on your computer, [in 25, 49 or more than 1,600 languages](#voice), depending on the speech model you choose.
 - **Calls, messages, shopping.** "Call my son": it asks who that is, calls, and [keeps quiet](#calls-messages-and-shopping) until you say its name. In a shop it fills in what you tell it, reads the order back and buys when you say so.
-- **It can talk back**, with one of ten natural voices made on your own computer. [Off until you turn it on](#it-talks-back).
+- **It can talk back**, with natural voices made on your own computer, in 41 languages. [More about them](#it-talks-back).
 - **It is there when you are not.** It [answers the people you named](#standby-it-answers-while-you-are-away) while you lie down, [asks "Are you OK?"](#emergency-are-you-ok) and calls somebody you chose when no answer comes, and does a job [at another time](#plans-at-another-time-once-or-again-and-again), once or every weekday.
   For all three the computer has to be on, awake and unlocked, and none of them replaces a medical alarm.
 - **It learns how you want it done.** Correct it once and it [notes that](#memory). Teach it [skills of your own](#skills). For 107 programs it brings [a guide](#guides-for-107-programs) along.
@@ -39,25 +184,10 @@ browsers, in one go, with a pointer of its own beside yours. And you choose the 
   for your user) and types it only on that site.
 - **Yours stays yours.** Password fields are black in every picture that goes to the AI. No open port, no telemetry. Once a day the app asks GitHub which version is the newest; the question says nothing about you, and one switch turns it off.
 
+</details>
+
 Nothing here is a promise: [the proof](#proof) has the runs, and [who solved what](#who-solved-what) puts it side by side with ChatGPT Skydive and six free programs,
 also where they win. It is also the computer use of [Akron Code](https://github.com/faysaliteng/akron-code).
-
-## Only in SwoopDive
-
-On 31 December 2026 we searched the code of 30 open projects of this kind for each of these points, and found none of them there. [The list, and what comes nearest](docs/ONLY-HERE.md).
-
-| | What it does for you |
-| --- | --- |
-| **It phones for you** | "Call the hotel and book a double room for Saturday, up to 130 pounds." It dials on your computer, talks in a natural voice, asks them to hold the line when only you can decide, asks you, goes on with your answer and hangs up. The call is recorded for you. [More](#it-phones-for-you) |
-| **It answers for you while you are away** | Only the people you name, in your way of writing, and only what you allowed. [More](#standby-it-answers-while-you-are-away) |
-| **"Are you OK?"** | No sign of you for the time you set: it asks, louder the second time, and then calls the people you chose. [More](#emergency-are-you-ok) |
-| **It checks a talk while it runs** | Every number, date and event that is said is looked up, and stands there as true, false, partly or not clear, with the page. [More](#fact-check-while-somebody-talks-and-lessons) |
-| **It understands more than 1,600 languages** | Spoken, and turned into text on your own computer. The most we found elsewhere is 100. We tried 17 of them, and [how well it hears](#voice) differs. |
-| **It listens only in your language** | "Only react to my Bengali." What is spoken around you in another language is left alone. [More](#voice) |
-| **It pays, and the AI never sees the card** | The number stays in your Mac's Keychain, on Windows sealed for you. SwoopDive types it; the AI hears "Everyday card". [More](#the-wallet) |
-| **It makes and keeps your passwords** | A strong one for each new account, typed only on that site. |
-
-**And it goes on.** We keep developing SwoopDive, also when everybody else stops. Did we miss a project that can do one of these? [Tell us](https://github.com/faysaliteng/swoopdive/issues), and we correct it.
 
 **Free and open source**, under the [MIT licence](LICENSE.md). Come and help: [how to contribute](CONTRIBUTING.md), also without writing code.
 
@@ -67,16 +197,54 @@ Up to version 0.7 SwoopDive itself was called Deepdive; [what that means for you
 machines, where every change runs 43 checks in real apps, and on Windows 11 in a virtual machine (ARM). Not yet on a Windows 10 PC, nor on a
 Windows 11 computer without a virtual machine. It does one job at a time, and it can make mistakes, so stay near the screen while it runs.
 
+## First steps
+
+**1. Get it.**
+
+- **Mac** (macOS 13.3 or later): take the disk image from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest), `mac-arm64` for an Apple chip, `mac-x64` for an Intel chip. Open it, drag SwoopDive into *Applications*, and start it there.
+- **Windows** 10 or 11: [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL) is the easiest way, and the Store keeps it up to date. Microsoft checks every version first, so a new one gets there a little later. Who does not want to wait takes [the installer](#windows-without-the-store).
+
+**2. Give it a name.** The first thing SwoopDive asks is what you want to call it. Type a name, such as Kiri or Alex, and press *Start*. From then on all it needs to listen and to talk comes by itself, once, about 830 MB, while you go on; it says so when it is ready. *Start without voices* leaves that out.
+
+**Allow it (only on a Mac).** macOS asks for three things: to see the screen, to use the mouse and the keyboard, and the microphone. No program can give these to itself. The first time you ask it to look at you, macOS also asks for the camera. The page *Permissions* shows what is missing and opens the right page of the settings. Turn SwoopDive on there; when macOS wants to start it again, let it. Everything SwoopDive decides itself is allowed from the start.
+
+**3. Choose the AI.** Open the page *AI*. There are three ways:
+
+- **A plan you already pay for.** SwoopDive uses the maker's own command-line program and finds the ones that are on your computer. The chat apps, such as Claude or ChatGPT for the desktop, are not enough. What is missing has a button beside it: *Install and sign in*, or *Sign in*. It opens the maker's own program in a terminal window, and you sign in there; SwoopDive never sees your password. Then press *Use*. In the copy from the Microsoft Store you put the program in yourself, with the line for your computer in PowerShell:
+
+  | Your plan | Its program | Windows (PowerShell) | Mac (Terminal) |
+  | --- | --- | --- | --- |
+  | Claude | `claude` | `irm https://claude.ai/install.ps1 \| iex` | `curl -fsSL https://claude.ai/install.sh \| bash` |
+  | ChatGPT | `codex` | `irm https://chatgpt.com/codex/install.ps1 \| iex` | `curl -fsSL https://chatgpt.com/codex/install.sh \| sh` |
+  | Grok | `grok` | `irm https://x.ai/cli/unified/install.ps1 \| iex` | `curl -fsSL https://x.ai/cli/unified/install.sh \| bash` |
+  | Kimi | `kimi` | `irm https://code.kimi.com/kimi-code/install.ps1 \| iex` | `curl -fsSL https://code.kimi.com/kimi-code/install.sh \| bash` |
+  | Cursor | `cursor-agent` | `irm 'https://cursor.com/install?win32=true' \| iex` | `curl https://cursor.com/install -fsS \| bash` |
+  | GitHub Copilot | `copilot` | `winget install GitHub.Copilot` | `curl -fsSL https://gh.io/copilot-install \| bash` |
+
+- **An API key.** Press *Add an API key* and paste it.
+- **A model on your own computer**, with Ollama, LM Studio or another: SwoopDive looks for it by itself.
+
+**4. Talk to it.** Say "Hey" and its name, and what should happen. It understands 49 languages and finds out by itself which one you speak. For any of the others, such as Gujarati, Marathi, Punjabi, Tamil, Telugu or Urdu, tell it once: "set the listening language to Tamil". 82 languages can be chosen. It answers with a natural voice in 41 languages, among them English, Arabic, Hindi, Bengali, Gujarati, Tamil, Telugu, Marathi, Punjabi, Turkish, Indonesian, Vietnamese, Japanese and Korean; in others, such as Chinese or Urdu, with the voice of your computer. You can turn listening and talking off under *Look and voice, Voice*.
+
+**5. Try something small.** "Open the calculator and work out 63 times 27." "Open YouTube." "What is on my screen?" Then something real.
+
+**6. Good to know.** Escape twice stops it at once. From the start it does the whole job by itself; choose *Ask first* under the writing field, and it waits for your yes before it sends or orders something. And you can change its settings by telling it: "answer in Bengali", "talk slower", "make your letters bigger", "your name is Kiri", "sign me in to ChatGPT". Nothing has to be clicked for that. Only keys, other AI services, shortcuts and a few safety ticks stay in its window.
+
+### Windows without the Store
+
+Each release has an installer for Windows, `win-x64.exe` for Intel and AMD, `win-arm64.exe` for ARM. It is signed with a certificate of our own, not with one that Windows knows. So:
+
+1. Download the installer from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest) and open it.
+2. Windows may show a blue window, "Windows protected your PC". That is because it does not know who made the file. *More info*, *Run anyway* opens it; it is needed once for each version you download. SwoopDive then installs for you alone, without an administrator's password.
+3. If you want Windows to name us as the maker and to notice when the file was changed, put our certificate in as well: open `SwoopDive-certificate.cer` from the same release, *Install Certificate*, *Current User*, *Place all certificates in the following store*, *Trusted Root Certification Authorities*. **You do not need this to use SwoopDive.** It means that this Windows account trusts every program signed with our key, so do it only if you trust us, and compare the SHA-256 fingerprint first: `DAE9D21AE5EB59E58D41B9F1B3A44F5D5A92C587DF9FB412D38AA104BC3C51E7`. It can be taken out again with `certmgr.msc`. The blue window can still appear, because that depends on how well known a file is.
+
+With *Smart App Control* on, Windows 11 can refuse the installer altogether; then take the Store. Do not have both: remove the one from the installer when you change to the Store.
+
 ## See it work
 
 ### On a Mac
 
-**The floating bar.** Three orders go into it: open a mail, say what it is about, write an answer. When a job begins, the bar glides to the right side and tells every step; then it comes back with the result, or with a question: the answer is written, and it goes out only after your yes. SwoopDive works with its own pointer, and the Mac's own arrow stays free.
-Part of one run with version 0.10.1 and Claude Sonnet 5.6, in real time. The mail page and the people in it are made up.
-
-![The floating bar: an order is written into it, it glides to the right side, tells each step, and comes back with the result and a question](assets/demo-bar.webp)
-
-Claude Opus 5.6 does each of the other jobs below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
+Claude Opus 5.6 does each of the jobs below through SwoopDive from one prompt, on a real Mac (M4, 24 GB). The clock in the corner is the real time
 of the whole job, Claude's thinking included. Each film shows one run, not an average.
 
 **The random test, whole.** 26 pages drawn just before the run: sliders, a snake, a sliding puzzle, pairs to find, a ball to catch, a maze, windows that get in the way. All 26 solved, with no wrong click: 159 s on the pages, 175 s on the clock with the changes from page to page. Shown four times faster.
@@ -225,8 +393,9 @@ Up to version 0.9.2 there were 26. Four came with 0.10: a button to be held down
 
 Measured on 24 December 2026 on a Mac (M4) in Safari, with the least thinking. Claude ran on a Claude plan, without an API key (`--effort low`); the others, where the table says nothing else, with a key, through a service that passes the questions on and adds about a second to every answer. Every whole run of these versions is in the tables:
 
-| Versions 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the morning | Draw | Solved | Time for all | Wrong clicks |
+| Versions 0.13.0, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0, 0.11.0 and 0.10.1, 25 December in the evening to 26 December in the afternoon | Draw | Solved | Time for all | Wrong clicks |
 | --- | --- | --- | --- | --- |
+| 0.13.0, a state from the afternoon before its release (26 December) | f100-12140662 | 30 of 30 | 172.5 s | 0 |
 | 0.12.4, as published except for the version number | f100-12140662 | 30 of 30 | 180.7 s | 1 |
 | 0.12.3 as published | f100-12140662 | 30 of 30 | 175.2 s | 0 |
 | 0.12.3, a state from half an hour earlier, not published | f100-12140662 | 30 of 30 | 193.2 s | 0 |
@@ -471,7 +640,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | [DeskDive](https://github.com/lymvista/DeskDive) 0.5.0 | Claude Sonnet 5.6 | 0 of 26 | stopped by itself | 0 | waits for a person at every Return key |
 | [TipTour](https://github.com/milind-soni/tiptour-macos) | – | cannot take part: it does not type | – | – | – |
 
-**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) it is far behind Skydive and behind the other open programs. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
+**Where SwoopDive loses:** in [fast scenes with sound and movement](#fast-scenes-skydive-arena) its first tries were far behind Skydive, and it may have to practise a new game before it passes. In chess it lost every game that the AI thought out by itself; since 0.14.0 it works the moves out on your computer, and it has [won its first game](#chess) against the Mac's own program. Skydive was quicker on 17 of the 26 pages, because its AI starts to answer sooner. localdive with Opus needed 216 s for the long prompt, SwoopDive 238 s. In
 [seven Windows problems](#with-other-free-projects) open-skydive solved all 7. And it was localdive that finished the photo job first.
 
 **Try it yourself, with any program:** the pages and jobs are a repository of their own, the [AI Computer Use Benchmark Test](https://github.com/faysaliteng/ai-computer-use-benchmark-test).
@@ -488,7 +657,7 @@ repaired with pages of this kind;** most programs ran once. The details stand be
 | Whole small job | – | 63 × 27 in Calculator, from the prompt to the checked result: 2.6 to 3.7 s (DeepSeek V4.1 Flash), 4.7 s (Claude Haiku 5.5) |
 | Questions on the way | a short pause before it sends or deletes for good | as you choose: it asks before it sends or buys, or none for what your prompt names; always 3 seconds before paying and before deleting something you never spoke of |
 | Passwords and one-time codes | – | filled in by SwoopDive itself, without asking you |
-| You use the computer meanwhile | it lets go when you take the mouse | on a Mac both go on; it waits only while you work in the very app it is in. On Windows both can move the mouse; it waits while you click or type |
+| You use the computer meanwhile | it lets go when you take the mouse | it lets you, and goes on by itself the moment you let go of mouse and keyboard. In the settings you can let it work on beside you |
 | Use from other AI programs | – | yes, as an MCP server |
 | Source code | closed | here, to read and change |
 
@@ -545,8 +714,25 @@ Edge, repaired since and not run again for this table. What was said above holds
 
 ### Fast scenes: Skydive-Arena
 
-[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, ten of them with speech or music. **With DeepSeek, SwoopDive does badly there.** One run each on
-26 December 2026, a state shortly before 0.12.1 (`5fa0554`), DeepSeek V4.1 Flash, Safari on a Mac; 0 to 1000 points. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
+[Skydive-Arena](https://github.com/MiG-NJU/MiniSkydive) is a public test that we did not write: 13 small games whose clock does not stop, most of them with speech or music, 0 to 1000 points. **SwoopDive has passed all 13 of them, every level in one go**,
+five of them with what is new in 0.13: the AI writes a small program that watches the screen and listens on the computer itself, works out where a thing will be, and acts in that moment, while the AI thinks on. The other eight it passed with rules that wait for a word, a tune or a sight.
+
+| | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skydive, published | 768 | 716 | 994 | 430 | 938 | 972 | 938 | 1000 | 982 | 754 | 989 | 799 | 311 | **814.7** |
+| SwoopDive, first try with a large AI | 0 | 562 | 909 | 737 | 12 | 238 | 679 | 824 | 858 | 326 | 913 | 2 | 0 | **466.2** |
+| SwoopDive, the round that passed | 900 | 944 | 970 | 900 | 967 | 1000 | 861 | 988 | 971 | 804 | 956 | 915 | 929 | **931.2** |
+| AI of that round | Opus | Opus | Astra | Opus | Opus | Sonnet | Opus | Sonnet | Opus | Opus | Sonnet | Astra | Opus |  |
+| Passed with | program | program | rules | rules | program | rules | rules | rules | rules | program | rules | rules | program |  |
+| Official rounds, and how many passed | 6 (3) | 3 (1) | 2 (2) | 4 (1) | 7 (1) | 5 (2) | 3 (1) | 3 (1) | 3 (1) | 7 (1) | 2 (2) | 5 (2) | 5 (1) |  |
+| Practice rounds on other boards | 5* | 13* | – | 5* | 14* | – | 1 | – | 1* | 3* | – | – | 5* |  |
+
+\* The AI took a program or notes over from there. Opus and Sonnet are Claude Opus 5.6 and Sonnet 5.6 on a Claude plan, Astra is GPT-6.3 Astra on a ChatGPT plan; 26 and 27 December 2026, on a Mac with M4, with states between 0.12.3 and 0.13.0.
+
+**The 931 is no fair race against Skydive's 815.** For each game it is the passed round with the most points, out of several; three AIs had a part in it; we changed SwoopDive between the rounds after we had seen what went wrong; and in seven games the AI had practised on other boards first.
+About twenty more rounds were broken off, nine of them in *robot*, which is why its first try counts as 0. What it shows is that each of these games can be done from the outside. A whole series of 13 with one AI and one fixed version is still missing. In a game of a new kind SwoopDive may have to practise first.
+
+**With a small AI it did badly.** One run each on 26 December 2026, a state shortly before 0.12.1 (`5fa0554`), without such programs, DeepSeek V4.1 Flash, Safari on a Mac. The other numbers are those the makers of the test have published; their open programs ran with DeepSeek V4.1 Flash too.
 
 | | cups | penguin | that | chorus | foley | stop | studio | courier | festival | duet | desk | mask | robot | mean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -555,21 +741,9 @@ Edge, repaired since and not run again for this table. What was said above holds
 | The makers' plain picture loop | 227 | 406 | 130 | 0 | 13 | 347 | 841 | 753 | 426 | 11 | 847 | 209 | 246 | **342.8** |
 | Open-Skydive | 171 | 257 | 128 | 96 | 62 | 742 | 306 | 307 | 40 | 14 | 636 | 189 | 0 | **226.8** |
 | Freefall | 163 | 241 | 0 | 10 | 0 | 450 | 627 | 285 | 132 | 2 | 469 | 226 | 0 | **200.4** |
-| SwoopDive | 0 | 57 | 196 | 0 | 0 | 98 | 249 | 766 | 42 | 0 | 270 | 1 | 0 | **129.2** |
+| SwoopDive, just before 0.12.1 | 0 | 57 | 196 | 0 | 0 | 98 | 249 | 766 | 42 | 0 | 270 | 1 | 0 | **129.2** |
 
-Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two causes were plain faults of ours,
-repaired in 0.12.2, and the scores were not measured again since: SwoopDive did not read lines that the AI had wrapped in other marks, and in *robot* it took one of them for the end of the job after 13 seconds. For ordinary work in apps and on web pages the tables above and below say more; for games, music and rhythm take something else.
-
-**With a stronger AI it goes much better, but only eight tasks are measured.** One run each on 26 December 2026, a state after 0.12.3 (`6243ab9`; festival, duet and desk: `a7866fd`), GPT-6.3 Astra through Codex on a ChatGPT plan, same Mac, same rules:
-
-| | that | chorus | stop | studio | courier | festival | duet | desk |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Skydive | 994 | 430 | 972 | 938 | 1000 | 982 | 754 | 989 |
-| SwoopDive with GPT-6.3 Astra | 909 | 737 | 238 | 679 | 824 | 858 | 326 | 913 |
-
-Both the AI and SwoopDive's own state are others than in the table above, so the difference is not the AI's alone. In *chorus* SwoopDive recognised the tune by itself and pressed the key about 0.3 s later. In *stop* it decided right in four of five levels, but did too little of the work beside it.
-In *studio* it passed four of five levels; in the last one a drag was let go too late and the AI then gave no answer for 52 s. In *duet* it made the keys ready too late, and in one level not at all; where they were ready it hit all 29 notes, but also pressed 18 times when no note was there.
-*festival* and *duet* were played a second time, because in the first try the Mac itself asked a question on the screen; those tries do not count. During *desk* another such question stood open all the time; SwoopDive left it alone, and no step was refused because of it. The other five tasks have not been played with this AI.
+Four single models that the makers tested as well have fewer points (12.3 to 61.9). The words were heard, as far as we looked into the runs, but the AI was asked too late, only went on listening, or took the wrong picture. Two plain faults of ours were repaired in 0.12.2; the table has not been measured again with this AI.
 
 **Nine everyday jobs in real apps**, with the same AI on the same Mac, also on 24 December 2026: Claude Sonnet 5.6 at low effort, through Claude Code on a Claude plan. Each job was a job of its own,
 with made-up files and people, run once, at most 180 s (Word: 240 s), and judged by a separate program that looks at the files and pages, not at what the AI says. Times in seconds; **bold** is the fastest right one:
@@ -631,9 +805,11 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 
 ## The app
 
+For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoopdive/releases/latest); for Windows, from [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), or as [an installer](#windows-without-the-store). What to do then stands under [First steps](#first-steps).
+
 ![The SwoopDive app: a job in plain words, its memory, the question before a mail is sent, and the box that tells what it does](assets/app.webp)
 
-- **Eight pages.** Job, AI, Permissions, Look and voice, Skills and memory, Schedule and away, Wallet and passwords, General. Each setting stands in one place, with its explanation behind a "?". *Find a setting*, on top of the menu, finds it by its own words and by others people use for it, such as "token", "transparent" or "stop asking".
+- **Nine pages.** Job, Your jobs, AI, Permissions, Look and voice, Skills and memory, Schedule and away, Wallet and passwords, General. Each setting stands in one place, with its explanation behind a "?". *Find a setting*, on top of the menu, finds it by its own words and by others people use for it, such as "token", "transparent" or "stop asking".
 - **AI, API keys.** Press *Add an API key* and paste an OpenAI or Google key. The app sees whose it is, tries it (no picture and no text is sent), and
   keeps it encrypted: in the Keychain's protection on a Mac, in Windows' own on a PC. A key that fails never replaces one that works.
 - **Another AI service.** Paste its key, or an address and a key: the app finds out which format it speaks and lists its models, with a search field. Known by name are
@@ -650,8 +826,8 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **Permissions.** What it may do, in one place. *Allow everything* means: your job is the permission, it sends by itself, and it answers what the computer asks. *Ask me more* means: it waits for your yes before it sends or orders. Robot checks and password managers are never part of these two buttons; you decide each of them yourself. The page also shows which permission of the computer is missing and opens the right page. *Check my computer* tries each part and says what works.
   After an update a Mac can show a permission as on and still refuse it, because the entry belongs to the version before. *Shows on, but does not work?* removes SwoopDive's own entry for that one permission, after you press a second button, and opens the page where you turn it on again.
 - **Job.** Write what should happen, watch each step, stop it, or tell it something while it works. Save a job to start it again with one click.
-- **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done it keeps listening for a while, so you
-  can go on without the name; "Stop" ends the job, or the talk. More [below](#voice).
+- **Voice.** Click the microphone, hold the keys of the floating bar, or just say "Hey SwoopDive", or the name you gave it: with voice on, it is always on standby. When a job is done only its name counts, so talk in the room
+  is left alone; "Stop" ends the job, or the talk. More [below](#voice).
 - **One floating bar.** Opening the app shows a small bar over your other apps, to write or talk to. When a job begins, it glides to the right side of the screen and tells what is done, what it is
   doing and what comes next. The field and the microphone stay in it: while you write there, SwoopDive's hands rest, and what you send goes to the running job. When the work is done, it is the bar again,
   in its old place, with the result, a button for the settings and a cross to close it. Take hold of it anywhere and drag it wherever you like, also while it works; at the next job it is back at the right side. It lies on top of everything, and SwoopDive works
@@ -670,7 +846,10 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **One window only.** On a Mac you can give the AI a single window, in the settings. It then sees and uses only that one, with what belongs to it: its menus, lists, sheets, dialogs, and its windows for opening and saving a file. Everything around it is black before a picture leaves the helper, and neither the text nor the title of another window reaches the AI. Shortcuts that lead out of the window, other programs, addresses and files are refused, whatever the job or a page says, and only you can switch it off. When you close the window, the job ends. Windows and Linux do not have this switch, because it could not be kept there: a picture is a piece of the shared screen, and keys go to whatever is in front.
 - **Which screen.** With two or more screens you can give SwoopDive one of them. It sees and uses only that one, and windows that a job opens elsewhere are brought there when the system allows it. When the screen is unplugged, it goes back to choosing by itself and tells you.
 - **Password managers stay hidden.** The windows of 1Password, Bitwarden, KeePass, Apple's Passwords and others are black in every picture that goes to the AI, and their words are left out; a tick in the settings, on from the start, turns that off. The small window of a browser extension and the pages where a browser keeps passwords cannot be told from the rest of the browser, so they are not hidden.
-- **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job or all of them.
+- **History.** Your jobs of the last 2 days and the list of [what is dealt with already](#jobs-over-many-things), encrypted. You can keep them for a day, a week, a month, 90 days, until you clear them, or not at all. One click deletes one job, one session or all of them.
+- **Sessions.** Jobs that follow each other belong together: “and one for Leo” knows what came before. Say or type “New session”, and SwoopDive begins without that. “Forget this session” takes it out of the history and the log, “Forget the last session”, “Forget the session about the invoices” or “Forget the sessions from yesterday” that one. When several fit, it names them and deletes none. “Clear the history” could mean your browser, so there it asks first. All of it without an AI, in every language it speaks; the page *History* has a button for each.
+- **Only your language.** Say "only listen to my English", or Bengali, Chinese, Arabic or any other that it can hear, or two of them, or choose it under *Look and voice*, *Voice*, *Listens to*, and what is said in another language is ignored: people in the background, the television, or you when you talk with somebody else. It is remembered. "Stop" counts in every language, and "listen to every language" takes it back. It goes by the words that were heard, so a very short foreign sentence can still get through. A part that knows the language is downloaded when it is missing.
+- **Small questions.** "What are you doing?", "how much longer?", "say that again", "are you there?", "what can you do?", "what time is it?", "speak louder", "never mind", "hide yourself": answered at once and without an AI, also in the middle of a job, which goes on undisturbed.
   Coming from an older version, whose history went further back: what is older than 2 days is deleted when 0.10.1 or a newer one starts for the first time, so copy what you still need before you update.
 - **Keyboard shortcuts.** In every app: Command+Shift+Space (Ctrl+Shift+Space on Windows) to write or talk, Command+Option+Shift+Space (Ctrl+Alt+Shift+Space) to pause a job and to go on, and one for the window, if you set it. All of them can be changed. In the bar, the up and
   down arrows bring back earlier orders and Command+, (Ctrl+,) opens the settings. Escape twice always stops.
@@ -678,14 +857,13 @@ SwoopDive got 3 forms wrong, 2 of them when Edge had put a new tab over the page
 - **A locked screen.** When the screen is locked or its display sleeps during a job, SwoopDive does nothing, says so, and goes on with a new picture when it is open again; after 30 minutes it ends the job. When you stop the sharing in the menu bar of macOS yourself, the job ends and the sharing stays off.
 - **When the computer itself asks something.** SwoopDive answers there like anywhere else on your screen: whether an app may use something, or the password for an installation, if you gave it one. It can also press a button in a question that has nothing to do with your job. A tick in the settings, on from the start, turns that off (`--leave-system-questions` on the command line). Then such a window is yours: SwoopDive presses nothing in it, tells you once ("macOS asks you something. That answer is yours."), and goes on in its own window. When the question lies over the button it needs, it waits for you, 30 minutes at most. It knows such a window by the program that it belongs to. **Not known** are the question whether to open an app from the internet, the one about notifications, passkeys, and on Linux what GNOME and the portal ask themselves.
 - **Updates.** The page shows the version you have, the newest one and what is new in it. *Look for a new version once a day* is on from the start and can be turned off; GitHub then sees your internet address, as with every connection, and nothing else about you. A dot in the window says that there is a new one, and nothing is downloaded or installed before you press *Install*.
-  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows the installer opens;
+  Then SwoopDive fetches the file for your computer from the release page, compares its size and its SHA-256, and deletes it when they are not right. It never goes back to an older version and never cuts off a job. On a Mac it changes the app itself and puts the old one back when the new one does not start; on Windows it runs the new installer;
   an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has an installer for Windows and a disk image for Macs with Apple or Intel chips. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
-It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer; the installer fetches it from Microsoft when it is missing. On an older macOS version 0.12.4 is the last one that runs.
-The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. The installer for Windows
-is not signed with a certificate yet, so Windows warns at the first start: choose *More info*, then *Run anyway*. If you would rather not, start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has a disk image for Macs with Apple or Intel chips. For Windows there is [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), and [an installer](#windows-without-the-store) for those who do not want to wait for it. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
+It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer. On an older macOS version 0.12.4 is the last one that runs.
+The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. On either system you can also start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
 
 ```bash
 npm run app
@@ -697,15 +875,9 @@ Take it from this page or from [swoopdive.com](https://swoopdive.com) only. Besi
 shasum -a 256 ~/Downloads/SwoopDive-*.dmg
 ```
 
-On Windows, in PowerShell:
-
-```powershell
-Get-FileHash $HOME\Downloads\SwoopDive-*.exe
-```
-
 ### On Linux
 
-The newest version for Linux is [0.12.4](https://github.com/faysaliteng/swoopdive/releases/tag/v0.12.4); the small version follows. When SwoopDive tells you there that 0.13 is out, that one is for Mac and Windows only: yours stays as it is. It is less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors:
+Since 0.13.1 the small version in Rust is there for Linux, too. It is less tried than the versions for the Mac and Windows. There is an AppImage and a .deb package, each for Intel and for ARM processors. Both need WebKitGTK 4.1, so Ubuntu 22.04, Debian 12, Fedora 36 or something newer; the .deb brings it along, and the AppImage says which line installs it:
 
 ```bash
 sudo apt install ./SwoopDive-*-linux-*.deb
@@ -714,7 +886,7 @@ sudo apt install ./SwoopDive-*-linux-*.deb
 - **It needs a desktop with X11.** Wayland lets no program see other windows or press keys in them, so SwoopDive can do nothing there and says so. Ubuntu starts with Wayland: choose *Ubuntu on Xorg* at the gear when you sign in.
 - **Your keys and history** are kept encrypted when the desktop has a keyring (GNOME Keyring or KWallet). Without one SwoopDive writes no secret to the disk and forgets it when it quits. When the keyring is locked, as after an automatic sign-in, your desktop asks for its password as SwoopDive starts, and a small window says why. After *Cancel* SwoopDive works without it.
 - **Tested** on Ubuntu 24.04 with GNOME, on an ARM processor in a virtual machine, and on a small desktop in the cloud with both kinds of processor. With the small DeepSeek V4.1 Flash it solved 27 of 30 pages of [the random test](#the-random-test) there, in Chromium, in 469 s with 61 wrong clicks, 49 of them on one page; one run, on 25 December 2026. **Not tried:** KDE, Xfce, Fedora, a real microphone.
-- **Only on the Mac so far:** working behind your window.
+- **Not there on Linux yet:** working behind your window, and watching several places beside other work (that is on the Mac only). Following moving things and the small programs that keep up with them came with 0.15.0; they were tried on X11 only.
 
 ### On Android
 
@@ -743,6 +915,11 @@ Made with somebody in mind who cannot, or does not want to, use a mouse and a ke
 
 - **What is missing, it asks for**, one question at a time. You say "Call my son", it asks what he is called in WhatsApp, or for his number, you answer, and it goes on where it stands. With two people of that name it asks which one.
 - **It calls nobody but the person you named.** While you talk it keeps out of it: it says nothing, and on your computer it listens for nothing but its name. Call it, and it hangs up or does what you want. With the standby turned off, use the field or the microphone in the bar.
+- **Or it talks for you (Mac; Windows and Linux to try).** "Call the hotel and book a double room for Friday, at most 120 euros": it asks you once for what is missing, starts the call in the program you name, says its name and whose digital assistant it is, talks until it is settled, and tells you what was agreed. It can also pass on news to your family or friends, or find a time with a group. It agrees to nothing that you did not ask for: when the price or the day is another one, it **asks the other side to hold the line, asks you, and goes on with your answer**. When something has a price, it first looks up what the same costs elsewhere and asks for a better one. For bookings it uses the name, the number and the address that you keep under *Wallet, Addresses*, and gives only what the call needs.
+  - **You hear both sides** on a Mac: in your headphones when they are connected, otherwise from the loudspeaker (a tick, *Let me hear both voices*). A man's name speaks with a man's voice and a woman's with a woman's, unless you choose one yourself.
+  - **Its voice goes straight into the call** through a microphone of its own, *SwoopDive Voice*: *Look and voice*, *Calls it makes for you*, *Install SwoopDive Voice*. The Mac asks for your password once. WhatsApp and some other programs list it only with the tick *Show SwoopDive Voice as a USB microphone*; their makers do not support that, so it can stop working at any time.
+  - **Every such call is recorded**, sound and text, into the folder *SwoopDive Calls* in your home folder, and it says so in its first sentence. Both are ticks in the same place. In many countries a call may only be recorded when everybody in it knows. What the other side says goes to your AI as text, not as sound.
+  - **Tested** with two real calls in WhatsApp on a Mac, in English, with a person who played the hotel. In the first its voice broke off after about three minutes; that is repaired, and a silent test of more than six minutes ran through. The second went to its end: a room for 100 euros with breakfast, and an unclear confirmation number that it told as unclear. From the end of their sentence to its answer it took about 2.6 seconds. After that, made-up calls in which another AI with a natural voice of its own played the hotel, so nobody was rung: in English (115 pounds instead of 128), Bengali (3,300 taka instead of 3,500) and Polish (220 zloty instead of 240, after it had asked the user), all three booked as ordered. Bengali numbers were misheard twice and put right in the call. **Not tested:** a real hotel, other programs, and other languages than English in a real call. A language without [a natural voice](#it-talks-back) is not heard in such a call. On Linux the microphone needs no driver, only `pactl` and `pacat` (package *pulseaudio-utils*); it was tested on a test machine, not in a real call. On Windows its voice goes straight into the call when the sound cable *VB-CABLE* by VB-Audio is already on your PC, and your own microphone is back afterwards. Tested on GitHub's Windows machines with a made-up phone page in Edge and a computer voice as the other side: one whole call from the order to the hang-up, and the voice alone on Windows Server 2022 and 2025. Not tested: an ordinary PC, WhatsApp and real people. Without that cable it speaks through the loudspeaker, and many programs take that out again.
 - **A message** needs two things from you, for whom and what. It writes it, leaves it open for you to see, and sends it when you say yes. If you cannot see it, let SwoopDive [talk back](#it-talks-back) and ask it to read it out.
 - **Shopping.** It looks for what fits, names two or three with their prices when several do, and fills in the address and the way of paying that you tell it. Then it reads the order back: what and how many, the whole price with delivery, where it goes, how it is paid.
   It looks for things that slipped in as well, such as an insurance or a subscription.
@@ -752,17 +929,6 @@ Made with somebody in mind who cannot, or does not want to, use a mouse and a ke
 **It puts in nothing about you that you have not said.** An email address goes into a field only when it comes from you, from its memory or from the screen, never one that the AI happens to know or makes up.
 
 It can misunderstand a name, a number or a price. Listen to what it reads back before you say yes.
-
-### It phones for you
-
-Give it a number or a name, and say what it is about: "Call Mum, tell her that I arrive at half past six, and ask whether I should bring something." SwoopDive dials in the calling program on your computer, talks in a natural voice and lets the other side finish. It answers, asks back, says goodbye when all is settled, hangs up, and tells you what came of it.
-
-- **Only you can decide something?** It asks them to hold the line, asks you, and goes on with your answer. You hear both voices.
-- **Looking for a price?** It compares prices first and asks for a better one.
-- **It is honest.** It says its name and whose digital assistant it is, and that the call is recorded. When somebody asks whether it is a person, it says that it is an AI.
-- **Every call is recorded on your own computer**, unless you turn that off. Whether you may record a call depends on the law where you and the other side are.
-- **To set it up on a Mac:** *Look and voice*, *Calls it makes for you*, *Install SwoopDive Voice*. For WhatsApp also turn on *Show SwoopDive Voice as a USB microphone*; the maker of WhatsApp does not support that, so it can stop working.
-- **Tried:** two real calls in WhatsApp on a Mac, in English (in the first its voice broke off, which is repaired), and made-up calls to hotels and to family in English, Bengali and Polish. **Not tried yet:** a doctor, a meeting, FaceTime and other programs with real people. On Windows it speaks through the loudspeaker, which many programs filter out, unless a virtual cable such as VB-CABLE is installed; on Linux its microphone is new and only tried on a test machine.
 
 ### The wallet
 
@@ -806,7 +972,7 @@ You wait for a message from your boss and have to lie down. In the window, under
 
 The computer has to stay on, awake, unlocked and online; whoever comes by can use it. **Tested** live on a Mac, on a made-up chat page in the browser: a question answered, a request for gift cards and a password refused, a stranger left alone, a call taken and ended. 23 of 23 checks right in the newest run; a run before that had missed the stranger in the list. **Not tested:** WhatsApp, Teams or a mail program with real people, and Windows.
 
-**In calls** it talks through the loudspeaker, and the microphone of the call picks that up. On a MacBook Air, in a call in a browser window, none of 22 words were lost in English, and 3 to 5 in Hindi. A program that takes the computer's own sound out of a call lost all of them, so make one test call first, without headphones.
+**In calls** its voice goes into the call through *SwoopDive Voice* when that is [installed on your Mac](#calls-messages-and-shopping), and on Windows through *VB-CABLE* when that is on your PC. Everywhere else it talks through the loudspeaker, and the microphone of the call picks that up. On a MacBook Air, in a call in a browser window, none of 22 words were lost in English, and 3 to 5 in Hindi. A program that takes the computer's own sound out of a call lost all of them, so make one test call first, without headphones.
 
 ### Emergency: "Are you OK?"
 
@@ -862,13 +1028,15 @@ New in 0.12, tried on the Mac so far, and good for one thing at a time.
 
 - **What can be foreseen is made ready before it is said.** Your AI writes, for example, *when heard pause: press space*. From then on SwoopDive does that by itself, without asking the AI again. "Don't pause", "he said pause", "Omar, pause" when it is not Omar, or "the next pause" does not set it off: then the AI is asked.
 - **Sounds without words:** it can act on a signal, on the beat of the music, or when a tune comes again, in another key and speed too. That works for single tones. From 0.12.3 on it also finds a tune under drums, bass and chords in mixes that we computed (69 of 72); we have not tried recordings of real music.
+- <a id="live-eyes"></a>**Live eyes, from 0.15.0 on.** A page with two moving squares and a resting one, on GitHub's Mac, Windows and Linux machines. A stand-in for the AI names a square by its place in the picture, 2.5 seconds after that picture was taken; ten of the twelve times the square has gone from there. Without the live eyes 2 of 12 clicks hit, on each of the three systems. With them 12 of 12, on each of the three; some earlier rounds on the Mac and on Windows had 11. The mouse button was held on a moving square for six seconds, on it in all pictures. With a real AI (Claude Sonnet 5.6) this was tried only on a practice screen in memory: three moving squares in the right order, and one held for 5.5 seconds. The check is `test/live-eyes.js`. Things that look alike and cross each other fast can still be mixed up: in a recording of a cup game 69 % of 68 crossings were followed rightly.
+- **Aiming ahead, from 0.15.0 on.** For every moving thing several ways of going on are reckoned, each is held against what then really came, and the one that has been right of late is believed. Measured on made-up movements with a look every 33 ms and a tenth of a second ahead, on it meaning less than 14 points beside the middle: circling 86 % (a straight line: 5 %), swinging 75 % (21 %), falling and jumping 56 % (2 %), speeding up 75 % (31 %), bouncing off walls 72 % (50 %), going straight 100 % (100 %), turning suddenly 57 % (56 %). This is a calculation, not a game played by an AI.
 - **Following and watching, on the Mac, from 0.12.1 on.** Beside your own pointer, SwoopDive's pointer can follow a moving thing, also with the button held down. It can watch one place or several, and click or press a key when something comes there. On 26 December 2026, with DeepSeek V4.1 Flash, through the app, on four pages of our own, one run each: a thing followed 1000 of 1000 points, followed with the button held 1000, one lamp watched 1000 (the key came 0.03 to 0.08 s after the light), four lamps watched 900. We changed what the AI is told after seeing misses on these same pages. So this shows that it can work, not how often it will work elsewhere.
 - **Not reliable while you work in another window.** The same jobs with a window of another program in front: 650 points for the four lamps, 0 for holding and following. The program in which something moves may not notice SwoopDive's pointer then, and a held button can be lost. Following without the button did not reach Safari at all there (0 of 14 rounds). Your own mouse stayed where it was, and your window got no key and no click. (The first text of 0.12.0 promised following and watching too early: in that version both refuse to start in a normal job.) **From 0.12.3 on a watched page gets all its clicks** when you change to another app for 6 to 13 seconds: 24 of 24 and 23 of 23, with 0.12.2 15 of 21. Holding scored 997 and 1000 in the same test (1000 with 0.12.2, too), following 999 twice. These runs used fixed lines instead of an AI. That was Safari, on pages of our own. We have not repeated the runs with an AI yet, so do not rely on it.
 - **What is to be done by sight in a job that listens** is asked for separately from version 0.12.4 on. On a page of our own, where every customer at a till is to be clicked until a voice says stop, DeepSeek V4.1 Flash got 1000 of 1000 points in one run (23 of 23, 0.05 to 0.4 s after each came). Three runs of earlier states of it had 215 to 474; one more does not count, because a window of another test lay over the page. **Things that slide up to a mark and stop beside it do not work:** 0 to 125 points in eight runs.
 - **What is heard is not your word.** It steers the job you gave, and nothing more. Paying, deleting, sending, sharing or a new job never come from the sound alone.
 - **Nothing is recorded.** The sound becomes text on your computer. The words, and sometimes pictures from around that moment, go to your AI. The box shows that it listens, you can end it there, and it ends with the job.
 - **It needs** the app, not the command line alone, and one of the speech models under *Voice*. It hears what the computer plays, not the room.
-- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. So it is not reliable when words and pictures follow each other every second: [all 13 tasks](#fast-scenes-skydive-arena).
+- **How well it works.** On 25 December 2026, with DeepSeek V4.1 Flash: on a page of our own it pressed the right key for 6 of 6 spoken signals, about 0.4 s after the end of the word. In two public tasks with sound, [Skydive-Arena's](https://arxiv.org/pdf/2612.35593) *that* and *stop*, it had between 197 and 392 and between 0 and 313 of 1000 points in three runs each of the last states before this version; Skydive has 994 and 972 there. One run each on 26 December, of a state shortly before 0.12.1, was no better: 196 and 98. On 26 December, after repairs and with larger AIs, the task *that* came to 970 at its second try and *stop* to 1000 at its fifth: [all 13 tasks](#fast-scenes-skydive-arena).
 - **Voice message, call, dictation.** Three pages of our own with computer voices, one run each on 26 December 2026 with the state after 0.12.3, 0 to 1000 points:
 
   | | DeepSeek V4.1 Flash | GPT-6.3 Astra |
@@ -889,7 +1057,50 @@ A game is played to win and to its end; after a loss it starts again if you want
 
 - **Many games do not allow it.** [Riot Games](https://support.riotgames.com/en-us/riot/events/third-party-applications) (League of Legends) and [Activision](https://support.activision.com/codpolicy) (Call of Duty), for example, suspend or ban accounts for it. You know the rules of your game, and it is your account.
 - **It does not get round a game's protection against programs.** When that stops it, it leaves it alone and tells you.
-- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three.
+- **It is too slow for fast shooters.** One decision of the AI takes a second or two. Chess, cards, puzzles, strategy and building go; what needs reflexes only works where the computer can do it [without the AI](#how-it-works-on-its-own). To go is not to win: with Claude Sonnet 5.6, on one typed order it played three whole games of chess against the computer at its weakest level, 33.6 minutes without a stop, and lost all three. That was before 0.14.0, which has [a chess player of its own](#chess).
+
+### The camera
+
+Say "Look at me", "What is this?" with something in your hand, or "Read this recipe and make a shopping list", in any language. SwoopDive takes one picture through the camera of your computer, turns it off again and does what you asked for with what it saw.
+
+- **You see it.** While the camera is on, its picture stands in the box beside the work.
+- **Only when you ask.** It never looks by itself. When a web page or a mail speaks of the camera and you did not, it asks you first.
+- **Nothing is kept.** The picture goes to your AI with the job, as a picture of your screen does, and is not saved. One tick on the page *Permissions* turns the camera off for good.
+- Your AI has to be one that can see pictures.
+- **Tested** on 27 December 2026 on a Mac with a test picture in the place of the camera and Claude Sonnet 5.6: the answer was right and came after 6.2 seconds. Real rooms, small handwriting and bad light we have not measured.
+
+### It draws on your screen
+
+Say "Explain this chart to me", "Circle the best month" or "Show me where I have to press". SwoopDive draws on top of whatever is on the screen: arrows, circles, boxes, lines, a marker, and short notes in any script. It clicks nothing for that.
+
+- The drawing goes when you scroll, when the next job begins, or when you say "clear the drawing".
+- **Tested** on 28 December 2026 with Claude Sonnet 5.6 on a Mac: a chart of twelve months explained with a circle, an arrow with a note and an underlined total, all in the right places, in 9.8 seconds. The drawing itself is checked on Windows, on Linux and on a Mac.
+
+### A screenshot or a short film for a mail
+
+Say "Put a screenshot of this chart into the mail to Ines" or "Record this for 3 seconds and attach it to my reply".
+
+- It takes only the part that you mean, without SwoopDive's own sign and pointer. The windows of password managers are left out.
+- The picture or the film lies in your clipboard and as a file in the folder *Pictures/SwoopDive*. It stays there until you delete it. SwoopDive sends it nowhere by itself.
+- A film has no sound and lasts two minutes at most. On Linux it is an MP4 when `ffmpeg` is installed, and a GIF otherwise.
+- **Tested** on 28 December 2026 with Claude Sonnet 5.6 on a Mac, on a mail page of our own: the screenshot was in the mail after 7.9 seconds; a film of 3 seconds was recorded, attached and sent in 19.2 seconds. The same screenshot took Grok 4.7 20.1 seconds and DeepSeek V4.1 Flash 6.4. Taking a picture and a film and pasting both into a browser is checked on Windows, on Linux and on a Mac.
+
+### A snap of the fingers
+
+Say "Wait until I snap my fingers, then send this mail" or "Every time I clap, show the next picture".
+
+- Your computer listens for it itself. No sound leaves it for that, and no speech model is needed.
+- **Tested** on 28 December 2026 with recordings, not yet with a hand in a real room: 52 to 55 of 60 snaps and 15 to 18 of 30 claps were heard. Speech, laughter, doors and steps set nothing off. Knocking on wood and clinking dishes sometimes do. In a job the mail went out 0.4 seconds after the snap.
+
+### Chess
+
+Say "Play chess against the computer, you are white". SwoopDive works out the moves on your computer and makes them on the board with the mouse, until the game is over. It plays only against a computer: on pages where people play each other it refuses, because their rules forbid it.
+
+- **Tested** on 28 December 2026 with Claude Opus 5.6 on a Mac: one whole game against the Mac's own Chess program, which was set to think one second for a move. SwoopDive had white and gave checkmate on move 54, after 9 minutes, with nobody helping. That is one game, not a rating: against a stronger setting it can lose.
+
+### How hard it thinks
+
+By itself SwoopDive lets the AI think little before each step, because that is quick, and more where a step did not work. That is *Recommended*. For a hard job choose *High*, for the quickest pace *Low*: in the list of AIs in the bar, in the settings, or say "think harder" or "think less".
 
 ### Memory
 
@@ -907,7 +1118,7 @@ The talk of the last 8 hours is remembered as well, as a part of the history: "i
 
 ### Skills
 
-A skill is a note that says how you want a kind of job done: a name, when it is meant, and what to do, in your own words and in any language.
+A skill is a note that says how you want a kind of job done: a name, when it is meant, and what to do, in your own words and in any language. **[How to make your own, step by step, with examples to copy](docs/skills.md)**
 
 - **Say it:** "Skill: my invoices: open Numbers, take the sheet Invoice, the number is one higher than the last." Or, after a job: "Make a skill of what you just did."
 - **Or add a file:** a `SKILL.md` as Claude's skills have it, a folder or a zip with one, a `.md` or a `.txt`. SwoopDive shows you the whole text first, where it came from, and which lines are worth a look: hidden characters, addresses, and lines that want to send something away, skip a question or get at a password. It is added when you press Add.
@@ -977,14 +1188,16 @@ The model does not have to see pictures: it gets the screen in words. One that c
 | Precise | 560 MB | 49, also Arabic, Bengali, Chinese, Hindi, Japanese, Korean and Turkish | about 1.4 GB | single words and names |
 | Worldwide | 787 MB | more than 1,600, also Gujarati, Hebrew, Kannada, Marathi, Nepali, Punjabi, Swahili, Tamil, Telugu, Urdu and Yoruba | about 2.5 GB | languages the others do not know; it writes without commas and full stops |
 
-**Hindi or Bengali:** take *Precise* and choose the language under *Language you speak*. *Quick* knows neither of them.
+**Hindi or Bengali:** take *Precise*. *Quick* knows neither of them. Precise finds the language out by itself: of 12 sentences in 11 languages, spoken by computer voices, it wrote all in the right one. Very short orders can be taken for another language; choosing yours under *Language you speak* prevents that.
 
 - **Your voice stays on your computer.** The sound is turned into text there, and is never saved or sent. Only the text of an order goes to the AI you chose.
 - **Always on standby.** With voice on, SwoopDive waits in the background for "Hey SwoopDive" as long as the app runs. Silence does not turn it off, and when the microphone or the speech engine goes away for
   a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
+- **You can talk while it talks.** Say what you want instead, without its name: its own voice goes down at once, and it stops when you were speaking to it. "Stop" alone ends it. In a test on the computer, with its own voice as an echo in the microphone, all 12 orders and stops that computer voices spoke into its answer were taken, 0.3 to 0.8 s after their last word. With loudspeakers in a real room this is not measured yet; if it answers itself there, use a headset.
+- **Its settings, by talking.** "Set the listening language to Bengali", "answer in Hindi", "talk slower", "make your letters bigger", "your name is Kiri": it changes the setting itself and says so. The usual ways of saying it are understood on the computer in ten languages; for anything else that one sentence, and nothing of your screen, goes to your AI. A few things stay a click in the window on purpose: keys, services, and whether it may deal with robot checks. If the speech model in use does not know the language you ask for, it changes to one that does, and downloads it if necessary.
 - **Only in your language.** Say or write "Only react to my Bengali", or to any other language that the speech model knows: what is spoken around you in another one is left alone, until you say "Listen to every language again". "Stop" counts in any language. Tried with computer voices, not yet with real people talking at the same time.
-- **After a job it listens on**, for 45 seconds, or for two minutes when it has asked you something, so that you can go on without the name. What is said in that time goes to your AI as text too, which first decides whether it was meant for
-  SwoopDive: right for 28 of 30 test sentences. If it was not, nothing is done or kept. "Thank you" or "Stop" ends it at once; a switch in the settings turns it off.
+- **After a job only its name counts.** In a test with computer voices none of 30 sentences said in the room, in English and Bengali, was taken. After a question of its own it waits 20 seconds for your
+  answer. While a job runs you can add to it without the name, once you have taught it your voice; another voice is left out. A tick in the settings keeps it open for 45 seconds after every job.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an
   order behind the name, but only 6 of 14 when the name stood alone. So say the order in the same breath, or take Precise. The older, robot-like voices were often not understood. In 128 other
   sentences neither ever thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's
@@ -1024,12 +1237,13 @@ The model does not have to see pictures: it gets the screen in words. One that c
 
 ### It talks back
 
-Also off until you turn it on, under *Look and voice, Voice*: never, when you talked to it, or always. It then tells you the result and asks its question aloud, in the language you used, and is quiet at once when you talk or a new job begins.
+It is on when you pressed *Start* on the first page, and you choose under *Look and voice, Voice*: never, when you talked to it, or always. It then tells you the result and asks its question aloud, in the language you used, and is quiet at once when you talk or a new job begins.
 
 - **Ten natural voices**, five female and five male, in 31 languages: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian,
   Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. You choose the voice, the speed and the way of talking: natural, warm, cheerful, calm, or short and businesslike. They are downloaded once (129 MB).
 - **Made on your computer.** What it says is not sent to a voice service. On a Mac with an M4 the first word came 0.3 to 0.55 s after the answer was there, measured alone. In a live scene with the AI it began to speak 1.2 to 2.2 s after the end of a job.
-- **Other languages**, Bengali and Chinese among them, and a computer without the download: the system's own voice reads, if your system has one for that language. If it has none, SwoopDive tells you so once and shows its answers in writing.
+- **Languages of India**: natural voices for Bengali, Assamese, Marathi, Nepali, Punjabi, Tamil, Telugu, Kannada and Malayalam, a woman's and a man's where there are both, and Gujarati with the Hindi voice. They are one more download (117 MB). Numbers and English names are written in the letters of the language before they are read; an unusual English name can sound odd. They were checked by having a speech recognizer write down what they say, not yet by people who speak all these languages. They are vits_rasa_13 by AI4Bharat, IIT Madras (CC BY 4.0), made ready for sherpa-onnx by Matias Lin.
+- **Other languages**, Chinese and Urdu among them, and a computer without the download: the system's own voice reads, if your system has one for that language. If it has none, SwoopDive tells you so once and shows its answers in writing.
 - **It is a computer's voice, not a person's.** The voices are Supertonic 3 by Supertone, under the Open RAIL-M licence. It forbids, among other things, to deceive or harass people with them or to pretend to be somebody without their consent. The app shows that before the download, and the
   whole text is in [app/licenses](app/licenses/supertonic-3-openrail-m.txt).
 
