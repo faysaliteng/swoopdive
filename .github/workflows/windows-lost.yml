@@ -1,0 +1,37 @@
+name: Nothing lost on Windows
+# The same clicks and lines hundreds of times on a real page: does every one of them arrive?
+on:
+  push:
+    branches: [win-lost]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lost:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+        nth: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Edge without its welcome pages
+        shell: pwsh
+        run: |
+          New-Item -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Force | Out-Null
+          Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\Microsoft\Edge -Name HideFirstRunExperience -Value 1 -Type DWord
+      - name: Again and again
+        shell: pwsh
+        run: node test/windows-lost.js 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lost-${{ matrix.os }}-${{ matrix.nth }}
+          path: lost-pictures
+          if-no-files-found: ignore
