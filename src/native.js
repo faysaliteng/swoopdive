@@ -114,6 +114,8 @@ function withScreen(h, { platform, mapRole, backgroundPosting, always = null }) 
     /** Start an app by its Start-menu name, or bring the running one to the front; `fresh`: a window of its own in any case. */
     open: (app, { fresh = false } = {}) => h.call('open', compact({ app: String(app || ''), fresh: fresh || undefined })),
     watchStart: (a = {}) => { if (own) h.call('beside', { on: true }).catch(() => null); return h.call('watch_start', compact({ fps: a.fps, scale: a.scale, pid: a.pid, crop: a.crop, maxSide: a.maxSide, hide: a.hide && a.hide.length ? a.hide : undefined, own: a.own && a.own.length ? a.own : undefined, ...(always ? always() : {}) })); }, // 2.4.0: `hide`, programs whose windows are black in every picture
+    /** 2.10.0: its voice as a microphone, for calls; the same words as on the Mac. */
+    line: (a) => h.call('line', a),
     /** The displays, and a program's window brought to one of them. */
     screens: () => h.call('screens', {}), toScreen: ({ display, app }) => h.call('to_screen', { display, app }),
     patch: (a = {}) => h.call('patch', a),

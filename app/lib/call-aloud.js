@@ -14,4 +14,9 @@ function createCallAloud({ play, stop, late = 260, dir = os.tmpdir() }) {
     stop() { turn++; end = 0; try { stop(); } catch (_) { /* nothing plays */ } },
   };
 }
-module.exports = { createCallAloud };
+/** The same on Windows, where the window of the app plays it: from Windows 10 2004 on what SwoopDive plays itself is left out when it listens to the other side (tiny/crates/sound). */
+function createWindowAloud({ emit, late = 260 }) {
+  let turn = 0; let end = 0;
+  return { play(s) { const mine = turn; const at = Math.max(Date.now() + late, end); end = at + (s.samples.length / s.rate) * 1000; const t = setTimeout(() => { if (turn === mine) emit({ kind: 'sound', samples: s.samples, rate: s.rate, last: true, call: true }); }, at - Date.now()); if (t.unref) t.unref(); }, stop() { turn++; end = 0; } }; // what is heard already ends with the event `hush`
+}
+module.exports = { createCallAloud, createWindowAloud };

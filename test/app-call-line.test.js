@@ -47,3 +47,8 @@ test('the voice of a call has a process of its own on the Mac', () => { const t 
 test('the microphone calls itself a USB one only when the user has ticked that', async () => {
   for (const tick of [false, true]) { const h = helper(); const line = createCallLine({ native: h.native, usb: () => tick }); await line.dress(); await line.open(); await line.close(); await line.ahead('call Anna on the phone and talk to her'); assert.deepStrictEqual(h.asked.filter((a) => 'usb' in a).map((a) => [a.do, a.usb]), [['dress', tick], ['open', tick], ['open', tick]]); }
 });
+
+test('on Windows the user hears both voices from the window, a moment later than the other side, and nothing more after a stop', async () => {
+  const { createWindowAloud } = require('../app/lib/call-aloud'); const out = []; const a = createWindowAloud({ emit: (e) => out.push([e.kind, e.call, e.last, e.rate, Date.now()]), late: 40 }); const t0 = Date.now(); a.play(sound(0.5, 1600)); a.play(sound(0.5, 1600)); await rest(20); assert.strictEqual(out.length, 0, 'the call has it first'); await rest(260);
+  assert.deepStrictEqual(out.map((x) => x.slice(0, 4)), [['sound', true, true, 16000], ['sound', true, true, 16000]]); assert.ok(out[0][4] - t0 >= 38 && out[1][4] - out[0][4] >= 90, 'one after the other'); a.play(sound(0.5)); a.stop(); await rest(80); assert.strictEqual(out.length, 2);
+});

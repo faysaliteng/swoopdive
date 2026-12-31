@@ -86,8 +86,8 @@ function createHelperClient(o = {}) {
    */
   const lanes = o.lanes !== undefined ? !!o.lanes : platform !== 'linux'; // the Linux one does one thing after the other
   const flying = new Map(); // id → { resolve, reject, timer, cmd, kind }
-  const kindOf = (cmd, a) => (cmd === 'shoot_cut' ? 'cut' : cmd === 'shoot' || cmd === 'shoot_end' ? 'shoot' : !lanes ? 'main' : cmd === 'eyes' ? 'eyes' : cmd === 'ocr' && a && a.aside ? 'aside' : cmd === 'hand' ? 'hand' : LOOKS.has(cmd) ? 'look' : 'main');
-  const NEXT = { cut: [], shoot: ['shoot'], eyes: ['eyes'], aside: ['aside'], hand: ['hand', 'main'], look: ['look', 'main'], main: ['hand', 'look', 'main'] }; // none of these before it, sent or waiting
+  const kindOf = (cmd, a) => (cmd === 'shoot_cut' ? 'cut' : cmd === 'shoot' || cmd === 'shoot_end' ? 'shoot' : !lanes ? 'main' : cmd === 'eyes' ? 'eyes' : cmd === 'ocr' && a && a.aside ? 'aside' : cmd === 'hand' ? 'hand' : cmd === 'line' ? 'line' : LOOKS.has(cmd) ? 'look' : 'main');
+  const NEXT = { cut: [], shoot: ['shoot'], eyes: ['eyes'], aside: ['aside'], line: ['line'], hand: ['hand', 'main'], look: ['look', 'main'], main: ['hand', 'look', 'main'] }; // none of these before it, sent or waiting
   const queue = [];
   let nextId = 1;
   let failures = [];
