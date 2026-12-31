@@ -1,8 +1,8 @@
 'use strict';
-/** Small questions that are answered at once, and "only listen to my English": what is said in another language was not meant for SwoopDive. */
+/** Small questions that are answered at once, its loudness, and that nothing is dropped because of the language it was said in. */
 require('./helpers/seal');
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
-const { asked, answer } = require('../app/lib/everyday'); const { foreign } = require('../src/language'); const { understand, opens, createOwnSettings } = require('../app/lib/own-settings'); const { createStore } = require('../app/lib/store'); const quick = require('../app/lib/quick'); const { createService } = require('../app/lib/service');
+const { asked, answer } = require('../app/lib/everyday'); const { understand } = require('../app/lib/own-settings'); const { createStore } = require('../app/lib/store'); const quick = require('../app/lib/quick'); const { createService } = require('../app/lib/service');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'everyday-')); const rest = (ms = 0) => new Promise((r) => setTimeout(r, ms)); const HOUR = 3600000;
 const cipher = { encrypt: (s) => Buffer.from(s).toString('hex'), decrypt: (s) => Buffer.from(s, 'hex').toString() };
 
@@ -34,39 +34,9 @@ test('it says what it is doing, how far it is, and what it said last', () => {
   const now = new Date(2027, 0, 5, 9, 7); assert.match(answer(asked('Wie spät ist es?'), { now }), /^0?9:07$/); assert.match(answer(asked("what's the date"), { now }), /Tuesday.*5|5.*Tuesday/);
 });
 
-test('"only listen to my English" is understood in many words and languages, and taken back', () => {
-  for (const [t, l] of [['only respond to my English commands', ['en']], ['only response to my english command', ['en']], ['ignore other languages', ['en']], ['only listen to English and German', ['en', 'de']], ['Hör nur auf Deutsch', ['de']], ['ignoriere andere Sprachen', ['de']], ["n'écoute que l'anglais", ['en']], ['ignore les autres langues', ['fr']], ['escucha solo español', ['es']], ['ouça só português', ['pt']], ['ignora le altre lingue', ['it']], ['सिर्फ़ हिंदी सुनो', ['hi']], ['শুধু আমার ইংরেজি কমান্ড শোনো', ['en']], ['অন্য ভাষা উপেক্ষা করো', ['bn']]]) assert.deepStrictEqual((understand(t) || {}).only, l, t);
-  for (const t of ['listen to every language again', 'stop ignoring other languages', 'hör wieder auf alle Sprachen']) { assert.strictEqual((understand(t) || {}).hear, '', t); assert.ok(opens(t), t); }
-  for (const t of ['only listen to the English podcast', 'write the answer in English', 'listen to the English song', 'translate this into English']) assert.ok(!(understand(t) || {}).only, t);
-});
-
-test('it is remembered, and "every language" opens it again', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'only-')); const cipher = { encrypt: (s) => Buffer.from(s).toString('hex'), decrypt: (s) => Buffer.from(s, 'hex').toString() }; let store = createStore({ dir, cipher }); const own = () => createOwnSettings({ settings: () => store.settings(), set: async (p) => { store.set(p); return { ok: true }; } });
-  try {
-    const r = await own().said('only listen to my English'); assert.ok(r.ok); assert.match(r.why, /only listen to English/); store = createStore({ dir, cipher }); assert.deepStrictEqual(store.settings().onlyLanguages, ['en'], 'after a restart');
-    await own().said('listen for German'); assert.deepStrictEqual(store.settings().onlyLanguages, ['en', 'de'], 'a language that is asked for is heard'); assert.match((await own().said('listen to every language again')).why, /every language/); assert.deepStrictEqual(store.settings().onlyLanguages, []);
-    store.set({ onlyLanguages: ['en', 'en', 'x!', 7, 'de'] }); assert.deepStrictEqual(store.settings().onlyLanguages, ['en', 'de']); store.set({ onlyLanguages: 'en' }); assert.deepStrictEqual(store.settings().onlyLanguages, []);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-});
-
-test('what is said in another language is told from an order in the user’s own', () => {
-  for (const t of ['open the calculator', 'louder', 'yes', 'Spotify', 'call Marta', 'New York', 'book a table at La Traviata for two', 'write Guten Morgen to Anna', 'play La Vie en rose', 'text Anna ich komme heute später', 'Marta Kowalska', 'dark mode', 'merge both spreadsheets', 'who is Karl Lagerfeld']) assert.strictEqual(foreign(t, ['en']), false, t);
-  for (const t of ['Kannst du mir bitte das Salz geben', 'Was gibt es heute zum Essen', 'তুমি কেমন আছো', 'खाना खा लिया क्या', 'Oggi andiamo al mare con la mamma', '¿Dónde está mi teléfono?', 'On mange quoi ce soir', 'Привет, как дела', '今天天气很好', 'Waar is mijn telefoon', 'مرحبا كيف حالك']) assert.strictEqual(foreign(t, ['en']), true, t);
-  for (const [t, f] of [['such einen Zug nach Bern', false], ['spiel La Vie en rose', false], ['Dienstag um neun', false], ['what are we having for dinner', true], ['Je ne sais pas où il est', true]]) assert.strictEqual(foreign(t, ['de']), f, t);
-  for (const [t, f] of [['ক্যালকুলেটর খোলো', false], ['open the door please', true]]) assert.strictEqual(foreign(t, ['bn']), f, t); assert.strictEqual(foreign('Was gibt es heute zum Essen', []), false, 'every language'); assert.strictEqual(foreign('Was gibt es heute zum Essen', ['en', 'de']), false);
-});
-
 test('its own voice becomes quieter and louder; at its loudest the computer is turned up', () => {
   assert.deepStrictEqual(understand('speak quieter', { talkLoud: 100 }).set, { talkLoud: 75 }); assert.deepStrictEqual(understand('speak louder', { talkLoud: 50 }).set, { talkLoud: 75 }); assert.strictEqual(understand('speak louder', { talkLoud: 100 }), null); assert.ok(quick.parse('speak louder', 'darwin').every((s) => s.combo === 'volumeup'));
   assert.deepStrictEqual(understand('shut up').set, { talks: 'off' }); assert.deepStrictEqual(understand("only write, don't speak").set, { talks: 'off' });
-});
-
-test('"only my language" is understood in that language too, and so is the way back; an order about music or a page is none', () => {
-  const only = (t) => (understand(t, {}) || {}).only; const all = (t) => (understand(t, {}) || {}).hear;
-  for (const [t, l] of Object.entries({ 'only respond to my Bengali commands': 'bn', 'only response to my chinese': 'zh', 'respond only to Chinese and Arabic': 'ar zh', 'শুধু আমার বাংলা কথা শোনো': 'bn', '只听我的中文': 'zh', '請只聽中文': 'zh', '只听中文和英文': 'en zh', 'استمع فقط إلى العربية': 'ar', 'استجب فقط للعربية': 'ar', 'اسمع العربية والانجليزية فقط': 'en ar', 'لا تستمع إلا إلى العربية': 'ar', 'sadece Türkçe komutlarımı dinle': 'tr', 'слушай только русский': 'ru', 'только слушай русский': 'ru', '日本語と英語だけ聞いてください': 'en ja', '내 한국어 명령만 들어줘': 'ko' })) assert.deepStrictEqual((only(t) || []).slice().sort(), l.split(' ').sort(), t);
-  for (const t of ['听所有语言', 'استمع إلى كل اللغات', 'tüm dilleri dinle', 'слушай все языки', 'すべての言語を聞いて', '모든 언어를 들어', 'সব ভাষা শোনো', 'सभी भाषाएँ सुनो', 'écoute toutes les langues', 'escucha todos los idiomas', 'ouça todos os idiomas', 'ascolta tutte le lingue']) assert.strictEqual(all(t), '', t);
-  for (const t of ['استمع إلى العربية', 'اسمع موسيقى عربية', '听音乐', '只听中文歌', '打开中文网站', 'only listen to Arabic music', 'sadece bir dosya aç', 'слушай русский рок', '日本語のサイトを開いて', '한국어 사이트 열어']) assert.strictEqual(understand(t, {}), null, t);
-  const { foreign } = require('../src/language'); for (const [t, a, is] of [['打开计算器', 'zh', false], ['打开计算器', 'ar', true], ['افتح الآلة الحاسبة', 'ar', false], ['کیلکولیٹر کھولو', 'ar', true], ['کیلکولیٹر کھولو', 'ur', false], ['ক্যালকুলেটর খোলো', 'bn', false], ['open the calculator', 'bn', true], ['calculator open koro', 'bn', false], ['mail kholo aur dikhao', 'hi', false], ['WhatsApp', 'zh', false], ['計算機を開いて', 'zh', true]]) assert.strictEqual(foreign(t, [a]), is, `${t} / ${a}`);
 });
 
 test('in the middle of a job a small question is answered, and the job hears nothing of it', async () => {
@@ -85,24 +55,9 @@ test('"never mind" after the question whether to delete a session leaves everyth
   } finally { await x.service.close?.(); fs.rmSync(x.dir, { recursive: true, force: true }); }
 });
 
-test('voice: another language is passed over in silence, a stop word counts in every one, and the way back is always open', async () => {
-  const { createVoice } = require('../app/lib/voice'); const x = { said: [], events: [], posts: [], busy: false, stops: 0 }; const store = createStore({ dir: temp(), cipher }); store.set({ voice: true, voiceStay: false, voiceWake: true, talks: 'off', onlyLanguages: ['en'] }); let hears = null;
+test('no order is dropped because of its language, also when an earlier version was told to listen to one only', async () => {
+  const { createVoice } = require('../app/lib/voice'); const dir = temp(); fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ voice: true, voiceStay: false, voiceWake: true, talks: 'off', onlyLanguages: ['en'] })); const x = { said: [], events: [], posts: [] }; const store = createStore({ dir, cipher }); let hears = null; assert.strictEqual(store.settings().voice, true); assert.strictEqual(store.settings().onlyLanguages, undefined);
   const models = { home: (id) => `/${id}`, has: () => true, config: (id) => ({ id }), vadFile: 'v', list: () => [{ id: 'quick', has: true }], busy: () => null, stop() {}, drop() {}, get: async () => {}, whoFile: 'w', hasWho: () => false, getWho: async () => {}, dropWho() {} };
-  const service = { busy: () => x.busy, stop: async () => { x.stops++; x.busy = false; return { ok: true }; }, say: async (t) => { x.said.push(t); return { ok: true, did: 'run' }; } };
-  const v = createVoice({ store, service, models, spawn: () => ({ postMessage: (m) => x.posts.push(m), on: (k, f) => { if (k === 'message') hears = f; }, kill() {} }), emit: (e) => x.events.push(e), mic() {}, idleMs: 30 }); const heard = async (text, id) => { hears({ kind: 'wake', id }); hears({ kind: 'partial', id, text }); hears({ kind: 'final', id, text }); await rest(5); }; v.apply();
-  await heard('Was gibt es heute zum Essen', 'a'); assert.deepStrictEqual(x.said, []); assert.ok(!x.events.some((e) => /Essen/.test(e.text || '')), 'it does not even stand on the screen'); assert.match(x.events.filter((e) => e.passed).pop().passed, /English.*every language/s);
-  await heard('open the calculator', 'b'); assert.deepStrictEqual(x.said, ['open the calculator']); x.busy = true; await heard('Stopp', 'c'); assert.strictEqual(x.stops, 1, 'a stop word in another language'); await heard('hör wieder auf alle Sprachen', 'd'); assert.deepStrictEqual(x.said, ['open the calculator', 'hör wieder auf alle Sprachen']);
-  store.set({ onlyLanguages: [] }); await heard('Was gibt es heute zum Essen', 'e'); assert.strictEqual(x.said.length, 3, 'every language again'); v.close();
-});
-
-test('voice: a language that the listening part does not know: another part is fetched, everything is heard as before until it is here, and from then on only that language', async () => {
-  const { createVoice } = require('../app/lib/voice'); const { createOwnSettings } = require('../app/lib/own-settings'); const x = { said: [], events: [], posts: [] }; const store = createStore({ dir: temp(), cipher }); store.set({ voice: true, voiceStay: false, voiceWake: true, talks: 'off', voiceModel: 'quick' }); let hears = null; let here = null; const got = new Set(['quick']);
-  const list = () => [{ id: 'quick', name: 'Quick', bytes: 3e8, languages: ['en', 'de'] }, { id: 'precise', name: 'Precise', bytes: 56e7, languages: ['en', 'de', 'bn', 'zh', 'ar'] }, { id: 'world', name: 'Worldwide', bytes: 78e7, languages: null }].map((m) => ({ ...m, has: got.has(m.id) }));
-  const models = { home: (id) => `/${id}`, has: (id) => got.has(id), config: (id) => ({ id }), vadFile: 'v', list, busy: () => null, stop() {}, drop() {}, get: (id) => { x.wants = id; return new Promise((r) => { here = () => { got.add(id); r(); }; }); }, whoFile: 'w', hasWho: () => false, getWho: async () => {}, dropWho() {} };
-  let v = null; const service = { busy: () => false, stop: async () => ({ ok: true }), say: async (t) => { x.said.push(t); return { ok: true, did: 'run' }; }, call: async (op, patch) => { if (op === 'set') { store.set(patch); v.apply(); } return { ok: true }; } };
-  v = createVoice({ store, service, models, spawn: () => ({ postMessage: (m) => x.posts.push(m), on: (k, f) => { if (k === 'message') hears = f; }, kill() {} }), emit: (e) => x.events.push(e), mic() {}, idleMs: 30 }); const heard = async (text, id) => { hears({ kind: 'wake', id }); hears({ kind: 'partial', id, text }); hears({ kind: 'final', id, text }); await rest(5); }; v.apply();
-  const own = createOwnSettings({ settings: () => store.settings(), set: (p) => service.call('set', p), hears: (l, least) => v.learns(l, least) }); const r = await own.said('only listen to my Bengali'); assert.strictEqual(r.ok, true); assert.match(r.why, /only listen to Bengali.*“Precise”.*downloaded.*Until then I listen as before/s); assert.strictEqual(x.wants, 'precise'); assert.deepStrictEqual(store.settings().onlyLanguages, ['bn']);
-  await heard('open the calculator', 'a'); assert.deepStrictEqual(x.said, ['open the calculator'], 'nobody is left without ears');
-  here(); for (let i = 0; i < 200 && store.settings().voiceModel !== 'precise'; i++) await rest(5); assert.strictEqual(store.settings().voiceModel, 'precise', 'it is in use as soon as it is here'); await heard('open the calculator', 'b'); assert.strictEqual(x.said.length, 1, 'English is ignored now'); await heard('ক্যালকুলেটর খোলো', 'c'); assert.deepStrictEqual(x.said, ['open the calculator', 'ক্যালকুলেটর খোলো']);
-  const load = () => x.posts.filter((p) => p.op === 'load' || p.op === 'language').pop().lang; assert.strictEqual(load(), '', 'Bengali: it finds out by itself what is spoken'); await own.said('only listen to my Chinese'); assert.strictEqual(load(), 'zh', 'Chinese is told'); const two = await own.said('respond only to Chinese and Arabic'); assert.strictEqual(load(), ''); assert.ok(two.ok && !/download/.test(two.why)); assert.strictEqual(store.settings().voiceModel, 'precise'); const urdu = await own.said('only listen to Urdu'); assert.match(urdu.why, /Worldwide/); v.close();
+  const v = createVoice({ store, service: { busy: () => false, stop: async () => ({ ok: true }), say: async (t) => { x.said.push(t); return { ok: true, did: 'run' }; } }, models, spawn: () => ({ postMessage: (m) => x.posts.push(m), on: (k, f) => { if (k === 'message') hears = f; }, kill() {} }), emit: (e) => x.events.push(e), mic() {}, idleMs: 30 }); v.apply();
+  const all = ['open the calculator', 'Was gibt es heute zum Essen', 'ক্যালকুলেটর খোলো', 'call may gee pee', 'calculator open koro']; for (const [i, text] of all.entries()) { const id = `n${i}`; hears({ kind: 'wake', id }); hears({ kind: 'partial', id, text }); hears({ kind: 'final', id, text }); await rest(5); } assert.deepStrictEqual(x.said, all); v.close(); fs.rmSync(dir, { recursive: true, force: true });
 });
