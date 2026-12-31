@@ -2,7 +2,7 @@
 require('./helpers/by-hand');
 /**
  * The way of SwoopDive's voice into a call on Windows, with a real sound driver, a real browser and a page that does what a program for calls does: it takes the microphone of the computer, with echo cancelling,
- * and plays the other side. Only for a test machine: VB-CABLE is installed there, and a second cable stands for the loudspeaker and the microphone of the user. `node test/windows-call.js`; with `room` the cable itself stands for loudspeaker, room and microphone, before the second device is there.
+ * and plays the other side. Only for a test machine: VB-CABLE is installed there, and a second cable stands for the loudspeaker and the microphone of the user. `node test/windows-call.js`; with `own` it only sees to the devices, with `room` the cable itself stands for loudspeaker, room and microphone, before the second device is there.
  */
 if (process.platform !== 'win32' || !process.env.GITHUB_ACTIONS) { console.log('only on a test machine with Windows'); process.exit(0); }
 const http = require('http'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -29,6 +29,7 @@ const middle = (a) => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 
   let before = null; let pid = 0;
   await check('the cable is found, and what the user has is another one', async () => { before = await line.state(0); must(before.ok && before.there, JSON.stringify(before)); must(!before.on, 'on before a call'); return JSON.stringify(before); });
   if (before && before.deaf) await check('the loudspeaker and the microphone of the user are given back when the cable has become the usual one', async () => { const r = await native.line({ do: 'own' }); must(r.ok && !r.deaf && r.mic !== 'SwoopDive Voice', JSON.stringify(r)); before = r; return r.mic; });
+  if (process.argv[2] === 'own') { /* only the devices, before the whole call with the app: how fast and how whole the voice is, is measured on machines that have not just built it */ if (native.close) native.close(); server.close(); console.log(bad.length ? `${bad.length} WRONG` : 'the devices are the user\'s'); process.exit(bad.length ? 1 : 0); }
   await check('the page of the call opens', async () => {
     const exe = ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'].find((f) => fs.existsSync(f)); edge = cp.spawn(exe, [`--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--new-window', `http://127.0.0.1:${server.address().port}/`], { stdio: 'ignore' }); pid = edge.pid;
     await until(() => told.some((x) => x.kind === 'here'), 40000, 'the page did not come'); });

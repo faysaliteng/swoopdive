@@ -99,7 +99,7 @@ jobs:
           Get-PnpDevice -Class MEDIA,AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName -AutoSize
       - name: The devices are as a user has them
         shell: pwsh
-        run: node test/windows-call.js
+        run: node test/windows-call.js own
       - name: A whole call with the app
         if: ${{ !cancelled() }}
         shell: pwsh
