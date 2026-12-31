@@ -87,3 +87,7 @@ test('a late word about a step of its own way is no place where the user put it'
   const code = part("box.on('moved', ", ' // where the user put it'); const run = (gliding, ago, shape = 'box') => { const putAt = { bar: null, box: null }; let f; new Function('box', 'putAt', 'ROUND', 'gliding', 'stepped', 'shape', `let seat = 1; ${code}`)({ on: (_, g) => { f = g; }, getPosition: () => [165, 450] }, putAt, ['voice', 'small'], gliding, Date.now() - ago, shape); f(); return putAt[shape] || null; };
   assert.deepStrictEqual(run(0, 500), [165, 450], 'the user moved it'); assert.strictEqual(run(0, 0), null, 'its own step'); assert.strictEqual(run(7, 900), null, 'its own step, told late: the box would stay in the middle of the screen'); assert.strictEqual(run(0, 500, 'small'), null);
 });
+
+test('window and bar: "I heard" stands only where something was heard', () => {
+  for (const f of ['app.js', 'box.js']) { const t = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui', f), 'utf8'); const line = t.split('\n').find((l) => /voice_did/.test(l) && /I heard|iHeard/.test(l)); assert.ok(line, f); assert.match(line, /e\.text \? (?:`I heard|iHeard)/, f); }
+});
