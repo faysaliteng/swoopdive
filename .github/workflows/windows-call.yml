@@ -43,7 +43,8 @@ jobs:
           $inf = Get-ChildItem $d -Recurse -Filter *.inf | Where-Object { $_.FullName -notmatch 'arm' } | Select-Object -First 1; $id = [regex]::Match((Get-Content $inf.FullName -Raw), '(?im)^\s*%[^%]+%\s*=\s*[^,]+,\s*(ROOT\\[\w\\-]+)').Groups[1].Value; "$($inf.FullName) $id"
           $st = New-Object System.Security.Cryptography.X509Certificates.X509Store 'TrustedPublisher','LocalMachine'; $st.Open('ReadWrite'); Get-ChildItem $d -Recurse -Include *.cat,*.sys,*.dll | ForEach-Object { $s = Get-AuthenticodeSignature $_.FullName; "$($_.Name) $($s.Status) $($s.SignerCertificate.Subject)"; if ($s.SignerCertificate) { $st.Add($s.SignerCertificate) } }; $st.Close()
           $dev = (Get-ChildItem 'D:\a\_actions\LABSN' -Recurse -Filter devcon.exe | Select-Object -First 1).FullName; $p = Start-Process $dev -ArgumentList 'install', "`"$($inf.FullName)`"", $id -PassThru -NoNewWindow; if (-not $p.WaitForExit(60000)) { 'the installation hangs'; Stop-Process -Id $p.Id -Force }
-          foreach ($svc in 'AudioEndpointBuilder','AudioSrv') { Restart-Service $svc -Force -ErrorAction Continue }; Start-Sleep 4
+          foreach ($svc in 'AudioEndpointBuilder','AudioSrv') { Restart-Service $svc -Force -ErrorAction Continue }; for ($i = 0; $i -lt 20 -and -not (Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'OK' -and $_.FriendlyName -notmatch 'VB-Audio' }); $i++) { Start-Sleep 1 }
+          Get-PnpDevice -Class MEDIA -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InstanceId) $($_.Status) $($_.Problem)" }
           Get-PnpDevice -Class MEDIA,AudioEndpoint -ErrorAction SilentlyContinue | Format-Table Status, Class, FriendlyName -AutoSize
       - name: The voice in a call
         if: ${{ !cancelled() }}

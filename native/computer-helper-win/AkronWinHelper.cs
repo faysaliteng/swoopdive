@@ -343,7 +343,7 @@ public static class Helper {
     static void Sweep(bool all) { int size = Marshal.SizeOf(typeof(Head)); for (int i = heads.Count - 1; i >= 0; i--) { Head h = (Head)Marshal.PtrToStructure(heads[i], typeof(Head)); if (!all && (h.Flags & 1) == 0) continue; waveOutUnprepareHeader(way, heads[i], size); Marshal.FreeHGlobal(h.Data); Marshal.FreeHGlobal(heads[i]); heads.RemoveAt(i); } }
     static void Shut() { if (way == IntPtr.Zero) return; waveOutReset(way); Sweep(true); waveOutClose(way); way = IntPtr.Zero; }
     static int Number(string id) {
-      for (int i = 0; i < waveOutGetNumDevs(); i++) { int size = 0; if (waveOutMessage(new IntPtr(i), 0x811, ref size, IntPtr.Zero) != 0 || size <= 0) continue; IntPtr b = Marshal.AllocHGlobal(size + 2); try { if (waveOutMessage(new IntPtr(i), 0x812, b, new IntPtr(size)) == 0 && Marshal.PtrToStringUni(b) == id) return i; } finally { Marshal.FreeHGlobal(b); } }
+      for (int i = 0; i < waveOutGetNumDevs(); i++) { int size = 0; if (waveOutMessage(new IntPtr(i), 0x812, ref size, IntPtr.Zero) != 0 || size <= 0) continue; IntPtr b = Marshal.AllocHGlobal(size + 2); try { if (waveOutMessage(new IntPtr(i), 0x811, b, new IntPtr(size)) == 0 && Marshal.PtrToStringUni(b) == id) return i; } finally { Marshal.FreeHGlobal(b); } }
       return -1;
     }
     static Dictionary<string, object> Say(string pcm, int hz) {
