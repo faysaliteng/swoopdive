@@ -763,7 +763,7 @@ function createService(o) {
     removeKey: ({ backend } = {}) => { store.removeKey(backend); const i = store.keyInfo(); const other = backend === 'openai' ? 'gemini' : 'openai'; if (i[other].saved && store.settings().backend === backend) store.set({ backend: other }); return { ok: true }; },
     /** The AI services are not among these: an address changes only together with its key. */
     set: async (patch) => { const before = store.settings(); const { services, service, ...rest } = patch || {}; const s = store.set(rest); if (absent && absent.line && absent.line.dress && s.callUsb !== before.callUsb) absent.line.dress(); if (o.onSettings) { const r = await o.onSettings(s, before); if (r && r.error) { store.set(before); return { ok: false, error: r.error }; } }
-      if (s.sends !== before.sends) { if (busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends], [], true); emit({ at: Date.now(), kind: 'sends', sends: s.sends }); }
+      if (s.sends !== before.sends && busy && !busy.quick && sending && s.approvals !== 'ask') pass(sending.TOLD[s.sends], [], true); if (s.sends !== before.sends || s.approvals !== before.approvals) emit({ at: Date.now(), kind: 'sends', sends: s.sends, asks: s.approvals === 'ask' });
       if (['history', 'historyDays', 'logDays'].some((k) => s[k] !== before[k])) sweep();
       if (s.logDays !== before.logDays) await (s.logDays ? raw.clean() : raw.clear());
       if (s.historyDays !== before.historyDays) { store.prune(); talk = null; if (files) files.sweep(); }

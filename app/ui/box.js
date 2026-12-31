@@ -104,7 +104,7 @@ async function write(on) {
 async function send() {
   const text = $('t').value.trim(); const more = !$('files').hidden; if (!text && !(more && working)) { if (more) told('Tell me what to do with it.'); else write(false); return; } setText(''); typed = false; if (text) keep(text); const was = working && steers; const p = was ? api.call('tell', { text }) : null;
   if (was) { const r = await p; await write(false); if (r && r.ok) { if (!['stop', 'rest', 'goon'].includes(r.did)) told(r.why && r.did !== 'steer' ? r.why : text ? `Told: “${text}”` : 'It has your file.', false, r.why && r.did !== 'steer' ? 20000 : undefined); } else { setText(text); told((r && (r.error || r.why)) || 'It did not take that.', true); } return; }
-  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { setText(text); told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
+  await write(false); const r = await api.call('tell', { text }); if (!r || !r.ok) { setText(text); told((r && (r.error || r.why)) || 'That did not work.', true, 15000); if (r && (r.needsKey || r.needsAccess || r.needsYes)) api.call('window'); } else if (r.why) { past(); if (r.did === 'plan') agreed(); told(r.why, false, 20000); }
 }
 /**
  * The whole thing can be taken hold of and moved, wherever the mouse is on it, except on a button or in words the user is writing. A press that does not
@@ -126,6 +126,8 @@ for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => 
 $('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
 $('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); else if (r.did === 'plan') { agreed(); told(r.why, false, 20000); } });
 /** The yes to a plan needs no job, so nothing else ends the question. */
+/** Something new was asked and answered: what the job before it had said is over, and does not stand under it any more. A question that still waits for the user stays. */
+let open = false; const past = () => { if (!working && !checking && !open && $('answer').hidden) say('now', ''); };
 const agreed = () => { $('answer').hidden = true; state('Planned', 'good'); };
 $('stop').addEventListener('click', () => (working || records ? api.call('stop') : api.call('facts', { on: false }))); $('keepList').addEventListener('click', async () => { const r = await api.call('saveFacts'); if (r && !r.no) told(r.ok ? `Saved as ${r.name}.` : r.error || 'That did not work.', !r.ok, 12000); }); /* the press itself is a use of the mouse, and turns “Pause” into “Go on” before the finger is up: what counts is what stood there before */ $('rest').addEventListener('pointerdown', () => { pressed = performance.now(); }); $('rest').addEventListener('click', () => { const before = pressed ? pressed - 400 : performance.now() - 1500; pressed = 0; api.call('rest', { on: !(rests || (yours && yoursAt < before)) }); }); $('hide').addEventListener('click', () => api.call('hide')); $('set').addEventListener('click', () => api.call('settings'));
 /** Enter sends, Shift and Enter begin a new line. The arrows bring back earlier orders as long as one line stands there; in several lines they move in the text. */
@@ -191,10 +193,10 @@ api.on((e) => {
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { setText(e.text); told('Enter starts it.'); slim(); write(true); return; }
   if (e.kind === 'hide_box') { api.call('hide'); return; }
-  if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.error || e.why) told(e.text ? iHeard(e.text, e.error || e.why) : e.error || e.why, !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
+  if (e.kind === 'voice_did') { if (e.did === 'plan' && !e.error) agreed(); if (e.why && !e.error) past(); if (e.error || e.why) told(e.text ? iHeard(e.text, e.error || e.why) : e.error || e.why, !!e.error, 12000); else if (e.did === 'steer') told(`Told: “${e.text}”`); return; }
   if (e.kind === 'files') { lies(e); return; }
   if (e.kind === 'voiceless') { told(e.text, false, 12000); return; }
-  if (e.kind === 'sends') { sending(e.sends); return; }
+  if (e.kind === 'sends') { sending(e.sends); if (e.asks !== undefined && $('sends').hidden !== e.asks) { $('sends').hidden = e.asks; slim(); fit(); } return; } // who is asked before every step needs no choice between asking and not asking
   if (e.kind === 'camera') { eye(e); return; } if (e.kind === 'facts') { facts(e); return; } if (e.kind === 'listens') { say('heard', !e.on ? '' : e.snap ? 'I am waiting for a snap of your fingers, or a clap. The microphone is on for it, and nothing of it is kept.' : e.text ? `Heard: “${e.text}”` : 'I am listening to what this computer plays. Nothing of it is kept.'); return; }
   if (e.kind === 'talks' || e.kind === 'speak' || e.kind === 'hush') { aloud = e.kind === 'speak' || (e.kind === 'talks' && !!e.on); ring(); return; }
   if (e.kind === 'started') begin(e.files ? `${e.task} (${e.files.join(', ')})` : e.task, !e.quick); else if (e.kind === 'memory') return; else if (e.kind === 'noted') { noted(e.text); return; } else if (e.kind === 'skills') { if (e.use && working) say('skill', e.from === 'online' ? `From the internet: ${e.use}` : `Skill: ${e.use}`); return; }
@@ -202,7 +204,7 @@ api.on((e) => {
   else if (e.kind === 'idle') { heard = ''; look(); }
   else if (e.kind === 'left') { if (!working) { $('answer').hidden = true; state('Not done'); say('now', 'It was not done.'); } }
   else if (e.kind === 'ended') {
-    flop = e.status === 'failed'; working = false; reins(false); rests = false; handed(false); clearInterval(tick); done = [e.message || e.status, e.note].filter(Boolean).join(' '); const good = e.status === 'done'; if (heard && !good && e.status !== 'stopped') done = iHeard(heard, done);
+    open = !!(e.waits || e.question); flop = e.status === 'failed'; working = false; reins(false); rests = false; handed(false); clearInterval(tick); done = [e.message || e.status, e.note].filter(Boolean).join(' '); const good = e.status === 'done'; if (heard && !good && e.status !== 'stopped') done = iHeard(heard, done);
     t0 = Date.now() - (e.ms || Date.now() - t0); clock(); state(WORDS[e.status] || 'Done', good ? 'good' : 'bad'); say('job', ''); say('skill', ''); next(); say('thought', ''); say('now', good || e.waits || e.question ? done : `${WORDS[e.status] || 'Not done'}. ${done}`); if (e.waits || e.question) state('It asks you', 'ask'); if (e.waits && !e.card) { $('yes').textContent = e.yes || 'Yes, do it'; $('answer').hidden = false; } calm = !!e.quiet; if (calm) state('Quiet', 'calm'); if (checking && !e.waits && !e.question) checks(); hint();
   } else if (!working) return;
   else if (e.kind === 'switched') { steers = true; hint(); if (e.text) say('thought', e.text); }
