@@ -37,6 +37,7 @@ import UIKit
         if ProcessInfo.processInfo.environment["SWOOP_FRESH"] == "1" { try? FileManager.default.removeItem(at: base); for s in Services.all { try? Keys.write(s.id, "") } } // the tests begin like a first start
         #endif
         shelf = Shelf(base); settings = shelf.settings; memory = shelf.memory; skills = shelf.skills; chats = shelf.chats
+        mouth.late = { [weak self] in self?.notice = "The iPhone's voice was not ready yet, so this answer is only written." }
         mouth.changed = { [weak self] in self?.look() }; mic.heard = { [weak self] in self?.heard($0) }; mic.loud = { [weak self] in self?.loud($0) }; mic.broken = { [weak self] why in self?.hush(); if let why { self?.notice = why } }
     }
 
