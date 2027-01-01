@@ -50,3 +50,18 @@ import Testing
         #expect(Voices.best(v, language: "en-US")?.id == "c"); #expect(Voices.best(v, language: "en", region: "GB")?.id == "b"); #expect(Voices.best(v, language: "de")?.id == "d"); #expect(Voices.best(v, language: "en-US", chosen: "a")?.id == "a"); #expect(Voices.best(v, language: "de", chosen: "a")?.id == "d"); #expect(Voices.best(v, language: "bn") == nil)
     }
 }
+@Suite struct ListeningTests {
+    typealias P = Hearing.Piece
+    @Test func anOrderAfterASilence() { var l = Listening(pause: 1.5); for (n, t) in ["Call", "Call Ana", "Call Ana please."].enumerated() { #expect(l.hear(P(t, 0, Double(n) * 0.4 + 0.4, final: false), at: Double(n) * 0.4, name: "Nova", busy: false) == .nothing) }; #expect(l.shown == "Call Ana please."); #expect(l.due(at: 1.5, busy: false) == nil); #expect(l.due(at: 2.4, busy: false) == "Call Ana please."); #expect(l.due(at: 9, busy: true) == nil); #expect(l.shown.isEmpty) }
+    @Test func stopWhileItSpeaks() {
+        var l = Listening(); #expect(l.hear(P("tomorrow you have two things", 0, 2, final: false), at: 2, name: "Nova", busy: true, saying: "Tomorrow you have two things.") == .nothing); #expect(l.hear(P("tomorrow you have two things", 0, 2, final: true), at: 2.1, name: "Nova", busy: true, saying: "A dentist at ten.") == .nothing)
+        #expect(l.hear(P(" Stop", 3, 3.3, final: false), at: 3.4, name: "Nova", busy: true, saying: "A dentist at ten.") == .stop)
+    }
+    @Test func itsOwnVoiceIsNoOrderAndNoStop() {
+        var l = Listening(); #expect(l.hear(P("stop", 0, 0.4, final: false), at: 0.4, name: "Nova", busy: true, saying: "Say stop to interrupt me.") == .nothing)
+        _ = l.hear(P("say stop to interrupt me", 0, 1, final: false), at: 1, name: "Nova", busy: true, saying: "Say stop to interrupt me."); #expect(l.due(at: 9, busy: false) == nil)
+        #expect(l.hear(P("say stop to interrupt me. Call Ana", 0, 3, final: false), at: 3, name: "Nova", busy: false) == .nothing); #expect(l.due(at: 9, busy: false) == "Call Ana", "what was heard while it spoke is not a part of the order")
+    }
+    @Test func otherTalkWhileItWorks() { var l = Listening(); _ = l.hear(P("did you see the match", 0, 2, final: true), at: 2, name: "Nova", busy: true); #expect(l.due(at: 9, busy: true) == nil); #expect(l.due(at: 10, busy: false) == nil); _ = l.hear(P(" What is on today?", 11, 12, final: false), at: 12, name: "Nova", busy: false); #expect(l.due(at: 14, busy: false) == "What is on today?") }
+    @Test func itsNameMakesItQuiet() { var l = Listening(); #expect(l.hear(P("Nova", 0, 0.5, final: false), at: 0.5, name: "Nova", busy: true, saying: "A long answer.") == .quiet); #expect(l.hear(P("Nova, call Ana instead", 0, 2, final: false), at: 2, name: "Nova", busy: true) == .quiet); #expect(l.due(at: 3.6, busy: true) == "call Ana instead") }
+}

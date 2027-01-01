@@ -6,7 +6,9 @@ import SwoopCore
 @MainActor final class Mouth: NSObject, AVSpeechSynthesizerDelegate {
     private let synth = AVSpeechSynthesizer(); private var waiting = 0
     /** The sentence that is being spoken: what the microphone hears of it is not taken for an order. */
-    private(set) var now = ""
+    private(set) var now = "" { didSet { if !now.isEmpty { last = now } else if !oldValue.isEmpty { ended = ProcessInfo.processInfo.systemUptime } } }
+    /** What was said last, and when it ended: the recognition is a little behind. */
+    private(set) var last = "", ended = 0.0
     var changed: () -> Void = {}
     var speaking: Bool { waiting > 0 }
     override init() { super.init(); synth.delegate = self; synth.usesApplicationAudioSession = true }

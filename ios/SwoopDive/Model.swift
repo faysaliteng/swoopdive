@@ -21,7 +21,7 @@ import UIKit
     @ObservationIgnored private let mic = Mic()
     @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self)))
     /** What a job needs while it runs, and nobody has to see. */
-    private struct Inner { var sentences = Sentences(), ears = Hearing(), turn = Turn(), ticks: Task<Void, Never>?, work = 0, after: String?, language = "", loudAt = 0.0, gap = false, aloud = true }
+    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, language = "", loudAt = 0.0, gap = false, aloud = true }
     @ObservationIgnored private var my = Inner()
     private var busy: Bool { my.work != 0 }
 
@@ -94,7 +94,7 @@ import UIKit
 
     /** Hard stop: the answer, the steps, the voice, what waits. Nothing goes on by itself. */
     func stop() {
-        mouth.stop(); my.work = 0; asksConsent = nil; my.ears.take(); my.turn.clear(); hearing = ""; Task { await desk.stop() }
+        mouth.stop(); my.work = 0; asksConsent = nil; my.ears.clear(); hearing = ""; Task { await desk.stop() }
         if case .pausing = state { notice = "Stopped before it was done." }; keep(); look()
     }
     func hurry() { Task { await desk.hurry() } }
@@ -125,30 +125,23 @@ import UIKit
     var listens: String { settings.language.isEmpty ? Locale.preferredLanguages.first ?? "en-US" : settings.language }
     func toggle() { if talking { hush() } else { Task { await talk() } } }
     func talk() async {
-        guard !talking else { return }; notice = nil; talking = true; my.ears = Hearing(); my.turn = Turn(pause: settings.pause); hearing = ""; look(); UIApplication.shared.isIdleTimerDisabled = true
+        guard !talking else { return }; notice = nil; talking = true; my.ears = Listening(pause: settings.pause); hearing = ""; look(); UIApplication.shared.isIdleTimerDisabled = true
         do { try await mic.start(language: listens, words: [settings.name, "SwoopDive", "stop"], loading: { [weak self] in await self?.loading() }); if !talking { mic.stop(); return }; if notice == Self.LOADING { notice = nil } } catch { guard talking else { return }; hush(); notice = (error as? LocalizedError)?.errorDescription ?? "The microphone could not be used."; return }
         my.ticks = Task { [weak self] in while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)); self?.tick() } }
     }
     static let LOADING = "The iPhone is loading its speech recognition for this language, once."
     private func loading() { notice = Self.LOADING }
     /** The microphone goes off; an answer that is being given goes on. */
-    func hush() { talking = false; my.ticks?.cancel(); my.ticks = nil; mic.stop(); level = 0; hearing = ""; my.turn.clear(); UIApplication.shared.isIdleTimerDisabled = false; look() }
+    func hush() { talking = false; my.ticks?.cancel(); my.ticks = nil; mic.stop(); level = 0; hearing = ""; my.ears.clear(); UIApplication.shared.isIdleTimerDisabled = false; look() }
     private var clock: Double { ProcessInfo.processInfo.systemUptime }
     private func loud(_ l: Float) { level = Double(l); if l > 0.55 { my.loudAt = clock } }
     private func heard(_ p: Hearing.Piece) {
-        guard talking else { return }; my.ears.add(p); let t = my.ears.text; guard !t.isEmpty else { return }; let now = busy || mouth.speaking
-        if Words.isStop(t, name: settings.name) || Words.isStop(my.ears.latest(), name: settings.name), !echo(my.ears.latest()) { mic.settle(); stop(); return } // while it is being said, not after a pause
-        if mouth.speaking, Words.called(t, settings.name) != nil, !echo(t) { mouth.stop() } // its name: it is quiet at once and listens
-        switch Heard.judge(t, name: settings.name, busy: now) {
-        case .stop, .nothing: if now { my.turn.clear(); hearing = "" }
-        case .order(let o): hearing = o; my.turn.hear(o, at: clock)
-        }
+        guard talking else { return }; let act = my.ears.hear(p, at: clock, name: settings.name, busy: busy || mouth.speaking, saying: mouth.now.isEmpty && clock - mouth.ended > 2 ? "" : mouth.last); hearing = my.ears.shown
+        switch act { case .stop: mic.settle(); stop(); case .quiet: mouth.stop(); case .nothing: break }
     }
-    /** Is this what our own voice is just saying? */
-    private func echo(_ t: String) -> Bool { mouth.speaking && " \(Words.flat(mouth.now)) ".contains(" \(Words.flat(t)) ") }
     private func tick() {
-        my.turn.pause = settings.pause; if my.loudAt > 0, clock - my.loudAt < 0.15, !mouth.speaking { my.turn.voice(at: my.loudAt) }
-        guard let o = my.turn.due(at: clock) else { return }; my.ears.take(); mic.settle(); hearing = ""; Task { await order(o, spoken: true) }
+        my.ears.pause = settings.pause; if my.loudAt > 0, clock - my.loudAt < 0.15, !mouth.speaking { my.ears.voice(at: my.loudAt) }
+        guard let o = my.ears.due(at: clock, busy: busy || mouth.speaking) else { return }; mic.settle(); hearing = ""; Task { await order(o, spoken: true) }
     }
 }
 

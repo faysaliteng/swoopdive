@@ -25,6 +25,11 @@ jobs:
       - name: Unit tests
         working-directory: ios/SwoopCore
         run: swift test
+      # Apple's real speech recognition, with a voice that the machine makes itself: nothing is played.
+      - name: Hearing
+        working-directory: ios/SwoopCore
+        timeout-minutes: 8
+        run: SWOOP_HEAR=1 swift test --filter EarsTests 2>&1 | grep -E 'HEARING|✔|✘|recorded|↳|error'
 
   phone:
     runs-on: ${{ matrix.runner }}
