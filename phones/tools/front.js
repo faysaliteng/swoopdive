@@ -2,7 +2,7 @@
  * The phones' side of the computer's rules: one question as JSON text, one answer as JSON text. It is the last part of phones/rules.js (made by phones/tools/rules.js) and holds no rule of its own about
  * sending; only the two lists at its end, what asks for buying and for deleting, come from the Android app (core/Drafts.kt before). The questions stand in phones/README.md, part 3.
  */
-const sending = need('sending'); const doubt = need('doubt'); const { createUnsent } = need('unsent'); const field = need('writing-field'); const store = need('store');
+const sending = need('sending'); const doubt = need('doubt'); const { createUnsent } = need('unsent'); const field = need('writing-field'); const store = need('store'); const orders = need('orders');
 const list = (x) => [].concat(x == null ? [] : x).map((t) => String(t == null ? '' : t)).filter((t) => t.trim()); const text = (x) => String(x == null ? '' : x);
 /** The computer's texts for the AI speak of a line that the phones do not have. */
 const ours = (t) => t.replace('; where you write lines, begin with this one, their words copied as they stand: yes send <their words>', '');
@@ -85,6 +85,8 @@ const DO = {
   /** At the end of a job: what it leaves open, for the next `begin`. */
   left(q) { hear(q); return slowly(q.view, async () => ({ left: await un.left(text(q.answer)) })); },
   more,
+  /** An order that needs no AI (phones/orders.js), or { is: '' }. `store`: in the stores' builds neither a search nor a route leads to what they do not help to get. */
+  order(q) { const a = orders.order(q); const k = q.store && (a.is === 'search' || a.is === 'route') ? store.never(text(q.text)) || store.goods(text(a.for || a.to), '') : ''; return k ? { is: 'never', why: k, lang: a.lang } : a; },
   /** What does a button of this name do: send, pay or ''? `url`, `title`: of the page it stands on. */
   button(q) { return { goes: sending.goesOut({ command: { cmd: 'click' }, element: { kind: text(q.kind) || 'button', label: text(q.label) }, app: { kind: 'web', name: 'web', url: text(q.url), title: text(q.title) } }) }; },
   /** Are these words the person's yes to what they were asked? `to`: send, pay or delete. */

@@ -37,6 +37,53 @@ public final class Gate: @unchecked Sendable {
     }
 }
 
+/** An order that needs no AI, as both phones understand it (phones/orders.js). What is not surely one of these is none, and an AI takes it. */
+public struct Order: Sendable, Equatable {
+    /** When. `timed` false: only the day was said. `days`: every week on these, Monday is 1. `seconds`: said as "in ten minutes". `guessed`: morning or evening was not said, so the phone says the time in full. */
+    public struct When: Sendable, Equatable { public var at: DateComponents; public var timed: Bool; public var days: [Int]; public var seconds: Int; public var guessed: Bool }
+    public enum What: Sendable, Equatable {
+        case alarm(When), timer(seconds: Int, label: String)
+        /** nil: no time was said. */
+        case remind(String, When?)
+        case agenda(DateComponents)
+        /** A name as it was said, or a number. A name that the contacts do not have is no order for the phone. */
+        case call(String)
+        case open(String)
+        /** `by`: car, walk, bike, transit or "". */
+        case route(to: String, by: String)
+        case search(String)
+        /** What SwoopDive does not help to get: tobacco, cannabis, drugs, weapons or betting. */
+        case never(why: String)
+    }
+    public var what: What
+    /** The language it was said in; the answer is given in the same. */
+    public var language: String
+
+    /** nil: no such order, or no answer. `phone`: the language of the phone, like "en". */
+    public static func read(_ text: String, now: Date = Date(), calendar: Calendar = .current, phone: String, store: Bool = true, gate: Gate) async -> Order? {
+        var g = Calendar(identifier: .gregorian); g.timeZone = calendar.timeZone; let c = g.dateComponents([.year, .month, .day, .hour, .minute], from: now); let at = String(format: "%04d-%02d-%02dT%02d:%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
+        guard let q = try? JSONSerialization.data(withJSONObject: ["do": "order", "text": text, "now": at, "lang": phone, "store": store] as [String: Any]), let a = await gate.ask(String(decoding: q, as: UTF8.self)), let o = (try? JSONSerialization.jsonObject(with: Data(a.utf8))) as? [String: Any], let w = what(o) else { return nil }
+        return Order(what: w, language: o["lang"] as? String ?? phone)
+    }
+    private static func what(_ o: [String: Any]) -> What? {
+        func t(_ k: String) -> String { o[k] as? String ?? "" }
+        switch t("is") {
+        case "alarm": return time(o).flatMap { $0.timed ? .alarm($0) : nil }
+        case "timer": return (o["seconds"] as? Int).map { .timer(seconds: $0, label: t("label")) }
+        case "remind": return .remind(t("text"), time(o))
+        case "agenda": return day(t("day")).map { .agenda($0) }
+        case "call": return .call(t("who"))
+        case "open": return .open(t("app"))
+        case "route": return .route(to: t("to"), by: t("by"))
+        case "search": return .search(t("for"))
+        case "never": return .never(why: t("why"))
+        default: return nil
+        }
+    }
+    private static func day(_ s: String) -> DateComponents? { let n = s.split(whereSeparator: { "-T:".contains($0) }).compactMap { Int($0) }; if n.count == 3 { return DateComponents(year: n[0], month: n[1], day: n[2]) }; return n.count == 5 ? DateComponents(year: n[0], month: n[1], day: n[2], hour: n[3], minute: n[4]) : nil }
+    private static func time(_ o: [String: Any]) -> When? { guard let s = o["at"] as? String, let d = day(s) else { return nil }; return When(at: d, timed: d.hour != nil, days: o["days"] as? [Int] ?? [], seconds: o["in"] as? Int ?? 0, guessed: o["guessed"] as? Bool ?? false) }
+}
+
 /** What the hands see of a page or an app, as far as sending is concerned. No passwords in it. */
 public struct Sight: Sendable {
     public struct Field: Sendable { public var label: String; public var text: String; public init(label: String = "", text: String) { self.label = label; self.text = text } }

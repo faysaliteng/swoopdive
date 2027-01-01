@@ -62,14 +62,17 @@ jobs:
             android/**/*.kts
             android/gradle/wrapper/gradle-wrapper.properties
       - name: Unit tests
-        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
-      - name: Lint and the builds
-        run: ./gradlew --no-daemon --console=plain lintDebug assembleDebug assembleRelease
-      - name: The rule file is in both builds, the cases only in the test build
+        # Where the app is built in two ways (for the store and outside of it), these have other names.
         run: |
-          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/rules.js | cmp - ../phones/rules.js
-          unzip -p app/build/outputs/apk/release/app-release-unsigned.apk assets/rules.js | cmp - ../phones/rules.js
-          ! unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | grep cases.json
+          if grep -q productFlavors app/build.gradle.kts; then ./gradlew --no-daemon --console=plain testFullDebugUnitTest testPlayDebugUnitTest; else ./gradlew --no-daemon --console=plain testDebugUnitTest; fi
+      - name: Lint and the builds
+        run: ./gradlew --no-daemon --console=plain $(if grep -q productFlavors app/build.gradle.kts; then echo lintFullDebug lintPlayDebug; else echo lintDebug; fi) assembleDebug assembleRelease
+      - name: The shared files are in every build, the cases and pages only in the test builds
+        run: |
+          n=0; for a in $(find app/build/outputs/apk -name '*.apk'); do
+            for f in rules.js page.js act.js; do unzip -p "$a" assets/$f | cmp - ../phones/$f; done
+            case "$a" in */release/*) ! unzip -l "$a" | grep -E 'cases\.json|pages/' || exit 1 ;; esac; n=$((n + 1)); done
+          echo "$n builds looked at"; [ "$n" -ge 2 ]
       - name: Get the emulator and its Android
         if: contains(github.event.head_commit.message, '[emulator]')
         run: |

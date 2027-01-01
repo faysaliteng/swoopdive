@@ -43,6 +43,8 @@ function swoopAct(page, ask) {
     let text = t.rep(`${ask.text === undefined ? '' : ask.text}`, t.rx('\\r\\n?', 'g'), '\n'); if (tag === 'input') text = t.rep(text, t.rx('\\n+', 'g'), ' '); const want = ask.add ? was + text : text; const same = () => { const x = t.fieldValue(el, tag); return plainField ? x === want : t.line(x) === t.line(want); };
     const word = (c, v) => { try { return t.fn('Document', 'execCommand').call(doc, c, false, v); } catch { return false; } };
     focus.call(el, { preventScroll: true }); if (tag === 'input' && t.get(type, 'type').call(el) === 'password') return no('secret');
+    // A day, a time, a colour: only the value itself can be put in, and the field empties itself when the form is wrong. Then it gets back what it had.
+    if (n.form) { const set = setter(type, 'value'); const low = (x) => W.String.prototype.toLowerCase.call(x); if (!same()) { set.call(el, text); if (low(t.fieldValue(el, tag)) !== low(text)) { set.call(el, was); const a = t.no('form'); a.value = t.plain(was); return give(a); } tell(el, 'input'); tell(el, 'change'); } const a = t.obj(); a.v = 1; a.ok = true; a.value = t.plain(t.fieldValue(el, tag)); return give(a); }
     // First as if it were typed: editors that keep their own copy of the text, and limits of a field, work only so.
     if (!same()) {
       let ready = true; try { if (plainField) { if (ask.add) t.fn(type, 'setSelectionRange').call(el, was.length, was.length); else t.fn(type, 'select').call(el); } else { const sel = W.getSelection.call(window); if (sel) { t.fn('Selection', 'selectAllChildren').call(sel, el); if (ask.add) t.fn('Selection', 'collapseToEnd').call(sel); } else ready = false; } } catch { ready = false; }

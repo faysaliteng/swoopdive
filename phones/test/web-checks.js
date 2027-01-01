@@ -111,4 +111,18 @@ check('press: once, with all that a finger does, and only what the last reading 
 check('press: in a part of the same site, and never in one of another site', async (t) => {
   const p = await t.open('frames.html'); const r = await t.read(p); assert.equal((await t.act(p, ask(one(r, 'button', 'Inner button'), { do: 'press' }))).ok, true); one(await t.read(p), 'button', 'Was pressed'); assert.equal(await p.frames().find((x) => x.url() === `${t.home}inner.html`).evaluate(() => window.on), true, 'the place of the click'); assert.equal((await t.act(p, ask(one(r, 'frame', 'From elsewhere'), { do: 'press' }))).why, 'theirs');
 });
+// A tap on these opens a window of the phone, which is no part of the page; so they are marked, and written by script. What an engine does not know is a plain field there.
+const FORMS = { date: ['2027-01-31', '2027-03-05', 'next Friday'], time: ['', '14:30', 'half past two'], month: ['2027-02', '2028-11', 'May'], week: ['', '2027-W05', 'the fifth'], 'datetime-local': ['', '2027-01-31T14:30', 'tomorrow'], color: ['#3366cc', '#ff0000', 'red'] };
+check('fields for a day, a time or a colour: marked with their form, written by script, and a wrong form changes nothing', async (t) => {
+  const p = await t.open('dates.html'); const known = await p.evaluate((l) => l.filter((x) => { const e = document.createElement('input'); e.type = x; return e.type === x; }), Object.keys(FORMS)); t.note(`known forms: ${known.join(', ')}`); assert.ok(known.includes('date')); const r = await t.read(p); const of = { date: 'Day', time: 'Hour', month: 'Month', week: 'Week', 'datetime-local': 'Start', color: 'Paint' };
+  for (const form of known) {
+    const n = one(r, 'field', of[form]); const [was, now, bad] = FORMS[form]; assert.equal(n.form, form); assert.equal(n.value || '', was); assert.match(n.state, /written like [\d#]/); const set = () => p.evaluate((id) => document.getElementById(id).value, form); const heard = () => p.evaluate((id) => log.filter((x) => x.startsWith(id + ' ')).join(), form);
+    const no = await t.act(p, ask(n, { do: 'write', text: bad })); assert.deepEqual([no.ok, no.why, no.value], [false, 'form', was], form); assert.equal(await set(), was); assert.equal(await heard(), ''); const a = await t.act(p, ask(n, { do: 'write', text: now })); assert.deepEqual([a.ok, a.value], [true, now], form); assert.equal(await set(), now); assert.equal(await heard(), `${form} input,${form} change`);
+  }
+  assert.match(one(r, 'field', 'Day').state, /must be filled in/); const e = await t.act(p, ask(one(r, 'field', 'Day'), { do: 'write', text: '' })); assert.deepEqual([e.ok, e.value], [true, '']);
+});
+check('a long list: the first sixty in the reading, all of them on asking, and every one can be picked', async (t) => {
+  const p = await t.open('dates.html'); const n = one(await t.read(p), 'pick', 'Place'); assert.deepEqual([n.options.length, n.more], [60, 2440]); const f = await t.ask(p, { do: 'field', ref: n.ref }); assert.deepEqual([f.kind, f.value, f.options.length, f.more, f.options[1999]], ['pick', 'Place 0', 2000, 500, 'Place 1999']);
+  const a = await t.act(p, ask(n, { do: 'pick', value: 'Place 2345' })); assert.deepEqual([a.ok, a.value], [true, 'Place 2345']); const q = await t.open('basket.html'); const c = one(await t.read(q), 'pick', 'Country'); const g = await t.ask(q, { do: 'field', ref: c.ref }); assert.deepEqual([g.options, g.more], [c.options, undefined]);
+});
 module.exports = { checks };
