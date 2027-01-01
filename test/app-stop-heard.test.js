@@ -58,3 +58,16 @@ test('the app: the hands rest at "stop" and go on when it was none, the window h
   e.emit('message', { kind: 'halt', on: true }); e.emit('message', { kind: 'halt', on: false }); assert.deepStrictEqual(calls.filter((c) => c.startsWith('mind')), ['mind true', 'mind false']); e.emit('message', { kind: 'maybe' }); assert.ok(events.some((x) => x.kind === 'voice_maybe'));
   e.emit('message', { kind: 'halt', on: true }); e.emit('message', { kind: 'stop', text: 'Stop.' }); await rest(5); assert.ok(calls.includes('stop')); voice.close();
 });
+
+const OWN = 'Here is what I found out about the shop on the corner. It opens at ten, and on top of that it has a small post office.'; const loud = (s) => s.some((v) => v > 0.2); const word1 = (s) => s.filter((v) => v > 0.2).length > ms(250); const soft = (s) => s.filter((v) => v > 0 && v < 0.2).length > ms(300);
+test('stop over its own voice: known by its sound, and only that moment is read, without what comes back of our own voice', back(async () => {
+  for (const back1 of [0.02, 0.06]) for (const wrote of ['Stop.', 'So.']) { // echo cancelled well, and badly; nobody has spoken before, so how loud they are is not known
+    const read = []; const x = ears({ text: (s) => { if (!loud(s)) return 'It opens at ten'; read.push([s.length, soft(s)]); return wrote; }, heard: (s) => word1(s) }); x.ears.speaking(OWN); await x.say(back1, 3000); assert.ok(!x.of('over'), 'our own voice is nobody else'); await x.say(0.4, 400); const end = x.at; await x.say(back1 / 10, 500);
+    assert.ok(x.of('stop'), `${back1} ${wrote}: ${x.kinds()}`); assert.ok(x.of('stop').at - end <= ms(100), `${(x.of('stop').at - end) / 16} ms`); assert.strictEqual(x.of('over').on, true, 'our voice steps back first'); assert.ok(x.of('halt').on, 'and the hands rest'); assert.ok(x.of('over').at <= x.of('halt').at && x.of('halt').at <= x.of('stop').at); assert.strictEqual(read[0][1], false, 'no more of ours is in it than the moment around the word'); assert.ok(read[0][0] <= ms(2000), 'only that moment'); }
+}));
+test('over its own voice: a sentence is no stop and the hands go on; and neither its own words nor its own “shop” stop it', back(async () => {
+  const x = ears({ text: (s) => (loud(s) ? 'so we went to the lake' : 'It opens at ten'), heard: (s) => word1(s) }); x.ears.speaking(OWN); await x.say(0.02, 3000); await x.say(0.4, 900); await x.say(0.002, 900); assert.ok(!x.of('stop')); const h = x.out.filter((e) => e.kind === 'halt').map((e) => e.on); assert.strictEqual(h[0], true); assert.strictEqual(h[h.length - 1], false);
+  const own = ears({ text: () => 'Stop on the corner. It opens at 10.', heard: () => false }); own.ears.speaking(OWN); await own.say(0.1, 6000); assert.ok(!own.of('stop'), 'it said “shop”'); assert.ok(!own.of('over'));
+  const word = ears({ text: () => 'about the stop.', heard: () => true }); word.ears.speaking('You asked about the stop.'); await word.say(0.1, 3000); assert.ok(!word.of('stop'), 'it says the word itself');
+  assert.strictEqual(W.ourStop('Stop.', OWN), false); assert.strictEqual(W.ourStop('on the corner. Stop.', OWN), false); assert.strictEqual(W.ourStop('Stop the music', OWN), false); assert.strictEqual(W.ourStop('about the stop', OWN), true);
+}));

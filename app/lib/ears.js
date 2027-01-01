@@ -8,7 +8,7 @@
  * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.
  * A television or other people do not keep a turn open and are not written down: who of them is the speaker, near.js knows.
  */
-const { flat, piece, paceOf, isStop, aloneStop, hasStop, called, calledOther, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
+const { flat, piece, paceOf, isStop, aloneStop, hasStop, ourStop, called, calledOther, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
 const { heard } = require('./quick'); const { createNear } = require('./near'); const { createOwnVoice } = require('./own-voice');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, more: 1000, hangs: 1900 }; // ms of silence that end a stop word, a short answer or a piece of a dictation, and one that is not finished
@@ -28,7 +28,7 @@ const TAIL = 350; // after the name: less speech than this is the end of the nam
 // The same sound read once more in other shapes: ms of quiet before and after it, and how loud that quiet is, far below what anybody hears. The model wavers with a short word ("Click Count up" is "count op" in one of three readings), and where the pauses are nothing but zeros, as after an echo canceller, in most of them.
 const SHAPES = [[0, 0, 0.0001], [0, 300, 0.0001], [200, 300, 0.0002], [60, 180, 0.0001]]; const KEEP = 12000; // ms the last sentence is kept for that
 const BRIEF = 1500; const BARE = 1000; const STOPPER = 190; const GOES_ON = 800; const MOMENT = 1100; const ALONE = 1600; // a stop is looked for in the last moments, so often while somebody speaks; so long is "stop" alone at most, and a sentence that goes on for so long behind it was another one
-const SOFT = 12; // dB below their usual loudness: softer than that it is what comes back of our own voice
+const OVER = 4; const SOFT = 12; // dB below their usual loudness: softer than that it is what comes back of our own voice
 const EARLY = 2000; // the app begins to listen for an answer while somebody is speaking: a sentence that began longer ago than this was no answer, and counts only when it calls the name
 const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at all; one turn; what is kept of a sentence nobody called us in
 
@@ -58,8 +58,14 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   /** How loud, in dB: a frame, and the voice of a sentence (its fifth loudest frame: a click is none). How loud they usually are is learned from what was meant for us; what comes back of our own voice is much softer, the echo filter has been at it. */
   const sizes = new WeakMap(); const size = (f) => { let x = sizes.get(f); if (x === undefined) { let e = 0; for (let i = 0; i < f.length; i++) e += f[i] * f[i]; x = 10 * Math.log10(e / (f.length || 1) + 1e-10); sizes.set(f, x); } return x; };
   let usual = null; const level = (t) => { const l = []; let i = t.from; for (const f of t.frames) { if (i + f.length > t.first) l.push(size(f)); i += f.length; } l.sort((a, b) => b - a); return l.length > 4 ? l[4] : -100; };
+  /** How loud we ourselves come back into the microphone: the loudest moment of the last seconds in which only we spoke, without the last third of one, in which somebody may just have begun. */
+  let back = []; const measure = (f) => { if (speaking != null && !(turn && turn.cut)) { back.push(size(f)); if (back.length > 250) back.shift(); } };
+  const ours1 = () => { let m = null; for (let i = 3; i < back.length - 11; i++) { const x = Math.min(back[i], back[i - 1], back[i - 2], back[i - 3]); if (m == null || x > m) m = x; } return back.length > 60 ? m : null; };
+  /** So loud is somebody who speaks over us; null: not known yet, for nobody has spoken and we have only just begun. */
+  const soft = () => { const o = ours1(); return o != null && usual != null && o + OVER <= usual - SOFT; }; // we hardly come back: what is not louder than that is not read all the time
+  const floor = () => { const o = ours1(); return o == null ? null : usual == null ? o + OVER : Math.max(usual - SOFT, o + OVER); };
   /** Where somebody as loud as they are begins, over our own voice; null: nobody. */
-  const onset = (t) => { let i = t.from; let run = 0; for (const f of t.frames) { i += f.length; if (i <= t.first) continue; run = size(f) > usual - SOFT ? run + 1 : 0; if (run === 4) return i - 4 * f.length; } return null; };
+  const onset = (t, least) => { let i = t.from; let run = 0; for (const f of t.frames) { i += f.length; if (i <= t.first) continue; run = size(f) > least ? run + 1 : 0; if (run === 4) return i - 4 * f.length; } return null; };
   const theirs = (t, named = false) => !owner || own1.is(voice(t), named, t.last - t.first < ms(1500)); // of a sentence in which two spoke, what is left has to be theirs
   /** A few words right after a question of ours are the answer to it. */
   const answer = (text, t) => t.follows && !hangs(text) && text.trim().split(/\s+/).length < 4;
@@ -89,7 +95,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   }
   /** The last moments of what is heard. `over`: somebody speaks over our own voice, and what is as soft as that when it comes back is left out, or the two would be read as one sentence. */
   function lately(t, from, over) {
-    const l = []; let i = t.from; for (const f of t.frames) { if (i + f.length > from) l.push(f); i += f.length; } const loud = l.map((f) => !over || usual == null || size(f) > usual - SOFT); const gain = l.map((_, n) => (loud.slice(Math.max(0, n - 3), n + 4).some(Boolean) ? 1 : 0)); // a word begins and ends softly
+    const l = []; let i = t.from; for (const f of t.frames) { if (i + f.length > from) l.push(f); i += f.length; } const loud = l.map((f) => !over || size(f) > t.floor); const gain = l.map((_, n) => (loud.slice(Math.max(0, n - 3), n + 4).some(Boolean) ? 1 : 0)); // a word begins and ends softly
     const x = new Float32Array(l.reduce((n, f) => n + f.length, 0)); let p = 0; l.forEach((f, n) => { const was = n ? gain[n - 1] : gain[n]; for (let k = 0; k < f.length; k++) x[p + k] = f[k] * (was + (gain[n] - was) * Math.min(1, k / 128)); p += f.length; }); return x;
   }
   /**
@@ -97,10 +103,10 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
    * Once we are left out of it, one short word that sounded like "stop" was one, whatever the model made of it.
    */
   async function hark(t) {
-    const from = Math.max(t.first - ms(BEFORE), at - ms(MOMENT)); const l = lately(t, from, t.cut); const x = new Float32Array(l.length + ms(AFTER)); x.set(l); t.harks = true; if (job) { t.halts = true; emit({ kind: 'halt', on: true }); } while (running) await running; if (turn !== t) return;
+    const from = Math.max(t.first - ms(BEFORE), at - ms(MOMENT)); const alone = t.cut; const l = lately(t, from, alone); const x = new Float32Array(l.length + ms(AFTER)); x.set(l); t.harks = true; if (job) { t.halts = true; emit({ kind: 'halt', on: true }); } while (running) await running; if (turn !== t) return;
     running = (async () => { try { return String((await write(x)) || '').trim(); } catch (_) { return ''; } })();
     const text = await running; running = null; t.harks = false; if (turn !== t) { if (turn && turn.again) ask(turn); return; }
-    if (hasStop(text) || nearStop(text) || (t.cut && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { turn = null; emit({ kind: 'stop', text: hasStop(text) ? text : 'Stop.' }); return; } if (t.halts) goOn(t); settle();
+    if ((hasStop(text) && !ourStop(text, t.own || speaking || '')) || nearStop(text) || (alone && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { turn = null; emit({ kind: 'stop', text: hasStop(text) ? text : 'Stop.' }); return; } if (t.halts) goOn(t); settle();
   }
   const goOn = (t) => { t.halts = false; emit({ kind: 'halt', on: false }); };
   /** They have just fallen silent. A stop word and the name are heard by their sound, at once: the hands rest and the window looks up while the sentence is still being written down. */
@@ -164,16 +170,16 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   /** Hands-free: what was said is looked at here and goes nowhere, unless it is for us. */
   function overheard(t, quiet) {
     if (t.sure || t.both) return; const own = speaking != null ? speaking : t.own;
-    if (own != null && usual != null && !t.cut && t.first != null) { const o = onset(t); if (o != null) { t.cut = true; if (o - ms(200) > t.first) { t.first = o - ms(200); t.asked = t.peeked = 0; } if (loudly !== own) { t.duck = true; emit({ kind: 'over', on: true }); } } } // somebody speaks over us: what was heard before them is ours
+    if (own != null && !t.cut && t.first != null) { const least = floor(); const o = least == null ? null : onset(t, least); if (o != null) { t.cut = true; t.floor = least; if (o - ms(200) > t.first) { t.first = o - ms(200); t.asked = t.peeked = 0; } if (loudly !== own) { t.duck = true; emit({ kind: 'over', on: true }); } } } // somebody speaks over us: what was heard before them is ours
     if (own != null) { // our own voice is in the room, and what comes back of it is no order. Theirs is: a stop word, the name with what follows it, and in the middle of a talk any words that are not ours. None of them has to wait for silence.
       if (t.upto > (t.peeked || 0) && t.text) {
-        t.peeked = t.upto; const st = hasStop(own) ? '' : hasStop(t.text) ? t.text : t.cut && !t.on ? nearStop(t.text) : ''; if (st) { turn = null; emit({ kind: 'stop', text: st }); return; }
+        t.peeked = t.upto; const st = hasStop(own) || ourStop(t.text, own) ? '' : hasStop(t.text) ? t.text : t.cut && !t.on ? nearStop(t.text) : ''; if (st) { turn = null; emit({ kind: 'stop', text: st }); return; }
         const so = called(t.text); if (so != null && !(called(own) != null && (!so || echoes(so, own))) && theirs(t, true)) { t.own = null; t.over = own; ours(t, so); return; }
         if (open && so == null && !calledOther(t.text) && (usual == null ? notOurs(t.text, own) >= (t.on ? 3 : 2) : t.cut && notOurs(t.text, own, 0.8) >= 1 && t.text.split(/\s+/).length >= (t.on ? 3 : 2)) && theirs(t)) { t.own = null; t.over = own; t.free = true; ours(t, without(t.text, own)); return; }
       }
       // "Stop" over our own voice: known by its sound, it is read at once and not at the next look. Not while we say the word ourselves.
       if (t.harks) return; if (t.first != null && !hasStop(own) && (t.on ? at - Math.max(t.first, t.looked || 0) > ms(Math.max(STOPPER, dear * 6)) : t.cut && t.ended !== t.last) && (t.on || (t.ended = t.last)) && sounds(t, !t.on, t.cut)) { hark(t); return; }
-      if (!t.on && covers(t)) { turn = null; if (t.duck) { loudly = own; emit({ kind: 'over', on: false }); } } else if (!running && (!t.on || at - Math.max(t.asked, t.first) > ms(usual != null && !t.cut ? ALONE : open ? 600 : 800))) ask(t);
+      if (!t.on && covers(t)) { turn = null; if (t.duck) { loudly = own; emit({ kind: 'over', on: false }); } } else if (!running && (!t.on || at - Math.max(t.asked, t.first) > ms(!t.cut && soft() ? ALONE : open ? 600 : 800))) ask(t);
       return;
     }
     if (t.on) {
@@ -239,7 +245,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   function noticed(t, call) { emit({ kind: 'maybe' }); const end = Math.min(at, at - call.end + ms(60)); if (at - call.begin - (t.first == null ? at : t.first) < ms(SOON)) sure(t, end); else amid(t, at - call.begin, end); }
 
   function frame(samples) {
-    at += samples.length; if (said && at > said.till) said = null; let on = vad.accept(samples); near.hear(samples, on); let t = turn;
+    at += samples.length; measure(samples); if (said && at > said.till) said = null; let on = vad.accept(samples); near.hear(samples, on); let t = turn;
     if (t && t.closed) { settle(); return; }
     if (former && (t || !wake || speaking != null || at - former.last > ms(NEXT_TO))) former = null;
     if (!t && !(wake && on)) { if (former) former.frames.push(samples); ring.push(samples); kept += samples.length; while (kept - ring[0].length > ms(BEFORE)) kept -= ring.shift().length; return; }
