@@ -21,6 +21,8 @@ import UIKit
             }
         }
         #expect(missed.isEmpty, "\(missed)")
+        // who reads further up stays there
+        w.frame = full; try await Task.sleep(for: .seconds(1)); let up = try #require(list(w).max { $0.contentSize.height < $1.contentSize.height }); up.setContentOffset(CGPoint(x: 0, y: 200), animated: false); try await Task.sleep(for: .milliseconds(500)); w.frame.size.height = full.height - 330; try await Task.sleep(for: .seconds(1)); print("SCREEN: who reads at 200 is at \(Int(up.contentOffset.y)) with a keyboard"); #expect(up.contentOffset.y < 700, "it was pulled down to the end")
         w.frame.size.height = 360; m.new(); try await Task.sleep(for: .seconds(1)); let s = try #require(list(w).max { $0.contentSize.height < $1.contentSize.height }), top = s.contentOffset.y + s.adjustedContentInset.top
         print("SCREEN: the start page begins \(Int(top)) points below its top, \(Int(s.contentSize.height)) high, \(Int(s.bounds.height)) shown"); #expect(s.contentSize.height > s.bounds.height, "the page must be too small for this check"); #expect(abs(top) < 5)
     }

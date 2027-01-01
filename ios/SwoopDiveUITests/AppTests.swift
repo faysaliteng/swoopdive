@@ -13,10 +13,10 @@ import XCTest
     private func allow() { let b = XCUIApplication(bundleIdentifier: springboard).buttons; for t in ["Allow Full Access", "Allow", "OK", "Continue"] where b[t].exists { b[t].tap(); return } }
     /** A slow machine sometimes loses a tap: the field must really have the keyboard before something is typed. */
     private func type(_ t: String, _ e: XCUIElement) { for _ in 0..<5 { e.tap(); if (e.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }; usleep(700_000) }; e.typeText(t) }
-    private func begin(name: String = "Nova", key: String = "good-key") {
+    private func begin(name: String = "Nova", key: String = "good-key", at: String = "v1") {
         wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name)
         if !app.buttons["choose"].waitForExistence(timeout: 3) { app.buttons["Settings"].tap(); the("ai").tap() } else { app.buttons["choose"].tap() } // where Apple's own model is there, it is already chosen
-        let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; type("http://127.0.0.1:\(server.port)/v1", a); let k = app.secureTextFields["key"]; type(key, k); app.buttons["use"].tap()
+        let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; type("http://127.0.0.1:\(server.port)/\(at)", a); let k = app.secureTextFields["key"]; type(key, k); app.buttons["use"].tap()
     }
     private func home() { let d = app.buttons["Done"]; if d.waitForExistence(timeout: 2) { d.tap() } else if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap(); if d.waitForExistence(timeout: 2) { d.tap() } } }
     private func give(_ order: String, agree: Bool = false) { let f = the("order"); wait(f); type(order, f); app.buttons["round-send"].tap(); if agree { let b = app.alerts.buttons["Agree"]; wait(b); see("3 Agree"); b.tap() } }
@@ -28,6 +28,16 @@ import XCTest
         XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 2)); print("STOP: shown after \(Date().timeIntervalSince(t0)) s of the test's own clock")
         sleep(2); let later = server.words; XCTAssertLessThan(later - at, 15, "the service went on sending"); let text = app.staticTexts.matching(identifier: "answer").firstMatch.label; sleep(1); XCTAssertEqual(app.staticTexts.matching(identifier: "answer").firstMatch.label, text); XCTAssertEqual(server.questions.count, 1, "it went on by itself"); see("5 Stopped")
         give("Are you there?"); answer("You said: Are you there?")
+    }
+    /** What is written is sent, also when the app falls silent in this very moment: nothing else may come under the finger. */
+    func testSendStaysInItsPlace() {
+        begin(); home(); give("Tell me a long story", agree: true); answer("word12"); type("Are you there?", the("order")); let b = app.buttons["round-send"]; wait(b); let x = b.frame.midX; app.buttons["round-stop"].firstMatch.tap(); XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 5)); sleep(1)
+        XCTAssertEqual(b.frame.midX, x, accuracy: 6, "it went to another place"); b.tap(); answer("You said: Are you there?")
+    }
+    /** Who leaves the page while the key is still tried must not be offered to save it as a password: from there it would go to the person's other devices. */
+    func testTheKeyIsNoPassword() {
+        begin(at: "slow/v1"); XCTAssert(app.buttons["Trying the key…"].waitForExistence(timeout: 3), "the key was not tried slowly"); home()
+        XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 12), "iOS offers to store the key as a password"); give("Are you there?", agree: true); answer("You said: Are you there?")
     }
     func testTheWholeWay() {
         app.terminate(); app.launchEnvironment["SWOOP_SLOWER"] = "6"; app.launch(); see("1 First start"); begin(key: "wrong-key"); wait(the("wrong")); XCTAssert(the("wrong").label.contains("does not accept the key")); see("2 Wrong key"); let k = app.secureTextFields["key"]; k.tap(); if let v = k.value as? String { k.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; k.typeText("good-key"); app.buttons["use"].tap(); XCTAssert(the("wrong").waitForNonExistence(timeout: 8)); home(); XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 4), "iOS offers to store the key as a password"); see("2 Ready")

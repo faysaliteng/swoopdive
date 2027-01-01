@@ -25,6 +25,7 @@ final class Server: @unchecked Sendable {
     private func out(_ c: NWConnection, _ t: String, end: Bool) { c.send(content: Data(t.utf8), isComplete: end, completion: .contentProcessed { _ in if end { c.cancel() } }) }
     private func answer(_ c: NWConnection, _ head: String, _ body: Data) {
         guard head.lowercased().contains("authorization: bearer good-key") else { out(c, "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"wrong key\"}}", end: true); return }
+        if head.hasPrefix("GET /slow/") { q.asyncAfter(deadline: .now() + 6) { self.out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"data\":[{\"id\":\"script-1\"}]}", end: true) }; return } // a service that takes its time over the key
         if head.hasPrefix("GET") { out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"data\":[{\"id\":\"script-1\"}]}", end: true); return }
         guard let j = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let m = j["messages"] as? [[String: Any]] else { c.cancel(); return }; lock.withLock { log.append(j) }
         let order = m.last { $0["role"] as? String == "user" }?["content"] as? String ?? "", result = m.last?["role"] as? String == "tool" ? m.last?["content"] as? String ?? "" : nil

@@ -23,7 +23,7 @@ struct SettingsView: View {
 
 /** Which AI thinks. The key is tried at the service itself before it is kept. */
 struct ServiceView: View {
-    @Environment(Model.self) private var model; var done: (() -> Void)?; @State private var id = "apple"; @State private var key = ""; @State private var address = ""; @State private var wrong: String?; @State private var trying = false
+    @Environment(Model.self) private var model; var done: (() -> Void)?; @State private var id = "apple"; @State private var key = ""; @State private var given = ""; @State private var address = ""; @State private var wrong: String?; @State private var trying = false
     private var service: Service? { Services.named(id) }
     var body: some View {
         Form {
@@ -31,17 +31,18 @@ struct ServiceView: View {
             if id == "apple" { Section { if let m = AppleBrain.missing { Text(m).foregroundStyle(Ink.ask).accessibilityIdentifier("apple-missing") } else { Text("Free, without a key, and it works without internet. It is small: good for the calendar, reminders, messages and short questions, not for long or difficult work.") ; Button("Use it") { model.change { $0.service = "apple" }; done?() } } }.row() }
             else if let s = service {
                 Section { if s.id == "other" { TextField("Address, like https://…/v1", text: $address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("address") }
-                    SecureField(model.hasKey(id) ? "A key is kept. Put in a new one to change it." : s.id == "other" ? "Key, if it needs one" : "Key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.oneTimeCode).accessibilityIdentifier("key") // no password of a website: otherwise iOS offers to store the key in Passwords, and from there it would go to other devices
-                    Button(trying ? "Trying the key…" : "Use this") { go(s) }.disabled(trying || (s.id == "other" ? address.isEmpty : key.isEmpty && !model.hasKey(id))).accessibilityIdentifier("use")
+                    SecureField(!given.isEmpty ? "Your key from just now. Put in another one to change it." : model.hasKey(id) ? "A key is kept. Put in a new one to change it." : s.id == "other" ? "Key, if it needs one" : "Key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.oneTimeCode).accessibilityIdentifier("key") // no password of a website: otherwise iOS offers to store the key in Passwords, and from there it would go to other devices
+                    Button(trying ? "Trying the key…" : "Use this") { go(s) }.disabled(trying || (s.id == "other" ? address.isEmpty : key.isEmpty && given.isEmpty && !model.hasKey(id))).accessibilityIdentifier("use")
                     if let w = wrong { Text(w).font(.subheadline).foregroundStyle(Ink.bad).accessibilityIdentifier("wrong") }
                 } footer: { if let u = URL(string: s.keys), !s.keys.isEmpty { Link("Get a key from \(s.maker)", destination: u) } else { Text("Any service that speaks OpenAI's format. Also a computer in your own network, for example with Ollama.").foregroundStyle(Ink.soft) } }.row()
                 if model.settings.service == id, !model.models.isEmpty { Section("Model") { Picker("Model", selection: Binding(get: { model.settings.models[id] ?? "" }, set: { v in model.change { $0.models[id] = v } })) { ForEach(model.models, id: \.self) { Text($0).tag($0) } }.pickerStyle(.navigationLink) }.row() }
                 if model.hasKey(id) { Section { Button("Remove the key from this iPhone", role: .destructive) { model.forgetKey(id) } }.row() }
             }
         }.glassy().navigationTitle("The AI behind it").navigationBarTitleDisplayMode(.inline).toolbar { if let done { ToolbarItem(placement: .cancellationAction) { Button("Close", action: done) } } }
-            .onAppear { id = model.settings.service; address = model.settings.address }.onChange(of: id) { wrong = nil; key = "" }.task { await model.loadModels() }
+            .onAppear { id = model.settings.service; address = model.settings.address }.onChange(of: id) { wrong = nil; key = ""; given = "" }.task { await model.loadModels() }
     }
-    private func go(_ s: Service) { trying = true; wrong = nil; Task { let k = key.isEmpty ? Keys.read(s.id) ?? "" : key; wrong = await model.connect(s, key: k, address: address); trying = false; if wrong == nil { key = ""; done?() } } }
+    /** The field is empty from here on, also while the key is tried: whoever leaves the page with a key in it is offered by iOS to save it as a password. */
+    private func go(_ s: Service) { if !key.isEmpty { given = key; key = "" }; trying = true; wrong = nil; Task { let k = given.isEmpty ? Keys.read(s.id) ?? "" : given; wrong = await model.connect(s, key: k, address: address); trying = false; if wrong == nil { given = ""; done?() } } }
 }
 
 struct LanguageRow: View {
