@@ -9,7 +9,7 @@ function person() {
   for (const n of AIS) { fs.writeFileSync(path.join(bin, n), `#!/bin/sh\n: > '${path.join(marks, n)}'\n`, { mode: 0o755 }); if (win) fs.writeFileSync(path.join(bin, `${n}.cmd`), `@echo x> "${path.join(marks, n)}"\r\n`); }
   const env = {}; for (const [k, v] of Object.entries(process.env)) if (!/^(?:SWOOPDIVE_NO_AI|NODE_OPTIONS|NODE_TEST_CONTEXT|path)$/i.test(k)) env[k] = v; const clean = String(process.env.PATH || process.env.Path || '').split(path.delimiter).filter((d) => d !== shelf);
   Object.assign(env, { PATH: [bin, ...clean].join(path.delimiter), TMPDIR: tmp, TEMP: tmp, TMP: tmp });
-  const run = (code, more = {}) => { const r = spawnSync(process.execPath, ['-e', code], { cwd: root, env: { ...env, ...more }, encoding: 'utf8', timeout: 30000 }); return { ...r, started: fs.readdirSync(marks) }; };
+  const run = (code, more = {}) => { const r = spawnSync(process.execPath, ['-e', code.replace(/'cursor-agent'/g, "['cursor', 'agent'].join('-')")], /* the name does not stand in the command line, where somebody who looks for such programs would take this one for it */ { cwd: root, env: { ...env, ...more }, encoding: 'utf8', timeout: 30000 }); return { ...r, started: fs.readdirSync(marks) }; };
   return { at, bin, marks, env, run, over: () => fs.rmSync(at, { recursive: true, force: true }) };
 }
 const SEAL = "require('./test/helpers/seal');";
