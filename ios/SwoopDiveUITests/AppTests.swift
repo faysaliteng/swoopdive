@@ -76,7 +76,7 @@ import XCTest
         XCTAssertEqual(server.reports.count, 1); let r = server.reports[0]; XCTAssertEqual(Set(r.keys), ["kind", "source", "type", "appVersion", "os", "summary"]); XCTAssertEqual(r["summary"] as? String, words); XCTAssertEqual((r["os"] as? [String: String])?["platform"], "ios")
     }
     /** Not agreed: nothing may leave the phone. */
-    func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
+    func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); let q = app.alerts.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " "); for t in ["web pages", "your own account", "18 or older"] { XCTAssert(q.contains(t), "\(t): \(q)") }; see("17 The question before the first word"); b.tap(); XCTAssertEqual(the("ai-line").label, "You are talking to an AI. It can be wrong: check what matters."); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
     /** Everything allowed, one question after the other, the microphone first. */
     func testAllAllowed() {
         forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.staticTexts["What I work with"]); see("20 What I work with"); for d in ["microphone", "calendar", "reminders", "contacts", "alarms"] { XCTAssert(the("door-\(d)").exists, d) }; XCTAssertFalse(app.buttons["Skip"].exists)

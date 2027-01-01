@@ -29,7 +29,7 @@ public struct Reading: Sendable, Equatable {
     }
 
     /** The address without what stands behind it: that can name the person or a session. */
-    public var place: String { guard var c = URLComponents(string: url) else { return host }; c.query = nil; c.fragment = nil; c.user = nil; c.password = nil; return (c.host ?? host) + (c.path == "/" ? "" : c.path) }
+    public var place: String { guard let c = URLComponents(string: url) else { return host }; return (c.host ?? host) + (c.path == "/" ? "" : c.path) }
 
     /** What the AI is told. Lines of the page begin with "·" or with the number that the app gave, and nothing of the page can begin a line of its own. */
     public func words(most: Int = 14_000) -> String {
@@ -101,7 +101,7 @@ public actor Surfer {
         case "web_open":
             guard let u = Web.place(s("where")) else { throw No("This is no address and no words to look for.") }; let to: URL
             switch Web.way(u, tests: tests) { case .here: to = u; case .encrypted(let e): to = e; case .app: throw No("This is no web page."); case .no(let why): throw No(why) }
-            if !tests, let h = to.host, Services.isNear(h) { throw No("Addresses inside the user's own network are not opened.") }
+            if !tests, await Web.leadsHome(to.host ?? "") { throw No(Web.HOME) }
             if let no = await may(.open(to), nil, nil) { throw No(no) }; last = nil; try await page.open(to); return (try await look().words(), nil)
         case "web_look":
             let r = try await look(), w = s("words"); guard !w.isEmpty else { return (r.words(), nil) }; let f = Words.flat(w).split(separator: " ")
@@ -132,7 +132,7 @@ public actor Surfer {
 
     private func label(_ t: Reading.Thing) -> String { Reading.flat(t.name.isEmpty ? t.says.isEmpty ? t.hint.isEmpty ? t.kind : t.hint : t.says : t.name, 80) }
     private func look() async throws -> Reading {
-        last = nil; for n in 0..<2 { if let a = await page.read(["do": "read", "world": "own"]), let r = Reading(a) { if !r.ready, n == 0 { await page.calm(); continue }; last = r; return r }; try Task.checkCancellation(); await page.calm() }
+        last = nil; for n in 0..<2 { if let a = await page.read(["do": "read", "world": "own"]), let r = Reading(a) { if !r.ready, n == 0 { await page.calm(); continue }; if !tests, !r.host.isEmpty, Web.isPrivate(r.host) { throw No(Web.HOME) }; last = r; return r }; try Task.checkCancellation(); await page.calm() }
         throw No("The page could not be read.")
     }
     private func thing(_ n: Int?) throws -> (Reading.Thing, Reading) {

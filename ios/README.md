@@ -29,7 +29,7 @@ You say or type what you want; it answers aloud, in your language, and does what
 ## Which AI answers
 
 - **Apple's model on the iPhone**, where there is one: no key, no cost, no internet. It is small, good for everyday orders and wrong more often than the big ones.
-- **Claude, GPT, Grok, DeepSeek or Perplexity** with your own key, or any other service that speaks OpenAI's format, also on a computer in your own network.
+- **Claude, GPT or Grok** with a key from your own account at the service, under its terms, or any other service that speaks OpenAI's format, also on a computer in your own network. DeepSeek and Perplexity are in the test builds only, until their makers have said yes to being named. You must be 18 or older. These services belong to their makers; none of them is connected with SwoopDive or has endorsed it.
 
 The key is kept in the iPhone's Keychain and goes only to its service. Before the first word goes to a service, the app says to whom and asks. Your voice is turned into words on the iPhone.
 

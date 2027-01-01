@@ -11,6 +11,29 @@ public enum Web {
         if t.range(of: #"^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#]\S*)?$"#, options: .regularExpression) != nil, let u = URL(string: "https://" + t) { return u }
         return URL(string: SEARCH + Doer.quoted(t))
     }
+    /** This phone, or something in the user's own network: a router, a printer, a camera. An AI opens none of these, in whatever way the address is written. The user still can, by hand. */
+    public static func isPrivate(_ host: String) -> Bool {
+        var h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[].")); if let p = h.firstIndex(of: "%") { h = String(h[..<p]) }; guard !h.isEmpty else { return true }
+        var six = in6_addr(); if h.contains(":") { guard inet_pton(AF_INET6, h, &six) == 1 else { return true }; return isPrivate(withUnsafeBytes(of: six) { Array($0) }) }
+        var four = in_addr(); if inet_aton(h, &four) == 1 { return isPrivate(withUnsafeBytes(of: four) { Array($0) }) } // also 2130706433, 0x7f.1 and 127.1
+        return !h.contains(".") || ["localhost", "local", "internal", "intranet", "lan", "home", "corp", "private", "arpa", "test"].contains(h.split(separator: ".").last.map(String.init) ?? "") || h.hasSuffix(".fritz.box") || h == "fritz.box"
+    }
+    /** An address as its bytes, 4 or 16. */
+    static func isPrivate(_ b: [UInt8]) -> Bool {
+        if b.count == 16 { if b.prefix(10).allSatisfy({ $0 == 0 }), b[10] == b[11], b[10] == 0 || b[10] == 255 { return isPrivate(Array(b.suffix(4))) }; if Array(b.prefix(12)) == [0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0] { return isPrivate(Array(b.suffix(4))) }; return b[0] & 0xfe == 0xfc || b[0] == 0xfe && b[1] & 0x80 == 0x80 || b[0] == 0xff }
+        guard b.count == 4 else { return true }; switch (b[0], b[1]) { case (0, _), (10, _), (127, _), (169, 254), (192, 168), (224..., _): return true; case (100, 64...127), (172, 16...31), (198, 18...19): return true; case (192, 0): return b[2] == 0; default: return false }
+    }
+    /** Does this name lead into the user's own network? It is asked where the page would be looked up anyway, so nothing takes longer. A name that leads nowhere is left to the loading. */
+    public static func leadsHome(_ host: String) async -> Bool {
+        if isPrivate(host) { return true }
+        return await Task.detached(priority: .userInitiated) {
+            var r: UnsafeMutablePointer<addrinfo>?, want = addrinfo(); want.ai_socktype = SOCK_STREAM; guard getaddrinfo(host, nil, &want, &r) == 0 else { return false }; defer { freeaddrinfo(r) }; var p = r
+            while let a = p { if let s = a.pointee.ai_addr { let b: [UInt8]? = a.pointee.ai_family == AF_INET ? s.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { withUnsafeBytes(of: $0.pointee.sin_addr) { Array($0) } } : a.pointee.ai_family == AF_INET6 ? s.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { withUnsafeBytes(of: $0.pointee.sin6_addr) { Array($0) } } : nil; if let b, isPrivate(b) { return true } }; p = a.pointee.ai_next }
+            return false
+        }.value
+    }
+    public static let HOME = "Addresses inside the user's own network are not opened by you. The user can open them by hand."
+
     public enum Way: Equatable, Sendable {
         case here
         /** The same page, but encrypted. */

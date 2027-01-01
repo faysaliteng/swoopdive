@@ -10,7 +10,7 @@ struct TalkView: View {
 
     var body: some View {
         @Bindable var model = model
-        ZStack { Ground(); VStack(spacing: 0) { head; talk; foot } }
+        ZStack { Ground(); VStack(spacing: 0) { head; AI(); talk; foot } }
             .alert("To talk with me I need the microphone", isPresented: $model.needsMicrophone) { Button("Open Settings", action: openSettings); Button("Type instead", role: .cancel) { typing = true } } message: { Text("The iPhone does not let me hear you yet. You can change that in its settings. Everything else works by typing, too.") }
             .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
             .fullScreenCover(isPresented: .init(get: { browser.shown }, set: { browser.shown = $0 })) { BrowserView().tint(Ink.sea).preferredColorScheme(.dark) }
@@ -18,7 +18,7 @@ struct TalkView: View {
             .alert("Load Apple's files for hearing \(model.needsFiles ?? "")?", isPresented: .init(get: { model.needsFiles != nil }, set: { if !$0 { model.needsFiles = nil } })) { Button("Load") { Task { await model.talk(load: true) } }; Button("Not now", role: .cancel) {} } message: { Text("They turn your voice into words on this iPhone. They are loaded from Apple once and can take about 400 MB, so best over Wi-Fi. Until then you can type.") }
             .alert("May your words go to \(model.asksConsent?.who ?? "")?", isPresented: .init(get: { model.asksConsent != nil }, set: { if !$0, model.asksConsent != nil { model.agree(false) } })) {
                 Button("Agree") { model.agree(true) }; Button("Not now", role: .cancel) { model.agree(false) }
-            } message: { Text(Agreement.question(model.asksConsent?.who ?? "")) }
+            } message: { Text(Services.question(model.asksConsent?.who ?? "", note: model.service.note)) }
     }
 
     private func openSettings() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
@@ -64,6 +64,12 @@ struct TalkView: View {
     private var status: String? { switch model.state { case .resting: nil; case .waking: "One moment."; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
 }
 
+/** It always stands above the talk, also for VoiceOver: who is speaking here, and that it can be wrong. */
+struct AI: View {
+    static let words = "You are talking to an AI. It can be wrong: check what matters."
+    var body: some View { Text(Self.words).font(.caption).foregroundStyle(Ink.soft).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.bottom, 6).accessibilityIdentifier("ai-line") }
+}
+
 struct Bubble: View {
     let line: Line; var report: (() -> Void)?
     var body: some View {
@@ -90,11 +96,6 @@ struct Empty: View {
             Text(Limits.short).font(.footnote).foregroundStyle(Ink.soft)
         }.padding(.top, 24)
     }
-}
-
-/** What is asked before the first word goes to an AI service of somebody else (App Review 5.1.2), the same on every page. */
-enum Agreement {
-    static func question(_ who: String) -> String { "To answer, SwoopDive sends \(who) what you say or type, this talk so far, what it remembers of you, your skills, and what an order needs: calendar entries, reminders, the names of contacts, web pages or pictures. Numbers and addresses from your contacts are not sent. It goes straight to \(who) with your own key. \(who)'s own terms say what happens to it there. Your voice itself stays on this iPhone. You can take this back in Settings, under AI." }
 }
 
 enum Limits {

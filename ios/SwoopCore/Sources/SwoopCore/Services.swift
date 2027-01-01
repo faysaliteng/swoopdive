@@ -7,22 +7,38 @@ public struct Service: Sendable, Equatable, Identifiable {
     public let id, name, maker, url: String; public let format: Format
     /** How its keys begin: a key put into the wrong place is noticed before it goes anywhere. */
     public let begins: [String]
-    /** What the service itself says about people's data. */
-    public let privacy: String
+    /** What the service itself says about people's data, and the terms its keys stand under. */
+    public let privacy: String; public var terms = ""
+    /** What has to be said about this service before its first use, besides what holds for all. */
+    public var note = ""
     /** The model that is suggested, and what its name must not hold. */
     let wanted: [String]
 }
 
 public enum Services {
     public static let all: [Service] = [
-        Service(id: "anthropic", name: "Claude", maker: "Anthropic", url: "https://api.anthropic.com/v1", format: .anthropic, begins: ["sk-ant-"], privacy: "https://www.anthropic.com/legal/privacy", wanted: ["claude-sonnet", "claude-opus", "claude"]),
-        Service(id: "openai", name: "GPT", maker: "OpenAI", url: "https://api.openai.com/v1", format: .openai, begins: ["sk-"], privacy: "https://openai.com/policies/privacy-policy/", wanted: ["gpt-"]),
-        Service(id: "xai", name: "Grok", maker: "xAI", url: "https://api.x.ai/v1", format: .openai, begins: ["xai-"], privacy: "https://x.ai/legal/privacy-policy", wanted: ["grok-"]),
-        Service(id: "deepseek", name: "DeepSeek", maker: "DeepSeek", url: "https://api.deepseek.com/v1", format: .openai, begins: ["sk-"], privacy: "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html", wanted: ["deepseek-flash", "deepseek-v", "deepseek"]),
+        Service(id: "anthropic", name: "Claude", maker: "Anthropic", url: "https://api.anthropic.com/v1", format: .anthropic, begins: ["sk-ant-"], privacy: "https://www.anthropic.com/legal/privacy", terms: "https://www.anthropic.com/legal/commercial-terms", wanted: ["claude-sonnet", "claude-opus", "claude"]),
+        Service(id: "openai", name: "GPT", maker: "OpenAI", url: "https://api.openai.com/v1", format: .openai, begins: ["sk-"], privacy: "https://openai.com/policies/privacy-policy/", terms: "https://openai.com/policies/services-agreement/", wanted: ["gpt-"]),
+        Service(id: "xai", name: "Grok", maker: "SpaceXSI", url: "https://api.x.ai/v1", format: .openai, begins: ["xai-"], privacy: "https://spacexsi.com/legal/faq-enterprise", terms: "https://spacexsi.com/legal/terms-of-service-enterprise", wanted: ["grok-"]),
+        Service(id: "deepseek", name: "DeepSeek", maker: "DeepSeek", url: "https://api.deepseek.com/v1", format: .openai, begins: ["sk-"], privacy: "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html", note: "DeepSeek says that it keeps data in China and may use it to improve its models.", wanted: ["deepseek-flash", "deepseek-v", "deepseek"]),
         Service(id: "perplexity", name: "Perplexity", maker: "Perplexity", url: "https://api.perplexity.ai/orchestrator/v1", format: .openai, begins: ["pplx-"], privacy: "https://www.perplexity.ai/hub/legal/privacy-notice", wanted: []),
         Service(id: "other", name: "Another service", maker: "", url: "", format: .openai, begins: [], privacy: "", wanted: []),
     ]
     public static func named(_ id: String) -> Service? { all.first { $0.id == id } }
+    /** Their makers allow no use of their name or no keys in an app without a yes, and we have asked for it. Until it is there they are offered in test builds only; then the name goes out of this line. */
+    static let asked: Set<String> = ["deepseek", "perplexity"]
+    /** `waiting`: also those whose yes is not there yet. */
+    public static func offered(waiting: Bool) -> [Service] { all.filter { waiting || !asked.contains($0.id) } }
+    /** It stands under the list. */
+    public static let independent = "These services belong to their makers. None of them is connected with SwoopDive or has endorsed it."
+
+    /** What is asked before the first word goes to a service of somebody else (App Review 5.1.2), the same on every page. `who`: its maker, or the address. */
+    public static func question(_ who: String, note: String = "") -> String {
+        "To answer, SwoopDive sends \(who): what you say or type, this talk so far, what it remembers of you, your skills, and what an order needs. That can be calendar entries, reminders, names of contacts, pictures you choose, and the text and pictures of web pages. Words of other people can stand in all of these.\n\nNot sent: your voice, and the numbers and addresses from your contacts.\n\nIt goes straight to \(who), to your own account there and under its terms. Some services are meant for business use only.\(note.isEmpty ? "" : " " + note)\n\nAn AI can be wrong. You must be 18 or older. You can take this back in Settings, under AI."
+    }
+
+    /** Only keys from the makers' own consoles. What a chat plan or a browser signs in with is no key, and it is not sent anywhere. */
+    public static func noKey(_ key: String) -> String? { key.range(of: #"^(?:sk-ant-(?:oat|ort|sid)|eyJ|sess-)"#, options: .regularExpression) == nil ? nil : "This is the sign-in of a chat plan, not a key. SwoopDive needs a key from the service's own console. It was not sent." }
 
     public struct Wrong: LocalizedError, Equatable { public let words: String; public var errorDescription: String? { words } }
 

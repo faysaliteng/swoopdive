@@ -75,6 +75,14 @@ import UIKit
 
     // MARK: Who thinks
     var service: Service { Services.named(settings.service) ?? Services.all[0] }
+    /** Whether the services are offered whose makers have not said yes yet: in test builds only, never in the store. */
+    static var waiting: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
     /** What is still missing before an order can be given; nil: nothing. */
     var missing: String? {
         if settings.service == "apple" { return AppleBrain.missing }
@@ -84,7 +92,7 @@ import UIKit
     private func brain() throws -> any Brain { if settings.service == "apple" { return AppleBrain() }; return try Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: settings.models[settings.service] ?? "") }
     /** Tries a key and takes the service: the models come from the service itself. Returns what went wrong. */
     func connect(_ s: Service, key: String, address: String) async -> String? {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines); if let o = Services.belongsElsewhere(key, to: s.id) { return "This looks like a key of \(o.maker). It was not sent to \(s.maker)." }
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines); if let n = Services.noKey(key) { return n }; if let o = Services.belongsElsewhere(key, to: s.id) { return "This looks like a key of \(Services.offered(waiting: Self.waiting).contains(o) ? o.maker : "another service"). It was not sent to \(s.maker)." }
         do {
             let c = try Client(service: s, address: s.id == "other" ? address : nil, key: key, model: ""); let all = try await c.models(); guard let best = Services.best(all, for: s.id) else { return "The service names no model." }
             try Keys.write(s.id, key); models = all.sorted(); change { $0.service = s.id; if s.id == "other" { $0.address = address }; if !all.contains($0.models[s.id] ?? "") { $0.models[s.id] = best } }; return nil
