@@ -42,7 +42,14 @@ jobs:
             android/gradle.properties
       # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
       - name: Unit tests
-        run: ./gradlew --no-daemon --console=plain --continue testFullDebugUnitTest testPlayDebugUnitTest
+        # The store of the libraries now and then sends GitHub's machines away for a while ("429 Too Many Requests"). Only then, and for nothing else, it is tried again.
+        run: |
+          set -o pipefail
+          for wait in 60 120 240 0; do
+            ./gradlew --no-daemon --console=plain --continue testFullDebugUnitTest testPlayDebugUnitTest 2>&1 | tee tests.log && exit 0
+            grep -q 'status code 429' tests.log && [ $wait != 0 ] || exit 1
+            echo "The store of the libraries refused; again in $wait s"; sleep $wait
+          done
       - name: How many were run
         if: always()
         run: |

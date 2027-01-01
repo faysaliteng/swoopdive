@@ -18,6 +18,7 @@ import android.view.inputmethod.InputConnection
 import android.webkit.WebView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The web view SwoopDive works in, with what its hands need of it: a finger, a keyboard, an answer from the page, and a picture. The finger and the keyboard go the
@@ -28,9 +29,11 @@ import java.util.concurrent.TimeUnit
 class Web(private val a: Activity) : WebView(a) {
     private val main = Handler(Looper.getMainLooper())
 
+    /** Does it on the main thread and waits for it. null: it did not get its turn in time, and then it is not done later either. */
     private fun <T> there(mostMs: Long = 3000, f: () -> T): T? {
         if (Looper.myLooper() == main.looper) return f()
-        val l = CountDownLatch(1); var r: T? = null; main.post { try { r = f() } finally { l.countDown() } }; return if (l.await(mostMs, TimeUnit.MILLISECONDS)) r else null
+        val l = CountDownLatch(1); val taken = AtomicBoolean(); var r: T? = null; main.post { if (taken.compareAndSet(false, true)) try { r = f() } finally { l.countDown() } }
+        return if (l.await(mostMs, TimeUnit.MILLISECONDS) || !taken.compareAndSet(false, true) && l.await(mostMs, TimeUnit.MILLISECONDS)) r else null
     }
 
     /** What the page's own script answers, as JSON. null: it did not answer in time. */
@@ -38,24 +41,35 @@ class Web(private val a: Activity) : WebView(a) {
         val l = CountDownLatch(1); var r: String? = null; main.post { evaluateJavascript(js) { r = it; l.countDown() } }; return if (l.await(mostMs, TimeUnit.MILLISECONDS)) r else null
     }
 
-    /** One finger on the page, in pixels of this view: it comes down, rests, runs along the line, rests, and goes up. [go] is asked before every move; false lifts the finger without a tap. */
+    /**
+     * One finger on the page, in pixels of this view: it comes down, rests, runs along the line, rests, and goes up. [go] is asked before every move; false lifts the finger without a tap.
+     * It is told as a phone tells it of a real finger: every point 125 times a second and every corner, each with the time at which it was. When the main thread hangs
+     * for a moment, the points come after it all at once with their own times; a tap does not become a long press by that, and a line does not lose its corners.
+     */
     fun finger(line: List<Pair<Float, Float>>, ms: Long, rest: Long = 0, end: Long = 0, go: () -> Boolean = { true }): Boolean {
-        val from = SystemClock.uptimeMillis(); val all = length(line); var last = line.first()
-        fun touch(what: Int, at: Pair<Float, Float>): Boolean = there {
+        val all = length(line); val most = ms.coerceAtLeast(1); var from = 0L; var last = line.first(); var gone = 0f
+        val corners = line.mapIndexed { i, p -> if (i > 0) gone += length(listOf(line[i - 1], p)); (if (all > 0) (gone / all * most).toLong() else 0L) to p }
+        val way = (if (all > 0) (0L until most step 8).map { it to along(line, all * it / most) } + corners else emptyList()).sortedBy { it.first }.drop(1).map { (t, p) -> rest + t to p }
+        fun event(what: Int, t: Long, at: Pair<Float, Float>) {
             val o = IntArray(2); getLocationOnScreen(o); last = at
             val who = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }); val where = arrayOf(MotionEvent.PointerCoords().apply { x = at.first + o[0]; y = at.second + o[1]; pressure = 1f; size = 0.1f })
-            val e = MotionEvent.obtain(from, SystemClock.uptimeMillis(), what, 1, who, where, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0); e.offsetLocation(-o[0].toFloat(), -o[1].toFloat())
+            val e = MotionEvent.obtain(from, from + t, what, 1, who, where, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0); e.offsetLocation(-o[0].toFloat(), -o[1].toFloat())
             try { dispatchTouchEvent(e) } finally { e.recycle() }
-        } ?: false
-        /** Until so long after the finger came down; it says so 120 times a second where it is. */
-        fun until(t: Long, at: (Long) -> Pair<Float, Float>): Boolean {
-            while (true) { val now = SystemClock.uptimeMillis() - from; if (now >= t) return true; if (!go()) return false; SystemClock.sleep(minOf(8, t - now)); val p = at(minOf(t, SystemClock.uptimeMillis() - from)); if (p != last) touch(MotionEvent.ACTION_MOVE, p) }
         }
+        fun since() = SystemClock.uptimeMillis() - from
+        /** Until so long after the finger came down. false: it is to stop. */
+        fun until(t: Long): Boolean { while (true) { if (!go()) return false; val left = t - since(); if (left <= 0) return true; SystemClock.sleep(minOf(8, left)) } }
+        /** Not to be taken back: a finger that is down goes up again in any case. */
+        fun away() { main.post { event(MotionEvent.ACTION_CANCEL, since(), last) } }
         there { if (!isFocused) requestFocus() }
-        if (!touch(MotionEvent.ACTION_DOWN, line.first())) return false
-        val well = try { until(rest) { line.first() } && until(rest + ms) { t -> along(line, all * (t - rest) / ms.coerceAtLeast(1)) } && until(rest + ms + end) { line.last() } } catch (e: Throwable) { touch(MotionEvent.ACTION_CANCEL, last); throw e }
-        if (well && line.size > 1 && last != line.last()) touch(MotionEvent.ACTION_MOVE, line.last())
-        return touch(if (well) MotionEvent.ACTION_UP else MotionEvent.ACTION_CANCEL, last) && well
+        if (there { from = SystemClock.uptimeMillis(); event(MotionEvent.ACTION_DOWN, 0, line.first()); true } != true) return false
+        try {
+            var i = 0
+            while (i < way.size) { if (!until(way[i].first)) return false.also { away() }; val now = since(); val due = way.subList(i, way.size).takeWhile { it.first <= now }; if (there { due.forEach { (t, p) -> event(MotionEvent.ACTION_MOVE, t, p) }; true } != true) return false.also { away() }; i += due.size }
+            val t = rest + (if (all > 0) most else 0) + end
+            if (!until(t) || there { event(MotionEvent.ACTION_UP, t, last); true } != true) return false.also { away() }
+            return true
+        } catch (e: Throwable) { away(); throw e }
     }
     private fun length(l: List<Pair<Float, Float>>) = l.zipWithNext().sumOf { (a, b) -> Math.hypot((b.first - a.first).toDouble(), (b.second - a.second).toDouble()) }.toFloat()
     private fun along(l: List<Pair<Float, Float>>, far: Float): Pair<Float, Float> {
