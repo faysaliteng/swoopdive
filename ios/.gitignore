@@ -2,3 +2,6 @@
 xcuserdata/
 *.xcresult
 DerivedData/
+build/
+build-release/
+pictures/

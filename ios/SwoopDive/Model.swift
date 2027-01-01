@@ -1,0 +1,171 @@
+import Foundation
+import Observation
+import SwoopCore
+import UIKit
+
+/** The app's heart: one talk, one job at a time, and a stop that ends everything. */
+@MainActor @Observable final class Model {
+    static let shared = Model()
+    enum State: Equatable { case resting, listening, thinking, doing(String), speaking, pausing(String) }
+
+    private(set) var settings: Settings; private(set) var chat = Chat(); private(set) var chats: [Chat] = []; private(set) var memory: [String] = []; private(set) var skills: [Skill] = []
+    private(set) var state = State.resting; private(set) var level = 0.0; private(set) var hearing = ""; var notice: String?
+    /** An order that waits until the person has agreed that their words go to this service. */
+    private(set) var asksConsent: Consent?
+    struct Consent: Equatable { let key, who, order: String; let spoken: Bool }
+    /** The microphone is on, and the conversation goes on by itself. */
+    private(set) var talking = false
+
+    @ObservationIgnored private let shelf: Shelf
+    @ObservationIgnored private let mouth = Mouth()
+    @ObservationIgnored private let mic = Mic()
+    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self)))
+    /** What a job needs while it runs, and nobody has to see. */
+    private struct Inner { var sentences = Sentences(), ears = Hearing(), turn = Turn(), ticks: Task<Void, Never>?, work = 0, after: String?, language = "", loudAt = 0.0, gap = false, aloud = true }
+    @ObservationIgnored private var my = Inner()
+    private var busy: Bool { my.work != 0 }
+
+    init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "SwoopDive")
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SWOOP_FRESH"] == "1" { try? FileManager.default.removeItem(at: base); for s in Services.all { try? Keys.write(s.id, "") } } // the tests begin like a first start
+        #endif
+        shelf = Shelf(base); settings = shelf.settings; memory = shelf.memory; skills = shelf.skills; chats = shelf.chats
+        mouth.changed = { [weak self] in self?.look() }; mic.heard = { [weak self] in self?.heard($0) }; mic.loud = { [weak self] in self?.loud($0) }; mic.broken = { [weak self] why in self?.hush(); if let why { self?.notice = why } }
+    }
+
+    // MARK: Settings
+    func change(_ f: (inout Settings) -> Void) { var s = settings; f(&s); if s != settings { let l = s.language != settings.language; settings = s; shelf.settings = s; if l, talking { hush(); Task { await self.talk() } } } }
+    func start(name: String) { change { $0.name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "SwoopDive" : String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)); $0.started = true } }
+    func set(_ what: String, _ value: String) -> String { var s = settings; let t = s.set(what, value); change { $0 = s }; return t }
+    func remember(_ t: String) -> String { let r = shelf.remember(t); memory = shelf.memory; return r }
+    func forget(_ w: String) -> [String] { let g = shelf.forget(w); memory = shelf.memory; return g }
+    func drop(memory i: IndexSet) { var m = memory; for x in i.sorted(by: >) { m.remove(at: x) }; shelf.memory = m; memory = m }
+    func save(_ k: Skill) -> String { let r = shelf.save(k); skills = shelf.skills; return r }
+    func put(_ l: [Skill]) { shelf.skills = l; skills = l }
+    func skill(_ n: String) -> String? { shelf.skill(n)?.text }
+
+    // MARK: Who thinks
+    var service: Service { Services.named(settings.service) ?? Services.all[0] }
+    /** What is still missing before an order can be given; nil: nothing. */
+    var missing: String? {
+        if settings.service == "apple" { return AppleBrain.missing }
+        if settings.service == "other" { return settings.address.isEmpty ? "The address of the AI service is missing." : (settings.models["other"] ?? "").isEmpty ? "Choose a model of the AI service." : nil }
+        return Keys.read(settings.service) == nil ? "The key for \(service.name) is missing." : nil
+    }
+    private func brain() throws -> any Brain { if settings.service == "apple" { return AppleBrain() }; return try Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: settings.models[settings.service] ?? "") }
+    /** Tries a key and takes the service: the models come from the service itself. Returns what went wrong. */
+    func connect(_ s: Service, key: String, address: String) async -> String? {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines); if let o = Services.belongsElsewhere(key, to: s.id) { return "This looks like a key of \(o.maker). It was not sent to \(s.maker)." }
+        do {
+            let c = try Client(service: s, address: s.id == "other" ? address : nil, key: key, model: ""); let all = try await c.models(); guard let best = Services.best(all, for: s.id) else { return "The service names no model." }
+            try Keys.write(s.id, key); models = all.sorted(); change { $0.service = s.id; if s.id == "other" { $0.address = address }; if !all.contains($0.models[s.id] ?? "") { $0.models[s.id] = best } }; return nil
+        } catch { return error.localizedDescription }
+    }
+    private(set) var models: [String] = []
+    func loadModels() async { guard settings.service != "apple", missing == nil || settings.service == "other", let c = try? Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: "") else { models = []; return }; models = ((try? await c.models()) ?? []).sorted() }
+    func hasKey(_ id: String) -> Bool { Keys.read(id) != nil }
+    func forgetKey(_ id: String) { try? Keys.write(id, ""); change { if $0.service == id { $0.service = "apple" } } }
+
+    // MARK: Orders
+    /** One order from beginning to end → the answer. */
+    @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
+        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil
+        if let m = missing { notice = m; return m }
+        let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
+        if settings.service != "apple", !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
+
+        mouth.stop(); my.work += 1; let mine = my.work; my.aloud = aloud; my.sentences = Sentences(); my.language = ""; my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
+        do { brain = try self.brain() } catch { my.work = 0; look(); notice = error.localizedDescription; return error.localizedDescription }
+        await desk.change(system: Prompt.system(settings, memory: memory, skills: skills, small: brain.small))
+        let o = await desk.order(t, brain: brain) { [weak self] e in await self?.happened(e, mine) }
+        guard mine == my.work else { return "Stopped." } // a stop, or a newer order
+        my.work = 0; var answer = ""
+        switch o {
+        case .done(let a): answer = a; if let r = my.sentences.finish() { say(r) }; tell(a)
+        case .stopped(let a): if !a.isEmpty { tell(a) }
+        case .failed(let why): answer = why; notice = why; if spoken { say(why) }
+        }
+        keep(); if let a = my.after { my.after = nil; if a == "new" { new() } else if a == "delete_this" { drop(chat.id); new() } else { chats.forEach { shelf.drop($0.id) }; drop(chat.id); new() } }; look(); return answer
+    }
+    func agree(_ yes: Bool) { guard let c = asksConsent else { return }; asksConsent = nil; if yes { change { $0.agreed.append(c.key) }; Task { await order(c.order, spoken: c.spoken) } } else { notice = "Nothing was sent. In the settings you can also choose Apple's model on this iPhone." } }
+
+    /** Hard stop: the answer, the steps, the voice, what waits. Nothing goes on by itself. */
+    func stop() {
+        mouth.stop(); my.work = 0; asksConsent = nil; my.ears.take(); my.turn.clear(); hearing = ""; Task { await desk.stop() }
+        if case .pausing = state { notice = "Stopped before it was done." }; keep(); look()
+    }
+    func hurry() { Task { await desk.hurry() } }
+
+    private func happened(_ e: Event, _ mine: Int) {
+        guard mine == my.work else { return }
+        switch e {
+        case .words(let w): write(w); for s in my.sentences.add(w) { say(s) }
+        case .step(let n, let about): if let r = my.sentences.finish() { say(r) }; my.gap = true; state = .doing(Steps.words(n, about))
+        case .pause(let p): state = .pausing(p.words); say(p.words)
+        case .go, .did: state = .thinking
+        }
+    }
+    private func write(_ w: String) { if chat.lines.last?.mine != false { chat.lines.append(Line(mine: false, text: "")) }; let i = chat.lines.count - 1; if my.gap, !chat.lines[i].text.isEmpty { chat.lines[i].text += "\n\n" }; my.gap = false; chat.lines[i].text += w }
+    private func tell(_ a: String) { if chat.lines.last?.mine == false { chat.lines[chat.lines.count - 1].text = a } else if !a.isEmpty { chat.lines.append(Line(mine: false, text: a)) } }
+    private func say(_ s: String) { guard settings.speak, my.aloud else { return }; if my.language.isEmpty { my.language = Mouth.language(of: s, or: settings.language.isEmpty ? Locale.preferredLanguages.first ?? "en-US" : settings.language) }; mouth.say(s, language: my.language, chosen: settings.voice, speed: settings.speed) }
+    /** What is to be seen now. */
+    private func look() { if busy { return }; state = mouth.speaking ? .speaking : talking ? .listening : .resting }
+
+    // MARK: Talks
+    private func keep() { guard !chat.lines.isEmpty else { return }; chat.at = Date(); shelf.keep(chat); chats = shelf.chats }
+    func new() { stop(); chat = Chat(); notice = nil; Task { await desk.begin(system: "") } }
+    func open(_ c: Chat) { stop(); chat = c; let l = c.lines.suffix(40).map { ($0.mine, $0.text) }; Task { await desk.begin(system: "", lines: l) } }
+    func drop(_ id: UUID) { shelf.drop(id); chats = shelf.chats; if chat.id == id { chat = Chat(); Task { await desk.begin(system: "") } } }
+    func later(_ what: String) -> String { my.after = what; return what == "new" ? "A new talk begins after this answer." : what == "delete_this" ? "This talk is deleted after this answer." : "All talks are deleted after this answer." }
+
+    // MARK: Voice
+    var listens: String { settings.language.isEmpty ? Locale.preferredLanguages.first ?? "en-US" : settings.language }
+    func toggle() { if talking { hush() } else { Task { await talk() } } }
+    func talk() async {
+        guard !talking else { return }; notice = nil; talking = true; my.ears = Hearing(); my.turn = Turn(pause: settings.pause); hearing = ""; look(); UIApplication.shared.isIdleTimerDisabled = true
+        do { try await mic.start(language: listens, words: [settings.name, "SwoopDive", "stop"], loading: { [weak self] in await self?.loading() }); if !talking { mic.stop(); return }; if notice == Self.LOADING { notice = nil } } catch { guard talking else { return }; hush(); notice = (error as? LocalizedError)?.errorDescription ?? "The microphone could not be used."; return }
+        my.ticks = Task { [weak self] in while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)); self?.tick() } }
+    }
+    static let LOADING = "The iPhone is loading its speech recognition for this language, once."
+    private func loading() { notice = Self.LOADING }
+    /** The microphone goes off; an answer that is being given goes on. */
+    func hush() { talking = false; my.ticks?.cancel(); my.ticks = nil; mic.stop(); level = 0; hearing = ""; my.turn.clear(); UIApplication.shared.isIdleTimerDisabled = false; look() }
+    private var clock: Double { ProcessInfo.processInfo.systemUptime }
+    private func loud(_ l: Float) { level = Double(l); if l > 0.55 { my.loudAt = clock } }
+    private func heard(_ p: Hearing.Piece) {
+        guard talking else { return }; my.ears.add(p); let t = my.ears.text; guard !t.isEmpty else { return }; let now = busy || mouth.speaking
+        if Words.isStop(t, name: settings.name) || Words.isStop(my.ears.latest(), name: settings.name), !echo(my.ears.latest()) { mic.settle(); stop(); return } // while it is being said, not after a pause
+        if mouth.speaking, Words.called(t, settings.name) != nil, !echo(t) { mouth.stop() } // its name: it is quiet at once and listens
+        switch Heard.judge(t, name: settings.name, busy: now) {
+        case .stop, .nothing: if now { my.turn.clear(); hearing = "" }
+        case .order(let o): hearing = o; my.turn.hear(o, at: clock)
+        }
+    }
+    /** Is this what our own voice is just saying? */
+    private func echo(_ t: String) -> Bool { mouth.speaking && " \(Words.flat(mouth.now)) ".contains(" \(Words.flat(t)) ") }
+    private func tick() {
+        my.turn.pause = settings.pause; if my.loudAt > 0, clock - my.loudAt < 0.15, !mouth.speaking { my.turn.voice(at: my.loudAt) }
+        guard let o = my.turn.due(at: clock) else { return }; my.ears.take(); mic.settle(); hearing = ""; Task { await order(o, spoken: true) }
+    }
+}
+
+/** What is being done, in words for people. */
+enum Steps {
+    static func words(_ n: String, _ about: String) -> String {
+        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "contacts_look": "Looking in the contacts", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
+        return about.isEmpty || ["remember", "setting", "chat"].contains(n) ? w : "\(w): \(about)"
+    }
+}
+
+/** SwoopDive's own things, as the AI may change them. */
+struct Mine: Own {
+    let model: Model
+    func remember(_ t: String) async -> String { await model.remember(t) }
+    func forget(_ w: String) async -> [String] { await model.forget(w) }
+    func saveSkill(name: String, when: String, text: String) async -> String { await model.save(Skill(name: name, when: when, text: text)) }
+    func readSkill(_ n: String) async -> String? { await model.skill(n) }
+    func set(_ what: String, _ value: String) async -> String { await model.set(what, value) }
+    func chat(_ what: String) async -> String { await model.later(what) }
+}

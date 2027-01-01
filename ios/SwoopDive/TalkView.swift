@@ -1,0 +1,88 @@
+import SwiftUI
+import SwoopCore
+
+struct TalkView: View {
+    @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @FocusState private var typing: Bool
+    enum Page: String, Identifiable { case settings, talks, service; var id: String { rawValue } }
+    private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .speaking: true; default: false } }
+
+    var body: some View {
+        ZStack { Ground(); VStack(spacing: 0) { head; talk; foot } }
+            .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
+            .alert("May your words go to \(model.asksConsent?.who ?? "")?", isPresented: .init(get: { model.asksConsent != nil }, set: { if !$0, model.asksConsent != nil { model.agree(false) } })) {
+                Button("Agree") { model.agree(true) }; Button("Not now", role: .cancel) { model.agree(false) }
+            } message: { Text("To answer, SwoopDive sends \(model.asksConsent?.who ?? "") what you say or type, and what an order needs: for example the calendar entries, contacts or pictures you ask about, and what it remembers of you. It goes there directly with your own key. Your voice itself stays on this iPhone.") }
+    }
+
+    private var head: some View {
+        HStack(spacing: 10) {
+            Sign(size: 34); Text(model.settings.name).font(.headline).foregroundStyle(Ink.ink).lineLimit(1).accessibilityIdentifier("called"); Spacer()
+            icon("square.and.pencil", "New talk") { model.new() }; icon("clock", "Talks") { page = .talks }; icon("gearshape", "Settings") { page = .settings }
+        }.padding(.horizontal, 16).padding(.vertical, 8)
+    }
+    private func icon(_ n: String, _ l: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.body.weight(.medium)).foregroundStyle(Ink.soft).frame(width: 44, height: 44) }.accessibilityLabel(l) }
+
+    private var talk: some View {
+        ScrollViewReader { r in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if model.chat.lines.isEmpty { Empty(say: { t in Task { await model.order(t) } }, service: { page = .service }) }
+                    ForEach(model.chat.lines) { l in Bubble(line: l) }
+                    if let n = model.notice { Text(n).font(.subheadline).foregroundStyle(Ink.ask).padding(14).frame(maxWidth: .infinity, alignment: .leading).pane(16).accessibilityIdentifier("notice") }
+                    if model.missing != nil, !model.chat.lines.isEmpty || model.notice != nil { Button("Choose an AI") { page = .service }.buttonStyle(Quiet()) }
+                    Color.clear.frame(height: 1).id("end")
+                }.padding(16)
+            }.scrollDismissesKeyboard(.interactively).onChange(of: model.chat.lines.last?.text) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.notice) { r.scrollTo("end", anchor: .bottom) }
+        }
+    }
+
+    private var foot: some View {
+        VStack(spacing: 12) {
+            if case .pausing(let w) = model.state { HStack(spacing: 10) { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("pause"); Button("Do it now") { model.hurry() }.buttonStyle(Quiet()) }.padding(12).pane(18) }
+            else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
+                if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { round("arrow.up", "Send", Ink.sea, send) }
+                Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.talking ? model.level : 0); if model.talking { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk")
+            }
+        }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
+    }
+    private func round(_ n: String, _ l: String, _ c: Color, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.headline).foregroundStyle(Ink.onSea).frame(width: 50, height: 50).background(c, in: .circle) }.accessibilityLabel(l).padding(.bottom, 3) }
+    private func send() { let t = text; text = ""; Task { await model.order(t) } }
+    private var status: String? { switch model.state { case .resting: nil; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
+}
+
+struct Bubble: View {
+    let line: Line
+    var body: some View {
+        Text((try? AttributedString(markdown: line.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(line.text)).font(.body).foregroundStyle(line.mine ? Ink.onSea : Ink.ink).textSelection(.enabled).padding(.horizontal, 16).padding(.vertical, 11)
+            .background { if line.mine { RoundedRectangle(cornerRadius: 20).fill(Ink.go) } }.modifier(Maybe(on: !line.mine)).frame(maxWidth: .infinity, alignment: line.mine ? .trailing : .leading).padding(line.mine ? .leading : .trailing, 34).accessibilityIdentifier(line.mine ? "mine" : "answer")
+    }
+    struct Maybe: ViewModifier { let on: Bool; func body(content: Content) -> some View { if on { content.pane(20) } else { content } } }
+}
+
+/** What can be said, before anything was; and plainly what an app cannot do on an iPhone. */
+struct Empty: View {
+    @Environment(Model.self) private var model; let say: (String) -> Void, service: () -> Void
+    private let ideas = ["What is on today?", "Remind me at eight this evening to water the plants", "Write a message that I am ten minutes late", "Remember that I drink my coffee black"]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let m = model.missing { Text("I need an AI to think with").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); Text(m).font(.subheadline).foregroundStyle(Ink.soft); Button("Choose an AI", action: service).buttonStyle(Go()).accessibilityIdentifier("choose") }
+            else { Text("What shall I do?").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); ForEach(ideas, id: \.self) { i in Button { say(i) } label: { Text(i).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12) }.buttonStyle(Quiet()) } }
+            Text(Limits.short).font(.footnote).foregroundStyle(Ink.soft)
+        }.padding(.top, 24)
+    }
+}
+
+enum Limits {
+    static let short = "On an iPhone no app may tap or type in other apps. I can open them, and messages and mails wait for you to press Send."
+    static let all = [
+        "I cannot tap, type or read in other apps. Apple allows that to no app. I can open them and run your own shortcuts.",
+        "A message or mail is never sent by me alone: I write it, you press Send.",
+        "A call begins after you confirm it once more.",
+        "I cannot pay for anything.",
+        "I hear you only while the microphone is on here. When SwoopDive is closed, say “Hey Siri, talk to SwoopDive”.",
+        "Opening an app works for the apps I know by name. For others, make a shortcut that opens it.",
+        "I am a program, not a person, and the AI behind me can be wrong. Look at what matters before you rely on it.",
+    ]
+}

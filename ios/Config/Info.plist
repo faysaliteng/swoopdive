@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string><key>CFBundleURLSchemes</key><array><string>swoopdive</string></array></dict></array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>To read your calendar and change it when you ask for it.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To take a photo when you ask SwoopDive to look at something.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>To find the number or address of a person you name.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Only if you enter the address of an AI that runs on a computer in your own network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To hear what you say. Your voice is turned into words on this iPhone.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>To read your reminders and change them when you ask for it.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>To turn what you say into words on this iPhone.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+	<key>UIBackgroundModes</key>
+	<array><string>audio</string></array>
+	<key>UILaunchScreen</key>
+	<dict><key>UIColorName</key><string>Ground</string></dict>
+</dict>
+</plist>

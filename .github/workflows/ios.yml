@@ -1,0 +1,88 @@
+name: iPhone
+# Builds the app for iPhone and tests it in Apple's simulator, without signing. Nothing is published here, and no key is needed: the AI of these tests reads from a script.
+on:
+  push:
+    branches: [main, ios]
+    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same branch takes the place of a run that is still going.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # What does not need a phone: the two AI formats, the steps, the stop, the words, the files.
+  core:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The stop words are those of the computer's app
+        run: node ios/tools/words.js --check
+      - name: Unit tests
+        working-directory: ios/SwoopCore
+        run: swift test
+
+  phone:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: xcode-27, xcode: '27.2', system: '27.2', device: iPhone 18 Pro, name: new }
+          - { runner: macos-26, xcode: '', system: '26', device: iPhone 17e, name: older }
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose Xcode and a simulator
+        run: |
+          if [ -n "${{ matrix.xcode }}" ]; then sudo xcode-select -s "/Applications/Xcode_${{ matrix.xcode }}.app"; fi
+          xcodebuild -version
+          # the newest system of this kind that the machine has, and the wanted phone on it, or else any iPhone
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, subprocess
+          d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))['devices']
+          want = '${{ matrix.system }}'
+          system = lambda r: tuple(int(x) for x in r.split('iOS-')[1].split('-'))
+          rs = sorted((r for r in d if '.iOS-' in r and '.'.join(map(str, system(r))).startswith(want) and any('iPhone' in x['name'] for x in d[r])), key=system)
+          l = [x for x in d[rs[-1]] if 'iPhone' in x['name']]
+          x = next((x for x in l if x['name'] == '${{ matrix.device }}'), l[0])
+          print('UDID=' + x['udid']); print('PHONE=' + x['name'] + ', iOS ' + '.'.join(map(str, system(rs[-1]))))
+          PY
+      - name: Build
+        run: |
+          echo "$PHONE"; xcrun simctl boot "$UDID"
+          set -o pipefail
+          xcodebuild build-for-testing -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build | grep -E 'error|warning: .*SwoopDive|BUILD|TEST' || { xcodebuild build-for-testing -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build | tail -60; exit 1; }
+      - name: The app as it would be given out also compiles (not signed)
+        run: xcodebuild build -quiet -project SwoopDive.xcodeproj -scheme SwoopDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build-release CODE_SIGNING_ALLOWED=NO
+      - name: Permissions of the test phone
+        run: |
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SwoopDive.app
+          for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
+          # the keyboard's first-time lesson would cover the keys
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+      - name: Tests on the phone
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath result.xcresult -parallel-testing-enabled NO | grep -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|\*\* TEST|recorded an issue|↳" | grep -v started
+      - name: Pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && ls pictures | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: ios/pictures
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: result-${{ matrix.name }}
+          path: ios/result.xcresult

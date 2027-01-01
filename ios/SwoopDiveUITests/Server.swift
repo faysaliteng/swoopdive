@@ -1,0 +1,62 @@
+import Foundation
+import Network
+
+/** An AI that reads from a script, on this device only (127.0.0.1): it speaks OpenAI's format like the real ones, so the app's whole way is real. */
+final class Server: @unchecked Sendable {
+    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0
+    var port: UInt16 = 0
+    var questions: [[String: Any]] { lock.withLock { log } }; var words: Int { lock.withLock { sent } }; var closed: Int { lock.withLock { gone } }
+
+    init() throws {
+        let p = NWParameters.tcp; p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any); listener = try NWListener(using: p); let up = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { up.signal() } }; listener.newConnectionHandler = { [weak self] c in guard let self else { return }; c.start(queue: self.q); self.read(c, Data()) }
+        listener.start(queue: q); _ = up.wait(timeout: .now() + 5); port = listener.port?.rawValue ?? 0
+    }
+    func stop() { listener.cancel() }
+    private func read(_ c: NWConnection, _ had: Data) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] d, _, end, _ in
+            guard let self else { return }; let all = had + (d ?? Data()); guard let cut = all.range(of: Data("\r\n\r\n".utf8)) else { if !end { self.read(c, all) }; return }
+            let head = String(decoding: all[..<cut.lowerBound], as: UTF8.self), body = all[cut.upperBound...]; let length = head.split(separator: "\r\n").first { $0.lowercased().hasPrefix("content-length:") }.flatMap { Int($0.split(separator: ":")[1].trimmingCharacters(in: .whitespaces)) } ?? 0
+            if body.count < length { self.read(c, all) } else { self.answer(c, head, Data(body)) }
+        }
+    }
+    private func out(_ c: NWConnection, _ t: String, end: Bool) { c.send(content: Data(t.utf8), isComplete: end, completion: .contentProcessed { _ in if end { c.cancel() } }) }
+    private func answer(_ c: NWConnection, _ head: String, _ body: Data) {
+        guard head.lowercased().contains("authorization: bearer good-key") else { out(c, "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"wrong key\"}}", end: true); return }
+        if head.hasPrefix("GET") { out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"data\":[{\"id\":\"script-1\"}]}", end: true); return }
+        guard let j = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let m = j["messages"] as? [[String: Any]] else { c.cancel(); return }; lock.withLock { log.append(j) }
+        let order = m.last { $0["role"] as? String == "user" }?["content"] as? String ?? "", result = m.last?["role"] as? String == "tool" ? m.last?["content"] as? String ?? "" : nil
+        let steps = m.reversed().prefix { $0["role"] as? String != "user" }.filter { $0["role"] as? String == "tool" }.count
+        out(c, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n", end: false)
+        switch Script.next(order, result, steps) {
+        case .say(let t): say(c, t.split(separator: " ").map { " \($0)" }, 0, 0.002)
+        case .slowly(let n): say(c, (1...n).map { " word\($0)" }, 0, 0.05)
+        case .step(let name, let args):
+            let a = String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)
+            piece(c, ["tool_calls": [["index": 0, "id": "c\(steps)", "type": "function", "function": ["name": name, "arguments": String(a.prefix(4))]]]]); piece(c, ["tool_calls": [["index": 0, "function": ["arguments": String(a.dropFirst(4))]]]]); out(c, "data: [DONE]\n\n", end: true)
+        }
+    }
+    private func piece(_ c: NWConnection, _ d: [String: Any]) { out(c, "data: " + String(decoding: try! JSONSerialization.data(withJSONObject: ["choices": [["index": 0, "delta": d]]]), as: UTF8.self) + "\n\n", end: false) }
+    private func say(_ c: NWConnection, _ w: [String], _ i: Int, _ gap: Double) {
+        if c.state != .ready { lock.withLock { gone += 1 }; return }; guard i < w.count else { out(c, "data: [DONE]\n\n", end: true); return }; lock.withLock { sent += 1 }
+        piece(c, ["content": i == 0 ? String(w[i].dropFirst()) : w[i]]); q.asyncAfter(deadline: .now() + gap) { self.say(c, w, i + 1, gap) }
+    }
+}
+/** What the scripted AI does with each order of the tests. */
+enum Script {
+    enum Next { case say(String), slowly(Int), step(String, [String: Any]) }
+    static func day(_ n: Int, _ h: Int) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Calendar.current.date(byAdding: .day, value: n, to: Date())!) + String(format: "T%02d:00", h) }
+    static func id(_ t: String) -> String { t.range(of: #"\[id (\w+)\]"#, options: .regularExpression).map { String(t[$0].dropFirst(4).dropLast()) } ?? "none" }
+    static func next(_ order: String, _ result: String?, _ steps: Int) -> Next {
+        func has(_ w: String) -> Bool { order.contains(w) }
+        if has("long story") { return .slowly(600) }
+        if has("Put lunch") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!) }
+        if has("What is on tomorrow") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say("Tomorrow: \(result!)") }
+        if has("Make room") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0), "words": "Lunch"]) : steps == 1 ? .step("calendar_delete", ["id": id(result!)]) : .say(result!) }
+        if has("you are called Mira") { return steps == 0 ? .step("setting", ["what": "name", "value": "Mira"]) : .say("Good, I am Mira now.") }
+        if has("Remember") { return steps == 0 ? .step("remember", ["text": "Drinks coffee black."]) : .say(result!) }
+        if has("Write to") { return steps == 0 ? .step("message_write", ["to": "+1 555 0100", "text": "I am ten minutes late."]) : .say(result!) }
+        if has("Spotify") { return steps == 0 ? .step("open", ["what": "Spotify"]) : .say(result!) }
+        return .say("You said: \(order.split(separator: "\n").last ?? "")")
+    }
+}
