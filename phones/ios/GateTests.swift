@@ -29,6 +29,17 @@ struct GateTests {
             #expect(await !s.agreed(words: "hm")); #expect(await s.may(chat, label: "Send", sends: true) != .goes); #expect(await s.agreed()); #expect(await s.may(chat, label: "Send", sends: true) == .goes); #expect(await s.may(chat, label: "Send", sends: true) != .goes)
         }
     }
+    /** The true rules, but a question whose turn is in `late` gets no answer, and then they begin anew; or, when `dead`, answer nothing any more. */
+    private func late(_ late: [Int], dead: Bool) -> Gate { let on = dead ? "t >= Math.min(...late)" : "late.includes(t)"; return Gate(rules: Gate.file! + "\n;{ const f = swoopRules; const late = \(late); const told = []; let t = 0; swoopRules = (q) => { if (/\"do\":\"(begin|wrote|pressed)\"/.test(q)) { told.push(q); return f(q); } if (/\"button\":false/.test(q)) return f(q); const no = late.length && \(on); t++; if (!no) return f(q); told.forEach((x) => f(x)); return undefined; }; }") }
+    @Test func `who has said yes is not asked the same again, and the yes counts once`() async {
+        for dead in [false, true] { for b in 0..<8 {
+            let l = (0..<3).filter { b >> $0 & 1 == 1 }; let how = "late \(l), dead \(dead)"; func asked() async -> Sending { let s = Sending(gate: late(l, dead: dead)); await s.begins(order: "Tell Kim that I come at six"); await s.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); #expect(await s.may(chat, label: "Send", sends: true) == .ask(to: "Kim", text: "hello there Kim, I come at six", place: "Chat"), "\(how)"); #expect(await s.agreed(), "\(how)"); return s }
+            var s = await asked(); #expect(await s.may(chat, label: "Send", sends: true) == .goes, "after the yes: \(how)"); #expect(await s.may(chat, label: "Send", sends: true) != .goes, "a second time: \(how)")
+            var other = chat; other.to = "Ben"; s = await asked(); #expect(await s.may(other, label: "Send", sends: true) != .goes, "for Ben: \(how)"); #expect(await s.may(chat, label: "Send", sends: true) != .goes, "and back: \(how)")
+            other = chat; other.fields[0].text = "I come at nine"; s = await asked(); #expect(await s.may(other, label: "Send", sends: true) != .goes, "another text: \(how)")
+        } }
+        let w = Sending(gate: late([0], dead: false)); await w.begins(order: "Tell Kim that I come at six"); _ = await w.may(chat, label: "Send", sends: true); #expect(await w.agreed(words: "yes, send it")); #expect(await w.may(chat, label: "Send", sends: true) == .goes); #expect(await !w.agreed(), "nothing was asked")
+    }
     @Test func `a text goes out only after a yes to it`() async {
         let s = Sending(); await s.begins(order: "Tell Kim that I come at six and send it"); await s.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); #expect(await s.may(chat, label: "Send", sends: true) == .ask(to: "Kim", text: "hello there Kim, I come at six", place: "Chat"))
         #expect(await !s.agreed(words: "who is that?")); #expect(await s.may(chat, label: "Send", sends: true) != .goes); #expect(await s.agreed(words: "yes, send it"))

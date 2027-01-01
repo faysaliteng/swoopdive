@@ -308,5 +308,6 @@ What is left over makes it none of these: "… and call Ben", "not", "later", "o
 
 - `node --test phones/test/rules.test.js`: the rules, and that `--check` notices a changed file. `node phones/cases/run.js`: every case.
 - `phones/test/web.test.js` (`ENGINE=chromium` or `webkit`, needs the package `playwright`): the reader and the actions on the pages of `phones/pages`, in both ways of calling them. `phones/test/web-mutants.js`: the same checks against copies that are broken on purpose; each break has to be noticed.
+- `phones/ios/ReaderTests.swift` goes to `ios/SwoopCore/Tests/SwoopCoreTests/` beside `GateTests.swift`: the reader and the actions in Apple's own web view, in a content world of their own, with no window. It reads `phones/page.js`, `act.js` and `pages/` from this folder.
 - `android/device-test.sh`: all cases, the reader and the actions in a phone's own web view.
 - `.github/workflows/phones.yml` runs them; the emulator only when the message of a commit says `[emulator]`.
