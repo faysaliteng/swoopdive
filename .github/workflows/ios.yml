@@ -28,7 +28,7 @@ jobs:
 
   phone:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -71,11 +71,14 @@ jobs:
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
       # First as a person does it: whoever is asked for a permission there allows it, and the tests inside the app, where nobody can press, find it allowed.
       - name: Tests as a person uses it
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: &run |
           set -o pipefail
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|QUESTION:|VOICE:|SCREEN:|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
         env: { WHAT: SwoopDiveUITests }
+      - name: Permissions again, for the tests where nobody can press
+        if: ${{ !cancelled() }}
+        run: for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
       - name: Tests inside the app
         if: ${{ !cancelled() }}
         timeout-minutes: 12

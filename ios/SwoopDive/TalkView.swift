@@ -7,12 +7,16 @@ struct TalkView: View {
     private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .speaking: true; default: false } }
 
     var body: some View {
+        @Bindable var model = model
         ZStack { Ground(); VStack(spacing: 0) { head; talk; foot } }
+            .alert("To talk with me I need the microphone", isPresented: $model.needsMicrophone) { Button("Open Settings", action: openSettings); Button("Type instead", role: .cancel) { typing = true } } message: { Text("The iPhone does not let me hear you yet. You can change that in its settings. Everything else works by typing, too.") }
             .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
             .alert("May your words go to \(model.asksConsent?.who ?? "")?", isPresented: .init(get: { model.asksConsent != nil }, set: { if !$0, model.asksConsent != nil { model.agree(false) } })) {
                 Button("Agree") { model.agree(true) }; Button("Not now", role: .cancel) { model.agree(false) }
             } message: { Text("To answer, SwoopDive sends \(model.asksConsent?.who ?? "") what you say or type, and what an order needs: for example the calendar entries, contacts or pictures you ask about, and what it remembers of you. It goes there directly with your own key. Your voice itself stays on this iPhone.") }
     }
+
+    private func openSettings() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
 
     private var head: some View {
         HStack(spacing: 10) {

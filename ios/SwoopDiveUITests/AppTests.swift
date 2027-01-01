@@ -13,8 +13,24 @@ import XCTest
     private func allow() { let b = XCUIApplication(bundleIdentifier: springboard).buttons; for t in ["Allow Full Access", "Allow", "OK", "Continue"] where b[t].exists { b[t].tap(); return } }
     /** A slow machine sometimes loses a tap: the field must really have the keyboard before something is typed. */
     private func type(_ t: String, _ e: XCUIElement) { for _ in 0..<5 { e.tap(); if (e.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }; usleep(700_000) }; e.typeText(t) }
+    /** The page with the questions: Continue, and then each of Apple's own questions is answered as the test wants it. Returns what was asked, in that order. */
+    @discardableResult private func doors(_ yes: (String) -> Bool = { _ in true }, stopAfter: Int = 99) -> [String] {
+        let go = app.buttons["continue"]; wait(go, 10, "the page with the questions"); XCTAssert(go.isHittable); go.tap(); var asked: [String] = []; let board = XCUIApplication(bundleIdentifier: springboard), end = Date().addingTimeInterval(90)
+        while Date() < end, asked.count < stopAfter {
+            let a = board.alerts.firstMatch; if !a.waitForExistence(timeout: 1) { if app.staticTexts["called"].exists { break }; continue }
+            let t = a.label; let l = a.buttons.allElementsBoundByIndex.map(\.label); asked.append(t); print("QUESTION: \(t) \(l)"); if asked.count == stopAfter { break }
+            let no = l.first { $0.hasPrefix("Don") || $0.hasPrefix("Not") }, b = yes(t) ? ["Allow Full Access", "Allow", "OK", "Continue"].first(where: l.contains) : no; guard let b else { XCTFail("no button for \(t): \(l)"); return asked }
+            a.buttons[b].tap(); _ = a.waitForNonExistence(timeout: 5)
+            if b == "Continue" { for place in [board, app!] { let all = place.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share All' OR label BEGINSWITH 'Allow Full'")).firstMatch; if all.waitForExistence(timeout: 4) { print("QUESTION: then \(all.label)"); all.tap(); break } } } // contacts: all of them or only some
+        }
+        return asked
+    }
+    private func forgetAnswers() { app.terminate(); for r: XCUIProtectedResource in [.microphone, .calendar, .reminders, .contacts, .camera] { app.resetAuthorizationStatus(for: r) } }
     private func begin(name: String = "Nova", key: String = "good-key") {
-        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name)
+        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name); service(key: key)
+    }
+    /** The made-up AI on this machine is chosen and its key tried. */
+    private func service(key: String = "good-key") {
         if !app.buttons["choose"].waitForExistence(timeout: 3) { app.buttons["Settings"].tap(); the("ai").tap() } else { app.buttons["choose"].tap() } // where Apple's own model is there, it is already chosen
         let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; type("http://127.0.0.1:\(server.port)/v1", a); let k = app.secureTextFields["key"]; type(key, k); app.buttons["use"].tap()
     }
@@ -48,9 +64,31 @@ import XCTest
     }
     /** Not agreed: nothing may leave the phone. */
     func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
+    /** Everything allowed, one question after the other, the microphone first. */
+    func testAllAllowed() {
+        forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.staticTexts["What I work with"]); see("20 What I work with"); for d in ["microphone", "calendar", "reminders", "contacts", "alarms", "camera"] { XCTAssert(the("door-\(d)").exists, d) }; XCTAssertFalse(app.buttons["Skip"].exists)
+        let asked = doors(); wait(app.staticTexts["called"]); see("21 Open after yes"); XCTAssert(asked.first?.contains("icrophone") == true, "\(asked)"); XCTAssertGreaterThanOrEqual(asked.count, 5, "\(asked)"); app.buttons["round-talk"].tap(); XCTAssertFalse(app.alerts["To talk with me I need the microphone"].waitForExistence(timeout: 2))
+    }
+    /** Runs late (by its name), because a no to alarms cannot be taken back by a test. Nothing allowed: the app opens all the same, typing works, and it says what is missing where it is missing. */
+    func testWithNothingAllowed() {
+        forgetAnswers(); defer { forgetAnswers() }; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); let asked = doors({ _ in false }); wait(app.staticTexts["called"], 10, "a no held up the start"); XCTAssertGreaterThanOrEqual(asked.count, 5, "\(asked)")
+        app.buttons["round-talk"].tap(); let a = app.alerts["To talk with me I need the microphone"]; wait(a); XCTAssert(a.buttons["Open Settings"].exists); see("22 No microphone"); a.buttons["Type instead"].tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field for typing did not open")
+        service(); home(); give("What is on tomorrow?", agree: true); answer("SwoopDive may not use the calendar"); give("Are you there?"); answer("You said: Are you there?")
+    }
+    /** Some yes, some no, and the app is closed in the middle: the page comes again, and what was answered is not asked again. */
+    func testWithSomeAllowed() {
+        forgetAnswers(); defer { forgetAnswers() }; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); let first = doors({ !$0.contains("alendar") }, stopAfter: 3); XCTAssertEqual(first.count, 3); app.terminate()
+        app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); let then = doors({ !$0.contains("ontacts") }); wait(app.staticTexts["called"]); XCTAssertFalse(then.contains { $0.contains("icrophone") || $0.contains("alendar") }, "asked twice: \(then)"); XCTAssertTrue(then.contains { $0.contains("eminders") }, "\(then)")
+        service(); home(); give("What is on tomorrow?", agree: true); answer("SwoopDive may not use the calendar"); give("Remind me tomorrow evening to water the plants"); answer("Water the plants", 25)
+    }
+    /** The short form, if Apple wants it: only the microphone at the start, the calendar when an order first needs it. */
+    func testOnlyTheMicrophone() {
+        forgetAnswers(); app.launchEnvironment["SWOOP_DOORS"] = "microphone"; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("23 Only the microphone"); let asked = doors(); XCTAssertEqual(asked.count, 1, "\(asked)"); wait(app.staticTexts["called"])
+        service(); home(); give("What is on tomorrow?", agree: true); answer("Tomorrow: ")
+    }
     /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
-        app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
+        app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("13 Big letters, questions"); doors(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(1); see("15 Sideways"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable); XCUIDevice.shared.orientation = .portrait
     }
 }

@@ -7,7 +7,7 @@ import SwiftUI
 import SwoopCore
 import UIKit
 
-/** The real phone, only through Apple's official interfaces. Each permission is asked for when it is first needed, not before. */
+/** The real phone, only through Apple's official interfaces. Most permissions were asked for at the first start (StartPage.swift); what is still open is asked for when it is needed. */
 actor RealPhone: Hands {
     struct No: LocalizedError { let words: String; init(_ w: String) { words = w }; var errorDescription: String? { words } }
     private let store = EKEventStore(); private var short: [String: String] = [:]; private var number = 0 // "E7" for the AI instead of Apple's long ids

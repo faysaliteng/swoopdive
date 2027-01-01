@@ -7,23 +7,21 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSAlarmKitUsageDescription</key>
-	<string>To set an alarm or a timer when you ask for it.</string>
+	<string>SwoopDive sets the alarms and timers you ask for, for example "Wake me at seven".</string>
 	<key>NSAppTransportSecurity</key>
 	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>To read your calendar and change it when you ask for it.</string>
+	<string>SwoopDive reads and changes your calendar when you ask, for example to answer "What is on tomorrow?", and gives what it finds only to the AI you chose.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>To take a photo when you ask SwoopDive to look at something.</string>
+	<string>SwoopDive takes one photo when you ask it to look at something, for example a menu, and gives it only to the AI you chose.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>To find the number or address of a person you name.</string>
+	<string>SwoopDive looks up the number or mail address of a person you name, for example in "Write to Ana", and gives the match only to the AI you chose.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Only if you enter the address of an AI that runs on a computer in your own network.</string>
+	<string>SwoopDive connects to an AI on a computer in your own network if you enter its address in the settings.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>To hear what you say. Your voice is turned into words on this iPhone.</string>
+	<string>SwoopDive listens while its microphone is on and turns your words into text on this iPhone, so you can say "Remind me at eight" instead of typing it.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>To read your reminders and change them when you ask for it.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>To turn what you say into words on this iPhone.</string>
+	<string>SwoopDive reads and changes your reminders when you ask, for example to add "Water the plants at eight", and gives what it finds only to the AI you chose.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 	<key>UIBackgroundModes</key>

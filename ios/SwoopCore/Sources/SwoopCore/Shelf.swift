@@ -2,13 +2,13 @@ import Foundation
 
 public struct Settings: Codable, Sendable, Equatable {
     public var name = "SwoopDive", user = ""; public var service = "apple"; public var models: [String: String] = [:]; public var address = ""
-    public var speak = true; public var speed = 1.0; public var pause = 1.5; public var language = ""; public var voice = ""; public var started = false
+    public var speak = true; public var speed = 1.0; public var pause = 1.5; public var language = ""; public var voice = ""; public var started = false, asked = false // the name was given; the iPhone has asked its questions
     /** To which services the user has agreed that their words go (App Review 5.1.2). */
     public var agreed: [String] = []
     public init() {}
     public init(from d: Decoder) throws { // a file of an older version lacks what is new
         let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
-        name = g(.name, name); user = g(.user, user); service = g(.service, service); models = g(.models, models); address = g(.address, address); speak = g(.speak, speak); speed = g(.speed, speed); pause = g(.pause, pause); language = g(.language, language); voice = g(.voice, voice); started = g(.started, started); agreed = g(.agreed, agreed)
+        name = g(.name, name); user = g(.user, user); service = g(.service, service); models = g(.models, models); address = g(.address, address); speak = g(.speak, speak); speed = g(.speed, speed); pause = g(.pause, pause); language = g(.language, language); voice = g(.voice, voice); started = g(.started, started); asked = g(.asked, asked); agreed = g(.agreed, agreed)
     }
     /** A change by voice or typing → what is said about it. */
     public mutating func set(_ what: String, _ value: String) -> String {
