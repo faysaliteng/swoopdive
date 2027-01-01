@@ -27,7 +27,8 @@ class WebPageTest {
         val f = s.things.single { "other.example" in it.name }; assertNotNull(p.refuses(f.node)); assertFalse("the words of the page are not ours", s.things.any { "says the page" in it.line })
     }
     @Test fun `the place right before a tap is that of the screen, and another thing gets none`() {
-        val r = p.refs[6]!!; fun now(s: String) = p.now(given("{\"v\":1,$s}"), r); assertEquals(Pt(220, 800), now("\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"l\":10,\"t\":330,\"r\":210,\"b\":370")); assertEquals(Pt(40, 760), now("\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"at\":[20,330],\"l\":10,\"t\":330,\"r\":210,\"b\":370"))
+        val r = p.refs[6]!!; fun now(s: String) = p.now(given("{\"v\":1,$s}"), r)
+        assertEquals(Pt(220, 800), now("\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"l\":10,\"t\":330,\"r\":210,\"b\":370")); assertEquals(Pt(40, 760), now("\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"at\":[20,330],\"l\":10,\"t\":330,\"r\":210,\"b\":370"))
         for (s in listOf("\"ok\":false,\"why\":\"gone\"", "\"ok\":true,\"kind\":\"button\",\"name\":\"Pay\",\"l\":10,\"t\":330,\"r\":210,\"b\":370", "\"ok\":true,\"kind\":\"link\",\"name\":\"Order\",\"l\":1,\"t\":1,\"r\":2,\"b\":2", "\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"marks\":[\"covered\"],\"l\":1,\"t\":1,\"r\":2,\"b\":2")) assertNull(s, now(s)); assertNull(p.now(null, r))
     }
     @Test fun `a field for a day is known by its form, and a long list gives all it has`() {
