@@ -30,11 +30,12 @@ import java.io.File
 @SuppressLint("SetJavaScriptEnabled")
 class Probe : Activity() {
     private lateinit var web: Web; private var begun = false; private var windows = ArrayList<Boolean>()
-    private fun say(way: String, what: String, good: Boolean, more: String) { Log.i("SwoopDiveProbe", "$way | $what | ${if (good) "yes" else "no"} | $more") }
+    /** Just after a phone has started, and when its colours change, Android takes a page away and makes it anew. What was being measured then counts for nothing: the new one begins again, and probe-web.sh takes only what stands after the last beginning. */
+    private fun say(way: String, what: String, good: Boolean, more: String) { if (isDestroyed) throw InterruptedException("the page was made anew"); Log.i("SwoopDiveProbe", "$way | $what | ${if (good) "yes" else "no"} | $more") }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); web = Web(this); web.settings.javaScriptEnabled = true; web.settings.setSupportMultipleWindows(true)
-        web.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { if (!begun) { begun = true; Thread({ try { all() } catch (e: Exception) { Log.i("SwoopDiveProbe", "broke off: ${Log.getStackTraceString(e)}") }; Log.i("SwoopDiveProbe", "the end") }, "probe").start() } } }
+        web.webViewClient = object : WebViewClient() { override fun onPageFinished(v: WebView, url: String) { if (!begun) { begun = true; Thread({ try { all() } catch (e: Exception) { if (!isDestroyed) Log.i("SwoopDiveProbe", "broke off: ${Log.getStackTraceString(e)}") }; if (!isDestroyed) Log.i("SwoopDiveProbe", "the end") }, "probe").start() } } }
         web.webChromeClient = object : WebChromeClient() { override fun onCreateWindow(v: WebView, dialog: Boolean, gesture: Boolean, m: Message): Boolean { windows += gesture; return false } }
         // The field of the app itself has the keyboard at first, as when the person has just written an order.
         val own = EditText(this).apply { hint = "The app's own field" }
