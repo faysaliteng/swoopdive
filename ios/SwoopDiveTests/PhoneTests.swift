@@ -48,7 +48,7 @@ import Testing
     @Test @MainActor func siriWithoutAnAI() async throws { let m = Model.shared; let was = m.settings; defer { m.change { $0 = was } }; m.change { $0.service = "anthropic" }; try Keys.write("anthropic", ""); let i = AskIntent(); i.order = "What is on today?"; let r = try await i.perform(); #expect(r.value == "The key for Claude is missing."); _ = try await StopIntent().perform(); #expect(m.state == .resting) }
 
     /** The whole way of hearing, with a voice that the phone makes itself, if this device has speech recognition. */
-    @Test func itHearsAnOrder() async throws {
+    @Test @MainActor func itHearsAnOrder() async throws {
         let ears: Ears; do { ears = try await Ears(Locale(identifier: "en-US"), words: ["Nova"]) } catch { print("HEARING: not on this device: \(error.localizedDescription)"); return }
         let buffers = await Voice.make("Nova, remind me tomorrow at eight to water the plants."); let pieces = try await ears.start(); let shaper = Shaper(to: ears.format); for b in buffers { if let x = shaper.shape(b) { ears.hear(x) } }; Task { await ears.finish() }
         var h = Hearing(); for try await p in pieces { h.add(p) }; print("HEARING (\(ears.kind)): \(h.text)"); #expect(Words.flat(h.text).contains("water the plants"))
