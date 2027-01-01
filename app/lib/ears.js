@@ -108,7 +108,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     const from = Math.max(t.first - ms(BEFORE), at - ms(MOMENT)); const alone = t.cut; const l = lately(t, from, alone || room); const x = new Float32Array(l.length + ms(AFTER)); x.set(l); t.harks = true; if (job && !unsure && !t.halts) { t.halts = true; emit({ kind: 'halt', on: true }); } while (running) await running; if (turn !== t) return;
     running = (async () => { try { return String((await write(x)) || '').trim(); } catch (_) { return ''; } })();
     const text = await running; running = null; t.harks = false; if (turn !== t) { if (turn && turn.again) ask(turn); return; }
-    if ((hasStop(text) && !ourStop(text, t.own || speaking || '')) || nearStop(text) || (alone && !unsure && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { turn = null; emit({ kind: 'stop', text: hasStop(text) ? text : 'Stop.' }); return; } if (t.halts) goOn(t); settle();
+    if (room) { const so = called(text); const what = so == null ? text : so; if (aloneStop(what) || nearStop(what)) { stopped(t); return; } if (t.halts) goOn(t); settle(); return; } // "Alex, stop." is one as well
+    if ((hasStop(text) && !ourStop(text, t.own || speaking || '')) || nearStop(text) || (alone && !unsure && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { stopped(t, hasStop(text) ? text : 'Stop.'); return; } if (t.halts) goOn(t); settle();
   }
   /**
    * Others talk on, so it never gets silent, and "stop" stands in there as one short word, louder than they are. Its loudness shows where it begins and ends. { floor, end, alone }.
@@ -126,6 +127,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   function awaits(n, loud) { if (loud == null || n.teach || !near.talked(loud - AWAY)) return; n.least = loud - AWAY; n.mine = false; }
   const called1 = (frames) => { const l = frames.map(size).sort((a, b) => b - a); return l.length > 4 ? l[4] : null; };
   const near1 = (t) => { if (usual == null) return true; const w = word(t); return !!w && w.top >= usual - AWAY; };
+  /** That was a stop, and this turn is over with it. Whoever had called before it has a turn of their own, and it is told which. */
+  const stopped = (t, text = 'Stop.') => { turn = null; emit({ kind: 'stop', text, ...(t.mode === 'wake' ? {} : { id: t.id }) }); };
   const goOn = (t) => { t.halts = false; emit({ kind: 'halt', on: false }); };
   /** They have just fallen silent. A stop word and the name are heard by their sound, at once: the hands rest and the window looks up while the sentence is still being written down. */
   function fell(t) {
@@ -174,7 +177,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   function settle() {
     const t = turn; if (!t) return;
     const quiet = t.last == null ? 0 : ((at - t.last) * 1000) / RATE;
-    if (hurried(t, quiet)) { turn = null; emit({ kind: 'stop', text: 'Stop.' }); return; }
+    if (hurried(t, quiet)) { stopped(t); return; }
     if (t.mode === 'wake') { overheard(t, quiet); return; }
     if (t.end && at >= t.end) t.closed = true; // what comes now is no longer part of it
     if (t.closed) { if (t.first == null) done(t, 'nothing'); else if (covers(t)) done(t, t.follows && !theirs(t) ? 'nothing' : 'released'); else if (!running) ask(t); return; }

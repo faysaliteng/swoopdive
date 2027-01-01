@@ -284,6 +284,7 @@ test('voice: a stop the model wrote down wrongly still stops a running job, and 
   const y = desk(); y.busy = true; await y.voice.act('Stuck in traffic, write that to Anna'); assert.strictEqual(y.said.length, 1); y.busy = false; await y.voice.act('Council'); assert.strictEqual(y.said.length, 2); y.voice.close();
   for (const said of [['Stock', 'it.'], ['Council.'], ['Stop.']]) { const b = room(); b.ears.wake(true); await b.play(500, ...said, 1200); assert.deepStrictEqual(b.events.map((e) => e.kind), ['stop'], `on standby, without the name: ${said.join(' ')}`); }
   const c = room(); c.ears.wake(true); await c.play(500, 'the', 'council', 'is', 'stuck', 1200); assert.strictEqual(c.of('stop').length, 0, 'inside a sentence it is talk');
+  const w = desk({ settings: { voiceWake: true } }); w.voice.apply(); w.hears({ kind: 'ready' }); w.busy = true; w.hears({ kind: 'wake', id: 'w1' }); assert.ok(w.voice.status().listening); w.hears({ kind: 'stop', text: 'Stop.', id: 'w1' }); assert.deepStrictEqual([w.stops, w.voice.status().listening], [1, false], '"Alex, stop.": the turn that the name began is over with it');
   const z = desk({ settings: { voiceWake: true } }); z.voice.apply(); z.hears({ kind: 'ready' }); z.busy = true; z.hears({ kind: 'stop', text: 'Stock it.' }); assert.strictEqual(z.stops, 1); z.hears({ kind: 'stop', text: 'Council.' }); assert.strictEqual(z.stops, 1, 'nothing runs any more'); z.voice.close();
 });
 

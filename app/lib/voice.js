@@ -149,7 +149,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'alive') { lives(m); return; }
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
-    if (m.kind === 'stop') { if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && (aloneStop(m.text) || (service.means && isStop(service.means(m.text))))) stop(m.text); return; }
+    if (m.kind === 'stop') { if (m.id !== undefined && turn && turn.id === m.id) { const { from } = turn; over(); tell({ text: m.text, final: true, was: from }); if (!isBusy()) minds(false); } if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && (aloneStop(m.text) || (service.means && isStop(service.means(m.text))))) stop(m.text); return; }
     if (m.kind === 'halt') { if (isBusy() || !m.on) minds(!!m.on); return; } // it sounded like "stop": the hands rest until it has been read
     if (m.kind === 'maybe') { emit({ kind: 'voice_maybe' }); return; } // it sounded like its name: the window looks up at once
     if (m.kind === 'onward') { if (goesOn()) service.say(m.text, { spoken: true }).then((r) => emit({ kind: 'voice_did', from: 'name', ...r, text: m.text })).catch(() => {}); return; }
