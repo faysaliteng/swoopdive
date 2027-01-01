@@ -53,7 +53,7 @@ enum Script {
         if has("Put lunch") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!) }
         if has("What is on tomorrow") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say("Tomorrow: \(result!)") }
         if has("Make room") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0), "words": "Lunch"]) : steps == 1 ? .step("calendar_delete", ["id": id(result!)]) : .say(result!) }
-        if has("you are called Mira") { return steps == 0 ? .step("setting", ["what": "name", "value": "Mira"]) : .say("Good, I am Mira now.") }
+        if has("you are called Mira") { return steps == 0 ? .step("setting", ["what": "own_name", "value": "Mira"]) : .say("Good, I am Mira now.") }
         if has("Remember") { return steps == 0 ? .step("remember", ["text": "Drinks coffee black."]) : .say(result!) }
         if has("Write to") { return steps == 0 ? .step("message_write", ["to": "+1 555 0100", "text": "I am ten minutes late."]) : .say(result!) }
         if has("Spotify") { return steps == 0 ? .step("open", ["what": "Spotify"]) : .say(result!) }

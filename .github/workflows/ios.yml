@@ -46,11 +46,11 @@ jobs:
           xcodebuild -version
           # the newest system of this kind that the machine has, and the wanted phone on it, or else any iPhone
           python3 - <<'PY' >> "$GITHUB_ENV"
-          import json, subprocess
+          import json, re, subprocess
           d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))['devices']
           want = '${{ matrix.system }}'
-          system = lambda r: tuple(int(x) for x in r.split('iOS-')[1].split('-'))
-          rs = sorted((r for r in d if '.iOS-' in r and '.'.join(map(str, system(r))).startswith(want) and any('iPhone' in x['name'] for x in d[r])), key=system)
+          system = lambda r: tuple(int(x) for x in re.search(r'\.iOS-(\d+(?:-\d+)*)$', r)[1].split('-'))
+          rs = sorted((r for r in d if re.search(r'\.iOS-\d+(?:-\d+)*$', r) and '.'.join(map(str, system(r))).startswith(want) and any('iPhone' in x['name'] for x in d[r])), key=system)
           l = [x for x in d[rs[-1]] if 'iPhone' in x['name']]
           x = next((x for x in l if x['name'] == '${{ matrix.device }}'), l[0])
           print('UDID=' + x['udid']); print('PHONE=' + x['name'] + ', iOS ' + '.'.join(map(str, system(rs[-1]))))

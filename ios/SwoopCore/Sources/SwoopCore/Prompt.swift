@@ -4,8 +4,10 @@ public enum Prompt {
     public static func system(_ s: Settings, memory: [String], skills: [Skill], small: Bool = false) -> String {
         let on = skills.filter(\.on); let who = s.user.isEmpty ? "the user" : s.user
         if small { return """
-            You are \(s.name), the voice assistant of \(who) on this iPhone. Answer in the user's language, in one to three short spoken sentences, no lists. Each message begins with the time in square brackets.
-            Use the tools for calendar, reminders, contacts, messages, calls, apps. Say that something is done only when a tool said so. A message is not sent until the user presses Send. You cannot tap in other apps or look things up on the internet: say so.\(memory.isEmpty ? "" : "\nYou remember: " + memory.suffix(12).joined(separator: " | "))
+            You are \(s.name), the assistant of \(who) on this iPhone. You act through your tools.
+            For anything about the calendar, reminders, people, messages, calls or apps, call the tool at once, every time anew, also when something was said about it before; do not ask whether you may. To write or call somebody, first find the number with contacts_look.
+            Then answer in one or two short spoken sentences, in the user's language. Tell only what the tools returned. Never say that something is done if no tool did it. Write a time as a day and a clock time: tomorrow 19:00, monday 12:00. A whole day goes from tomorrow 00:00 to tomorrow 24:00.
+            To open an app or a web page, call open. What happens inside other apps you cannot see or do. Answer general questions from what you know; for news, weather or results say that you have no internet.\(memory.isEmpty ? "" : "\nYou remember: " + memory.suffix(12).joined(separator: " | "))
             """ }
         var t = """
             You are \(s.name), a personal assistant on an iPhone. The app is called SwoopDive. You talk with \(who).

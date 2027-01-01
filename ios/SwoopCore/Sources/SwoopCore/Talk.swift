@@ -2,7 +2,7 @@ import Foundation
 
 public struct Picture: Sendable, Equatable, Codable { public let type: String; public let data: Data; public init(type: String = "image/jpeg", data: Data) { self.type = type; self.data = data } }
 public struct Call: Sendable, Equatable { public let id, name: String; public let args: JSONValue; public init(id: String, name: String, args: JSONValue) { self.id = id; self.name = name; self.args = args } }
-public struct Result1: Sendable, Equatable { public let id, name, text: String; public let failed: Bool; public let picture: Picture?; public init(id: String, name: String, text: String, failed: Bool = false, picture: Picture? = nil) { self.id = id; self.name = name; self.text = text; self.failed = failed; self.picture = picture } }
+public struct Result1: Sendable, Equatable { public let id, name, text: String; public let failed: Bool; public let picture: Picture?; /** The same for the user, word for word, where nothing may be told wrongly: was it sent or not? */ public let plain: String?; public init(id: String, name: String, text: String, failed: Bool = false, picture: Picture? = nil, plain: String? = nil) { self.id = id; self.name = name; self.text = text; self.failed = failed; self.picture = picture; self.plain = plain } }
 
 /** What came back: the words, the steps it wants done, and everything exactly as it was sent, because newer models sign their thoughts together with what was said before. */
 public struct Answer: Sendable, Equatable { public var text = ""; public var calls: [Call] = []; public var raw: JSONValue?; public var end = ""; public init() {} }

@@ -56,12 +56,18 @@ public struct Doer: Sendable {
     }
 
     public func run(_ c: Call) async -> Result1 {
-        func said(_ t: String, failed: Bool = false, picture: Picture? = nil) -> Result1 { Result1(id: c.id, name: c.name, text: t, failed: failed, picture: picture) }
+        func said(_ t: String, failed: Bool = false, picture: Picture? = nil) -> Result1 { Result1(id: c.id, name: c.name, text: t, failed: failed, picture: picture, plain: Self.plain(c, t, failed)) }
         guard let tool = Tool.named(c.name) else { return said("There is no step called \(c.name).", failed: true) }
         if let w = tool.wrong(c.args) { return said(w, failed: true) }
         do { let (t, p) = try await act(c.name, c.args); return said(t, picture: p) } catch is CancellationError { return said("Not done: stopped.", failed: true) } catch { return said(error.localizedDescription, failed: true) }
     }
 
+    /** For the small model, which likes to say "sent" when nothing was sent: these are told by the app itself. */
+    static func plain(_ c: Call, _ t: String, _ failed: Bool) -> String? {
+        if c.name == "setting" { return t.replacingOccurrences(of: "you are called", with: "I am called") }; guard ["message_write", "mail_write", "call"].contains(c.name) else { return nil }; if failed { return t }; let what = c.name == "mail_write" ? "mail" : "message"
+        if c.name == "call" { return "Your iPhone asks you whether to call." }; if t.hasPrefix("The user pressed Send") { return "The \(what) is on its way." }; if t.contains("saved the") { return "The \(what) is saved as a draft. It was not sent." }
+        return t.contains("is open in the other app") ? "The \(what) is open with the text in it. Press Send there if it is right." : "The \(what) was not sent."
+    }
     private func time(_ v: JSONValue, _ what: String) throws -> Date { guard let d = When.read(v.string ?? "", zone: zone) else { throw No("“\(what)” is no time. Write it like 2027-01-31T15:00.") }; return d }
     private func line(_ h: Happening) -> String { "\(h.title) — \(When.day(h.start, zone: zone)) to \(When.write(h.end, zone: zone))\(h.allDay ? ", all day" : "")\(h.place.isEmpty ? "" : ", at \(h.place)")\(h.notes.isEmpty ? "" : ", notes: \(h.notes.prefix(200))") [id \(h.id)]" }
     private func line(_ n: Note) -> String { "\(n.title)\(n.due.map { " — \(When.day($0, zone: zone))" } ?? "")\(n.notes.isEmpty ? "" : ", notes: \(n.notes.prefix(200))") [id \(n.id)]" }
@@ -73,7 +79,7 @@ public struct Doer: Sendable {
     private func became(_ s: Sheet, _ what: String) throws -> String {
         switch s {
         case .sent: "The user pressed Send: the \(what) is on its way."
-        case .closed: "The user closed the \(what) without sending it. It was not sent."
+        case .closed: "The user looked at the \(what) and closed it without sending. It was not sent."
         case .saved: "The user saved the \(what) as a draft. It was not sent."
         case .opened: "The \(what) is open in the other app with the text in it. It is not sent: the user presses Send there, and you cannot see whether they did."
         case .failed: throw No("The iPhone could not send the \(what).")
@@ -85,10 +91,11 @@ public struct Doer: Sendable {
         func s(_ k: String) -> String { a[k].string ?? a[k].int.map(String.init) ?? "" }
         switch name {
         case "calendar_look":
-            let from = try time(a["from"], "from"); var to = try time(a["to"], "to"); if s("to").count <= 10 { to = to.addingTimeInterval(86400) }; guard to > from else { throw No("“to” must be later than “from”.") }
-            return (list(try await hands.happenings(from: from, to: to).filter { fits("\($0.title) \($0.place) \($0.notes)", s("words")) }.sorted { $0.start < $1.start }.map(line), none: "Nothing stands there."), nil)
+            let from = try time(a["from"], "from"); var to = try time(a["to"], "to"); if !s("to").contains(":") { to = to.addingTimeInterval(86400) }; if to <= from { var c = Calendar(identifier: .gregorian); c.timeZone = zone; to = c.startOfDay(for: from).addingTimeInterval(86400) } // at least to the end of that day
+            let all = try await hands.happenings(from: from, to: to).sorted { $0.start < $1.start }, some = all.filter { fits("\($0.title) \($0.place) \($0.notes)", s("words")) }
+            return (some.isEmpty && !all.isEmpty ? "Nothing with “\(s("words"))”. What stands there:\n" + list(all.map(line), none: "") : list(some.map(line), none: "Nothing stands there."), nil)
         case "calendar_add":
-            let start = try time(a["start"], "start"); let all = a["all_day"].bool ?? (s("start").count <= 10); let end = a["end"].isNull || s("end").isEmpty ? start.addingTimeInterval(all ? 0 : 3600) : try time(a["end"], "end"); guard end >= start else { throw No("The end is before the start.") }
+            let start = try time(a["start"], "start"); let all = a["all_day"].bool ?? !s("start").contains(":"); let end = a["end"].isNull || s("end").isEmpty ? start.addingTimeInterval(all ? 0 : 3600) : try time(a["end"], "end"); guard end >= start else { throw No("The end is before the start.") }
             return ("It stands in the calendar: " + line(try await hands.add(Happening(id: "", title: s("title"), start: start, end: end, allDay: all, place: s("place"), notes: s("notes")), alert: a["alert_minutes"].int)), nil)
         case "calendar_change":
             guard let old = try await hands.happening(s("id")) else { throw No("There is no entry with this id. Look for it again.") }
