@@ -42,11 +42,19 @@ import Testing
         try Keys.write("test", ""); #expect(Keys.read("test") == nil)
     }
     @Test @MainActor func theVoiceStopsAtOnce() async throws {
-        let m = Mouth(); m.say("This is a long sentence that takes quite some time to be read aloud from its beginning to its end.", or: "en-US", chosen: "", speed: 1); m.say("And one more.", or: "en-US", chosen: "", speed: 1); #expect(m.speaking)
+        let m = Mouth(), t0 = Date(), n = await m.voices().count; print("VOICE: the list of \(n) voices took \(Date().timeIntervalSince(t0)) s") // what happens while it is not there, the next test shows
+        m.say("This is a long sentence that takes quite some time to be read aloud from its beginning to its end.", or: "en-US", chosen: "", speed: 1); m.say("And one more.", or: "en-US", chosen: "", speed: 1); #expect(m.speaking)
         for _ in 0..<300 where m.now.isEmpty { try await Task.sleep(for: .milliseconds(50)) }; #expect(m.now.hasPrefix("This is a long sentence"), "it never began")
         m.stop(); #expect(!m.speaking && m.now.isEmpty); let t = Date(); var still = await m.sounds(); while still, Date().timeIntervalSince(t) < 3 { try await Task.sleep(for: .milliseconds(10)); still = await m.sounds() }; let s = Date().timeIntervalSince(t); print("VOICE: silent \(s) s after the stop"); #expect(!still && s < 0.5)
         try await Task.sleep(for: .seconds(0.5)); #expect(!m.speaking && m.now.isEmpty, "the next sentence came after the stop"); #expect(await m.sounds() == false)
         m.say("Two.", or: "en-US", chosen: "", speed: 1.5); for _ in 0..<300 where m.speaking { try await Task.sleep(for: .milliseconds(50)) }; #expect(!m.speaking && m.last == "Two.", "the end of a sentence was not noticed") // and after a stop it can speak again
+    }
+    /** The list of voices takes long, as on iOS 27.2: nobody waits for it, a stop holds, and nothing is read aloud when it is too late. Later the voice works. */
+    @Test @MainActor func aVoiceThatComesTooLate() async throws {
+        var told = 0; let m = Mouth(Throat(read: { Thread.sleep(forTimeInterval: 3); return Throat.apple() }), patience: 1); m.late = { told += 1 }; let t = Date(); m.say("One.", or: "en-US", chosen: "", speed: 1); #expect(m.speaking); m.stop(); #expect(!m.speaking); m.say("Two.", or: "en-US", chosen: "", speed: 1); #expect(Date().timeIntervalSince(t) < 0.3)
+        for _ in 0..<100 where m.speaking { try await Task.sleep(for: .milliseconds(20)) }; #expect(!m.speaking && told == 1); #expect(Date().timeIntervalSince(t) < 2.5, "it waited for the list"); m.say("Three.", or: "en-US", chosen: "", speed: 1); #expect(!m.speaking && told == 1, "the rest of the same answer")
+        _ = await m.voices(); try await Task.sleep(for: .seconds(1)); #expect(m.last.isEmpty, "“\(m.last)” was read aloud too late"); #expect(await m.sounds() == false)
+        m.say("Four.", or: "en-US", chosen: "", speed: 1.5); for _ in 0..<300 where m.speaking { try await Task.sleep(for: .milliseconds(50)) }; #expect(m.last == "Four.", "the voice did not come back")
     }
     /** The list of voices comes from workers of the system, and one of them may want the main thread first: so nobody may wait for the list there. */
     @Test @MainActor func voicesThatWaitForTheMainThread() async throws {

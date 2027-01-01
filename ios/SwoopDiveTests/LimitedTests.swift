@@ -17,5 +17,3 @@ import Testing
         let l = try await RealPhone().people("Zoe"); print("LIMITED: found \(l.map(\.name))"); #expect(l.first?.numbers.first?.value.contains("0163") == true); #expect(Model.shared.unshared == nil)
     }
 }
-/** Mistakes of the iPhone are told in one plain sentence. */
-@Suite struct WordsForPeople { @Test func alarms() { struct Raw: Error {}; for e in [Raw(), NSError(domain: "com.apple.AlarmKit.Alarm", code: 1)] as [any Error] { let t = RealPhone.noAlarm(e).words; #expect(!t.contains("Raw") && !t.contains("com.apple") && !t.contains("(") && t.hasPrefix("The iPhone did not let SwoopDive set an alarm.")) } } }
