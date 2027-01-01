@@ -1,0 +1,38 @@
+WHAT IT IS
+SwoopDive is a voice assistant for adults. You say or type an order; it answers aloud and does what iOS allows: calendar, reminders, alarms, looking up a contact, preparing a message (the person presses Send in Apple's own sheet), calls, opening apps, a small browser that the person uses by hand. It is free. No account, no ads, no in-app purchase. The source is open (MIT): https://github.com/faysaliteng/swoopdive
+
+HOW TO SEE EVERYTHING WITHOUT A KEY
+We give you no key: the makers of the AI services do not let us pass one on. You do not need one.
+1. On an iPhone with Apple Intelligence, Apple's on-device model is already chosen. Say or type any order from PLEASE TRY.
+2. On every other device, the page after the name offers "Try the demo, without an AI". It is also in Settings (gear) > AI > "Demo, without an AI". The demo is named as a demo on the screen. It does real things with fifteen fixed orders and uses no AI service. For "Run my shortcut Pay the demo", first make a shortcut with that name.
+[APPLE'S ANSWER ABOUT THE DEMO MODE, 2.1(a): DATE AND CASE NUMBER]
+Two things need an AI and are in the film: free sentences with a large model, and what is on a photo. [ADDRESS OF THE FILM]
+
+WHICH AI ANSWERS
+Apple's on-device model, or an AI service with the person's own key and account. Before the first words go to a service, the app names it, says what is sent, and asks. "Not now" sends nothing, and the yes can be taken back in Settings. We sell no keys and earn nothing from them.
+
+FIRST START
+Name > one page that explains the permissions > "Continue" > iOS asks for each one > the app. Every "Don't Allow" is respected: the app opens and typing works. Only speaking needs the microphone.
+
+PLEASE TRY
+- Tap the round button and say: "What is on today?"
+- "Remind me at eight this evening to water the plants"
+- "Wake me tomorrow at seven"
+- "Write to [a name in your contacts] that I am ten minutes late"
+- "Stop" ends everything at once
+
+WHY THESE PERMISSIONS
+Microphone: to hear the order. SpeechAnalyzer turns it into text on the device; no sound is stored or sent. A green ring shows that it hears. It stops when the app leaves the screen.
+Calendar, reminders: full access, because the app reads, changes and deletes entries on request.
+Contacts: a spoken order names a person, so a picker alone would break hands-free use. Limited access works. An AI gets names, never numbers or addresses.
+Alarms: AlarmKit, only for alarms the person orders.
+Camera: one photo, asked for with the first photo.
+
+WHAT IT DOES NOT DO
+It sends no message by itself, does not pay, does not read other apps and does not run in the background.
+
+SAFETY
+The "..." menu under each answer has "Report this answer". The person sees what is sent before it goes. Instructions in the app forbid sexual content, help with self-harm, and firm medical, legal or financial advice. A line on the screen says that an AI answers and can be wrong.
+
+TESTED ON
+[iPhone model, iOS version]; [iPhone model, iOS version]
