@@ -1,0 +1,53 @@
+FOR APP STORE CONNECT. Not in the texts, on purpose: names of AI makers and of other apps, comparisons, prices, where to get a key, and promises like "everything" or "any app".
+
+NAME (at most 30 characters)
+SwoopDive
+
+SUBTITLE (at most 30 characters)
+Voice assistant for your day
+
+KEYWORDS (at most 100 bytes; no names of others, no word that is already in name or subtitle)
+speak,calendar,reminder,alarm,timer,message,mail,contacts,hands-free,order,private,open source,ask
+
+PROMOTIONAL TEXT (at most 170 characters)
+Say what you need: "Remind me at eight to water the plants." SwoopDive does it on your iPhone, and "stop" ends it at once.
+
+DESCRIPTION (at most 4000 characters)
+Talk to your iPhone in plain sentences, and SwoopDive does what iOS allows an app to do.
+
+WHAT IT NEEDS
+On iPhones with Apple Intelligence it works without a key, with Apple's model on the iPhone. On other iPhones you need a key from your own account with an AI service. Without either you can look at the demo with fixed orders. SwoopDive is for people of 18 and over.
+
+WHAT IT DOES
+- Calendar: says what is on, adds, moves and deletes entries.
+- Reminders, alarms and timers.
+- Finds a person in your contacts and starts a call. Your iPhone asks once more before it calls.
+- Writes a message or a mail. You read it and press Send yourself.
+- Shows the way, opens apps it knows, runs your own shortcuts.
+- Reads a web page to you, and has a small browser that you use by hand.
+- Looks at a photo that you choose, if your AI can.
+- Remembers what you tell it to remember, and forgets it again.
+- Starts with Siri: "Talk to SwoopDive."
+
+YOU STAY IN CHARGE
+- "Stop" ends everything at once, in the middle of a word.
+- Before it deletes something you did not name, it waits three seconds.
+- It does not pay. A shortcut that may pay or send something waits for your yes.
+- Its microphone is on only while SwoopDive is on the screen.
+
+YOUR DATA
+- Your voice becomes text on the iPhone. No sound leaves it.
+- With Apple's model on the iPhone, and in the demo, no AI service gets anything. With an AI service of your choice, your orders and what they need go to that service, and only after you have agreed. You can take that back in Settings.
+- An AI gets names from your contacts, never numbers or addresses.
+- No account with us, no advertising, no tracking. The code is open.
+
+WHAT IT CANNOT DO
+On an iPhone no app may tap, type or read inside other apps, so SwoopDive cannot either. An AI can be wrong: check what matters.
+
+SwoopDive uses Calendar, Reminders, Contacts, AlarmKit and App Shortcuts of iOS.
+
+ANSWERS IN THE FORMS (the owner gives them, they are declarations in his name)
+- Age: Unrestricted Web Access YES, because the app has a browser of its own. Messaging and Chat NO (that means people with each other). Medical information: infrequent. Then raise the result to 18+, because the app asks for 18.
+- Privacy: as in SwoopDive/PrivacyInfo.xcprivacy, all linked to the person, no tracking, purpose App Functionality.
+- Encryption: only Apple's own. Countries: without China mainland.
+- Support and privacy address: still missing for the phone app. [ADDRESSES]
