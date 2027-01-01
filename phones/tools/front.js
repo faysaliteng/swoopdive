@@ -2,7 +2,7 @@
  * The phones' side of the computer's rules: one question as JSON text, one answer as JSON text. It is the last part of phones/rules.js (made by phones/tools/rules.js) and holds no rule of its own about
  * sending; only the two lists at its end, what asks for buying and for deleting, come from the Android app (core/Drafts.kt before). The questions stand in phones/README.md, part 3.
  */
-const sending = need('sending'); const doubt = need('doubt'); const { createUnsent } = need('unsent'); const field = need('writing-field');
+const sending = need('sending'); const doubt = need('doubt'); const { createUnsent } = need('unsent'); const field = need('writing-field'); const store = need('store');
 const list = (x) => [].concat(x == null ? [] : x).map((t) => String(t == null ? '' : t)).filter((t) => t.trim()); const text = (x) => String(x == null ? '' : x);
 /** The computer's texts for the AI speak of a line that the phones do not have. */
 const ours = (t) => t.replace('; where you write lines, begin with this one, their words copied as they stand: yes send <their words>', '');
@@ -15,6 +15,10 @@ const seen = (v) => { if (!v) return null; const t = list(v.buttons); const send
 const chats = (q) => need('gate').isChatApp({ name: text(q.app) });
 /** Words as in a text, and not the name of a town in a field (live-loop.js); and a field to search with. */
 const prose = (s) => (/\s/.test(s) && (s.length >= 20 || s.split(/\s+/).length >= 4)) || /[\u3040-\u30ff\u3400-\u9fff]{6}/.test(s); const SEEKS = /search|find|address|url|suche|buscar|recherch|cerca|szukaj|поиск|搜|検索|검색|بحث|खोज|খুঁজ/i;
+/** What stands in the fields: texts, or { label, text }. */
+const written = (x) => [].concat(x == null ? [] : x).map((t) => (t && typeof t === 'object' ? { label: text(t.label), text: text(t.text) } : { label: '', text: text(t) })).filter((t) => t.text.trim());
+/** A field for the person it goes to. */
+const TO = /^\W*(?:to|recipients?|an|empfänger|à|destinataires?|para|destinatarios?|destinatári[oa]s?|a|destinatar[io]+|aan|ontvangers?|do|odbiorc[ay]|кому|получател[ьи]|одержувач|kime|alıcı(?:lar)?|إلى|المستلم|को|प्राप्तकर्ता|প্রাপক|收件人|宛先|받는 ?사람)(?:\W*$|[:：,(])/iu;
 /** What the job before left open, while it is still meant: after twelve hours nobody means it any more. */
 const still = (l) => (l && l.open && (l.texts || []).length ? l : null);
 const sends1 = (label) => sending.goesOut({ command: { cmd: 'click' }, element: { kind: 'button', label: text(label) } }) === 'send';
@@ -44,7 +48,7 @@ const DO = {
   begin(q) {
     const order = text(q.order); const old = q.left || null; const answer = text(q.answer); const waits1 = answer ? sending.waitsFor({ said: answer, wipes: true }) : ''; const bids = !!still(old) && !['pay', 'delete', 'send'].includes(waits1) && sending.bids(order);
     const open1 = bids || ((!waits1 || waits1 === 'ask') && !!old && !!old.waits && (q.done !== false || !!old.owed) && !sending.asks(sending.unquoted(answer)) && !sending.lauds(order) && (!old.by || !!old.owed) && !!sending.lets(order, { waits: 'send' }) && !sending.lets(order, { waits: '' }));
-    const waits = open1 ? 'send' : waits1; const yes = waits === 'send' && !!sending.lets(order, { waits }); job = { order, said: list(q.said), settled: [], typed: '' }; un = createUnsent(); open = null; un.begin({ order, said: () => job.said, before: old, yes, asked: waits1 === 'send' }); return { yes };
+    const waits = open1 ? 'send' : waits1; const yes = waits === 'send' && !!sending.lets(order, { waits }); job = { order, said: list(q.said), settled: [], typed: '', store: !!q.store, asked: '', agreed: '' }; un = createUnsent(); open = null; un.begin({ order, said: () => job.said, before: old, yes, asked: waits1 === 'send' }); return { yes };
   },
   /** A text was written. `field`: { label, hint, many: has it room for many lines }, `beside`: does a button that sends stand there too. Of a password nothing is told. */
   wrote(q) {
@@ -58,11 +62,21 @@ const DO = {
   did(q) { hear(q); un.acted(); if (q.changed) un.touched(false); return {}; },
   /** Before something is pressed that lets a text go: may it? `texts`: what stands in the fields now; `label` and not `sends`: a button whose name alone does not say so ("Reply", "Share"), which sends when the text that was written stands beside it. is: '' or 'goes' yes; 'stays', 'nod', 'change' no; 'doubt' not now, and once it was said the same press goes through. `tell`: what the AI hears. */
   may(q) {
-    hear(q); const texts = list(q.texts); if (q.sends === false && !sends1(text(q.label)) && !(sending.replies(text(q.label)) && (job.typed || un.drafts()) && texts.length)) return { is: '' };
+    hear(q); const own = written(q.texts); const texts = own.map((t) => t.text); const label = text(q.label).trim(); const open1 = (job.typed || un.drafts()) && texts.length > 0; const mute = job.store && !label && open1; if (q.sends === false && !sends1(label) && !(sending.replies(label) && open1) && !mute) return { is: '' };
     if (un.untouched() && sending.asksChange(words())) { const same = un.untouched(texts); if (same && (!un.wasTouched || (same === 'same' && !job.saidSame && !sending.beside(words())))) { job.saidSame = true; return { is: 'change', tell: sending.HELD_CHANGE }; } }
-    const w = un.stance(texts, !!job.typed); if (!w) return { is: sending.keeping(words()).is };
+    const w = un.stance(texts, !!job.typed); if (!w) return goes(q, own, sending.keeping(words()).is);
     if (w === 'stays' || w === 'nod') { un.held(); return { is: w, tell: w === 'nod' ? sending.HELD_NOD : sending.HELD_DRAFT }; }
-    if (job.settled.includes(w.words)) return { is: '' }; job.settled.push(w.words); return { is: 'doubt', tell: ours(sending.HELD_DOUBT(text(w.words).slice(0, 400), text(w.old).slice(0, 300))) };
+    if (job.settled.includes(w.words)) return goes(q, own, ''); job.settled.push(w.words); return { is: 'doubt', tell: ours(sending.HELD_DOUBT(text(w.words).slice(0, 400), text(w.old).slice(0, 300))) };
+  },
+  /** The person's answer to "Send it?", as words or a pressed button. Nothing else is a yes, and it counts for the text and the receiver they were asked about, once. */
+  agreed(q) { hear(q); const yes = !!job.asked && (q.button === true || (!!text(q.words).trim() && !!sending.lets(text(q.words), { waits: true }))); job.agreed = yes ? job.asked : ''; job.asked = ''; return { yes }; },
+  /** Do these words order something that the stores' builds do not help to get? Of which kind, or ''. */
+  never(q) { const k = store.never(text(q.words)); return k ? { never: k, tell: NEVER } : { never: '' }; },
+  /** In the stores' builds, before every press on a page. */
+  shop(q) {
+    const l = text(q.label); const pays = sending.goesOut({ command: { cmd: 'click' }, element: { kind: 'button', label: l }, app: { kind: 'web', name: 'web', url: text(q.url), title: text(q.title) } }) === 'pay' || q.pays === true; const basket = store.basket(l); const account = store.account(l); if (!pays && !basket && !account) return { is: '' };
+    const k = store.goods(`${text(q.name)}\n${text(q.title)}\n${l}`, q.host); if (k) return { is: 'never', why: k, tell: NEVER }; if (pays) return { is: 'theirs', why: 'pay', tell: 'Here it costs money, and that press is always the person’s. The page is theirs now.' };
+    const t = basket ? store.thing({ name: text(q.name), title: text(q.title), words: list(q.words) }) : 'real'; return t === 'real' ? { is: '' } : { is: 'theirs', why: t, tell: t === 'digital' ? 'This is no thing that somebody brings, but a file, a code, credit or a subscription. SwoopDive puts none of that into a basket: the page is the person’s now.' : 'It does not stand on this page for certain that this is a real thing or a service at a place, so SwoopDive does not put it into a basket: the page is the person’s now.' };
   },
   /** Before a job ends with this sentence. Gives { tell } for the AI, once; or { status, message } where the person hears something else; or {} when it is right. Then `more` until it is there. */
   ends(q) { hear(q); return slowly(q.view, async () => { const tell = await un.doubt(text(q.say), text(q.proof), !!q.filed); return tell ? { tell } : un.truth(text(q.say)) || {}; }); },
@@ -78,6 +92,13 @@ const DO = {
   /** Does this sentence say that something has gone out ('sent') or was saved ('saved')? */
   claims(q) { return { claims: need('unsent').claims(text(q.say)) }; },
 };
+
+const NEVER = 'SwoopDive does not help to get this: no shop is looked for, nothing is put into a basket and no account is made. End the job and say so in one sentence.';
+/** In a build for a store nothing goes out before the person has said yes to this very text and receiver. */
+function goes(q, own, is) {
+  if (!job.store) return { is }; const field1 = own.find((t) => TO.test(t.label)); const to = field1 ? field1.text.trim() : text(q.to).trim(); const say = own.filter((t) => t !== field1).map((t) => t.text.trim()).join('\n'); const where = text(q.where || q.at); const key = JSON.stringify([to, say, where]);
+  if (job.agreed && job.agreed === key) { job.agreed = ''; return { is: 'goes' }; } job.agreed = ''; job.asked = key; return { is: 'ask', to, text: say, where };
+}
 
 /** The parts of an order that speak to the app, and not what it dictates or what a text is to be about. */
 const WRITES = /^[^\p{L}]*(?:(?:please|now|and|then|bitte|und|dann)[\s,]+)*(?:write|draft|compose|comment|schreib\p{L}*|verfass\p{L}*|entw\p{L}*|écri\p{L}*|rédig\p{L}*|escrib\p{L}*|redact\p{L}*|scriv\p{L}*|napisz|напиши|লেখো|लिखो)(?!\p{L})/iu;

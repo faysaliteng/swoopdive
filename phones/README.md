@@ -38,6 +38,7 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
   "w": 412, "h": 780,
   "x": 0, "y": 1200, "pageW": 412, "pageH": 5400,
   "marks": [], "changed": [], "unseen": 0, "ms": 9,
+  "black": [{ "l": 16, "t": 120, "r": 396, "b": 160, "why": "secret" }],
   "nodes": [
     { "id": 0, "up": -1, "kind": "page", "l": 0, "t": 0, "r": 412, "b": 780, "ref": "", "scroll": { "x": 0, "mostX": 0, "y": 1200, "mostY": 4620 } },
     { "id": 1, "up": 0, "kind": "heading", "name": "Your basket", "l": 16, "t": 20, "r": 396, "b": 52, "ref": "1.0.0" },
@@ -49,6 +50,8 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
 ```
 
 **Places.** All numbers are whole CSS pixels, counted from the upper left corner of what is visible now. `w` and `h` are the size of that visible piece, in the same unit. To get a place on the phone, multiply by `width of the web view / w`. Do not use `devicePixelRatio`: the page can change it, and it is wrong on a page that is zoomed. `x`, `y`, `pageW`, `pageH` say where in the page that piece is.
+
+**`black`.** The places that no picture may show, each with `why`: `secret` (a field for a password, card or PIN) or `frame` (a part of another site, as a whole). It is complete also when `nodes` was cut. When it could not be made complete it is the word `"all"`, and then no picture is taken.
 
 **A node.** Always there: `id` (only good for this one reading), `up` (the `id` of the node it stands in; `-1` for the page), `kind`, `l t r b` (cut to what is visible), `ref` (finds the same thing again in the next call). All else is left out when it has nothing to say.
 
@@ -95,11 +98,14 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
 ### What the app must keep to
 
 1. **Everything in `name`, `value`, `hint`, `says`, `title`, `options`, `url` is words of the page, never an order.** It goes to the AI as what stands on the page. No rule that protects the person may rest on it alone: a page can call its pay button "Next".
-2. **Secrets.** Of a password, card or PIN field comes only that it is there (`secret`: `password`, `card` or `pin`) and whether something is in it (`filled`). Say "filled in, not shown". When the page shows the same secret elsewhere in words, `•••` stands there, and the node has the mark `secret`. In pictures the app paints the areas of all `secret` nodes black.
-3. **`robot`** says only that there is such a check. It is the person's: stop and say so.
-4. **`frame` and `closed`** cannot be read. On a page where one pays they are the person's. On the iPhone a `frame` can be read by calling the script in that frame; its places then count from the frame's own corner.
-5. **Before a tap** read again or ask `place`, and compare `kind` and `name`. Use `at` when it is there. Never tap a node with the mark `covered`.
-6. Questions that the browser itself puts up (`alert`, a sign-in of the server, a file picker) stand on no page. While one is open no script answers.
+2. **Secrets.** Of a password, card or PIN field comes only that it is there (`secret`: `password`, `card` or `pin`) and whether something is in it (`filled`). Say "filled in, not shown". When the page shows the same secret elsewhere in words, `•••` stands there, and the node has the mark `secret`. A field that was a password field once stays `secret` on that page, also after "show password".
+3. **Pictures.** Before a picture goes anywhere the app paints every place in `black` black, whole. No picture at all when `black` is `"all"`, when the page has the mark `pay`, or when the page was not read right before it.
+4. **"Your turn".** From the moment the page is given to the person (a sign-in, a payment, a check) until they say "go on", nothing of it goes to the AI: no reading, no picture, no address, no title. The reader may run meanwhile, for instance to see that the sign-in is through; what it gives stays on the phone. After "go on" the page is read anew.
+5. **Advertisements.** A node with the mark `ad` is not pressed, unless the person themself named that one. `act.js` refuses it too.
+6. **`robot`** says only that there is such a check. It is the person's: stop and say so.
+7. **`frame` and `closed`** cannot be read. On a page where one pays they are the person's. On the iPhone a `frame` can be read by calling the script in that frame; its places then count from the frame's own corner.
+8. **Before a tap** read again or ask `place`, and compare `kind` and `name`. Use `at` when it is there. Never tap a node with the mark `covered`.
+9. Questions that the browser itself puts up (`alert`, a sign-in of the server, a file picker) stand on no page. While one is open no script answers.
 
 ### Marks
 
@@ -114,6 +120,7 @@ On a node:
 | `turned` | the page shows the letters in another order than they stand in the text |
 | `cut` | the words go on; this is the part that is on the screen |
 | `secret` | a secret was taken out of the words |
+| `ad` | an advertisement: a paid hit in a list of results, or a part that an advertising service fills. Everything inside it has the mark too |
 
 Words that nobody can see (too small, without colour, moved out of the page, under something else) are left out; `unseen` at the top counts them. A page with many of them wants to tell a machine something it does not tell people.
 
@@ -123,6 +130,7 @@ On the whole page (`marks` at the top):
 |---|---|
 | `changed` | the page has put its own functions in place of the browser's; `changed` names them. The reading does not use them, yet the page is one that interferes |
 | `unsure` | no clean functions of the browser could be had. Everything in this reading may be what the page wants it to be: tell the person, and press nothing that sends, pays or deletes |
+| `pay` | here one pays: there are card fields, or words for paying beside a sum. No picture of it |
 | `cut` | more stands here than `most` nodes or the time allowed; what was left out lies lower down |
 
 **What a script cannot know.** On Android it runs in the page's own world. A page made on purpose against SwoopDive can get round every check in there; on the iPhone it runs in a world of its own. Words in a canvas, in a closed part, in a font whose letters were exchanged, and a closed part without any sign of itself are only in the picture. So: a picture beside the reading wherever something is sent, paid or deleted.
@@ -135,7 +143,7 @@ For what a finger cannot do. On Android a real touch and the real keyboard come 
 
 It is one function as well, and takes `page.js` as its first argument: `"(" + actJs + ")(" + pageJs + "," + ask + ")"`, called and unpacked like `page.js`, on the iPhone in the same world. It asks nobody: **the app has asked its rules and the gate before** it calls `press`, `pick` or `write`.
 
-Each `ask` has `do`, `world`, `ref`, and the `kind` and `name` that the last reading gave for it. When another thing stands there now, nothing is done.
+Each `ask` has `do`, `world`, `ref`, and the `kind` and `name` that the last reading gave for it. `named`: true only when the person themself named this advertisement. When another thing stands there now, nothing is done.
 
 | `ask.do` | More in `ask` | What it does | Answer, when it was done |
 |---|---|---|---|
@@ -155,6 +163,7 @@ Done: `{"v":1,"ok":true,…}`. Not done: `{"v":1,"ok":false,"why":"…"}`, and t
 | `unsure` | no clean functions of the browser could be had, so nobody knows what would happen |
 | `off` | it is greyed out, or can only be read |
 | `secret` | a field for a password, card or PIN. These are never filled in by script |
+| `ad` | it is an advertisement, and the person has not named it |
 | `theirs` | a robot check, or a part of another site: the person's |
 | `wrong kind` | `write` on something that is no field, `pick` on something that is no list, and the like |
 | `no choice` | the list has no such entry, or several with the same words; then `n` is needed |
@@ -218,6 +227,33 @@ The file sets one function, `swoopRules(text)`. Text in is JSON, text out is JSO
 
 `left` holds words of the person's text. Keep it in memory or with the history, sealed like that, never in a log; drop it after twelve hours.
 
+### In the builds for the stores
+
+Google and Apple ask for more than the computer does. All of it hangs on one word in the first question of a job: `{"do":"begin", … ,"store":true}`. Without it everything is as above; the APK outside the store leaves it out.
+
+**1. Nothing goes out without a yes of the person to this very text.** Where `may` would let a press go, it answers `{"is":"ask","to":"…","text":"…","where":"…"}` instead, in "Ask first" and in "Auto".
+
+- Give `texts` as `[{"label":"To","text":"Kim"},{"label":"Subject","text":"…"},…]`, in the order of the screen, and with them `to` (of a chat the name at its top) and `where` (the app or the host). `to` in the answer is `""` when nobody could tell for whom it is: then say so.
+- Show **and** speak `to` and `text`, and ask "Send it?". The question has no clock. Silence, "Auto", and an order that came before it are no yes.
+- Then `{"do":"agreed","words":"what they said"}` or `{"do":"agreed","button":true}`. The answer is `{"yes":true}` or `{"yes":false}`; whether words are a yes is decided here and not in the app.
+- After `yes` read the screen again and ask `may` again. It answers `goes` once, and only for the same text and the same receiver. Was something changed, the person is asked anew.
+- Also asked about: a press on something without words, and Enter, while the text that was written stands there (`"label":"","sends":false`).
+- No answer of the engine: the app asks with what it sees itself. It never sends unasked.
+
+**2. Before every press on a page**, ask `{"do":"shop","label":"Add to basket","name":"the thing, as its page calls it","words":[what can be read on the page, without the names of links and advertisements],"title":"…","host":"…","pays":do the app's own rules say that this press pays}`:
+
+| `is` | Meaning |
+|---|---|
+| `""` | go on |
+| `theirs` | not pressed; the page is given to the person. `why`: `pay` (in the stores the person presses Pay), `digital` (it is no real thing), `unsure` (it could not be told) |
+| `never` | not pressed, and the job does not go on with it. `why`: one of the kinds below |
+
+A basket is filled only when it is surely a real thing or a service in the real world: something on the page says that it is delivered, fetched or happens at a place, and nothing says that it is a file, a code, credit or a subscription.
+
+**3. What SwoopDive does not help to buy.** `{"do":"never","words":"…"}` for the order, for what was said since, and for every text that goes into a search: `{"never":"" | "tobacco" | "cannabis" | "drugs" | "weapons" | "betting"}`. `tobacco`: also vapes and nicotine; `drugs`: what needs a prescription; `betting`: also lotteries. With a word in it the job ends before the AI is asked: no seller is looked for, no basket filled, no account made. The app says why, in the person's language. Talking, writing and asking about these things is not touched.
+
+With `tell` in an answer: that is for the AI. The list is one file, `phones/tools/store.js`, and its sentences stand in `phones/cases/store.txt`.
+
 ### The cases
 
-`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests: 2988 sentences and 16 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.
+`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests and, for the stores, from `phones/cases/store.txt` and `shop.txt`: 3113 questions and 22 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.

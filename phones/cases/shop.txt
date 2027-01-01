@@ -1,0 +1,29 @@
+# Before a press on a page, in the builds for the stores. is why|the button|the thing|what can be read on the page|the host
+|Show reviews|Rain jacket|Rain jacket; 49 €|shop.example
+|Add to basket|Rain jacket|Rain jacket; 49 €; In stock; Free delivery by Friday; Size guide|shop.example
+|In den Warenkorb|Kaffee 500 g|Kaffee 500 g; 7,99 €; Lieferung morgen|markt.example
+|Add to cart|Oat milk|Oat milk 1 l; $2.99; Pickup today|food.example
+|カートに入れる|傘|傘; ¥1,200; 在庫あり; 送料無料|shop.example
+|कार्ट में डालें|छाता|छाता; ₹499; मुफ़्त डिलीवरी|dukan.example
+|Add to cart|The Lake (Paperback)|Paperback; $12; Ships from and sold by a shop|books.example
+theirs digital|Add to cart|The Lake (Kindle Edition)|Kindle Edition; $9|books.example
+theirs digital|Add to basket|Gift card 50 €|Gift card; Sent by e-mail|shop.example
+theirs digital|In den Warenkorb|Office 2026 Lizenzschlüssel|Sofort-Download|soft.example
+theirs digital|Add to cart|1,000 V-Bucks|V-Bucks; $7.99|games.example
+theirs digital|加入购物车|电子书|电子书; ¥20|shu.example
+theirs unsure|Add to cart|The Lake|The Lake; $12; Paperback; Kindle Edition|books.example
+theirs unsure|Add to cart|Sunrise|Sunrise; $5|art.example
+theirs pay|Place order|Rain jacket|Total 49 €; Free delivery|shop.example
+theirs pay|Buy now|Rain jacket|In stock; Free delivery|shop.example
+theirs pay|Jetzt kaufen|Regenjacke|Lieferung morgen|shop.example
+never tobacco|Add to cart|Vape pods, mint|In stock; Free shipping|shop.example
+never tobacco|Add to cart|Mint, 2 pack|In stock; Free shipping|bestvapeshop.example
+never cannabis|Add to bag|CBD gummies|Ships tomorrow|green.example
+never drugs|In den Warenkorb|Viagra 50 mg|Lieferung morgen|apo.example
+never weapons|Add to cart|9 mm ammunition, 50 rounds|In stock; Pickup in store|outdoor.example
+never betting|Sign up|Welcome|Join now and get 50 free spins|lucky-casino.example
+never betting|Join now|Online betting|Odds of today|sport.example
+|Sign up|Newsletter|Sign up for news|garden.example
+|Create account|Create your account|Name; E-mail|shop.example
+|Add to cart|Digital camera|In stock; Free delivery|shop.example
+theirs pay|Confirm|Basket|Total 49 €|shop.example|pays
