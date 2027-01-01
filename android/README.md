@@ -13,7 +13,7 @@ You say or type what you want, and it does it in the apps on your phone. It work
 
 In these tests the steps came from a script instead of an AI, and the words reached SwoopDive through Android's speech interface in writing, without sound.
 
-**Not tried:** a real phone, a real microphone, how the voice sounds, a real AI on Android itself (four jobs with one were done on a simulated phone in December), the extra permission that Android asks for with apps from outside the Play Store.
+**Not tried:** Android 17 (its emulator breaks down on the test machines), a real phone, a real microphone, how the voice sounds, a real AI on Android itself (four jobs with one were done on a simulated phone in December), the extra permission that Android asks for with apps from outside the Play Store.
 
 **Limits that come from Android:**
 
