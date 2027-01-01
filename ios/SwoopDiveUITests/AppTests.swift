@@ -102,7 +102,7 @@ import XCTest
     /** With a made-up microphone: the files are loaded only after a yes, the ring is green while it hears, and it goes off after a long silence and when the app leaves the screen. */
     func testMicrophoneManners() {
         app.terminate(); app.launchEnvironment["SWOOP_MIC"] = "files"; app.launchEnvironment["SWOOP_REST"] = "8"; app.launch(); begin(); home(); let talk = app.buttons["round-talk"]; XCTAssertEqual(talk.label, "Talk"); talk.tap()
-        let a = app.alerts.firstMatch; wait(a); XCTAssert(a.label.contains("files for hearing English"), a.label); see("24 Files for hearing"); a.buttons["Load"].tap(); wait(app.staticTexts["I am listening."]); XCTAssertEqual(talk.label, "Stop listening"); see("25 Listening")
+        let a = app.alerts.firstMatch; wait(a); XCTAssert(a.label.contains("files for hearing English"), a.label); XCTAssert(a.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("400 MB") }, "the size is not named"); see("24 Files for hearing"); a.buttons["Load"].tap(); wait(app.staticTexts["I am listening."]); XCTAssertEqual(talk.label, "Stop listening"); see("25 Listening")
         wait(the("notice"), 20); XCTAssert(the("notice").label.contains("heard nothing"), the("notice").label); XCTAssertEqual(talk.label, "Talk")
         talk.tap(); wait(app.staticTexts["I am listening."]); XCUIDevice.shared.press(.home); sleep(2); app.activate(); wait(the("notice")); XCTAssert(the("notice").label.contains("left SwoopDive"), the("notice").label); XCTAssertEqual(talk.label, "Talk"); see("26 Off after leaving")
     }
