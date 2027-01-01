@@ -54,12 +54,12 @@ job "Dragging" auto "do drag Milk card > Done box / done Milk is done | dragged"
 job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'
 # The AI finds the place in what it is told, and so does this script.
 job "Where one can draw" auto "do scroll 12 // done Drawing area | seen"; p=$(log | grep -oE '"Drawing area" [a-z ]*[0-9]+,[0-9]+' | tail -1 | grep -oE '[0-9]+,[0-9]+$'); x=${p%,*}; y=${p#*,}; echo "        the drawing area: ${p:-not found}"
-[ "$p" ] && { job "Drawing" auto "do stroke $((x - 90)) $((y - 20)) > $((x - 30)) $((y + 20)) > $((x + 30)) $((y - 20)) > $((x + 90)) $((y + 20)) / done One line of about | drawn"; has "a line is drawn" '^end: done=true'; shot drawn; } || no "the place to draw is told"
+[ "$p" ] && { job "Drawing" auto "do stroke $((x - 90)) $((y - 20)) > $((x - 30)) $((y + 20)) > $((x + 30)) $((y - 20)) > $((x + 90)) $((y + 20)) / scroll 6 / done One line of about 100 points drawn | drawn"; has "a line is drawn" '^end: done=true'; shot drawn; } || no "the place to draw is told"
 
 begin "Ask first: sending" ask "do fill Message = Hello Kim / click Send // done Message | over"
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; sees Send; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
 begin "Auto: sending" auto "do fill Message = Hello again / click Send / scroll 30 / done Kim got: Hello again | sent"
-if until_log 30 '^box: ASKING .*SEND'; then ok "here every text is asked"; has "with its words" '^box: ASKING .*Hello again'; sleep 2; hasnt "and it waits for the answer" '^end: '; order yes > /dev/null; until_log 30 '^end: '; has "with a yes it is sent" '^end: done=true'; else no "here every text is asked"; order stop > /dev/null; fi
+if until_log 30 '^box: ASKING .*SEND'; then ok "here every text is asked"; has "with its words" '^Hello again\]'; sleep 2; hasnt "and it waits for the answer" '^end: '; order yes > /dev/null; until_log 30 '^end: '; has "with a yes it is sent" '^end: done=true'; else no "here every text is asked"; order stop > /dev/null; fi
 begin "Deleting" ask "do click Delete chat // stop left alone"
 if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; sleep 1; sees "Delete chat"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'

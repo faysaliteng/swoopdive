@@ -32,6 +32,9 @@ class PlayTest {
         for (t in listOf("Calculator", "Kim & Co", "", "file:///sdcard/x", "javascript:alert(1)", "intent://x#Intent;end", "content://a/b", "data:text/html,x", "about:blank", "ftp://example.com/x", "localhost", "http://localhost:8080", "printer", "http://printer/", "printer.local", "desk.lan:80", "fritz.box", "a.home.arpa",
             "192.168.1.1", "http://192.168.1.1/", "https://8.8.8.8/", "10.1", "0x7f.1", "https://0x7f000001/", "http://2130706433/", "http://[::1]/", "http://127.0.0.1/", "http://127.0.0.1:8798/", "https://example.com@192.168.1.1/", "https://kim@example.com/", "https://１９２.168.1.1/", "https://example.com\\@evil.example/", "https://exa mple.com/", "x.onion.local")) { assertNull(t, url(t)); assertTrue(t, Address.read(t).why.isNotEmpty()) }
     }
+    @Test fun `it says why an address is not opened`() {
+        for ((t, why) in listOf("file:///sdcard/x" to "nothing that begins with file:", "intent://x#Intent;end" to "nothing that begins with intent:", "mailto:kim@example.com" to "nothing that begins with mailto:", "Calculator" to "opens no other apps", "localhost:8080" to "no device in this network", "192.168.1.1" to "no number", "printer.local:631" to "the person's own network")) assertTrue(t, Address.read(t).why.contains(why))
+    }
     @Test fun `a name that leads home is seen`() {
         fun home(a: String) = Address.home(java.net.InetAddress.getByName(a)) // numbers only, so no network is asked
         for (a in listOf("127.0.0.1", "10.0.0.1", "172.16.5.4", "192.168.0.9", "169.254.1.1", "100.64.0.1", "0.0.0.0", "::1", "fe80::1", "fc00::1", "fd12:3456::1", "::ffff:192.168.0.1")) assertTrue(a, home(a))

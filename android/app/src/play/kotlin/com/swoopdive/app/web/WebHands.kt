@@ -86,7 +86,7 @@ class WebHands(private val r: Room, private val pointer: Dot, private val rules:
 
     override fun open(app: String): String? {
         if (Names.norm(app).removePrefix("the ").removePrefix("web ") in setOf("browser", "internet", "swoopdive")) return null // it is here already
-        val a = Address.read(app); if (a.url == null) return "${a.why}. SwoopDive works in its own browser and opens no other apps"
+        val a = Address.read(app); if (a.url == null) return a.why
         if (a.url.startsWith("https:") && leadsHome(a.host.substringBefore(':'))) return "this name leads into the person's own network, and SwoopDive does not go there"
         list = null; web.does { r.open(a) }; return null
     }
@@ -104,15 +104,18 @@ class WebHands(private val r: Room, private val pointer: Dot, private val rules:
     private fun ref(t: Thing): WebPage.Ref? = looks.firstOrNull { p -> p.things.any { it === t } }?.refs?.get(t.node)
     private fun under(x: Int, y: Int): Thing? = looks.firstOrNull()?.screen(Reading(units.w, units.h, "", emptyList()))?.at(x, y)
     /** Where this thing is now: the page may have moved since the look. What is there no longer, or has become another one, is not pressed. */
-    private fun now(f: WebPage.Ref): Pt = timed("place") { val a = ask(js.place(f)); looks.first().now(a, f) ?: throw Fail(WebScript.why(WebScript.answer(a)) ?: "something lies over it, or another thing stands there now: look again") }
+    private fun now(f: WebPage.Ref, early: Web.Asked): Pt = timed("place") {
+        // Asked while the pointer was on its way. It counts when the page has not been drawn anew since; else it is asked once more.
+        val first = early.wait { control.check() }; val a = if (first != null && web.changedAt < early.at) first else ask(js.place(f)); looks.first().now(a, f) ?: throw Fail(WebScript.why(WebScript.answer(a)) ?: "something lies over it, or another thing stands there now: look again")
+    }
 
     override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean {
         list?.let { return choose(it, y) }
         val t = under(x, y); val f = t?.let { ref(it) }; var at = units.real(x) to units.real(y)
         if (t != null) looks.first().refuses(t.node)?.let { throw Fail(it) }
-        show(at.first, at.second)
+        val early = f?.let { web.asks(js.place(it)) }; show(at.first, at.second)
         if (f != null) {
-            val p = now(f); if (p != f.at) { at = units.real(x + p.x - f.at.x) to units.real(y + p.y - f.at.y); show(at.first, at.second) }
+            val p = now(f, early!!); if (p != f.at) { at = units.real(x + p.x - f.at.x) to units.real(y + p.y - f.at.y); show(at.first, at.second) }
             if (f.formed) return true // a tap would open a window of the phone over the page; it is written without one
             if (f.kind == "pick" && holdMs == 0) { val all = WebScript.options(ask(js.field(f))); if (all.isEmpty()) throw Fail("this list is empty"); list = Choice(f, all); return true }
         }

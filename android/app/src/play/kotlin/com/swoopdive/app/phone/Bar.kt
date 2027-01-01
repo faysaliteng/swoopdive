@@ -20,6 +20,7 @@ class Bar(c: Context, private val talk: BoxTalk) : Box(c, talk) {
 
     init {
         root.visibility = View.GONE; root.isClickable = true // no touch falls through it onto the page
+        root.getChildAt(0).background = Glass.Pane(dp(20f).toFloat(), true) // the page's words are not to shine through what stands here
         field.setOnFocusChangeListener { _, has -> talk.writing(has) }
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (root.height != tall) { tall = root.height; if (working && !writes && under(spot)) root.post { aside() } } }
     }

@@ -55,9 +55,13 @@ class Web(c: Context) : WebView(c) {
     }
 
     /** What the page's own script answers, as JSON. null: it did not answer in time. [look] is called while it waits; what it throws ends the waiting. */
-    fun ask(js: String, mostMs: Long = 2000, look: () -> Unit = {}): String? {
-        val l = CountDownLatch(1); var r: String? = null; main.post { evaluateJavascript(js) { r = it; l.countDown() } }; val end = SystemClock.uptimeMillis() + mostMs
-        while (!l.await(25, TimeUnit.MILLISECONDS)) { look(); if (SystemClock.uptimeMillis() > end) return null }; return r
+    fun ask(js: String, mostMs: Long = 2000, look: () -> Unit = {}): String? = asks(js, mostMs).wait(look)
+    /** The same without waiting: the answer is fetched with [Asked.wait], and meanwhile something else can be done. */
+    fun asks(js: String, mostMs: Long = 2000) = Asked(mostMs).also { a -> main.post { evaluateJavascript(js) { a.r = it; a.l.countDown() } } }
+    class Asked(private val mostMs: Long) {
+        /** When it was asked. */
+        val at = SystemClock.uptimeMillis(); internal val l = CountDownLatch(1); @Volatile internal var r: String? = null
+        fun wait(look: () -> Unit = {}): String? { while (!l.await(25, TimeUnit.MILLISECONDS)) { look(); if (SystemClock.uptimeMillis() > at + mostMs) return null }; return r }
     }
     /** For the hands: does something on the main thread and waits for it. */
     fun <T> does(f: Web.() -> T): T? = there { f() }
