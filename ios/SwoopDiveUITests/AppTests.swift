@@ -154,16 +154,16 @@ import XCTest
         print("ALARM: on the page \(s.staticTexts.allElementsBoundByIndex.map(\.label)) switches \(s.switches.allElementsBoundByIndex.map { "\($0.label)=\($0.value ?? "")" })"); let w = s.switches.matching(NSPredicate(format: "label CONTAINS[c] 'alarm'")).firstMatch; for _ in 0..<4 where !w.exists { s.swipeUp() }; see("31 Settings, further down"); guard w.exists else { print("ALARM: no switch for alarms on SwoopDive's page"); return }
         for _ in 0..<2 where (w.value as? String) != "1" { w.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap(); sleep(1) }; print("ALARM: the switch is \(w.value ?? "")"); app.activate(); wait(the("order")); print("ALARM: after: \(timer())"); see("32 Alarm after Settings")
     }
-    /** The biggest letters and a phone on its side: everything can still be reached. */
     /** The pictures for the store: the app at work, with made-up people. They are taken by ios-store.yml on phones of Apple's sizes, not in every run. */
     func testStorePictures() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["STORE"] == "1", "only for the pictures of the store"); begin(); home()
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STORE"] == "1", "only for the pictures of the store"); app.terminate(); app.launchEnvironment["SWOOP_SLOWER"] = "6"; app.launch(); begin(); home()
         func quiet() { let k = app.keyboards.firstMatch; for _ in 0..<3 where k.exists { let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))); _ = k.waitForNonExistence(timeout: 2) }; XCTAssertFalse(k.exists, "the keys still cover the page"); usleep(600_000) }
         give("I meet Lena for lunch tomorrow at noon", agree: true); answer("Lunch with Lena is in your calendar"); give("And remind me at eight this evening to water the plants"); answer("I will remind you"); quiet(); see("store 1 Said and done")
         give("How does my day look tomorrow?"); answer("You have lunch with Lena"); give("Make room tomorrow"); wait(the("pause")); see("store 2 Three seconds"); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(the("pause").waitForNonExistence(timeout: 3))
         app.buttons["New talk"].tap(); give("Run my rent"); wait(the("question")); quiet(); see("store 3 It asks first"); app.buttons["no"].tap(); answer("the user said no")
         app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("store 4 Settings"); the("ai").tap(); sleep(1); see("store 5 Your choice of AI")
     }
+    /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
         app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("13 Big letters, questions"); doors(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(1); see("15 Sideways"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable); XCUIDevice.shared.orientation = .portrait
