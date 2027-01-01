@@ -4,10 +4,11 @@ import Foundation
 public actor MadeUpPhone: Hands {
     public private(set) var calendar: [Happening]; public private(set) var reminders: [Note]; public private(set) var ticked: [String] = []
     public private(set) var opened: [String] = [], sheets: [String] = [], clipboard = "", shortcuts: [String] = []
-    public var answer: Sheet = .sent; let contacts: [Person]; let cannot: Set<String>; let page: String; let picture: Picture?; let slow: Double
-    public init(calendar: [Happening] = [], reminders: [Note] = [], contacts: [Person] = [], cannot: Set<String> = [], page: String = "", picture: Picture? = nil, slow: Double = 0) { self.calendar = calendar; self.reminders = reminders; self.contacts = contacts; self.cannot = cannot; self.page = page; self.picture = picture; self.slow = slow }
+    public var answer: Sheet = .sent; let contacts: [Person]; let cannot: Set<String>; let page: String; let picture: Picture?; let slow: Double; let deaf: Bool
+    public init(calendar: [Happening] = [], reminders: [Note] = [], contacts: [Person] = [], cannot: Set<String> = [], page: String = "", picture: Picture? = nil, slow: Double = 0, deaf: Bool = false) { self.calendar = calendar; self.reminders = reminders; self.contacts = contacts; self.cannot = cannot; self.page = page; self.picture = picture; self.slow = slow; self.deaf = deaf }
     public func answers(_ s: Sheet) { answer = s }
-    private func nap() async throws { if slow > 0 { try await Task.sleep(for: .seconds(slow)) } }
+    /** `deaf`: like a sheet of the system, which does not hear a stop. */
+    private func nap() async throws { guard slow > 0 else { return }; let t = slow; if deaf { await Task.detached { try? await Task.sleep(for: .seconds(t)) }.value } else { try await Task.sleep(for: .seconds(t)) } }
     struct Missing: LocalizedError { var errorDescription: String? { "It is not there any more." } }
 
     public func happenings(from: Date, to: Date) async throws -> [Happening] { try await nap(); return calendar.filter { $0.start < to && $0.end >= from } }

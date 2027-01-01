@@ -18,7 +18,7 @@ public enum Services {
         Service(id: "anthropic", name: "Claude", maker: "Anthropic", url: "https://api.anthropic.com/v1", format: .anthropic, begins: ["sk-ant-"], keys: "https://platform.claude.com/settings/keys", wanted: ["claude-sonnet", "claude-opus", "claude"]),
         Service(id: "openai", name: "GPT", maker: "OpenAI", url: "https://api.openai.com/v1", format: .openai, begins: ["sk-"], keys: "https://platform.openai.com/api-keys", wanted: ["gpt-"]),
         Service(id: "xai", name: "Grok", maker: "xAI", url: "https://api.x.ai/v1", format: .openai, begins: ["xai-"], keys: "https://console.x.ai", wanted: ["grok-"]),
-        Service(id: "deepseek", name: "DeepSeek", maker: "DeepSeek", url: "https://api.deepseek.com/v1", format: .openai, begins: ["sk-"], keys: "https://platform.deepseek.com/api_keys", wanted: ["deepseek-v", "deepseek"]),
+        Service(id: "deepseek", name: "DeepSeek", maker: "DeepSeek", url: "https://api.deepseek.com/v1", format: .openai, begins: ["sk-"], keys: "https://platform.deepseek.com/api_keys", wanted: ["deepseek-flash", "deepseek-v", "deepseek"]),
         Service(id: "perplexity", name: "Perplexity", maker: "Perplexity", url: "https://api.perplexity.ai/orchestrator/v1", format: .openai, begins: ["pplx-"], keys: "https://console.perplexity.ai", wanted: []),
         Service(id: "other", name: "Another service", maker: "", url: "", format: .openai, begins: [], keys: "", wanted: []),
     ]

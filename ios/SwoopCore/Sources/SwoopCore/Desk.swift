@@ -79,7 +79,6 @@ public actor Desk {
             self.talk = talk; return .done(await said.all)
         } catch {
             let part = await said.all; let stopped = error is CancellationError || error is Halted || Task.isCancelled
-            talk.close("The user said stop.")
             if stopped { var a = Answer(); a.text = (talk.entries.count > before + 1 || part.isEmpty ? "" : part + " ") + "(The user stopped me here.)"; talk.add(a) } // so that "go on" has something to go on from
             self.talk = talk; return stopped ? .stopped(part) : .failed((error as? LocalizedError)?.errorDescription ?? "Something did not work.")
         }
@@ -96,7 +95,7 @@ public actor Desk {
     private func over(_ ticket: Int) { if early?.ticket == ticket { hurry() } }
 
     /** What a step is about, in a word or two, for the line under the talk. */
-    static func about(_ c: Call) -> String { for k in ["title", "name", "what", "to", "number", "url", "words"] { if let t = c.args[k].string, !t.isEmpty { return String(t.prefix(60)) } }; return "" }
+    static func about(_ c: Call) -> String { if c.name == "calendar_look" { return c.args["words"].string ?? "" }; for k in ["title", "name", "what", "to", "number", "url", "words"] { if let t = c.args[k].string, !t.isEmpty { return String(t.prefix(60)) } }; return "" }
 }
 
 actor Said { private var t = ""; private var gap = false

@@ -29,3 +29,16 @@ import Testing
         #expect(Services.best(["claude-haiku-5-5", "claude-sonnet-5", "claude-sonnet-5-6", "claude-opus-5-6", "claude-sonnet-4-6-20260217"], for: "anthropic") == "claude-sonnet-5-6"); #expect(Services.best(["gpt-image-3", "gpt-5.5", "gpt-6.1", "gpt-6.1-codex", "text-embedding-3", "gpt-realtime-2"], for: "openai") == "gpt-6.1"); #expect(Services.best(["deepseek-chat", "deepseek-v4-flash"], for: "deepseek") == "deepseek-v4-flash"); #expect(Services.best(["grok-imagine-video-1.5", "grok-4.5", "grok-5"], for: "xai") == "grok-5"); #expect(Services.best([], for: "xai") == nil)
     }
 }
+@Suite struct HearingTests {
+    typealias P = Hearing.Piece
+    @Test func whatWasTakenDoesNotComeBack() {
+        var h = Hearing(); h.add(P("Call", 0, 0.4, final: false)); h.add(P("Call Ana", 0, 1, final: false)); #expect(h.text == "Call Ana"); h.take(); #expect(h.text == "")
+        h.add(P("Call Ana.", 0, 1, final: true)); #expect(h.text == "", "the same words once more are no new order"); h.add(P("Call Ana. And then", 0, 2.1, final: false)); #expect(h.text == "And then"); h.add(P("Stop", 3, 3.4, final: false)); #expect(h.text == "Stop")
+    }
+    @Test func guessesAreReplaced() { var h = Hearing(); h.add(P("Right to", 0, 1, final: false)); h.add(P("Write to Ana", 0, 1.5, final: true)); h.add(P(" and say", 1.5, 2, final: false)); h.add(P(" and say hello.", 1.5, 2.4, final: false)); #expect(h.text == "Write to Ana and say hello.") }
+    @Test func aStopAfterOtherTalk() { var h = Hearing(); h.add(P("the meeting is at ten", 0, 2, final: true)); h.add(P(" Stop", 3, 3.3, final: false)); #expect(Words.isStop(h.latest())); #expect(!Words.isStop(h.text)) }
+    @Test func theBestVoice() {
+        let v = [Voices.Voice(id: "a", language: "en-US", name: "A", quality: 1), .init(id: "b", language: "en-GB", name: "B", quality: 3), .init(id: "c", language: "en-US", name: "C", quality: 3), .init(id: "d", language: "de-DE", name: "D", quality: 1), .init(id: "e", language: "en-US", name: "Bells", quality: 9, odd: true)]
+        #expect(Voices.best(v, language: "en-US")?.id == "c"); #expect(Voices.best(v, language: "en", region: "GB")?.id == "b"); #expect(Voices.best(v, language: "de")?.id == "d"); #expect(Voices.best(v, language: "en-US", chosen: "a")?.id == "a"); #expect(Voices.best(v, language: "de", chosen: "a")?.id == "d"); #expect(Voices.best(v, language: "bn") == nil)
+    }
+}

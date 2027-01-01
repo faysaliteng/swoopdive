@@ -22,7 +22,7 @@ import Testing
         #expect(await d.order("Hello", brain: client("deepseek", wire)) { _ in } == .stopped("")); #expect(t0.duration(to: .now) < .seconds(0.3))
     }
     @Test func whileAStepHangs() async { // a sheet that is open, a page that does not come
-        let wire = Script([.init(lines: claude(step: ("t1", "message_write", ["to": "+100200300", "text": "Hi"]))), .init(lines: claude("Sent."))]); let d = desk(MadeUpPhone(slow: 30))
+        let wire = Script([.init(lines: claude(step: ("t1", "message_write", ["to": "+100200300", "text": "Hi"]))), .init(lines: claude("Sent."))]); let d = desk(MadeUpPhone(slow: 2, deaf: true))
         let (o, t) = await stopped(d, client("anthropic", wire), "Write to him", when: { if case .step = $0 { return true }; return false })
         #expect(o == .stopped("")); #expect(t < 0.1, "\(t) s"); #expect(wire.requests.count == 1, "it went on by itself")
     }
@@ -34,8 +34,9 @@ import Testing
     }
     @Test func alsoTheOrderThatWaits() async {
         let wire = Script([.init(lines: [], hangs: true), .init(lines: claude("Second."))]); let d = desk()
-        async let a = d.order("One", brain: client("anthropic", wire)) { _ in }; try? await Task.sleep(for: .seconds(0.05)); await d.stop()
-        #expect(await a == .stopped("")); #expect(wire.requests.count == 1)
+        // the first hangs in a step that hears nothing; the second has just been said and waits for it
+        let slow = Slow(); async let a = d.order("One", brain: slow) { _ in }; try? await Task.sleep(for: .seconds(0.05)); async let b = d.order("Two", brain: client("anthropic", wire)) { _ in }; try? await Task.sleep(for: .seconds(0.05)); await d.stop()
+        _ = await a; #expect(await b == .stopped("")); #expect(wire.requests.isEmpty, "the waiting order was worked on after the stop")
     }
     @Test func afterwardsTheTalkGoesOn() async {
         let wire = Script([.init(lines: claude(thought: "hm", step: ("t1", "web_read", ["url": "example.com"]))), .init(lines: claude("Here I am."))]); let d = desk(MadeUpPhone(slow: 0)); let c = client("anthropic", wire)
@@ -55,3 +56,5 @@ import Testing
 final class OSAllocated: @unchecked Sendable { private let l = NSLock(); private var used = false; private var t: ContinuousClock.Instant?
     func first() -> Bool { l.withLock { defer { used = true }; return !used } }; func mark() { l.withLock { t = .now } }
     func since() -> Double { l.withLock { t.map { let d = $0.duration(to: .now).components; return Double(d.seconds) + Double(d.attoseconds) / 1e18 } ?? 99 } } }
+/** An answerer that hears no stop for a while. */
+struct Slow: Brain { var small: Bool { false }; func work(_ talk: inout Talk, tools: [Tool], run: @escaping @Sendable (Call) async throws -> Result1, words: @escaping @Sendable (String) async -> Void) async throws { await Task.detached { try? await Task.sleep(for: .seconds(0.3)) }.value } }

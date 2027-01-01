@@ -48,8 +48,8 @@ public struct Doer: Sendable {
     /** What a step is about, for the user's eyes: the title of the entry it deletes, for example. */
     public func thing(_ c: Call) async -> String {
         switch c.name {
-        case "calendar_delete": return (try? await hands.happening(c.args["id"].string ?? ""))?.title ?? ""
-        case "reminder_delete": return (try? await hands.note(c.args["id"].string ?? ""))?.title ?? ""
+        case "calendar_delete", "calendar_change": return (try? await hands.happening(c.args["id"].string ?? ""))?.title ?? ""
+        case "reminder_delete", "reminder_done": return (try? await hands.note(c.args["id"].string ?? ""))?.title ?? ""
         case "shortcut_run": return c.args["name"].string ?? ""
         default: return ""
         }
