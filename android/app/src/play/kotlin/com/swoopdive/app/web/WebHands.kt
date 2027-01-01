@@ -1,0 +1,164 @@
+package com.swoopdive.app.web
+
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.os.SystemClock
+import android.util.Base64
+import android.view.KeyEvent
+import com.swoopdive.app.core.*
+import com.swoopdive.app.phone.Desk
+import com.swoopdive.app.phone.Dot
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.UnknownHostException
+
+/**
+ * The hands of a job in the app's own browser. They press with a real finger and write on the real keyboard's road; only what these cannot do is done by script: an entry of a list
+ * is picked, a part of the page is moved on, a text is put in that the field did not take. Everything here runs on the job's own thread.
+ */
+class WebHands(private val r: Room, private val pointer: Dot, private val rules: Rules, private val control: Control) : Hands {
+    private val web get() = r.web; private val js get() = r.js
+    private var units = Units(1080, 2000); private val whole get() = Area(0, 0, units.w, units.h)
+    /** The last looks, the newest first: a step may still hold a thing from the look before. */
+    private val looks = ArrayDeque<WebPage>()
+    /** The list that is open now. A browser opens it in a window of the phone, where no page is; here it stands in place of the page until an entry is chosen or Back is pressed. */
+    private var list: Choice? = null
+    private class Choice(val of: WebPage.Ref, val all: List<String>, val more: Int)
+
+    /** For the test build: what each part of a step takes. */
+    private inline fun <T> timed(what: String, f: () -> T): T { val w = Desk.watch ?: return f(); val t = SystemClock.uptimeMillis(); try { return f() } finally { w.part(what, SystemClock.uptimeMillis() - t) } }
+    private fun ask(s: String) = web.ask(s) { control.check() }
+
+    override fun read(): Reading = timed("read") {
+        control.check(); if (web.width > 0 && web.height > 0) units = Units(web.width, web.height)
+        val p = list?.let { page(it) } ?: page(); looks.addFirst(p); while (looks.size > 8) looks.removeLast()
+        Reading(units.w, units.h, p.host.ifEmpty { "SwoopDive's browser" }, emptyList(), web = p)
+    }
+    private fun page(): WebPage {
+        for (i in 1..3) {
+            val host = r.host ?: return said(if (r.failed == null) "No page is open yet." else "The page could not be opened: ${r.failed}", "")
+            if (rules.manager(host) != null) return said("", host) // it is not even looked at
+            r.failed?.let { return said("This page could not be opened: $it", host) }
+            val a = ask(js.read()); val p = WebPage.of(a, whole)
+            // A page can say of itself what it likes; whose it is the browser knows. In the moment of a change the two differ, and then it is read again.
+            if (p != null && p.host == r.host) { wide = WIDE.find(a!!)?.groupValues?.get(1)?.toIntOrNull()?.coerceAtLeast(1) ?: units.w; return p }
+            control.nap(150)
+        }
+        return said("This page does not answer at the moment.", r.host ?: "")
+    }
+    /** So many of its own points the page is wide. */
+    private var wide = 412
+    private fun written(host: String, title: String, nodes: JSONArray): WebPage { wide = units.w; return WebPage.of(JSONObject.quote(JSONObject().put("v", 1).put("ok", true).put("host", host).put("title", title).put("w", units.w).put("h", units.h).put("black", "all").put("nodes", nodes).toString()), whole)!! }
+    private fun node(id: Int, up: Int, kind: String, name: String, a: Area) = JSONObject().put("id", id).put("up", up).put("kind", kind).put("name", name).put("l", a.l).put("t", a.t).put("r", a.r).put("b", a.b)
+    /** A sentence in place of a page. */
+    private fun said(t: String, host: String) = written(host, "", JSONArray().apply { if (t.isNotEmpty()) put(node(0, -1, "text", t, Area(0, 0, units.w, 40))) })
+    private fun page(c: Choice) = written(r.host ?: "", "", JSONArray().apply {
+        val n = c.all.size + 1; val high = units.h.toDouble() / n
+        put(node(0, -1, "heading", "The list “${c.of.name}” is open: choose an entry, or back" + if (c.more > 0) " (${c.more} more are not shown here)" else "", Area(0, 0, units.w, high.toInt().coerceAtLeast(1))))
+        c.all.forEachIndexed { i, t -> put(node(i + 1, -1, "entry", t, Area(0, ((i + 1) * high).toInt(), units.w, ((i + 2) * high).toInt()))) }
+    })
+
+    /** Until the page stands still. While a new page is on its way, the old one is not looked at once more. */
+    override fun calm(mostMs: Int) = timed("calm") {
+        val from = SystemClock.uptimeMillis()
+        while (true) {
+            val now = SystemClock.uptimeMillis(); val goes = r.goes
+            if (goes == 0L || now - goes > COMES) { if (now - from >= mostMs || now - web.changedAt >= 110 && now - from >= 60) return@timed }
+            control.nap(30)
+        }
+    }
+
+    private fun dp(a: Area): RectF = RectF(units.real(a.l), units.real(a.t), units.real(a.r), units.real(a.b))
+    override fun picture(around: Pt?): Picture? {
+        // Black is what was to be so before the picture and after it: a page can open something in between.
+        if (list != null) return null; val one = page().black ?: return null; val b = without { web.photo() } ?: return null; val two = page().black ?: return null.also { b.recycle() }
+        Masks.paint(b, (one + two).map { dp(it) })
+        val out = if (around == null) Bitmap.createScaledBitmap(b, units.w, units.h, true) else {
+            val w = b.width / 2; val h = b.height / 4; val x = (units.real(around.x) - w / 2).toInt().coerceIn(0, b.width - w); val y = (units.real(around.y) - h / 2).toInt().coerceIn(0, b.height - h)
+            Bitmap.createScaledBitmap(Bitmap.createBitmap(b, x, y, w, h), w * 3 / 2, h * 3 / 2, true)
+        }
+        val j = ByteArrayOutputStream(); out.compress(Bitmap.CompressFormat.JPEG, 78, j); val p = Picture(Base64.encodeToString(j.toByteArray(), Base64.NO_WRAP), out.width, out.height)
+        Desk.watch?.picture(j.toByteArray()); if (out !== b) out.recycle(); b.recycle(); return p
+    }
+    /** The bar and the pointer are on no picture. */
+    private fun <T> without(f: () -> T): T { pointer.hide(true); r.bar.hide(true); SystemClock.sleep(90); try { return f() } finally { pointer.hide(false); r.bar.hide(false) } }
+
+    override fun open(app: String): String? {
+        if (Names.norm(app).removePrefix("the ").removePrefix("web ") in setOf("browser", "internet", "swoopdive")) return null // it is here already
+        val a = Address.read(app); if (a.url == null) return "${a.why}. SwoopDive works in its own browser and opens no other apps"
+        if (a.url.startsWith("https:") && leadsHome(a.host.substringBefore(':'))) return "this name leads into the person's own network, and SwoopDive does not go there"
+        list = null; web.does { r.open(a) }; return null
+    }
+    /** Asked of the network, as the browser does it right after; whoever does not answer soon is left to the browser. */
+    private fun leadsHome(name: String): Boolean {
+        var home = false; val t = Thread({ home = try { InetAddress.getAllByName(name).any { Address.home(it) } } catch (_: UnknownHostException) { false } }, "swoopdive-name").apply { isDaemon = true; start() }
+        val end = SystemClock.uptimeMillis() + 1500; while (t.isAlive && SystemClock.uptimeMillis() < end) control.nap(10); return home
+    }
+
+    /** The place on the whole screen, for the pointer and the bar. */
+    private fun shown(x: Float, y: Float): Pair<Float, Float> { val o = IntArray(2); web.getLocationOnScreen(o); return x + o[0] to y + o[1] }
+    private fun show(x: Float, y: Float) { val (a, b) = shown(x, y); r.bar.leave(listOf(b)); timed("point") { pointer.go(a, b) }; control.check() }
+    override fun point(x: Int, y: Int) { if (list == null) show(units.real(x), units.real(y)) }
+
+    private fun ref(t: Thing): WebPage.Ref? = looks.firstOrNull { p -> p.things.any { it === t } }?.refs?.get(t.node)
+    private fun under(x: Int, y: Int): Thing? = looks.firstOrNull()?.screen(Reading(units.w, units.h, "", emptyList()))?.at(x, y)
+    private fun u(css: Int) = Math.round(css * units.w.toDouble() / wide).toInt()
+    /** Where this thing is now: the page may have moved since the look. What is there no longer, or has become another one, is not pressed. */
+    private fun now(f: WebPage.Ref): Pair<Pt, JSONObject> = timed("place") {
+        val a = WebScript.answer(ask(js.place(f))); WebScript.why(a)?.let { throw Fail(it) }
+        if (a!!.optString("kind") != f.kind || a.optString("name") != f.name) throw Fail("another thing stands there now: look again")
+        (a.optJSONArray("at")?.let { Pt(u(it.optInt(0)), u(it.optInt(1))) } ?: Area(u(a.optInt("l")), u(a.optInt("t")), u(a.optInt("r")), u(a.optInt("b"))).let { Pt(it.cx, it.cy) }) to a
+    }
+
+    override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean {
+        list?.let { return choose(it, y) }
+        val t = under(x, y); val f = t?.let { ref(it) }; var at = units.real(x) to units.real(y)
+        if (t != null) looks.first().refuses(t.node)?.let { throw Fail(it) }
+        if (f != null) show(at.first, at.second).also { val (p, a) = now(f); at = units.real(x + p.x - f.at.x) to units.real(y + p.y - f.at.y); if (f.kind == "pick" && holdMs == 0) { list = Choice(f, a.optJSONArray("options").let { o -> List(o?.length() ?: 0) { i -> o!!.optString(i) } }, a.optInt("more")); return true } }
+        show(at.first, at.second); pointer.press(true)
+        val ok = timed("press") { var good = true; for (i in 0 until times) { if (i > 0) control.nap(80); good = good && web.finger(listOf(at), 0, if (holdMs > 0) holdMs.toLong() else 45) { !control.isStopped } }; good }
+        pointer.press(false); if (t?.field == true) web.keyboardAway(); control.check(); return ok
+    }
+    private fun choose(c: Choice, y: Int): Boolean {
+        val i = ((y + 0.5) * (c.all.size + 1) / units.h).toInt() - 1; val v = c.all.getOrNull(i) ?: return true; list = null
+        val a = WebScript.answer(ask(js.pick(c.of, v))); WebScript.why(a)?.let { throw Fail(it) }; return true
+    }
+
+    override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean {
+        if (list != null) return false
+        val line = points.map { units.real(it.x) to units.real(it.y) }; val seen = line.map { shown(it.first, it.second) }; under(points[0].x, points[0].y)?.let { if (looks.first().refuses(it.node) != null) return false }
+        r.bar.leave(seen.map { it.second }); timed("point") { pointer.go(seen[0].first, seen[0].second) }; control.check(); pointer.press(true); pointer.follow(seen, ms.toLong())
+        val ok = web.finger(line, ms.toLong().coerceAtLeast(20), holdMs.toLong(), restMs.toLong()) { !control.isStopped }
+        pointer.press(false); control.check(); return ok
+    }
+
+    // --- The keyboard
+
+    private fun field(t: Thing) = ref(t)?.let { WebScript.answer(ask(js.field(it))) }?.takeIf { it.optBoolean("ok") }
+    override fun typesInto(t: Thing): Boolean = timed("ask") { field(t)?.optBoolean("focused") == true }
+    override fun textOf(t: Thing): String? = timed("ask") { field(t)?.takeIf { it.has("value") }?.optString("value") }
+    /** The field that was written into last, for the second way. */
+    private var into: WebPage.Ref? = null
+    private fun <T> writing(f: () -> T): T { pointer.writes(true); try { return f() } finally { pointer.writes(false); web.keyboardAway() } }
+    override fun setText(t: Thing, text: String): Boolean { into = ref(t); show(units.real(t.x), units.real(t.y)); return timed("write") { writing { web.ready() && web.anew(text) } } }
+    /** The second way: by script, where the keyboard did not get through. Never into a field for a password; there it is the keyboard once more. */
+    override fun replace(text: String): Boolean = timed("replace") { writing { val f = into; if (f == null || f.kind == "secret") web.ready() && web.anew(text) else WebScript.answer(ask(js.write(f, text)))?.let { it.optBoolean("ok") || it.optString("why") == "kept" } == true } }
+    override fun insert(text: String): Boolean = writing { web.ready() && web.types(text) }
+
+    override fun roll(s: Scroller, way: Way): Boolean = list == null && looks.firstOrNull()?.refs?.get(s.node)?.let { WebScript.answer(ask(js.roll(it, way.name.lowercase())))?.optBoolean("ok") } == true
+    override fun press(key: Key): Boolean = when (key) {
+        Key.BACK -> if (list != null) { list = null; true } else web.does { r.back() } == true
+        Key.ENTER -> writing { web.ready(300) && web.key(KeyEvent.KEYCODE_ENTER) }
+        Key.DELETE -> writing { web.ready(300) && web.key(KeyEvent.KEYCODE_DEL) }
+        Key.SELECT_ALL -> web.ready(300) && web.selectAll()
+        Key.COPY -> web.ready(300) && web.menu(android.R.id.copy); Key.CUT -> web.ready(300) && web.menu(android.R.id.cut); Key.PASTE -> web.ready(300) && web.menu(android.R.id.paste)
+        else -> false // what belongs to the whole phone is not here
+    }
+    override fun setTo(t: Thing, value: Float): Boolean = false // pressed at its place, like a person does it
+
+    override fun did(line: String, ms: Long) { Desk.watch?.did(line, ms) }
+
+    private companion object { const val COMES = 10_000L; val WIDE = Regex("(?<!\\\\)\\\\\"w\\\\\":(\\d+)") }
+}

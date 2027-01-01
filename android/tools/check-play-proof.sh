@@ -46,6 +46,8 @@ mkdir -p $C/test; printf 'package com.swoopdive.app.test\n\nclass Poison\n' > $C
 W="words of the full version"
 mkdir -p $IN/res/values; echo '<?xml version="1.0" encoding="utf-8"?><resources><string name="poison" translatable="false">First switch on my accessibility service</string></resources>' > $IN/res/values/poison.xml; found "$W" "accessibility service"
 code 'fun poison() = "What you order is paid after three seconds."'; found "$W" "three seconds"
+mkdir -p $IN/assets; printf '/** A note. */ const say = "What you order is paid after three seconds."; /* Another note. */\n' > $IN/assets/poison.js; found "$W" "three seconds"
+mkdir -p $IN/assets; printf '/** A note with\n * https://console.x.ai in it. */\n' > $IN/assets/poison.js; found "a page where AI keys are sold" "console.x.ai"
 # One sentence of its texts, one of its code, one of its pages, and one of its classes, each as it stands there.
 L=$(grep -m1 'name="step_access_idle"' app/src/full/res/values/strings_full.xml); [ "$L" ] || no "a sentence of the full version to try with"
 mkdir -p $IN/res/values; echo "<?xml version=\"1.0\" encoding=\"utf-8\"?><resources>$(echo "$L" | sed 's/name="[a-z_]*"/name="poison" translatable="false"/')</resources>" > $IN/res/values/poison.xml; found "$W" "$(echo "$L" | sed 's/^[^>]*>//; s/<.*//' | cut -c1-20)"

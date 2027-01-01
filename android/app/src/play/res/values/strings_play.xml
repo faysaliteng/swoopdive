@@ -10,6 +10,12 @@
     <string name="tell_not">It buys nothing that you have not asked for, and before it pays you have a moment to say no, or it asks you. It does not read what stands in password and card fields. Without a job it reads nothing.</string>
     <string name="open_box">Open the browser</string>
     <string name="open_box_text">SwoopDive works in this browser. Talk to it or type to it below the page.</string>
+    <string name="address_web">Address of a website</string>
+    <string name="back_web">Back</string>
+    <string name="no_address">That is no address of a website. What I am to do, you tell me below.</string>
+    <string name="not_this_address">This page wanted to lead to an address in your own network. I did not open it.</string>
+    <string name="no_apps">This page wanted to open another app (%1$s). I did not do that.</string>
+    <string name="no_downloads">This page wanted to save a file on your phone. I cannot do that yet.</string>
     <string name="works_now">A job is running. You see it in the browser.</string>
     <string name="step_ai_text">Paste the key of the AI you use: OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others. You make a key on the website of that service. Android encrypts the key on this phone, and it goes to that service only.</string>
     <string name="both_text">Anything that costs money waits for your yes.</string>

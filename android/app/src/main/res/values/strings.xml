@@ -65,6 +65,8 @@
     <string name="own_name">Call me %1$s.</string>
 
     <!-- The notice -->
+    <string name="notice_waits">SwoopDive waits</string>
+    <string name="notice_waits_text">Open it, and it goes on.</string>
     <string name="notice_channel">While SwoopDive works</string>
 
     <!-- Before anything else: what it is, and a yes -->

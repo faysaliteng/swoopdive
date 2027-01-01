@@ -127,7 +127,7 @@ class MainActivity : Activity() {
     /** Before the first job Android asks whether the notice may be shown. Whatever the answer is, the job begins; the box stands in any case. */
     private fun begin(t: String) {
         if (!Notice.allowed(this) && !prefs.askedNotice) { prefs.askedNotice = true; waits = t; return requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 3) }
-        desk?.start(t); Way.goes(this)
+        Way.goes(this, t)
     }
     private fun hideKeyboard(v: View) = getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
 

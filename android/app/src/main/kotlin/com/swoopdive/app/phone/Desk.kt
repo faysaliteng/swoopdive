@@ -29,6 +29,7 @@ class Desk(private val g: Ground) : BoxTalk {
     private fun fellSilent() { main.removeCallbacks(quiet); main.postDelayed(quiet, 350) }
     private val latin: Transliterator by lazy { Transliterator.getInstance("Any-Latin; Latin-ASCII") }
     val working get() = control != null
+    val paused get() = control?.isPaused == true
     /** The job, or the last words, came by voice: then it answers by voice as well. */
     private var aloud = false
     private var began = 0L; private var steps = 0; private var lastSaid = ""; private var lastLines = ArrayList<String>(); private var phase = Phase.OVER; private var told = ""

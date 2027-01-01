@@ -117,8 +117,10 @@ def check(path):
     for f, d in files(open(path, 'rb').read()):
         w = list(words(d)); seen += len(w); codes += d[:4] == b'dex\n'
         if re.search(r'(?:^|/)hands\.xml$', f): no.append(('an accessibility service', 'its description', f))
+        # What a programmer notes between the lines of a script is shown to nobody. Only whole notes that begin a line, and only for what is said: everything else counts there too.
+        said = list(words(re.sub(rb'(?ms)^[ \t]*/\*.*?\*/', b'', d))) if f.endswith('.js') else w
         for what, r in FORBIDDEN:
-            hit = next((x for x in w if re.search(r, x)), None)
+            hit = next((x for x in (said if what == 'words of the full version' else w) if re.search(r, x)), None)
             if hit: no.append((what, hit if len(hit) < 120 else re.search(r, hit).group(), f))
         text = '\n'.join(w) if d[:4] == b'dex\n' or not f.endswith('.txt') else '\n'.join(d.decode('utf-8', 'replace').splitlines())
         for x in [x for x in SAYS if x in text][:3]: no.append(('words of the full version', x[:120], f))

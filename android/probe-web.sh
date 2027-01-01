@@ -21,6 +21,7 @@ grep -v ' | ' "$OUT/probe.txt"; again=$(adb logcat -d -v raw -s SwoopDiveProbe:I
 free='^(drawn \|.*|finger \| drag of the old kind) '
 while IFS= read -r l; do case $l in
     script*"| press | no "* | script*"closed frame | no "* | script*"may open a window | no "* | script*"| drag | no "* | script*"into a "*"| no "*) good=$((good + 1)); echo "  ok    (the page sees the difference) $l" ;;
+    "picture | with a 3D canvas | no "*) if grep -q '^picture | like the screen | yes ' "$OUT/probe.txt"; then good=$((good + 1)); echo "  ok    (this engine shows none on the phone's own screen either) $l"; else bad=$((bad + 1)); echo "  FAILS $l"; fi ;;
     script*"list to pick from | yes "*) good=$((good + 1)); echo "  ok    $l" ;;
     script*) bad=$((bad + 1)); echo "  FAILS $l" ;;
     *" | yes | "*) good=$((good + 1)); echo "  ok    $l" ;;

@@ -2,6 +2,7 @@ package com.swoopdive.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import com.swoopdive.app.phone.Prefs
 
@@ -24,8 +25,10 @@ interface Ways {
     fun access(a: MainActivity, on: Boolean)
     /** The line under the list of services that says where a key comes from. */
     fun keyFrom(a: MainActivity, service: String): View?
-    /** The page makes room for the place where the work is done. */
-    fun goes(a: Activity)
+    /** The page makes room for the place where the work is done; [order]: with this to do. */
+    fun goes(a: Activity, order: String? = null)
+    /** Where the person sees the work, for the notice. */
+    fun seen(c: Context): Intent = Intent(c, MainActivity::class.java)
     /** The person takes back their yes. */
     fun off()
 }
