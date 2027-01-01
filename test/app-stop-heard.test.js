@@ -166,3 +166,13 @@ test('its first sentence says its own name, and that is the moment it is called:
   await x.say(0.4, 600); await x.say(0.002, 900); assert.ok(x.of('wake'), `called over it: ${x.kinds().join()}`);
   const y = ears({ name: 'Alex', job: false, text: (s) => (loud(s) ? 'Hey Alex, and tell me what to do.' : 'Ready.') }); y.ears.speaking(welcome); await y.say(0.02, 2000); await y.say(0.4, 1200); await y.say(0.002, 900); assert.ok(!y.of('wake'), 'the words of our own sentence are ours, however loud they come back');
 }));
+
+test('“Okay.”, “No.”, “Why?”: a word that was written down and has not one sound of “stop” in it ends no job, although it sounded a little like it; the hands go on', back(async () => {
+  for (const wrote of ['Okay.', 'No.', 'Hey.', 'Yeah!']) { const x = ears({ text: () => wrote, heard: (s, sure) => sure === true }); await x.say(0.3, 400); await x.say(0, 900); assert.ok(!x.of('stop'), `${wrote} ${x.kinds()}`); const last = x.out.filter((e) => e.kind === 'halt').pop(); assert.ok(!last || last.on === false, `${wrote}: the hands go on`); }
+  for (const wrote of ['So.', '100.', 'Top.', 'Stob.']) { const x = ears({ text: () => wrote, heard: (s, sure) => sure === true }); await x.say(0.3, 400); await x.say(0, 900); assert.ok(x.of('stop'), `${wrote} ${x.kinds()}`); }
+}));
+
+test('a slow computer: a short word that is written down already and was something else ends no job by a sound that is only a little like it; one that is not written yet still does', back(async () => {
+  const run = async (wrote, ready) => { let now = 'So we went home and had tea.'; const x = ears({ text: async () => { await rest(900); return now; }, heard: (s, sure) => now === wrote && !sure }); await x.say(0.3, 1200); await x.say(0, 640); await rest(1000); await x.say(0, 2600); await rest(1000); await x.say(0, 640); now = wrote; x.out.length = 0; await x.say(0.3, 450); if (ready) { await x.say(0, 224); await rest(1100); } await x.say(0, 700); return x; };
+  const a = await run('Okay.', true); assert.ok(!a.of('stop'), `written already: ${a.kinds()}`); const b = await run('Okay.', false); assert.ok(b.of('stop'), `not written yet: ${b.kinds()}`);
+}));

@@ -44,7 +44,7 @@ test('Codex: the job runs over its own interface for programs, with its tools, s
   const w = screen(); const f = codex(JOB); const d = createCliLines({ kind: 'codex', command: '/x/codex', model: 'gpt-6-luna', env: { PATH: '/bin', CODEX_HOME: empty }, home: empty, tools: () => w.tools, spawnFn: f.spawnFn });
   const out = await d.run({ task: 'Press Next, then Save.' }); d.close();
   assert.equal(out.status, 'done', JSON.stringify(out)); assert.deepEqual(clicks(w), ['Next', 'Save'], 'what another thread says is not carried out');
-  assert.deepEqual(f.made[0].args, ['app-server']); const s = f.said('thread/start')[0];
+  assert.deepEqual(f.made[0].args, ['-c', 'model_reasoning_effort=low', 'app-server']); const s = f.said('thread/start')[0];
   assert.deepEqual([s.model, s.approvalPolicy, s.sandbox, s.ephemeral, s.config.web_search], ['gpt-6-luna', 'never', 'read-only', true, 'disabled']); assert.match(s.baseInstructions, /click/); assert.notEqual(s.cwd, process.cwd(), 'an empty folder of its own');
   for (const k of ['shell_tool', 'unified_exec', 'code_mode_host', 'multi_agent', 'computer_use', 'plugins', 'hooks', 'memories']) assert.equal(s.config.features[k], false, k);
   assert.deepEqual(s.config.mcp_servers, { files: { enabled: false }, 'my-notes': { enabled: false } }); assert.equal(f.said('turn/start')[0].effort, 'low');
@@ -210,4 +210,8 @@ test('an answer that somebody in a call waits for: the program is started and ha
   const g = acp(['Yes.']); const b = createCliAsker({ kind: 'grok', command: '/x/grok', env: {}, home: empty, spawnFn: g.spawnFn }); assert.equal((await b.ask('Well?', { rules: 'R' })).text, 'Yes.'); b.close();
   for (const kind of ['grok', 'copilot']) { const k = acp(['Yes.']); const d = createCliAsker({ kind, command: `/x/${kind}`, env: {}, home: empty, spawnFn: k.spawnFn }); await d.ask('Well?', { rules: 'Speak briefly.' }); d.close(); const told = JSON.stringify(k.made[0].heard.filter((m) => /^session/.test(m.method))); assert.match(told, /Speak briefly\./); assert.doesNotMatch(told, /hand language|in lines|the lines/, `${kind}: what it writes is spoken, and no order to the hands`); }
   const out = codex([], { 'account/read': () => ({ account: null, requiresOpenaiAuth: true }) }); const c = createCliAsker({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: out.spawnFn }); await assert.rejects(c.ask('x', { rules: 'R' }), /sign/i); c.close();
+});
+
+test('Codex is started with the effort of the job named beforehand, so that an older one does not stumble over an effort in the settings that only a newer one knows', async () => {
+  for (const [effort, want] of [['medium', ['-c', 'model_reasoning_effort=medium', 'app-server']], [undefined, ['-c', 'model_reasoning_effort=low', 'app-server']]]) { const w = screen(); const f = codex(JOB); const d = createCliLines({ kind: 'codex', command: '/x/codex', effort, env: { PATH: '/bin' }, home: empty, tools: () => w.tools, spawnFn: f.spawnFn }); const r = await d.run({ task: 'press Next and Save' }); d.close(); assert.equal(r.status, 'done', JSON.stringify(r).slice(0, 200)); assert.deepEqual(f.made[0].args, want); assert.deepEqual(clicks(w), ['Next', 'Save']); }
 });

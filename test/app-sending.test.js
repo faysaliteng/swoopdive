@@ -240,3 +240,10 @@ test('words to a running job: a correction turns it round at once; a bare yes, a
 test('where "yes to all" was offered before the question, a bare yes is for this one only', () => {
   const { many } = require('../src/sending'); assert.ok(!many('The mail to Lena is open; 4 more mails follow, and you can answer “yes to all”. Shall I?')); assert.ok(!many('Lena’s is ready, or say “alle”. Soll ich?')); assert.ok(many('Three mails are ready. Shall I?')); assert.ok(many('Shall I send them?'));
 });
+
+test('adding to a draft: the AI is told that the words after “add” go into the text and send nothing, in both ways of sending, and a live engine as well', () => {
+  const { RULES } = require('../src/claude-driver'); const live = require('../src/live-loop').instructions({});
+  assert.match(TOLD.auto, /only adds to or changes a text that is open and unsent/); assert.match(TOLD.auto, /stays open and unsent until they say that it shall go out/); assert.match(TOLD.auto, /gets no second one after it on your own account/);
+  for (const t of [RULES, live]) { assert.match(t, /add/); assert.match(t, /not sent yet/); } assert.match(RULES, /is no order to send/);
+  for (const t of ["Add that I'll post the photos tomorrow.", 'I want to add something to the tweet', 'add: we will send the tickets on Friday', 'and say that I publish the rest next week', 'Füge hinzu, dass ich morgen die Fotos poste']) assert.ok(!lets(t) && !lets(t, { waits: true }), `${t}: no yes to sending`);
+});
