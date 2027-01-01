@@ -35,9 +35,11 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+          # One file more than in the other jobs, so that it has a store of its own: what the unit tests need is large, and only this job fetches it.
           cache-dependency-path: |
             android/**/*.kts
             android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
       # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
       - name: Unit tests
         run: ./gradlew --no-daemon --console=plain --continue testFullDebugUnitTest testPlayDebugUnitTest

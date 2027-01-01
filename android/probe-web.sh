@@ -21,4 +21,4 @@ while IFS= read -r l; do case $l in
     *" | yes | "*) good=$((good + 1)); echo "  ok    $l" ;;
     *) if echo "$l" | grep -qE "$free"; then echo "  no    (not needed) $l"; else bad=$((bad + 1)); echo "  FAILS $l"; fi ;;
 esac; done < <(grep ' | ' "$OUT/probe.txt")
-n=$(grep -c ' | ' "$OUT/probe.txt"); echo; echo "$good good, $bad bad, $n measured"; [ $bad = 0 ] && [ "$n" -ge 45 ]
+n=$(grep -c ' | ' "$OUT/probe.txt"); echo; echo "$good good, $bad bad, $n measured"; [ $bad = 0 ] && [ "$n" -ge 48 ] # fewer: something was left out

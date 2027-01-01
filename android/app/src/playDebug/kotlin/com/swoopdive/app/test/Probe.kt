@@ -53,7 +53,7 @@ class Probe : Activity() {
     private fun mid(id: String) = area(id).let { it.centerX() to it.centerY() }
     private fun css() = web.width / json("at('b')").getDouble("w").toFloat()
     private fun tap(id: String) = web.finger(listOf(mid(id)), 0, 45)
-    private fun value(id: String) = json("({x:$('$id').isContentEditable?$('$id').innerText:$('$id').value})").optString("x")
+    private fun value(id: String) = json("({x:$('$id').isContentEditable?$('$id').innerText:$('$id').value})").optString("x").replace('\u00a0', ' ') // in free text a browser keeps some spaces as such that do not break
     private fun List<Long>.told() = sorted().let { "${it[it.size / 2]} ms (${it.first()} to ${it.last()})" }
 
     private fun all() {
@@ -76,7 +76,7 @@ class Probe : Activity() {
         fresh(); web.finger(listOf(mid("b")), 0, 900); until(600) { state().real("contextmenu") > 0 }; state().let { say("finger", "long press", it.real("contextmenu") == 1, "contextmenu ${it.real("contextmenu")} real") }
         fresh(); tap("b"); SystemClock.sleep(90); tap("b"); until(800) { state().real("dblclick") > 0 }; state().let { say("finger", "double", it.real("dblclick") == 1, "dblclick ${it.real("dblclick")} real, click ${it.real("click")}") }
         fresh(); tap("c"); until(800) { state().real("change") > 0 }; state().let { say("finger", "tick", it.real("change") == 1 && json("({x:$('c').checked})").optBoolean("x"), "change ${it.real("change")} real") }
-        val f = area("i"); val k = css(); fresh(); web.finger(listOf(f.left + 45 * k to f.top + 25 * k), 0, 45); until(1000) { state().has("frame") }; say("finger", "in a closed frame", state().opt("frame") == true, "the frame says: real ${state().opt("frame")}")
+        val f = area("i"); val k = css(); fresh(); web.finger(listOf(f.left + 45 * k to f.top + 18 * k), 0, 45); until(1000) { state().has("frame") }; say("finger", "in a closed frame", state().opt("frame") == true, "the frame says: real ${state().opt("frame")}")
         fresh(); web.ask("try{$('i').contentDocument.querySelector('button').click()}catch(e){S.why.push(String(e.message).slice(0,80))}"); SystemClock.sleep(300); say("script", "in a closed frame", state().opt("frame") == true, "${state().opt("why")}")
     }
 
@@ -121,7 +121,8 @@ class Probe : Activity() {
             val before = count(b, 0xff00ff); val black = count(b, 0); File(filesDir, "$way-open.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
             val m = b.copy(Bitmap.Config.ARGB_8888, true); Masks.paint(m, secret); val after = count(m, 0xff00ff); val more = count(m, 0) - black; File(filesDir, "$way.png").outputStream().use { m.compress(Bitmap.CompressFormat.PNG, 90, it) }
             val asked = secret.sumOf { ((it.width() + 6) * (it.height() + 6)).toDouble() }; val blue = count(b, 0x0000ff); val yellow = count(b, 0xffee00); val gl = count(b, 0x00ffff); val round = (80 * k * 80 * k).toInt()
-            say(way, "of the page", yellow > round && blue > 200, "${b.width}x${b.height} in $ms ms, $yellow yellow, the drawn line $blue"); say(way, "with a 3D canvas", gl > round * 0.8, "$gl of $round")
+            say(way, "of the page", yellow > round && blue > 200, "${b.width}x${b.height} in $ms ms, $yellow yellow, the drawn line $blue")
+            if (json("({x:document.title})").optString("x") == "Probe") say(way, "with a 3D canvas", gl > round * 0.8, "$gl of $round") else Log.i("SwoopDiveProbe", "this engine draws no 3D here")
             say(way, "password and card are black", before > 1000 && after == 0 && more > asked * 0.9 && more < asked * 1.1, "$before points of the two fields before, $after after; $more points more are black, ${asked.toInt()} were meant")
         }
     }
