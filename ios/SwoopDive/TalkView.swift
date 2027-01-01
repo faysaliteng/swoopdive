@@ -32,7 +32,8 @@ struct TalkView: View {
     private func icon(_ n: String, _ l: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.body.weight(.medium)).foregroundStyle(Ink.soft).frame(width: 44, height: 44) }.accessibilityLabel(l) }
 
     private var talk: some View {
-        ScrollViewReader { r in
+        let begin: UnitPoint = model.chat.lines.isEmpty ? .top : .bottom
+        return ScrollViewReader { r in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if model.chat.lines.isEmpty { Empty(say: { t in Task { await model.order(t) } }, service: { page = .service }) }
@@ -43,6 +44,8 @@ struct TalkView: View {
                     Color.clear.frame(height: 1).id("end")
                 }.padding(16)
             }.scrollDismissesKeyboard(.interactively).onChange(of: model.chat.lines.last?.text) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.notice) { r.scrollTo("end", anchor: .bottom) }
+            // each talk has a page of its own that begins at its end (an empty one at its top) and stays there when the keyboard comes. scrollTo only guesses the height of answers that were never drawn, and an old talk opened in the middle
+            .defaultScrollAnchor(begin, for: .initialOffset).defaultScrollAnchor(begin, for: .sizeChanges).id(model.chat.id)
         }
     }
 
