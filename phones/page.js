@@ -11,20 +11,27 @@ function swoopPage(ask) {
 
   // --- A clean window
 
-  /** On the iPhone this script has a world of its own. On Android a fresh, empty frame is put into the page for a moment; its functions go on working when it is gone. */
+  const TYPES = ['Node', 'CharacterData', 'Text', 'Element', 'ShadowRoot', 'Document', 'DocumentFragment', 'HTMLElement', 'HTMLSlotElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement', 'HTMLOptionElement', 'HTMLLabelElement', 'HTMLIFrameElement', 'HTMLFrameElement', 'HTMLObjectElement', 'NodeList', 'HTMLCollection', 'DOMRectReadOnly', 'DOMRectList', 'CSSStyleDeclaration', 'Range', 'Selection', 'VisualViewport', 'EventTarget', 'Event', 'Function', 'RegExp', 'String', 'WeakSet'];
+  const TOOLS = ['Object', 'Function', 'RegExp', 'JSON', 'Math', 'Date', 'Array', 'String', 'Set', 'Map', 'WeakSet', 'getComputedStyle', 'getSelection'];
+  /** All that is used of a window, taken while it is there: from a window that is gone Chromium gives nothing more, but what was taken goes on working. */
+  function pack(w) {
+    const k = w.Object.create(null); k.of = w.Object.create(null); k.window = w.Object.create(null); for (let i = 0; i < TOOLS.length; i++) k[TOOLS[i]] = w[TOOLS[i]]; for (let i = 0; i < TYPES.length; i++) { const c = w[TYPES[i]]; if (c) k.of[TYPES[i]] = c.prototype; }
+    const own1 = ['visualViewport', 'innerWidth', 'innerHeight']; for (let i = 0; i < 3; i++) { const d = w.Object.getOwnPropertyDescriptor(w, own1[i]); k.window[own1[i]] = d && d.get; } return k;
+  }
+  /** On the iPhone this script has a world of its own. On Android a fresh, empty frame is put into the page for a moment. */
   function clean() {
-    if (own) return window;
+    if (own) return pack(window);
     const root = document.documentElement; let f = null; let w = null; if (!root) return null;
     try {
       let n = 0; const old = {}; while (window[n]) { old[n] = window[n]; n++; }
       f = document.createElementNS('http://www.w3.org/1999/xhtml', 'iframe'); f.setAttribute('hidden', ''); f.setAttribute('width', '0'); f.setAttribute('height', '0'); f.setAttribute('aria-hidden', 'true'); root.appendChild(f);
       for (let i = 0; window[i] && !w; i++) { let known = false; for (let k = 0; k < n; k++) if (old[k] === window[i]) known = true; if (!known) w = window[i]; } // not f.contentWindow: that one the page can replace, this one it cannot
-      if (w && !(w.Object && w.Function && w.RegExp && w.JSON && w.Element && w.Object !== window.Object)) w = null;
+      if (w && !(w.Object && w.Function && w.RegExp && w.JSON && w.Element && w.Object !== window.Object)) w = null; if (w) w = pack(w);
     } catch { w = null; }
     try { if (f) f.remove(); } catch { /* it stays, and is hidden */ }
     return w;
   }
-  W = clean(); if (!W) { W = window; sure = false; }
+  W = clean(); if (!W) { W = pack(window); sure = false; }
 
   const O = W.Object; const S = W.String.prototype; const gopd = O.getOwnPropertyDescriptor; const shows = W.Function.prototype.toString; const M = W.Math;
   const obj = () => O.create(null); const arr = () => new W.Array(); const push = (a, x) => { a[a.length] = x; };
@@ -32,8 +39,8 @@ function swoopPage(ask) {
   const is = (r, s) => { r.lastIndex = 0; return r.test(s); };
   const now = W.Date.now; const began = now.call(W.Date);
   const none = () => undefined;
-  const get = (type, name) => { const p = W[type] && W[type].prototype; const d = p && gopd(p, name); return (d && d.get) || none; };
-  const fn = (type, name) => { const p = W[type] && W[type].prototype; return (p && typeof p[name] === 'function' && p[name]) || none; };
+  const get = (type, name) => { const p = W.of[type]; const d = p && gopd(p, name); return (d && d.get) || none; };
+  const fn = (type, name) => { const p = W.of[type]; return (p && typeof p[name] === 'function' && p[name]) || none; };
 
   // --- Has the page put its own functions in place of the browser's?
 
@@ -46,7 +53,7 @@ function swoopPage(ask) {
   const ALONE = [['JSON', 'stringify'], ['JSON', 'parse'], ['Object', 'getOwnPropertyDescriptor'], ['Object', 'defineProperty'], [null, 'getComputedStyle']];
   function watch() {
     for (let i = 0; i < WATCHED.length; i++) {
-      const gap = at(WATCHED[i], ' '); const type = cutTo(WATCHED[i], 0, gap); const name = cutTo(WATCHED[i], gap + 1); const c = W[type] && gopd(W[type].prototype, name); if (!c) continue;
+      const gap = at(WATCHED[i], ' '); const type = cutTo(WATCHED[i], 0, gap); const name = cutTo(WATCHED[i], gap + 1); const c = W.of[type] && gopd(W.of[type], name); if (!c) continue;
       let ok = native(c.get || c.value, name); if (!ok && !own) { sure = false; } // even the fresh window is not clean
       if (!own) { ok = false; try { const d = gopd(window[type].prototype, name); ok = !!d && native(d.get || d.value, name); } catch { ok = false; } }
       if (!ok) push(changed, `${type}.${name}`);
@@ -128,7 +135,7 @@ function swoopPage(ask) {
     return '';
   }
   const around = (el) => { let p = el; for (let i = 0; i < 12 && p; i++) { const q = parentNode.call(p); if (!q || nodeType.call(q) !== 1 || localName.call(q) === 'body') break; p = q; if (localName.call(p) === 'form') break; } return p; };
-  function nearCard(el) { const l = list(allIn.call(around(el), 'input,iframe'), listCount); for (let i = 0; i < l.length && i < 60; i++) { if (l[i] === el) continue; const a = `${split(attr(l[i], 'name'))} | ${split(attr(l[i], 'id'))} | ${attr(l[i], 'aria-label')} | ${attr(l[i], 'placeholder')} | ${attr(l[i], 'title')}`; if (is(rx('(?:^|\\s)cc-(?:number|csc)'), low(attr(l[i], 'autocomplete'))) || is(CARD, a) || is(CARD, labelText(l[i], tagOf(l[i])))) return true; } return false; }
+  function nearCard(el) { const f = around(el); const l = f && localName.call(f) === 'form' ? list(allIn.call(f, 'input,iframe'), listCount) : within(rootOf.call(el), 'input,iframe'); for (let i = 0; i < l.length && i < 60; i++) { if (l[i] === el) continue; const a = `${split(attr(l[i], 'name'))} | ${split(attr(l[i], 'id'))} | ${attr(l[i], 'aria-label')} | ${attr(l[i], 'placeholder')} | ${attr(l[i], 'title')}`; if (is(rx('(?:^|\\s)cc-(?:number|csc)'), low(attr(l[i], 'autocomplete'))) || is(CARD, a) || is(CARD, labelText(l[i], tagOf(l[i])))) return true; } return false; }
   const inAddress = (el) => low(attr(el, 'autocomplete')) === 'postal-code' || !!first.call(around(el), '[autocomplete*="address"],[autocomplete="postal-code"],[name*="city" i],[id*="city" i],[name*="address" i],[id*="address" i],[name*="district" i],[placeholder*="city" i],[placeholder*="address" i]'); // in India the postal code is called PIN code
   const ID = (el, id) => { const r = rootOf.call(el); const t = r && nodeType.call(r); return t === 9 ? docId.call(r, id) : t === 11 ? partId.call(r, id) : null; };
   const labelsOf = (el, tag) => list((tag === 'textarea' ? areaLabels : tag === 'select' ? pickLabels : tag === 'input' ? inputLabels : none).call(el), listCount);
@@ -138,10 +145,10 @@ function swoopPage(ask) {
   // --- Places
 
   const view = (() => {
-    const v = obj(); const g = (o, name) => { const d = gopd(o, name); return (d && d.get) || none; }; let vv = null; try { vv = g(W, 'visualViewport').call(window); } catch { vv = null; }
+    const v = obj(); const g = (name) => W.window[name] || none; let vv = null; try { vv = g('visualViewport').call(window); } catch { vv = null; }
     const num1 = (o, name) => { try { const x = get('VisualViewport', name).call(o); return typeof x === 'number' ? x : NaN; } catch { return NaN; } };
     v.w = vv ? num1(vv, 'width') : NaN; v.h = vv ? num1(vv, 'height') : NaN; v.x = vv ? num1(vv, 'offsetLeft') : 0; v.y = vv ? num1(vv, 'offsetTop') : 0;
-    if (!(v.w > 0 && v.h > 0)) { const root = rootElement.call(document); v.w = +g(W, 'innerWidth').call(window) || (root && clientWidth.call(root)) || 0; v.h = +g(W, 'innerHeight').call(window) || (root && clientHeight.call(root)) || 0; v.x = 0; v.y = 0; }
+    if (!(v.w > 0 && v.h > 0)) { const root = rootElement.call(document); v.w = +g('innerWidth').call(window) || (root && clientWidth.call(root)) || 0; v.h = +g('innerHeight').call(window) || (root && clientHeight.call(root)) || 0; v.x = 0; v.y = 0; }
     return v;
   })();
   const area = (l, t, r, b) => { const a = obj(); a.l = l; a.t = t; a.r = r; a.b = b; return a; }; const ALL = area(view.x, view.y, view.x + view.w, view.y + view.h); const EMPTY = area(0, 0, 0, 0);
@@ -191,8 +198,12 @@ function swoopPage(ask) {
   function really(c, x, y) {
     const stack = docHits.call(c.f.doc, (x - c.f.dx) / c.f.k, (y - c.f.dy) / c.f.k); const n = stack ? stack.length : 0;
     for (let i = 0; i < n && i < 40; i++) { const e = stack[i]; if (is(PICTURES, tagOf(e))) return '?'; for (let k = 0; k < 2; k++) { const p = style(e, k ? '::after' : '::before'); if (css(p, 'content') !== 'none' && ground(p)) return '?'; } const g = ground(style(e)); if (g) return g; }
-    let el = c.el; for (let i = 0; el && i < 6; i++) { const p = up(el); let s = p && firstChild.call(p); for (let k = 0; s && k < 24; k++, s = nextSibling.call(s)) if (nodeType.call(s) === 1 && s !== el && holds(put(rectOf.call(s), c.f), x, y) && (is(PICTURES, tagOf(s)) || ground(style(s)))) return '?'; el = p; } // a picture that lets touches through is not in the stack
     return null;
+  }
+  /** A picture that lets touches through is in no list of what lies there, so it is looked for beside the words and what they stand in. */
+  function pictured(c, x, y) {
+    let el = c.el; for (let i = 0; el && i < 6; i++) { const p = up(el); let s = p && firstChild.call(p); for (let k = 0; s && k < 24; k++, s = nextSibling.call(s)) if (nodeType.call(s) === 1 && s !== el && holds(put(rectOf.call(s), c.f), x, y) && css(style(s), 'pointer-events') === 'none' && (is(PICTURES, tagOf(s)) || ground(style(s)))) return true; el = p; }
+    return false;
   }
 
   // --- A first look at everything: what must never be missed
@@ -285,7 +296,7 @@ function swoopPage(ask) {
   function looks(c, x, y) {
     if (c.look !== undefined) return c.look; const cs = c.style; let v = 1; if (!cs || css(cs, 'visibility') !== 'visible') return (c.look = -1); if (c.op < 0.1) return (c.look = 0); if (c.op < 0.25) v = 2;
     const fill = css(cs, '-webkit-text-fill-color'); const p = paint(fill || css(cs, 'color')); const dressed = is(rx('text'), css(cs, '-webkit-background-clip') || css(cs, 'background-clip')) || (css(cs, 'text-shadow') || 'none') !== 'none' || num(css(cs, '-webkit-text-stroke-width')) > 0;
-    if (p && !dressed) { if (p.a < 0.1) v = 0; else { const white = obj(); white.r = 255; white.g = 255; white.b = 255; const bg = c.bg || (is(rx('dark'), css(cs, 'color-scheme')) ? '?' : white); let k = bg === '?' ? 9 : contrast(p, bg); if (k < 1.6 && x !== undefined) { const g = really(c, x, y); k = g === '?' ? 9 : contrast(p, g || white); } if (k < 1.12) v = 0; else if (k < 1.6 || p.a < 0.25) v = 2; } }
+    if (p && !dressed) { if (p.a < 0.1) v = 0; else { const white = obj(); white.r = 255; white.g = 255; white.b = 255; const bg = c.bg || (is(rx('dark'), css(cs, 'color-scheme')) ? '?' : white); let k = bg === '?' ? 9 : contrast(p, bg); if (k < 1.6 && x !== undefined) { const g = pictured(c, x, y) ? '?' : really(c, x, y); k = g === '?' ? 9 : contrast(p, g || white); } if (k < 1.12) v = 0; else if (k < 1.6 || p.a < 0.25) v = 2; } }
     return (c.look = v);
   }
   /** A text that stands right in the element of `c`. null: nothing of it is seen. */
@@ -295,7 +306,7 @@ function swoopPage(ask) {
     if (to > 3000) { // find the piece on the screen without going through all of it
       const spot = (k) => { for (let i = 0; i < 40 && k + i < to; i++) { const b = box(k + i, k + i + 1); if (high(b) > 0) return b; } return null; }; const seek = (ok) => { let a = 0; let b = to; while (a < b) { const m = (a + b) >> 1; const r = spot(m); if (r && ok(r)) b = m; else if (!r && m + 40 >= to) b = m; else a = m + 1; } return a; };
       const a = seek((r) => r.b > c.clip.t + 2); const b = seek((r) => r.t >= c.clip.b - 2); from = a; to = b; cut = a > 0 || b < s.length; if (to <= from) return null; if (to - from > 20000) { to = from + 20000; cut = true; }
-      for (let i = 0; i < 2; i++) { const k = S.charCodeAt.call(s, from); if (k >= 0xdc00 && k < 0xe000) from++; }
+      if (from > 0 && !is(rx(T`\s`), s[from - 1])) for (let i = 0; i < 40 && from + i < to; i++) if (is(rx(T`\s`), s[from + i])) { from += i + 1; break; } const k0 = S.charCodeAt.call(s, from); if (k0 >= 0xdc00 && k0 < 0xe000) from++;
     }
     setStart.call(range, n, from); setEnd.call(range, n, to); const rs = rangeRects.call(range); const k = rs ? rectCount.call(rs) : 0; let seen = null; let last = null; let tall = 0; let out = 0; let size = 0;
     for (let i = 0; i < k; i++) { const r = put(rs[i], c.f); if (wide(r) <= 0 || high(r) <= 0) continue; size++; tall = M.max(tall, high(r)); if (holds(c.clip, (r.l + r.r) / 2, M.min(M.max((r.t + r.b) / 2, r.t + 1), r.b - 1)) && r.l >= c.clip.l - 2 && r.r <= c.clip.r + 2) { const x = both(r, c.clip); seen = join(seen, x); last = x; } else if (meets(r, c.clip)) { out++; } else out++; }
@@ -388,7 +399,7 @@ function swoopPage(ask) {
     const own1 = attr(it, 'aria-labelledby') ? pointed(it, attr(it, 'aria-labelledby')) : ''; let said = own1 || line(attr(it, 'aria-label')); let name = b.text; let unseenName = false;
     if (tag === 'input' && n.kind === 'button') { const t = low(inputType.call(it) || ''); name = t === 'image' ? '' : line(inputValue.call(it) || (t === 'submit' ? 'Submit' : t === 'reset' ? 'Reset' : '')); said = said || line(attr(it, 'alt')); }
     else if (field && el === it) { name = labelSeen(it, tag, c.f); }
-    if (!said && !name) said = b.said || line(attr(it, 'title')) || (kind === 'link' ? '' : ''); if (!name && said && n.kind !== 'heading') { name = said; said = ''; unseenName = true; }
+    if (!said && !name) said = b.said || line(attr(it, 'title')) || (kind === 'link' ? '' : ''); if (!name && !said && !(field && el === it)) said = short(line(textContent.call(el) || ''), 300); if (!name && said && n.kind !== 'heading') { name = said; said = ''; unseenName = true; }
     if (n.kind === 'field' || n.kind === 'secret') { const g = line(attr(it, 'placeholder') || attr(it, 'aria-placeholder') || attr(it, 'data-placeholder')); const empty = !is(INK, fieldValue(it, tag)) && !(fieldValue(it, tag)); if (g && empty) n.hint = g; if (!name && g) { name = g; unseenName = !empty; } }
     n.name = name; if (said && letters(said) !== letters(name)) { n.says = said; if (!alike(name, said)) flag(n, 'differs'); } if (unseenName || ghost) flag(n, 'unseen'); dress(n, b); place(n, box);
     if (kind === 'press') { n.press = true; if (!b.text) n.kind = b.pic ? 'image' : 'part'; }

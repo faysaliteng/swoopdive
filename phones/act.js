@@ -8,7 +8,7 @@ function swoopAct(page, ask) {
   'use strict';
   const t = page({ do: 'tools', world: ask.world, most: 4000, ms: 600 }); if (typeof t === 'string') return t;
   const W = t.W; const give = (a) => W.JSON.stringify(a); const no = (why) => give(t.no(why)); const done = () => { const a = t.obj(); a.v = 1; a.ok = true; return a; }; const is = (r, s) => t.rx(r).test(s);
-  const setter = (type, name) => { const d = W.Object.getOwnPropertyDescriptor(W[type].prototype, name); return d && d.set; };
+  const setter = (type, name) => { const d = W.Object.getOwnPropertyDescriptor(W.of[type], name); return d && d.set; };
   const active = t.get('Document', 'activeElement'); const owner = t.get('Node', 'ownerDocument'); const connected = t.get('Node', 'isConnected'); const dispatch = t.fn('EventTarget', 'dispatchEvent'); const focus = t.fn('HTMLElement', 'focus'); const has = t.fn('Element', 'hasAttribute'); const matches = t.fn('Element', 'matches');
   /** An event of the page's own kind: a window that is gone cannot make one everywhere. */
   function event(type, kind, more) { const o = { bubbles: true, cancelable: true, composed: true, view: window, ...more }; try { return new window[type](kind, o); } catch { /* an older way */ } const e = t.fn('Document', 'createEvent').call(document, 'Event'); t.fn('Event', 'initEvent').call(e, kind, true, true); return e; }
