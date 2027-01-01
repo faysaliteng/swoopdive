@@ -14,7 +14,7 @@ import Testing
     }
     @Test func aNewName() {
         for (t, n) in [("From now on you are called Mira", "Mira"), ("your name is now Big Joe.", "Big Joe"), ("Call yourself Nova again", "Nova"), ("I'll call you Max from now on", "Max"), ("Ab jetzt heißt du Lotte", "Lotte"), ("Tu t'appelles Zoé", "Zoé"), ("তোমার নাম মিনু", "মিনু")] { #expect(Words.newName(t) == n, "\(t)") }
-        for t in ["I will call you tomorrow", "What are you called?", "From now on you are called Mira and you wait three seconds", "My name is Tom", "Call Mira", "Your name is on the list of people who came", "You are called every day by the school, right"] { #expect(Words.newName(t) == nil, "\(t)") }
+        for t in ["I will call you tomorrow", "What are you called?", "From now on you are called Mira and you wait three seconds", "My name is Tom", "Call Mira", "Your name is really hard to say", "You are called every day by the school, right"] { #expect(Words.newName(t) == nil, "\(t)") }
     }
     @Test func whileItSpeaksOnlyStopAndItsNameCount() { let j = { Heard.judge($0, name: "Nova", busy: $1) }
         #expect(j("and then the meeting at ten", true) == .nothing); #expect(j("Stop", true) == .stop); #expect(j("Nova, call Ana instead", true) == .order("call Ana instead")); #expect(j("Call Ana", false) == .order("Call Ana")); #expect(j("Stop", false) == .stop); #expect(j("…", false) == .nothing); #expect(j("Nova", false) == .nothing) }
@@ -62,6 +62,8 @@ import Testing
         _ = l.hear(P("say stop to interrupt me", 0, 1, final: false), at: 1, name: "Nova", busy: true, saying: "Say stop to interrupt me."); #expect(l.due(at: 9, busy: false) == nil)
         #expect(l.hear(P("say stop to interrupt me. Call Ana", 0, 3, final: false), at: 3, name: "Nova", busy: false) == .nothing); #expect(l.due(at: 9, busy: false) == "Call Ana", "what was heard while it spoke is not a part of the order")
     }
+    /** The recognition is a little behind: the end of its own sentence arrives when it has already stopped speaking. */
+    @Test func theTailOfItsOwnVoice() { var l = Listening(); #expect(l.hear(P("the dentist at ten", 0, 2, final: false), at: 2, name: "Nova", busy: false, saying: "Tomorrow you have the dentist at ten.") == .nothing); #expect(l.due(at: 9, busy: false) == nil) }
     @Test func otherTalkWhileItWorks() { var l = Listening(); _ = l.hear(P("did you see the match", 0, 2, final: true), at: 2, name: "Nova", busy: true); #expect(l.due(at: 9, busy: true) == nil); #expect(l.due(at: 10, busy: false) == nil); _ = l.hear(P(" What is on today?", 11, 12, final: false), at: 12, name: "Nova", busy: false); #expect(l.due(at: 14, busy: false) == "What is on today?") }
     @Test func itsNameMakesItQuiet() { var l = Listening(); #expect(l.hear(P("Nova", 0, 0.5, final: false), at: 0.5, name: "Nova", busy: true, saying: "A long answer.") == .quiet); #expect(l.hear(P("Nova, call Ana instead", 0, 2, final: false), at: 2, name: "Nova", busy: true) == .quiet); #expect(l.due(at: 3.6, busy: true) == "call Ana instead") }
 }
