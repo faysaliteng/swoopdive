@@ -220,7 +220,7 @@ function createService(o) {
   /** "Call my gp and tell happy new year": all is said, so it is dialled at once, and no AI is asked for the way. → what came of it, for the AI that ends the job; null when it is no such order. */
   async function atOnce(text, mine) {
     if (!absent || !absent.hands.call || !core.callWords || !core.callWords.direct || store.settings().approvals === 'ask' || !talker()) return null; const d = core.callWords.direct(text); if (!d || namesPublic(d.name)) return null; const at = d.app || callsIn.get(d.name.toLowerCase()) || 'WhatsApp'; if (!(await installed(at)) || mine !== busy || mine.stopped) return null;
-    const turn = o.absent || !core.takeTurn ? () => {} : await core.takeTurn({ waitMs: 300 }); if (!turn) return null; // another SwoopDive is at work on this computer: the job waits for it as always
+    const turn = core.takeTurn ? await core.takeTurn({ waitMs: 300 }) : () => {}; if (!turn) return null; // another SwoopDive is at work on this computer: the job waits for it as always
     try { send({ kind: 'started', task: text }); mine.begun = true; emit({ at: Date.now(), kind: 'step', now: `Calling ${d.name} in ${at}` }); const r = await speaks({ op: 'talk', name: d.name, about: text, dial: at }, text, mine); return r.say; } finally { turn(); }
   }
   function skilled(task) {
@@ -631,7 +631,11 @@ function createService(o) {
   /** Short questions beside the jobs, for the AI that does the jobs: Claude Code searches the web itself, for another one an encyclopedia is read. */
   let asker = null; let askerFor = ''; let caller = null;
   /** The AI that talks in a call. A person waits for every one of its answers, so the ones for the next two are started already; the smallest model is no quicker here, and says goodbye too early. */
-  function talker() { if (o.thinks || who() !== 'claude' || !theClaude() || !core.createAsker) return thinks(); if (!caller) caller = core.createAsker({ model: 'sonnet', live: true }); return { warm: () => caller.warm(core.callWords.RULES, { n: 2 }), ask: (text, p) => caller.ask(text, { ...p, keep: 2 }) }; }
+  function talker() {
+    const by = who(); const s = store.settings(); const command = by === 'plan' && agents()[s.plan]; const plan = command && core.createCliAsker; // one of the other programs is started before its answer is wanted, too: to start it takes longer than to answer
+    if (o.thinks || !(plan || (by === 'claude' && theClaude() && core.createAsker))) return thinks(); if (!caller) caller = plan ? core.createCliAsker({ ...(o.agentPlaces || {}), kind: s.plan, command, model: (s.planModels[s.plan] || {}).id || '', fast: s.planFast === true && s.plan === 'codex' }) : core.createAsker({ model: 'sonnet', live: true });
+    return { warm: () => caller.warm(core.callWords.RULES, { n: 2 }), ask: (text, p) => caller.ask(text, { ...p, keep: 2 }) };
+  }
   function thinks() {
     if (o.thinks) return o.thinks(); const by = who(); const s = store.settings(); if (by === 'service') { const c = theService(); return c && c.question ? { searches: false, ask: async (text, p) => ({ text: await c.question(text, p), found: [] }) } : null; }
     if (by === 'plan') { const kind = s.plan; const command = agents()[kind]; return { searches: false, ask: async (text, p) => ({ text: await core.askAgent({ ...(o.agentPlaces || {}), kind, command, model: (s.planModels[kind] || {}).id || '', text, rules: p.rules, ms: p.ms }), found: [] }) }; }

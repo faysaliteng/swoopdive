@@ -8,7 +8,7 @@
  * put into the shape of a Claude Code process (one JSON line in, one out), so that one and the same driver works with all.
  */
 const { spawn, spawnSync } = require('node:child_process'); const { EventEmitter } = require('node:events'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
-const { createClaudeLines } = require('./claude-lines'); const firstFile = require('./first-file');
+const { createClaudeLines } = require('./claude-lines'); const { createAgentAsker } = require('./agent-asker'); const firstFile = require('./first-file');
 
 const NAMES = { codex: 'Codex', grok: 'Grok', copilot: 'GitHub Copilot', cursor: 'Cursor', kimi: 'Kimi', opencode: 'OpenCode' };
 /** Codex's own tools and extras. They are handed over when the talk begins, where a version that does not know one of them passes over it; as an argument an unknown name would keep it from starting. */
@@ -272,4 +272,10 @@ async function askAgent({ kind, command, model = '', text = 'Answer with the one
   } finally { clearTimeout(late); c.stdin.end(); c.kill(); fs.rm(cwd, { recursive: true, force: true }, () => {}); }
 }
 
-module.exports = { createCliLines, askAgent, findAgent, versionOf, versionSoon, versionsKnown, agentModels, through, NAMES, codexConfig, serversOf, wordsFor };
+/** Answers that somebody waits for: see agent-asker.js. */
+function createCliAsker({ kind, model = '', ...o }) {
+  if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); allowed(kind, model); const open = (x) => (kind === 'codex' ? codex : acp)(started({ ...x, cwd: x.dir }), { ...x, sees: false, servers: kind === 'codex' ? serversOf(x.env, x.home) : [] });
+  return createAgentAsker({ ...o, kind, model, open, name: NAMES[kind], plain: (t) => wordsFor(NAMES[kind], t) });
+}
+
+module.exports = { createCliLines, createCliAsker, askAgent, findAgent, versionOf, versionSoon, versionsKnown, agentModels, through, NAMES, codexConfig, serversOf, wordsFor };

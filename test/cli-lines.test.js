@@ -1,7 +1,7 @@
 'use strict';
 // Jobs through the other command-line agents (Codex, and those that speak the Agent Client Protocol), with made-up processes.
 const test = require('node:test'); const assert = require('node:assert/strict'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { EventEmitter } = require('node:events');
-const world = require('./helpers/world')(); const { B, T } = require('./helpers/world'); const { createCliLines, askAgent, findAgent, agentModels, codexConfig, serversOf, wordsFor } = require('../src/cli-lines');
+const world = require('./helpers/world')(); const { B, T } = require('./helpers/world'); const { createCliLines, createCliAsker, askAgent, findAgent, agentModels, codexConfig, serversOf, wordsFor } = require('../src/cli-lines');
 
 /** A made-up process that speaks JSON lines. `on(method, params, me)` → the answer, or { error }. */
 function fake(on) {
@@ -200,4 +200,13 @@ test('Cursor is told to trust the empty folder it is started in, and never to ru
   const seen = []; const spawnFn = (cmd, args, o) => { seen.push([args, o.cwd]); const e = new (require('node:events'))(); e.stdin = new (require('node:stream').PassThrough)(); e.stdout = new (require('node:stream').PassThrough)(); e.stderr = new (require('node:stream').PassThrough)(); e.kill = () => {}; setTimeout(() => e.emit('exit', 1), 5); return e; };
   await require('../src/cli-lines').agentModels({ kind: 'cursor', command: '/x/cursor-agent', spawnFn, env: {} }).catch(() => {}); const [args, cwd] = seen[0];
   assert.ok(args.includes('--trust') && args.includes('acp'), args.join(' ')); assert.ok(!args.some((a) => ['--yolo', '--force', '-f'].includes(a))); assert.match(cwd, /swoopdive-/);
+});
+
+test('an answer that somebody in a call waits for: the program is started and has read its rules before the question comes, in the quick lane, and the words are told as they are written', async () => {
+  const f = codex(['Sure, Sunday at seven is fine. See you then!', 'Goodbye!']); const a = createCliAsker({ kind: 'codex', command: '/x/codex', model: 'gpt-a', fast: true, env: { PATH: '/bin' }, home: empty, spawnFn: f.spawnFn }); a.warm('Speak briefly.', { n: 2 }); await new Promise((r) => { setTimeout(r, 60); });
+  assert.equal(f.made.length, 2); const open = f.said('thread/start'); assert.deepEqual(open.map((x) => [x.baseInstructions, x.serviceTier, x.model]), [['Speak briefly.', 'fast', 'gpt-a'], ['Speak briefly.', 'fast', 'gpt-a']]); assert.equal(f.said('turn/start').length, 0, 'nothing is asked yet');
+  const far = []; const r = await a.ask('Are you coming?', { rules: 'Speak briefly.', keep: 2, onText: (t) => far.push(t) }); assert.equal(r.text, 'Sure, Sunday at seven is fine. See you then!'); assert.ok(far.length > 3 && far[1].startsWith(far[0]) && far.at(-1) === r.text, 'all of it so far, each time'); assert.equal(f.said('turn/start').length, 1); assert.equal(f.made.length, 3, 'one that stood ready was taken, and the next one is started'); assert.ok(f.made[0].dead, 'one answer each');
+  assert.equal((await a.ask('Bye', { rules: 'Speak briefly.' })).text, 'Goodbye!'); a.close(); await new Promise((y) => { setTimeout(y, 20); }); assert.ok(f.made.every((c) => c.dead), 'none stays behind'); await assert.rejects(a.ask('x'), /closed/);
+  const g = acp(['Yes.']); const b = createCliAsker({ kind: 'grok', command: '/x/grok', env: {}, home: empty, spawnFn: g.spawnFn }); assert.equal((await b.ask('Well?', { rules: 'R' })).text, 'Yes.'); b.close();
+  const out = codex([], { 'account/read': () => ({ account: null, requiresOpenaiAuth: true }) }); const c = createCliAsker({ kind: 'codex', command: '/x/codex', env: {}, home: empty, spawnFn: out.spawnFn }); await assert.rejects(c.ask('x', { rules: 'R' }), /sign/i); c.close();
 });
