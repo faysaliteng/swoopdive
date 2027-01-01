@@ -56,7 +56,7 @@ public struct Tool: Sendable, Equatable {
         Tool("setting", "Changes one of your own settings, for example your name.", small: true, [Field("what", "which", .one(["own_name", "user_name", "speak", "speed", "pause", "language"]), must: true), Field("value", "own_name: what you, the assistant, are called; speak: on or off; speed: 0.5 to 1.5; pause: seconds of silence before an order counts as finished, 0.5 to 10; language: like en-US or de-DE; user_name: what the user is called", must: true)]),
         Tool("chat", "Begins a new talk, or deletes this one or all of them.", [Field("do", "what", .one(["new", "delete_this", "delete_all"]), must: true)]),
     ]
-    public static func named(_ n: String) -> Tool? { all.first { $0.name == n } }
+    public static func named(_ n: String) -> Tool? { all.first { $0.name == n } ?? web.first { $0.name == n } }
 
     /** What is wrong with the arguments; nil if nothing is. */
     public func wrong(_ a: JSONValue) -> String? {

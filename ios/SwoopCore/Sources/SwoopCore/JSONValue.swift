@@ -32,6 +32,7 @@ public enum JSONValue: Sendable, Equatable, Codable, ExpressibleByStringLiteral,
     public var string: String? { if case .string(let s) = self { return s }; return nil }
     /** A number that some services write as text counts as well. */
     public var int: Int? { if case .number(let n) = self, n.isFinite, abs(n) < 9e15 { return Int(n) }; if case .string(let s) = self { return Int(s) }; return nil }
+    public var double: Double? { if case .number(let n) = self, n.isFinite { return n }; return nil }
     public var bool: Bool? { if case .bool(let b) = self { return b }; if case .string(let s) = self { return ["true": true, "false": false][s.lowercased()] }; return nil }
     public var array: [JSONValue] { if case .array(let a) = self { return a }; return [] }
     public var object: [String: JSONValue]? { if case .object(let o) = self { return o }; return nil }

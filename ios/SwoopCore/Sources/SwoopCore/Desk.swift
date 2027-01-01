@@ -69,7 +69,7 @@ public actor Desk {
         var talk = self.talk; let before = talk.entries.count; talk.hear("[\(When.day(now(), zone: zone)), \(zone.identifier)]\n\(text)", pictures)
         let said = Said(); let doer = self.doer
         do {
-            try await brain.work(&talk, tools: Tool.all.filter { !brain.small || $0.small }, run: { c in
+            try await brain.work(&talk, tools: Tool.all.filter { !brain.small || $0.small } + (doer.web == nil || brain.small ? [] : Tool.web), run: { c in
                 if Task.isCancelled { throw Halted(begun: false) }; await said.part(); let thing = await doer.thing(c); await tell(.step(c.name, thing.isEmpty ? Self.about(c) : thing))
                 if let p = Rules.pause(c, thing: thing, order: text) { await tell(.pause(p)); await self.wait(p.seconds) }
                 if Task.isCancelled { throw Halted(begun: false) }; if Rules.pause(c, thing: thing, order: text) != nil { await tell(.go) }
@@ -95,7 +95,7 @@ public actor Desk {
     private func over(_ ticket: Int) { if early?.ticket == ticket { hurry() } }
 
     /** What a step is about, in a word or two, for the line under the talk. */
-    static func about(_ c: Call) -> String { if c.name == "calendar_look" { return c.args["words"].string ?? "" }; for k in ["title", "name", "what", "to", "number", "url", "words"] { if let t = c.args[k].string, !t.isEmpty { return String(t.prefix(60)) } }; return "" }
+    static func about(_ c: Call) -> String { if c.name == "calendar_look" { return c.args["words"].string ?? "" }; if c.name.hasPrefix("web_"), c.name != "web_read" { return c.args["where"].string ?? c.args["words"].string ?? c.args["choice"].string ?? "" }; for k in ["title", "name", "what", "to", "number", "url", "words"] { if let t = c.args[k].string, !t.isEmpty { return String(t.prefix(60)) } }; return "" }
 }
 
 actor Said { private var t = ""; private var gap = false

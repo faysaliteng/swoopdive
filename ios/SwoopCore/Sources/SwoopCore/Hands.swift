@@ -58,8 +58,9 @@ public protocol Own: Sendable {
 
 /** Carries out one step and tells in words what became of it: only what is true. */
 public struct Doer: Sendable {
-    let hands: any Hands; let own: any Own; let zone: TimeZone; let now: @Sendable () -> Date; private let book = Book()
-    public init(hands: any Hands, own: any Own, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }) { self.hands = hands; self.own = own; self.zone = zone; self.now = now }
+    let hands: any Hands; let own: any Own; let web: Surfer?; let zone: TimeZone; let now: @Sendable () -> Date; private let book = Book()
+    /** `web`: the browser; without it nothing is known of pages that one can work on. */
+    public init(hands: any Hands, own: any Own, web: Surfer? = nil, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }) { self.hands = hands; self.own = own; self.web = web; self.zone = zone; self.now = now }
     struct No: LocalizedError { let words: String; init(_ w: String) { words = w }; var errorDescription: String? { words } }
 
     /** What a step is about, for the user's eyes: the title of the entry it deletes, for example. */
@@ -109,6 +110,7 @@ public struct Doer: Sendable {
 
     private func act(_ name: String, _ a: JSONValue) async throws -> (String, Picture?) {
         func s(_ k: String) -> String { a[k].string ?? a[k].int.map(String.init) ?? "" }
+        if Tool.web.contains(where: { $0.name == name }) { guard let web else { throw No("There is no step called \(name).") }; return try await web.run(name, a) }
         switch name {
         case "calendar_look":
             let from = try time(a["from"], "from"); var to = try time(a["to"], "to"); if !s("to").contains(":") { to = to.addingTimeInterval(86400) }; if to <= from { var c = Calendar(identifier: .gregorian); c.timeZone = zone; to = c.startOfDay(for: from).addingTimeInterval(86400) } // at least to the end of that day
