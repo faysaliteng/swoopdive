@@ -83,7 +83,7 @@ jobs:
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -d pixel_6 -k "system-images;${{ matrix.image }};x86_64"
           # Android 17 fills the usual storage by itself, and then no app can be installed.
           C="$ANDROID_AVD_HOME/phone.avd/config.ini"; sed -i '/^disk.dataPartition.size/d' "$C"; echo 'disk.dataPartition.size=6G' >> "$C"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > emulator.log 2>&1 &
           for i in $(seq 330); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "ready after $((i * 2)) s" && exit 0; sleep 2; done
           tail -40 emulator.log; adb devices; exit 1
       # Chrome greets a new phone with pages of its own; on this throw-away one it does not.

@@ -24,7 +24,7 @@ begin() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; order "$2" > /de
 job() { begin "$1" "$2" "$3"; until_log 60 '^end: ' || { no "it comes to an end"; order stop > /dev/null; until_log 5 '^end: '; }; }
 page() { job "The test page" auto "do open $PAGE / wait Full name // done Full name | open"; }
 
-adb wait-for-device; adb install -r -t app/build/outputs/apk/debug/app-debug.apk > /dev/null || exit 1
+adb wait-for-device; put() { adb install -r -t app/build/outputs/apk/debug/app-debug.apk > /dev/null; }; for i in 1 2 3 4 5 6; do put && break; [ $i = 6 ] && exit 1; sleep 15; done # a phone that has only just started may not take it yet
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
 adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent HOME
 adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null
