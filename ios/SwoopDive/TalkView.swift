@@ -47,8 +47,8 @@ struct TalkView: View {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
                 if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } }
-                if written { round("arrow.up", "Send", Ink.sea, send) } // also while it works or speaks: the new order takes the old one's place
-                if !(busy && written) { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.talking ? model.level : 0); if model.talking { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
+                if !written || model.talking { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.talking ? model.level : 0); if model.talking { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
+                if written { round("arrow.up", "Send", Ink.sea, send) } // also while it works or speaks: the new order takes the old one's place. It is always the last one: when it stopped speaking, the microphone once took its place under the finger
             }
         }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
     }

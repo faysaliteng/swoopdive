@@ -29,6 +29,11 @@ import XCTest
         sleep(2); let later = server.words; XCTAssertLessThan(later - at, 15, "the service went on sending"); let text = app.staticTexts.matching(identifier: "answer").firstMatch.label; sleep(1); XCTAssertEqual(app.staticTexts.matching(identifier: "answer").firstMatch.label, text); XCTAssertEqual(server.questions.count, 1, "it went on by itself"); see("5 Stopped")
         give("Are you there?"); answer("You said: Are you there?")
     }
+    /** What is written is sent, also when the app falls silent in this very moment: nothing else may come under the finger. */
+    func testSendStaysInItsPlace() {
+        begin(); home(); give("Tell me a long story", agree: true); answer("word12"); type("Are you there?", the("order")); let b = app.buttons["round-send"]; wait(b); let x = b.frame.midX; app.buttons["round-stop"].firstMatch.tap(); XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 5)); sleep(1)
+        XCTAssertEqual(b.frame.midX, x, accuracy: 6, "it went to another place"); b.tap(); answer("You said: Are you there?")
+    }
     /** Who leaves the page while the key is still tried must not be offered to save it as a password: from there it would go to the person's other devices. */
     func testTheKeyIsNoPassword() {
         begin(at: "slow/v1"); XCTAssert(app.buttons["Trying the key…"].waitForExistence(timeout: 3), "the key was not tried slowly"); home()
