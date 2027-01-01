@@ -47,7 +47,7 @@ struct TalkView: View {
             }
         }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
     }
-    private func round(_ n: String, _ l: String, _ c: Color, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.headline).foregroundStyle(Ink.onSea).frame(width: 50, height: 50).background(c, in: .circle) }.accessibilityLabel(l).padding(.bottom, 3) }
+    private func round(_ n: String, _ l: String, _ c: Color, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.headline).foregroundStyle(Ink.onSea).frame(width: 50, height: 50).background(c, in: .circle) }.accessibilityLabel(l).accessibilityIdentifier("round-\(l.lowercased())").padding(.bottom, 3) }
     private func send() { let t = text; text = ""; Task { await model.order(t) } }
     private var status: String? { switch model.state { case .resting: nil; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
 }

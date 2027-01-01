@@ -17,13 +17,13 @@ import XCTest
         let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; a.tap(); a.typeText("http://127.0.0.1:\(server.port)/v1"); let k = app.secureTextFields["key"]; k.tap(); k.typeText(key); app.buttons["use"].tap()
     }
     private func home() { let d = app.buttons["Done"]; if d.waitForExistence(timeout: 2) { d.tap() } else if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap(); if d.waitForExistence(timeout: 2) { d.tap() } } }
-    private func give(_ order: String, agree: Bool = false) { let f = the("order"); wait(f); f.tap(); f.typeText(order); app.buttons["Send"].tap(); if agree { let b = app.alerts.buttons["Agree"]; wait(b); see("3 Agree"); b.tap() } }
+    private func give(_ order: String, agree: Bool = false) { let f = the("order"); wait(f); f.tap(); f.typeText(order); app.buttons["round-send"].tap(); if agree { let b = app.alerts.buttons["Agree"]; wait(b); see("3 Agree"); b.tap() } }
     private func answer(_ part: String, _ s: Double = 15, line: UInt = #line) { let e = app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label CONTAINS %@", part)).firstMatch; let end = Date().addingTimeInterval(s); while !e.exists, Date() < end { allow(); _ = e.waitForExistence(timeout: 1) }; if !e.exists { see("missing answer") }; XCTAssert(e.exists, "no answer with “\(part)”; there is: \(app.staticTexts.matching(identifier: "answer").allElementsBoundByIndex.map(\.label)) \(the("notice").exists ? the("notice").label : "")", line: line) }
 
     /** The hardest first: stop, in the middle of a long answer that is also read aloud. */
     func testStopEndsEverything() {
-        begin(); home(); give("Tell me a long story", agree: true); answer("word12"); see("4 Long answer"); let t0 = Date(); app.buttons["Stop"].firstMatch.tap(); let at = server.words
-        XCTAssert(app.buttons["Stop"].waitForNonExistence(timeout: 2)); print("STOP: shown after \(Date().timeIntervalSince(t0)) s of the test's own clock")
+        begin(); home(); give("Tell me a long story", agree: true); answer("word12"); see("4 Long answer"); let t0 = Date(); app.buttons["round-stop"].firstMatch.tap(); let at = server.words
+        XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 2)); print("STOP: shown after \(Date().timeIntervalSince(t0)) s of the test's own clock")
         sleep(2); let later = server.words; XCTAssertLessThan(later - at, 15, "the service went on sending"); let text = app.staticTexts.matching(identifier: "answer").firstMatch.label; sleep(1); XCTAssertEqual(app.staticTexts.matching(identifier: "answer").firstMatch.label, text); XCTAssertEqual(server.questions.count, 1, "it went on by itself"); see("5 Stopped")
         give("Are you there?"); answer("You said: Are you there?")
     }
@@ -31,14 +31,14 @@ import XCTest
         see("1 First start"); begin(key: "wrong-key"); wait(the("wrong")); XCTAssert(the("wrong").label.contains("does not accept the key")); see("2 Wrong key"); let k = app.secureTextFields["key"]; k.tap(); if let v = k.value as? String { k.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; k.typeText("good-key"); app.buttons["use"].tap(); XCTAssert(the("wrong").waitForNonExistence(timeout: 8)); home(); see("2 Ready")
         give("Put lunch with Lena into the calendar tomorrow at noon", agree: true); answer("It stands in the calendar: Lunch with Lena"); give("What is on tomorrow?"); answer("Tomorrow: Lunch with Lena"); see("6 Calendar")
         // three seconds before something goes that the order never named: stop
-        give("Make room tomorrow"); wait(the("pause")); XCTAssert(the("pause").label.contains("Lunch with Lena")); see("7 Three seconds"); app.buttons["Stop"].firstMatch.tap(); sleep(4); give("What is on tomorrow?"); answer("Tomorrow: Lunch with Lena")
+        give("Make room tomorrow"); wait(the("pause")); XCTAssert(the("pause").label.contains("Lunch with Lena")); see("7 Three seconds"); app.buttons["round-stop"].firstMatch.tap(); sleep(4); give("What is on tomorrow?"); answer("Tomorrow: Lunch with Lena")
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Deleted'")).count, 0, "it was deleted after the stop")
         // and once without a stop
         give("Make room tomorrow"); wait(the("pause")); let t = Date(); answer("Deleted: Lunch with Lena"); let s = Date().timeIntervalSince(t); XCTAssert((2...6).contains(s), "\(s) s"); see("8 Deleted")
     }
     func testTruthNameAndMemory() {
         begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest"); give("Wake me tomorrow at seven"); answer("Get up [id A", 25); see("9 Alarm") // no message, no such app on the test device: it says so
-        give("From now on you are called Mira"); answer("I am Mira now"); XCTAssertEqual(app.staticTexts["called"].label, "Mira"); give("Remember that I drink my coffee black"); answer("Remembered")
+        give("From now on you are called Mira"); answer("From now on I am called Mira"); XCTAssertEqual(app.staticTexts["called"].label, "Mira"); give("Remember that I drink my coffee black"); answer("Remembered")
         app.terminate(); app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); wait(app.staticTexts["called"], 10, "the first page came again"); XCTAssertEqual(app.staticTexts["called"].label, "Mira")
         give("Are you there?"); answer("You said: Are you there?"); let system = ((server.questions.last?["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""; XCTAssert(system.contains("Drinks coffee black") && system.contains("You are Mira"))
         app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("not set up"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
@@ -47,7 +47,7 @@ import XCTest
     func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
     /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
-        app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["Talk"].isHittable && app.buttons["Settings"].isHittable)
-        XCUIDevice.shared.orientation = .landscapeLeft; sleep(1); see("15 Sideways"); XCTAssert(the("order").isHittable && app.buttons["Talk"].isHittable); XCUIDevice.shared.orientation = .portrait
+        app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(1); see("15 Sideways"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable); XCUIDevice.shared.orientation = .portrait
     }
 }

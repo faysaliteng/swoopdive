@@ -1,9 +1,11 @@
-.build/
-xcuserdata/
+*.log
 *.xcresult
+.build/
 DerivedData/
-build/
 build-release/
-pictures/
 build.log
+build/
+pictures
+pictures/
 test.log
+xcuserdata/
