@@ -25,6 +25,11 @@ jobs:
       - name: Unit tests
         working-directory: ios/SwoopCore
         run: swift test
+      - name: The shared parts are the shared ones
+        if: ${{ !cancelled() }}
+        run: |
+          node phones/tools/rules.js --check; cmp phones/ios/Gate.swift ios/SwoopCore/Sources/SwoopCore/Gate.swift
+          for f in GateTests ReaderTests; do cmp phones/ios/$f.swift ios/SwoopCore/Tests/SwoopCoreTests/$f.swift; done
 
   phone:
     runs-on: ${{ matrix.runner }}
