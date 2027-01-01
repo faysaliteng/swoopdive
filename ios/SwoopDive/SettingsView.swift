@@ -13,6 +13,7 @@ struct SettingsView: View {
                 Section("Names") { NameRow(); TextField("Your name", text: bind(\.user)).accessibilityLabel("Your name") }.row()
                 Section { Toggle("Read answers aloud", isOn: bind(\.speak)); VStack(alignment: .leading) { Text("Speed"); Slider(value: bind(\.speed), in: 0.5...1.5, step: 0.05) { Text("Speed") } }; NavigationLink("Voice") { VoiceView() }
                     LanguageRow(language: bind(\.language)); VStack(alignment: .leading) { Text("An order is finished after \(model.settings.pause.formatted(.number.precision(.fractionLength(0...1)))) seconds of silence"); Slider(value: bind(\.pause), in: 0.5...10, step: 0.5) { Text("Pause") } } } header: { Text("Voice") } footer: { Text("Your voice is turned into words on this iPhone. You can change all of this by saying it, too.").foregroundStyle(Ink.soft) }.row()
+                Section { ClearRow() } footer: { Text("Cookies, sign-ins and copies of pages in SwoopDive's own browser.").foregroundStyle(Ink.soft) }.row()
                 Section { NavigationLink { MemoryView() } label: { LabeledContent("What I remember", value: "\(model.memory.count)") }; NavigationLink { SkillsView() } label: { LabeledContent("Skills", value: "\(model.skills.count)") } }.row()
                 Section("What I cannot do on an iPhone") { ForEach(Limits.all, id: \.self) { Text($0).font(.subheadline) } }.row()
                 Section { NavigationLink("How SwoopDive treats your data") { PrivacyView() }; LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") } footer: { Text("Keys are kept in the iPhone's Keychain. Talks, memory and skills are files of this app on this iPhone. Akron Logic gets only a report that you send yourself; it is deleted after 90 days.").foregroundStyle(Ink.soft) }.row()
@@ -43,6 +44,10 @@ struct ServiceView: View {
             .onAppear { id = model.settings.service; address = model.settings.address }.onChange(of: id) { wrong = nil; key = "" }.task { await model.loadModels() }
     }
     private func go(_ s: Service) { trying = true; wrong = nil; Task { let k = key.isEmpty ? Keys.read(s.id) ?? "" : key; wrong = await model.connect(s, key: k, address: address); trying = false; if wrong == nil { key = ""; done?() } } }
+}
+
+struct ClearRow: View { @State private var state = 0
+    var body: some View { Button(["Clear the browser", "Clearing…", "The browser is empty"][state], role: .destructive) { state = 1; Task { await Browser.shared.clear(); state = 2 } }.disabled(state != 0).accessibilityIdentifier("web-clear") }
 }
 
 /** What is typed here is taken as long as it is a name that SwoopDive may have. */
@@ -86,7 +91,7 @@ struct PrivacyView: View {
         ("The microphone", "It is on only after you switched it on, and then the ring around the round button is green. It goes off when you press the button again, when you leave SwoopDive, and after three minutes without a word."),
         ("What stays on this iPhone", "Your voice: it is turned into words on the iPhone and not kept. Your talks, what SwoopDive remembers, your skills and settings: files of this app, which stay until you delete them here or delete the app. If you back up your iPhone, for example to iCloud, they are part of that backup. Your keys: in the iPhone's Keychain, only on this iPhone."),
         ("What goes to an AI service", "With Apple's model on the iPhone: nothing. With a service that you choose: what you say or type, the talk so far, what SwoopDive remembers, and what an order needs, for example calendar entries, the names of contacts, pages or pictures. Numbers and mail addresses from your contacts stay on the iPhone. It goes directly from the iPhone to that service with your own key, after you have agreed. What the service does with it stands in its own terms; Settings, AI shows the way to them. There you can also take back your agreement: then nothing more goes there."),
-        ("Web pages", "A page that SwoopDive reads for you is loaded straight from the iPhone, as in a browser. Its owner sees that, as with every visit."),
+        ("Web pages", "Pages are loaded straight from the iPhone. Their owners see your visit, as with every browser. What they keep here, such as cookies and sign-ins, stays in SwoopDive until you clear the browser in Settings. Words that you type into its line instead of an address go to the search page DuckDuckGo."),
         ("What Akron Logic gets", "Only a report that you send yourself: choose “Report this answer” under an answer, see every word of it, and press Send. It holds no name, no account and no number of your iPhone, and it is deleted after 90 days. Otherwise nothing: there is no account, no advertising, no counting of what you do, and no server of ours in between."),
         ("Permissions", "SwoopDive asks for the microphone, calendar, reminders, contacts and alarms once, when you first start it, and for the camera when you first want a photo taken. You decide each one, and you can change it in Settings."),
         ("Deleting", "Delete talks, memory, skills and keys in the app. Delete the app's keys before you delete the app: iOS may keep them in the Keychain."),

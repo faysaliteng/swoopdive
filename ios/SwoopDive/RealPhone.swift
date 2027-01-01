@@ -93,9 +93,9 @@ actor RealPhone: Hands {
 }
 
 /** What is shown in front: one sheet at a time, and its end comes back. A stop closes it. */
-@MainActor final class Front: NSObject, @preconcurrency MFMessageComposeViewControllerDelegate, @preconcurrency MFMailComposeViewControllerDelegate, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
+@MainActor final class Front: NSObject, @preconcurrency MFMessageComposeViewControllerDelegate, @preconcurrency MFMailComposeViewControllerDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
     static let shared = Front(); typealias No = RealPhone.No
-    private var sheet: CheckedContinuation<Sheet, Never>?, photo: CheckedContinuation<Picture?, Never>?, back: (key: String, go: CheckedContinuation<(Bool, String), Never>)?
+    private var sheet: CheckedContinuation<Sheet, Never>?, photo: CheckedContinuation<Picture?, Never>?, kept: CheckedContinuation<Bool, Never>?, back: (key: String, go: CheckedContinuation<(Bool, String), Never>)?
     /** Called by Siri or a shortcut while the app is not in front: brings it there, if the phone allows it. */
     var forward: (@Sendable () async throws -> Void)?
 
@@ -130,6 +130,11 @@ actor RealPhone: Hands {
         if camera { let c = UIImagePickerController(); c.sourceType = .camera; c.delegate = self; v = c } else { var f = PHPickerConfiguration(); f.filter = .images; let p = PHPickerViewController(configuration: f); p.delegate = self; v = p }
         v.presentationController?.delegate = self; return await shown(v) { await withCheckedContinuation { photo = $0; t.present(v, animated: true) } }
     }
+    /** Apple's own page "Save to Files": the person chooses the place. False: they did not want it after all. */
+    func save(_ f: URL) async throws -> Bool { let t = try await top(); let v = UIDocumentPickerViewController(forExporting: [f], asCopy: true); v.delegate = self; saved(false); return await withCheckedContinuation { kept = $0; t.present(v, animated: true) } }
+    private func saved(_ yes: Bool) { let c = kept; kept = nil; c?.resume(returning: yes) }
+    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { saved(!u.isEmpty) }
+    func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { saved(false) }
     private func took(_ i: UIImage?) { let c = photo; photo = nil; c?.resume(returning: i.flatMap(Self.small)) }
     /** Small enough to be looked at quickly; without the place and time that a photo carries. */
     static func small(_ i: UIImage) -> Picture? {

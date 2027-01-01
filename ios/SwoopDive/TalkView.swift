@@ -3,7 +3,7 @@ import SwiftUI
 import SwoopCore
 
 struct TalkView: View {
-    @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @State private var report: Line?; @FocusState private var typing: Bool
+    @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @State private var report: Line?; @State private var browser = Browser.shared; @FocusState private var typing: Bool
     enum Page: String, Identifiable { case settings, talks, service; var id: String { rawValue } }
     private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .speaking: true; default: false } }
     private var writing: Bool { busy && model.state != .speaking }
@@ -13,6 +13,7 @@ struct TalkView: View {
         ZStack { Ground(); VStack(spacing: 0) { head; talk; foot } }
             .alert("To talk with me I need the microphone", isPresented: $model.needsMicrophone) { Button("Open Settings", action: openSettings); Button("Type instead", role: .cancel) { typing = true } } message: { Text("The iPhone does not let me hear you yet. You can change that in its settings. Everything else works by typing, too.") }
             .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
+            .fullScreenCover(isPresented: .init(get: { browser.shown }, set: { browser.shown = $0 })) { BrowserView().tint(Ink.sea).preferredColorScheme(.dark) }
             .sheet(item: $report) { l in ReportView(report: ReportView.of(l, in: model.chat)).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
             .alert("Load Apple's files for hearing \(model.needsFiles ?? "")?", isPresented: .init(get: { model.needsFiles != nil }, set: { if !$0 { model.needsFiles = nil } })) { Button("Load") { Task { await model.talk(load: true) } }; Button("Not now", role: .cancel) {} } message: { Text("They turn your voice into words on this iPhone. They are loaded from Apple once and can take about 400 MB, so best over Wi-Fi. Until then you can type.") }
             .alert("May your words go to \(model.asksConsent?.who ?? "")?", isPresented: .init(get: { model.asksConsent != nil }, set: { if !$0, model.asksConsent != nil { model.agree(false) } })) {
@@ -25,7 +26,7 @@ struct TalkView: View {
     private var head: some View {
         HStack(spacing: 10) {
             Sign(size: 34); Text(model.settings.name).font(.headline).foregroundStyle(Ink.ink).lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("called"); Spacer()
-            icon("square.and.pencil", "New talk") { model.new() }; icon("clock", "Talks") { page = .talks }; icon("gearshape", "Settings") { page = .settings }
+            icon("globe", "Browser") { Browser.shared.open() }; icon("square.and.pencil", "New talk") { model.new() }; icon("clock", "Talks") { page = .talks }; icon("gearshape", "Settings") { page = .settings }
         }.padding(.horizontal, 16).padding(.vertical, 8)
     }
     private func icon(_ n: String, _ l: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.body.weight(.medium)).foregroundStyle(Ink.soft).frame(width: 44, height: 44) }.accessibilityLabel(l) }

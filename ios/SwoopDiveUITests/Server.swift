@@ -3,10 +3,12 @@ import Network
 
 /** An AI that reads from a script, on this device only (127.0.0.1): it speaks OpenAI's format like the real ones, so the app's whole way is real. */
 final class Server: @unchecked Sendable {
-    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0, told: [[String: Any]] = []
+    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0, told: [[String: Any]] = [], seen: [String] = []
     var port: UInt16 = 0
     var questions: [[String: Any]] { lock.withLock { log } }; var words: Int { lock.withLock { sent } }; var closed: Int { lock.withLock { gone } }
 
+    /** Which of its web pages were asked for. */
+    var pages: [String] { lock.withLock { seen } }
     /** What was reported to this made-up server. */
     var reports: [[String: Any]] { lock.withLock { told } }
 
@@ -25,6 +27,7 @@ final class Server: @unchecked Sendable {
     }
     private func out(_ c: NWConnection, _ t: String, end: Bool) { c.send(content: Data(t.utf8), isComplete: end, completion: .contentProcessed { _ in if end { c.cancel() } }) }
     private func answer(_ c: NWConnection, _ head: String, _ body: Data) {
+        if head.hasPrefix("GET /web/") { lock.withLock { seen.append(String(head.split(separator: " ")[1])) }; page(c, String(head.split(separator: " ")[1].dropFirst(5))); return }
         if head.hasPrefix("POST /report") { lock.withLock { told.append((try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]) }; out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"ok\":true,\"ref\":\"AKR-TEST2345\",\"stored\":true}", end: true); return }
         guard head.lowercased().contains("authorization: bearer good-key") else { out(c, "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"wrong key\"}}", end: true); return }
         if head.hasPrefix("GET") { out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"data\":[{\"id\":\"script-1\"}]}", end: true); return }
@@ -38,6 +41,17 @@ final class Server: @unchecked Sendable {
         case .step(let name, let args):
             let a = String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)
             piece(c, ["tool_calls": [["index": 0, "id": "c\(steps)", "type": "function", "function": ["name": name, "arguments": String(a.prefix(4))]]]]); piece(c, ["tool_calls": [["index": 0, "function": ["arguments": String(a.dropFirst(4))]]]]); out(c, "data: [DONE]\n\n", end: true)
+        }
+    }
+    /** A small website for the browser. */
+    private func page(_ c: NWConnection, _ name: String) {
+        func give(_ type: String, _ body: String, _ more: String = "") { out(c, "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\(more)Connection: close\r\n\r\n\(body)", end: true) }
+        func html(_ title: String, _ body: String) { give("text/html; charset=utf-8", "<!doctype html><html lang=en><head><title>\(title)</title><meta name=viewport content='width=device-width'><style>body{font:20px sans-serif}a,button{display:block;margin:14px 0;min-height:30px}</style></head><body><h1>\(title)</h1>\(body)</body></html>") }
+        switch name {
+        case "start": html("Start", "<a href=next>Next page</a><a href=other target=_blank>In a new page</a><a href='tel:+15550100'>Call us</a><a href=invoice.pdf>Get the invoice</a><a href=song.mp3>Get the song</a><a href='http://127.0.0.2:\(port)/web/plain'>Without encryption</a><button onclick=\"document.getElementById('o').textContent = confirm('Are you sure?') ? 'You said yes' : 'You said no'\">Ask me</button><p id=o>Nothing yet</p>")
+        case "next": html("Second", "<p>This is the second page.</p>"); case "other": html("Other", "<p>This is another page.</p>")
+        case "invoice.pdf": give("application/pdf", "%PDF-1.4 made up", "Content-Disposition: attachment; filename=\"invoice.pdf\"\r\n"); case "song.mp3": give("audio/mpeg", "made up", "Content-Disposition: attachment; filename=\"song.mp3\"\r\n")
+        default: html("Not here", "")
         }
     }
     private func piece(_ c: NWConnection, _ d: [String: Any]) { out(c, "data: " + String(decoding: try! JSONSerialization.data(withJSONObject: ["choices": [["index": 0, "delta": d]]]), as: UTF8.self) + "\n\n", end: false) }
