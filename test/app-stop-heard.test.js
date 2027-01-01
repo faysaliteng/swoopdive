@@ -44,6 +44,9 @@ test('stop on a slow computer: one short word that sounds like it ends the job b
   const other = ears({ text: () => 'Hey David.', heard: on }); await other.say(0.3, 400); await other.say(0, 900); assert.ok(!other.of('stop'), 'the words were there in time');
   const david = ears({ text: async () => { await rest(60); return 'Hey David.'; }, heard: on }); await david.say(0.3, 400); await david.say(0, 500); await rest(80); await david.say(0, 600); assert.ok(david.kinds().includes('halt true') && !david.of('stop'), `a quick computer waits for the words: ${david.kinds().join()}`);
   const named = await slow('Alex, stop.', { name: 'Alex', now: (at) => (at > ms(5000) ? { begin: ms(900), end: ms(500) } : null) }); await named.say(0.3, 950); const over = named.at; await named.say(0, 640); assert.ok(named.of('stop'), named.kinds().join()); assert.ok(named.of('stop').at - over <= ms(400));
+  const two = async (second) => { const y = await slow('Alex, stop.', { name: 'Alex' }); await y.say(0.3, 420); await y.say(0, 160); await y.say(0.3, second); const at = y.at; await y.say(0, 640); return [y, at]; }; const [apart, over2] = await two(350); // nobody has recognised the name yet
+  assert.ok(apart.of('stop'), `the name, a breath, and the word: ${apart.kinds().join()}`); assert.ok(apart.of('stop').at - over2 <= ms(450), `stopped after ${(apart.of('stop').at - over2) / 16} ms`);
+  const [longer] = await two(650); assert.ok(!longer.of('stop'), 'behind the name stands more than that one word: it is read');
 }));
 
 test('stop among people who go on talking: one short word of somebody near, louder than they are, counts at once; what is as soft as they are makes no hand rest', back(async () => {
@@ -95,4 +98,17 @@ test('over its own voice: a sentence is no stop and the hands go on; and neither
   const own = ears({ text: () => 'Stop on the corner. It opens at 10.', heard: () => false }); own.ears.speaking(OWN); await own.say(0.1, 6000); assert.ok(!own.of('stop'), 'it said “shop”'); assert.ok(!own.of('over'));
   const word = ears({ text: () => 'about the stop.', heard: () => true }); word.ears.speaking('You asked about the stop.'); await word.say(0.1, 3000); assert.ok(!word.of('stop'), 'it says the word itself');
   assert.strictEqual(W.ourStop('Stop.', OWN), false); assert.strictEqual(W.ourStop('on the corner. Stop.', OWN), false); assert.strictEqual(W.ourStop('Stop the music', OWN), false); assert.strictEqual(W.ourStop('about the stop', OWN), true);
+}));
+
+test('stop over its own voice on a slow computer: when the word is over its sound decides, and the written words come too late', back(async () => {
+  let wait = 0; const x = ears({ text: async (s) => { await rest(wait); return loud(s) ? 'Stop.' : 'It opens at ten'; }, heard: (s, sure) => (sure ? word1(s) && s.filter((v) => v === 0).length > ms(60) : word1(s)) }); wait = 900; await x.say(0.3, 1200); await x.say(0, 640); await rest(1000); await x.say(0, 2600); await rest(1000); await x.say(0, 640); // now it knows how slow this computer is
+  x.out.length = 0; x.ears.speaking(OWN); await x.say(0.02, 2000); await x.say(0.4, 400); const end = x.at; await x.say(0.002, 500); assert.ok(x.of('over'), x.kinds().join()); assert.ok(x.of('stop'), x.kinds().join()); assert.ok(x.of('stop').at - end <= ms(260), `stopped after ${(x.of('stop').at - end) / 16} ms`);
+}));
+
+test('the name right after a job, when none is needed: heard by its sound and written down a little wrong it is still the name, and no order', back(async () => {
+  const run = async (words, sound) => { let wrote = words; W.nameIs('Alex'); const out = []; let at = 0; let given = 0; const ears1 = createEars({ platform: 'darwin', emit: (e) => out.push({ ...e, at }), write: async () => wrote, stopper: () => null, spot: () => ({ reset() {}, now: () => null, hear: () => { given++; return sound && given === 24 ? { begin: ms(700), end: ms(100) } : null; } }), vad: { accept: (s) => Math.abs(s[0]) > 0.01, reset() {} } });
+    const say = async (level, long) => { for (let i = 0; i < long / 32; i++) { at += 512; ears1.hear(new Float32Array(512).fill(level)); await rest(); } }; ears1.wake(true); ears1.begin('tap', 7, 45000); await say(0, 200); await say(0.3, 700); await say(0, 2600); return { out, say, next: (w) => { wrote = w; } }; };
+  const x = await run('Hey Alec.', true); assert.ok(!x.out.some((e) => e.kind === 'final' && e.text), `the name alone is no order: ${JSON.stringify(x.out.filter((e) => e.kind === 'final'))}`); x.next('Count slowly to ten.'); await x.say(0.3, 1200); await x.say(0, 2600); assert.strictEqual((x.out.find((e) => e.kind === 'final' && e.text) || {}).text, 'Count slowly to ten.', 'and what comes after it is');
+  const other = await run('Hey Alec.', false); assert.ok(other.out.some((e) => e.kind === 'final' && e.text === 'Hey Alec.'), 'where nothing sounded like the name it stays what was written');
+  W.nameIs('Alex'); for (const [t, want] of [['Hey Alec.', ''], ['Elic, what time is it?', 'what time is it?'], ['Hey Olex, go back.', 'go back.'], ['Open the calendar.', null], ['Hey David, come here.', null], ['Count slowly.', null]]) assert.strictEqual(W.calledLike(t), want, t);
 }));

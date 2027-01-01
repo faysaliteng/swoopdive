@@ -134,6 +134,11 @@ function calledOther(text) {
 }
 /** The same where nobody has given it a name of their own. */
 function calledSomebody(text) { if (own) return calledOther(text); const t = String(text || ''); GREETS.lastIndex = 0; const g = GREETS.exec(t); GREETS.lastIndex = 0; const m = g && WORD.exec(t.slice(g.index + g[0].length)); return !!m && NAMES.has(flat(m[1]).replace(/'s?$/, '')); }
+/** The own name was heard by its sound, and what was written there is something like it: "Hey Alec", "Elic, what time is it?". What follows it, or null when the words there are quite different. */
+function calledLike(text) {
+  if (!own || calledOther(text)) return null; const m = /^[\s\p{P}]*(?:(hey|hei|hej|hay|hé|he|hi|ey|ei|hello|ok|okay)[\s,]+)?([\p{L}\p{M}'’]+)[\s\p{P}]*/iu.exec(String(text || '')); if (!m) return null;
+  return apart(sound(flat(m[2])), own.sound) <= own.sound.length * (m[1] ? 0.5 : 0.4) ? String(text).slice(m[0].length) : null;
+}
 /**
  * The name without a greeting, as people call somebody: "Alex, what time is it?", "Alex call my dentist", "Alex." Behind a name that is only spoken about stands no pause and a verb in another form ("Alex called me",
  * "Alex is late"), or what tells who it is ("Alex, my brother, …", "Alex, who lives here, …", "Alex, Maria and Tom").
@@ -217,4 +222,4 @@ function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ou
 /** Said in the middle of a dictation, and meant for us: 'line', 'paragraph' or 'undo'; '' is a piece of the text. */
 const PIECES = { line: ['new line', 'next line', 'neue zeile', 'nouvelle ligne', 'nueva linea', 'nova linha', 'nuova riga', 'नई लाइन', 'নতুন লাইন'], paragraph: ['new paragraph', 'neuer absatz', 'nouveau paragraphe', 'nuevo parrafo', 'novo paragrafo', 'nuovo paragrafo', 'नया पैराग्राफ', 'নতুন প্যারাগ্রাফ'], undo: ['scratch that', 'delete that', 'undo that', 'streich das', 'losch das', 'efface ca', 'borra eso', 'apaga isso', 'cancella questo', 'यह हटा दो', 'ওটা মুছে দাও'] };
 const piece = (text) => { const t = flat(text); return Object.keys(PIECES).find((k) => PIECES[k].some((x) => flat(x) === t)) || ''; };
-module.exports = { turnsRound, piece, paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, ourStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { turnsRound, piece, paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledLike, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, ourStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
