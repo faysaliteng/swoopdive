@@ -24,7 +24,7 @@ const SURE = 12; // louder than the room and softer than the speaker for so long
 const OTHERS = 8; // so many frames of a voice that is not theirs, and somebody else is there
 const PAUSE = 10; const EDGE = 4; // a pause of theirs is at least so long; so much of it still belongs to their words
 const LOOK = 25; const ROOM = 1.5; const THEM = 0.5; const UNLIKE = 3.5; // dB: the colour of the last sound is so much nearer to the room's, after 0.8 s of it, or to theirs; and while they have hardly said a word: so far from the room's
-const KEEP = 4096;
+const KEEP = 4096; const AGO = frames(60000);
 
 const BANDS = 12; const EDGES = Array.from({ length: BANDS + 1 }, (_, i) => { const mel = (f) => Math.log(1 + f / 700); return Math.round((700 * (Math.exp(mel(120) + ((mel(7200) - mel(120)) * i) / BANDS) - 1) * FRAME) / 16000); });
 /** The colour of a sound: how it is spread over twelve parts from low to high, in dB, whatever its loudness. The loudspeaker of a television and the echo of a room give a voice another one than it has near the microphone. */
@@ -91,6 +91,10 @@ function createNear() {
     clear: () => speaker !== null && clear,
     /** Somebody spoke up who is nearer than all that was heard: how many samples ago they began. Told once; null when nobody did. */
     rose() { if (!risen) return null; risen = false; return (loud.length - start) * FRAME; },
+    /** How loud the voice of this moment is: the third loudest of the last ten frames. */
+    now: () => third(loud.length - WORD, loud.length),
+    /** Has somebody been talking in the last minute who is never louder than that, for half a second in one go? */
+    talked(most) { let run = 0; for (let i = Math.max(0, loud.length - AGO); i < loud.length; i++) { run = voiced[i] && third(i + 1 - WORD, i + 1) <= most ? run + 1 : 0; if (run >= 16) return true; } return false; },
     /** Have they only just begun? Then what sounds like the room may still be them. */
     young,
     /** For how many samples they have been silent. */

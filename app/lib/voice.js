@@ -128,7 +128,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   /** The page scrolls by itself, or what is said is written down: 'roll', 'write' or ''. Until it is over no name is needed for that. */
   const goesOn = () => (talks() && isBusy() && !cards && !(service.quiet && service.quiet()) && service.onward ? service.onward() : '');
   /** Without hands-free the button was pressed: the microphone is opened again for each piece, until they say that they are done. */
-  function more() { if (hands() || closed || turn || speaking || goesOn() !== 'write') return; start(); turn = { id: ++n, mode: 'tap', from: 'next', at: now(), next: true }; op('begin', 'tap', turn.id, 60000); sound(); tell({ text: '', ready, next: true }); }
+  function more() { if (hands() || closed || turn || speaking || goesOn() !== 'write') return; start(); turn = { id: ++n, mode: 'tap', from: 'next', at: now(), next: true }; op('begin', 'tap', turn.id, 60000, true); sound(); tell({ text: '', ready, next: true }); }
   /** In the middle of a talk they may cut in without the name, as they may speak without it as soon as we are silent. */
   let tongue = ''; const freely = () => talks() && !!hands() && !cards && (!!owed || spokenJob) && !(service.quiet && service.quiet()) && !(service.byEar && service.byEar() && !s().voiceOnly);
   /** The talk goes on: after a job that was spoken, and after our own answer, the next sentence needs no name and no button. */
@@ -137,7 +137,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (service.quiet && service.quiet()) { tell({ text: '', final: true, rest: true, was: from }); return; } // they talk with somebody: only the name counts now
     // Talk in the room that was not for us does not make this time any longer.
     const ms = theirs ? ANSWER : room ? till - now() : asked ? (stays() ? ANSWER : REPLY) : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
-    till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
+    till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms, !!(asked || theirs)); sound(); tell({ text: '', ready, next: true });
   }
   /** Right after an answer it listens for the next sentence, so “between two jobs” is mostly the moment when nobody said anything more. */
   function over() { clearTimeout(ended); turn = null; sound(); if (better === 'now' || better === 'names') { const t = setTimeout(improve, 400); if (t.unref) t.unref(); } }
@@ -149,7 +149,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'alive') { lives(m); return; }
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
-    if (m.kind === 'stop') { if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && (aloneStop(m.text) || (service.means && isStop(service.means(m.text))))) stop(m.text); return; }
+    if (m.kind === 'stop') { if (m.id !== undefined && turn && turn.id === m.id) { const { from } = turn; over(); tell({ text: m.text, final: true, was: from }); if (!isBusy()) minds(false); } if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && (aloneStop(m.text) || (service.means && isStop(service.means(m.text))))) stop(m.text); return; }
     if (m.kind === 'halt') { if (isBusy() || !m.on) minds(!!m.on); return; } // it sounded like "stop": the hands rest until it has been read
     if (m.kind === 'maybe') { emit({ kind: 'voice_maybe' }); return; } // it sounded like its name: the window looks up at once
     if (m.kind === 'onward') { if (goesOn()) service.say(m.text, { spoken: true }).then((r) => emit({ kind: 'voice_did', from: 'name', ...r, text: m.text })).catch(() => {}); return; }
@@ -206,7 +206,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   }
   /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
   let cards = false; let ours = null; // what our own voice said last, and until when
-  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER); sound(); tell({ text: '', ready }); return true; }
+  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER, true); sound(); tell({ text: '', ready }); return true; }
   /** Our own voice stops the moment the user has something to say. */
   function quiet() { if (speaking) { part.breaks(); if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
   function spoken(text) {
@@ -270,7 +270,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       async start({ onSnap, onLost = () => {} }) { if (closed || !s().voice) return { ok: false, error: 'the voice is turned off in SwoopDive (Look and voice)' }; const d = createSnaps({ emit: onSnap }); forSnap({ hear: (x) => d.hear(x), lost: onLost }); return { ok: true }; },
       stop() { forSnap(null); }, on: () => !!sharp,
     },
-    hear(samples) { if (sharp && samples instanceof Float32Array && samples.length && samples.length <= 16000) sharp.hear(samples); if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); if (engine) engine.sent += samples.length; heardAt = now(); flows = true; dead = 0; if (misses && ready && heardAt - since > STEADY) misses = 0; if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
+    hear(samples) { if (samples instanceof Float32Array) for (let i = 0; i < samples.length; i++) if (!(Math.abs(samples[i]) < 8)) samples[i] = 0; /* a broken driver may send what is no number, and the engine ends at once over that */ if (sharp && samples instanceof Float32Array && samples.length && samples.length <= 16000) sharp.hear(samples); if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); if (engine) engine.sent += samples.length; heardAt = now(); flows = true; dead = 0; if (misses && ready && heardAt - since > STEADY) misses = 0; if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
     /** `tap` ends by itself, `hold` when let go. */
     begin({ mode = 'tap', from = '' } = {}) {
       if (!on()) return { ok: false, error: 'Voice is off. Turn it on under Look and voice.', off: true };
