@@ -138,6 +138,13 @@ import XCTest
         type("http://127.0.0.1:\(server.port)/web/upload\n", line); wait(web.staticTexts["Nothing chosen"], 20); let b = web.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d AND (label CONTAINS[c] 'file')", XCUIElement.ElementType.button.rawValue)).firstMatch; if !b.waitForExistence(timeout: 5) { print("WEB: \(web.debugDescription)") }; b.tap()
         let files = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Choose File'")).firstMatch, photos = app.buttons["Photo Library"]; wait(photos); print("WEB: a file from \(app.buttons.allElementsBoundByIndex.map(\.label))"); see("46 A file for a page"); files.tap(); let cancel = app.navigationBars.buttons["Cancel"].firstMatch; wait(cancel, 15); see("47 Apple's own window"); cancel.tap(); wait(web.staticTexts["Nothing chosen"])
     }
+    /** Apple's own check for VoiceOver on each page: everything that can be pressed has a name, a kind and room for a finger. What it says about colors and big letters is printed, not judged. */
+    func testVoiceOverFindsEverything() throws {
+        var bad: [String] = []
+        func look(_ page: String) throws { sleep(1); try app.performAccessibilityAudit(for: .all) { i in let hard: XCUIAccessibilityAuditType = [.sufficientElementDescription, .trait, .hitRegion, .elementDetection], w = "\(page): \(i.compactDescription) (\(i.element?.identifier ?? "") “\(i.element?.label ?? "")”)"; print("LOOK: \(hard.contains(i.auditType) ? "must" : "may") \(w)"); if hard.contains(i.auditType) { bad.append(w) }; return true } }
+        wait(app.buttons["start"]); try look("start"); app.buttons["start"].tap(); wait(app.buttons["continue"]); try look("questions"); doors(); wait(app.staticTexts["called"]); try look("no AI yet"); if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() }; try look("demo"); give("What is the capital of France?"); answer("This is the demo"); try look("an answer")
+        app.buttons["Settings"].tap(); wait(the("ai")); try look("settings"); the("ai").tap(); try look("AI"); home(); app.buttons["Browser"].tap(); wait(app.textFields["web-address"]); try look("browser"); XCTAssert(bad.isEmpty, bad.joined(separator: "\n"))
+    }
     /** Only on the try branch: iOS 27.2 refuses alarms without asking. Is there a switch on SwoopDive's page in Settings, and does the same code set an alarm once it is on? */
     func testZAlarmsAfterSettings() throws {
         guard #available(iOS 27, *) else { throw XCTSkip("only for iOS 27") }
