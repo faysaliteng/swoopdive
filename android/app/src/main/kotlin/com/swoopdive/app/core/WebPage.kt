@@ -73,7 +73,8 @@ class WebScript(private val page: String, private val act: String) {
     private fun ask(what: String, more: JSONObject.() -> Unit = {}) = JSONObject().put("do", what).put("world", "page").apply(more).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     private fun look(q: String) = "($page)($q)"; private fun acts(q: String) = "($act)($page,$q)"
     private fun JSONObject.thing(r: WebPage.Ref) { put("ref", r.ref); put("kind", r.kind); put("name", r.name) }
-    fun read() = look(ask("read")); fun place(r: WebPage.Ref) = look(ask("place") { thing(r) }); fun field(r: WebPage.Ref) = look(ask("field") { thing(r) })
+    /** [ms]: for the walk through the page. Only a very long page on a slow phone needs so much; what does not fit is marked "cut". */
+    fun read(ms: Int = 500) = look(ask("read") { put("ms", ms) }); fun place(r: WebPage.Ref) = look(ask("place") { thing(r) }); fun field(r: WebPage.Ref) = look(ask("field") { thing(r) })
     /** [way]: down, up, left, right; [by]: in the page's own points, null: four fifths of the part. Without [r] the page itself. */
     fun roll(r: WebPage.Ref?, way: String, by: Int? = null) = acts(ask("roll") { if (r == null) put("ref", "") else thing(r); put("way", way); if (by != null) put("by", by) })
     fun pick(r: WebPage.Ref, value: String, named: Boolean = false) = acts(ask("pick") { thing(r); put("value", value); put("named", named) })

@@ -24,7 +24,7 @@ The file is one function in brackets. It takes one object and gives back one **s
 
 | `ask` | Answer |
 |---|---|
-| `{"do":"read","world":"page"}` | the page, see below. Also possible: `"most"` nodes (900), `"ms"` for the walk (250) |
+| `{"do":"read","world":"page"}` | the page, see below. Also possible: `"most"` nodes (900), `"ms"` for the walk (250, at most 2000; the browser's own first layout does not count). What does not fit is marked `cut`, and then `black` can be `"all"`; Android asks for 500 |
 | `{"do":"field","world":"page","ref":"…"}` | what stands in one field now: `{"v":1,"ok":true,"kind":"field","name":"…","focused":true,"value":"…"}`. Of a secret field `"secret":"password"` and `"filled"`, never the value. Of a `pick` also `options`, here up to 2,000 |
 | `{"do":"place","world":"page","ref":"…"}` | where one thing is now: its node as in `read`, or `{"v":1,"ok":false,"why":"gone"}`, or `"hidden"`: it is there, and one cannot see it now |
 

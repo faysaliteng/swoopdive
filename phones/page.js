@@ -37,7 +37,7 @@ function swoopPage(ask) {
   const obj = () => O.create(null); const arr = () => new W.Array(); const push = (a, x) => { a[a.length] = x; };
   const made = O.create(null); const rx = (t, flags) => { const k = `${flags || ''}/${t}`; const r = made[k] || (made[k] = new W.RegExp(t, flags || '')); r.lastIndex = 0; return r; }; const rep = (s, r, to) => S.replace.call(s, r, to); const low = (s) => S.toLowerCase.call(s); const cutTo = (s, a, b) => S.slice.call(s, a, b); const at = (s, what) => S.indexOf.call(s, what);
   const is = (r, s) => { r.lastIndex = 0; return r.test(s); };
-  const now = W.Date.now; const began = now.call(W.Date);
+  const now = W.Date.now; const born = now.call(W.Date); let began = born;
   const none = () => undefined;
   const get = (type, name) => { const p = W.of[type]; const d = p && gopd(p, name); return (d && d.get) || none; };
   const fn = (type, name) => { const p = W.of[type]; return (p && typeof p[name] === 'function' && p[name]) || none; };
@@ -451,7 +451,8 @@ function swoopPage(ask) {
   const kindQuick = (el) => { const i = index(el); return i < 0 ? '' : nodes[i].kind; };
 
   function read() {
-    look(document, TOP, 0); quiet(); net(); const root = rootElement.call(document); const out = obj(); out.v = 1; out.ok = true; const c = start(); const page = node('page', c, root, ''); page.up = -1; place(page, ALL);
+    // The browser may first have to lay the page out, which takes long on a slow phone and cannot be avoided. That does not count as our time.
+    const first = rootElement.call(document); if (first) rectOf.call(first); began = now.call(W.Date); look(document, TOP, 0); quiet(); net(); const root = rootElement.call(document); const out = obj(); out.v = 1; out.ok = true; const c = start(); const page = node('page', c, root, ''); page.up = -1; place(page, ALL);
     const base = scroller.call(document) || root; if (base) { const ov = (el, n) => (el ? css(style(el), n) : 'visible'); const body = bodyOf.call(document); const free = (n) => { let v = ov(root, n); if (v === 'visible') v = ov(body, n); return v !== 'hidden' && v !== 'clip'; }; page.scroll = scrollOf(base, free('overflow-x'), free('overflow-y')); out.x = M.round(M.abs(scrollLeft.call(base)) + view.x); pageY = scrollTop.call(base); out.y = M.round(pageY + view.y); out.pageW = M.round(M.max(scrollWidth.call(base), view.w)); out.pageH = M.round(M.max(scrollHeight.call(base), view.h)); } else { out.x = 0; out.y = 0; out.pageW = M.round(view.w); out.pageH = M.round(view.h); }
     c.at = 0; walked = spent(); if (root) { c.over = null; walk(root, '', c, 0); flush(); }
     let act = null; let doc = document; for (let i = 0; i < 30; i++) { const t = nodeType.call(doc); const a = (t === 9 ? docActive : partActive).call(doc); if (!a) break; act = a; const s = shadowRoot.call(a); if (s) { doc = s; continue; } if (isFrame(localName.call(a))) { const g = frameOf(a, TOP); if (g) { doc = g.doc; continue; } } break; }
@@ -466,7 +467,7 @@ function swoopPage(ask) {
     const to = arr(); let k = 0; const give = arr(); const mine = arr(); for (let i = 0; i < nodes.length; i++) { const n = nodes[i]; if (n.gone) { to[i] = n.up < 0 ? 0 : to[n.up]; continue; } to[i] = k; n.id = k++; if (n.up >= 0) n.up = to[n.up]; push(give, n); push(mine, els[i]); }
     for (let i = 0; i < give.length; i++) { const n = give[i]; const t = n.name.length; n.name = short(n.name, n.kind === 'text' ? 2000 : 300); if (n.name.length < t) flag(n, 'cut'); let h = false; const f = ['name', 'value', 'hint', 'says']; for (let q = 0; q < 4; q++) if (typeof n[f[q]] === 'string') { if (f[q] === 'says') n.says = short(n.says, 300); n[f[q]] = say(n[f[q]]); h = h || hushed; } if (n.options) for (let q = 0; q < n.options.length; q++) { n.options[q] = say(n.options[q]); h = h || hushed; } if (h) { flag(n, 'secret'); mark(n.box, 'secret'); } if (!n.marks.length) delete n.marks; if (!n.name) delete n.name; delete n.box; }
     const root = rootElement.call(document); const marks = arr(); watch(); const u = docURL.call(document) || ''; out.url = say(short(plain(u), 2000)); out.host = host(u); out.title = say(short(line(docTitle.call(document) || ''), 300)); out.lang = root ? short(line(attr(root, 'lang')), 40) : ''; const b = bodyOf.call(document) || root; out.dir = b && css(style(b), 'direction') === 'rtl' ? 'rtl' : 'ltr'; out.ready = ready.call(document); out.w = M.round(view.w); out.h = M.round(view.h);
-    if (!sure) push(marks, 'unsure'); if (changed.length) push(marks, 'changed'); if (cards || (pays && (sums || is(rx(T`checkout|payment|\/pay\b|zahlung|kasse|paiement|pago|pagamento`, 'i'), u)))) push(marks, 'pay'); if (full || late) push(marks, 'cut'); out.marks = marks; out.changed = changed; out.unseen = unseen; if ((full || late) && hush.length) blind = true; out.black = blind ? 'all' : black; out.nodes = give; out.ms = spent(); els.length = 0; for (let i = 0; i < mine.length; i++) push(els, mine[i]); return out;
+    if (!sure) push(marks, 'unsure'); if (changed.length) push(marks, 'changed'); if (cards || (pays && (sums || is(rx(T`checkout|payment|\/pay\b|zahlung|kasse|paiement|pago|pagamento`, 'i'), u)))) push(marks, 'pay'); if (full || late) push(marks, 'cut'); out.marks = marks; out.changed = changed; out.unseen = unseen; if ((full || late) && hush.length) blind = true; out.black = blind ? 'all' : black; out.nodes = give; out.ms = now.call(W.Date) - born; els.length = 0; for (let i = 0; i < mine.length; i++) push(els, mine[i]); return out;
   }
 
   // --- The answers
