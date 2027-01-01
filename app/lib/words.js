@@ -47,7 +47,15 @@ const PACED = Object.entries(PACE).map(([k, l]) => [k, new Set(l.map(flat))]); c
 const BEGINS = [...STOP, ...PAUSE, ...TURNS].map(flat);
 /** Does this sentence, of which only the beginning may be known, stop or turn round what is being done? Then the hands wait until all of it was said. */
 const turnsRound = (text) => { const t = flat(text); return !!t && BEGINS.some((w) => (NO_SPACES.test(w) ? t.startsWith(w) : t === w || t.startsWith(`${w} `))); };
-const isStop = (text) => only(text, STOPS); const isPause = (text) => only(text, PAUSES); const isGoOn = (text) => only(text, ONS);
+/** What people put before and behind a stop when it has to be quick: "no no, stop", "wait, stop right there", "I said stop". Alone none of it stops anything. */
+const HURRY = [...PAUSE, 'no', 'no no', 'nope', 'oh', 'oh no', 'hey', 'ok', 'okay', 'alright', 'all right', 'just', 'i said', 'i say', 'can you', 'could you', 'you can', 'you should', 'will you', 'nein', 'oh nein', 'ich sagte', 'kannst du', 'non', 'oh non', "j'ai dit", 'ay', 'ay no', 'he dicho', 'ho detto', 'não', 'ai não', 'eu disse', 'nee', 'nie', 'нет', 'ні', 'я сказал', 'hayır', 'لا', 'नहीं', 'अरे', 'না', 'আরে', 'এই', '不', '不要', 'いや', '아니'].map(flat).sort((a, b) => b.length - a.length);
+const AT_ONCE = ['right now', 'right there', 'right away', 'immediately', 'at once', 'for now', 'there', 'sofort', 'auf der stelle', 'tout de suite', 'immédiatement', 'ahora mismo', 'inmediatamente', 'subito', 'agora mesmo', 'imediatamente', 'nu', 'meteen', 'natychmiast', 'немедленно', 'сейчас же', 'негайно', 'hemen', 'فورا', 'अभी', 'तुरंत', 'এখনই', 'এখুনি'].map(flat).sort((a, b) => b.length - a.length);
+function isStop(text) {
+  if (only(text, STOPS)) return true; let t = flat(text); if (!t || t.length > 60) return false;
+  for (let i = 0; i < 5; i++) { const a = HURRY.find((w) => t.startsWith(`${w} `)); const b = a ? '' : AT_ONCE.find((w) => t.endsWith(` ${w}`)); if (!a && !b) return false; t = a ? t.slice(a.length + 1) : t.slice(0, -b.length - 1); if (only(t, STOPS)) return true; }
+  return false;
+} 
+const isPause = (text) => only(text, PAUSES); const isGoOn = (text) => only(text, ONS);
 function only(text, WORDS) {
   let t = flat(text); if (!t || t.length > 60) return false;
   for (let again = true; again;) {

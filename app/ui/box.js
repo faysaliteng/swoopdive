@@ -27,6 +27,8 @@ const mood = (cls = '') => { $('box').classList.remove('good', 'bad', 'ask', 'ca
 /** What happens before something goes out: it asks first, or the job goes through to its end. Both stand there, the chosen one is lit; a click changes it, also in the middle of a job. */
 const sending = (how) => { auto = how === 'auto'; $('ask').setAttribute('aria-pressed', String(!auto)); $('auto').setAttribute('aria-pressed', String(auto)); };
 let asks = false; /* a question of the job stands there: the next step says that it was answered */ const state = (text, cls = '') => { asks = false; $('state').textContent = text; mood(cls); };
+/** It sounded like its name: the sign looks up at once, before it is known for certain. When it was not, the light goes out again and nothing else has happened. */
+let glance = null; const looksUp = () => { clearTimeout(glance); $('box').classList.add('maybe'); glance = setTimeout(() => $('box').classList.remove('maybe'), 900); };
 /** The ring around the sign: works, talks, listens, hears you, or is only waiting for its name. */
 const ring = () => { const c = $('box').classList; const on = { talks: aloud, hears: !aloud && talking && !!mic.hearing, listens: !aloud && talking && !mic.hearing, busy: (working || checking) && !rests && !aloud && !talking, ears: ears && !calm }; for (const k of Object.keys(on)) c.toggle(k, on[k]); if (!talking) air.rest(); air.buttons(); };
 /** The user shows a job by hand: a red sign, what was understood so far, and Stop. Nothing is written here meanwhile, so the field is not there. */
@@ -189,6 +191,7 @@ api.on((e) => {
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; slim(); if (!talking) $('t').focus(); } slim(); look(); return; }
+  if (e.kind === 'maybe') { looksUp(); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { setText(e.text); told('Enter starts it.'); slim(); write(true); return; }

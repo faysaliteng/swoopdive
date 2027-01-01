@@ -1,0 +1,60 @@
+'use strict';
+// "Stop" while a job runs, and the name while nothing does: both are heard by their sound the moment the speaker pauses, before one word of it is written down (app/lib/spotter.js, app/lib/ears.js).
+require('./helpers/seal');
+const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { EventEmitter } = require('node:events');
+const { createSpotter, createStopper, STOPS } = require('../app/lib/spotter'); const { createEars, RATE } = require('../app/lib/ears'); const W = require('../app/lib/words'); const { createVoice } = require('../app/lib/voice');
+const rest = (ms = 0) => new Promise((r) => setTimeout(r, ms)); const ms = (n) => Math.round((n * RATE) / 1000); const temp = () => fs.mkdtempSync(path.join(os.homedir(), 'stop-'));
+
+/** Ears with made-up sound: `heard(samples, sure)` is the part that knows "stop" by its sound, `now` the one that knows the name. The clock is the sound itself. */
+function ears({ text = () => '', heard = () => false, now = null, name = 'Diva', job = true } = {}) {
+  W.nameIs(name); const x = { out: [], at: 0, looks: [] }; const spotter = { reset() {}, hear: () => null, now: () => (now ? now(x.at) : null) };
+  x.ears = createEars({ platform: 'darwin', emit: (e) => x.out.push({ ...e, at: x.at }), write: async (s) => text(s), spot: () => spotter, stopper: () => ({ is: (s, sure) => { x.looks.push({ long: s.length, sure, at: x.at }); return heard(s, sure, x.at); } }), vad: { accept: (s) => Math.abs(s[0]) > 0.01, reset() {} } });
+  x.say = async (level, long) => { for (let i = 0; i < long / 32; i++) { x.at += 512; x.ears.hear(new Float32Array(512).fill(level)); await rest(); } }; x.kinds = () => x.out.map((e) => (e.kind === 'halt' ? `halt ${e.on}` : e.kind)); x.of = (k) => x.out.find((e) => e.kind === k); x.ears.wake(true); if (job) x.ears.job(true); return x;
+}
+const back = (f) => async () => { try { await f(); } finally { W.nameIs('SwoopDive'); } };
+
+test('stop: the hands rest the moment it is heard, and the job ends as soon as it is written down, without waiting for silence', back(async () => {
+  const x = ears({ text: () => 'Stop.', heard: (s, sure) => sure === true }); await x.say(0.3, 400); const end = x.at; await x.say(0, 300);
+  assert.deepStrictEqual(x.kinds(), ['halt true', 'stop']); assert.ok(x.of('halt').at - end <= ms(64), `the hands rest after ${(x.of('halt').at - end) / 16} ms`); assert.ok(x.of('stop').at - end <= ms(130), `stopped after ${(x.of('stop').at - end) / 16} ms`);
+  const idle = ears({ text: () => 'Stop.', heard: () => true, job: false }); await idle.say(0.3, 400); await idle.say(0, 1500); assert.strictEqual(idle.looks.length, 0, 'nothing runs, so nobody listens for it'); assert.ok(!idle.kinds().includes('halt true'));
+}));
+
+test('stop: one short word that sounded like it counts although the speech model wrote something else; a sentence does not, and the hands go on', back(async () => {
+  for (const [wrote, long] of [['So.', 400], ['100.', 500], ['Isto aqui.', 500]]) { const x = ears({ text: () => wrote, heard: (s, sure) => sure === true }); await x.say(0.3, long); await x.say(0, 600); assert.strictEqual((x.of('stop') || {}).text, 'Stop.', `${wrote} ${x.kinds()}`); }
+  for (const [wrote, long] of [['Stop music.', 700], ['They told me to stop at the bakery.', 2200], ['So we went home and had tea.', 1800]]) { const x = ears({ text: () => wrote, heard: (s, sure) => sure === true }); await x.say(0.3, long); await x.say(0, 900); assert.ok(!x.of('stop'), wrote); assert.deepStrictEqual(x.kinds().slice(-2), ['halt false', 'passed'], wrote); }
+  const d = ears({ text: () => 'Hey David.', heard: (s, sure) => sure === true }); await d.say(0.3, 400); await d.say(0, 900); assert.ok(!d.of('stop'), 'somebody else was called');
+}));
+
+test('stop: said while others talk without a break it still halts the hands, and they go on when the talk goes on and was something else', back(async () => {
+  const x = ears({ text: () => 'and then we took the other road', heard: (s, sure, at) => !sure && at > ms(1500) && at < ms(1900) }); await x.say(0.3, 4000); const on = x.out.filter((e) => e.kind === 'halt');
+  assert.deepStrictEqual(on.map((e) => e.on), [true, false]); assert.ok(on[0].at < ms(1800)); assert.ok(on[1].at - on[0].at < ms(1000), 'for less than a second'); assert.ok(x.looks.every((l) => l.long <= ms(1700)), 'only the last moments are looked at'); assert.ok(x.looks.filter((l) => !l.sure).length >= 8);
+}));
+
+test('stop: in two pieces, and with what people put around it', back(async () => {
+  const x = ears({ text: (s) => (s.length > ms(1400) ? 'Wait, stop.' : s.length > ms(1000) ? 'Wait.' : 'Hop.') }); await x.say(0.3, 400); await x.say(0, 420); await x.say(0.3, 400); await x.say(0, 700); assert.strictEqual((x.of('stop') || {}).text, 'Wait, stop.', x.kinds().join());
+  for (const t of ['Wait, stop.', 'No, no, stop!', 'I said stop', 'Stop right there.', 'Okay stop now please', 'Nein, stopp!', 'না, থামো', 'Hold on, cancel that.', 'Oh no, stop it immediately!']) assert.ok(W.isStop(t), t);
+  for (const t of ['No', 'Wait', 'Right now', 'Can you', 'No, stop the music', 'Hey, stop at the third picture', 'You can cancel the order', 'I said no']) assert.ok(!W.isStop(t), t);
+}));
+
+test('the name: the window looks up at the pause, and it is awake as soon as that moment was read; a name that was none leaves nothing behind', back(async () => {
+  const call = (at) => ({ begin: at - ms(600), end: at - ms(60) }); const x = ears({ text: () => 'Hey Diva.', now: call, job: false }); await x.say(0.3, 700); const end = x.at; await x.say(0, 400);
+  assert.deepStrictEqual(x.kinds().slice(0, 2), ['maybe', 'wake']); assert.ok(x.of('maybe').at - end <= ms(64)); assert.ok(x.of('wake').at - end <= ms(130));
+  const y = ears({ text: () => 'Hey David.', now: call, job: false }); await y.say(0.3, 700); await y.say(0, 900); assert.ok(y.of('maybe') && !y.of('wake'), y.kinds().join());
+}));
+
+test('the sounds: both parts are one listener each, asked with the silence that would only come later', () => {
+  const dir = temp(); const tmp = temp(); const all = [...new Set(STOPS.flatMap((l) => l.split(' ')).concat(['HH', 'EY1', 'AY1', 'M', 'IY1', 'N', 'UW1']))]; fs.writeFileSync(path.join(dir, 'tokens.txt'), all.map((t, i) => `${t} ${i}`).join('\n'));
+  const made = []; let fed = []; let hit = null; const engine = { KeywordSpotter: class { constructor(c) { this.list = fs.readFileSync(c.keywordsFile, 'utf8'); made.push(this); } createStream() { const s = { n: 0, acceptWaveform: ({ samples }) => { s.n += samples.length; fed.push([s, samples.length]); } }; return s; } isReady(s) { return s.n >= 512; } decode(s) { s.n -= 512; } getResult(s) { return hit && hit(s) ? { keyword: 'name', timestamps: [0.1, 0.3] } : {}; } } };
+  const stop = createStopper({ engine, dir, tmp }); assert.strictEqual(made.length, 1); assert.ok(made[0].list.split('\n').filter(Boolean).length > 20); assert.strictEqual(stop.is(new Float32Array(8000)), false); assert.strictEqual(new Set(fed.map((f) => f[0])).size, 2, 'at a pause it is looked at twice');
+  fed = []; stop.is(new Float32Array(8000), false); assert.strictEqual(new Set(fed.map((f) => f[0])).size, 1, 'in the middle of talk once'); hit = () => true; assert.strictEqual(stop.is(new Float32Array(8000), false), true); hit = null;
+  const s = createSpotter({ engine, dir, name: 'Minu', tmp }); for (let i = 0; i < 20; i++) s.hear(new Float32Array(512).fill(0.1)); assert.strictEqual(s.now(), null); hit = () => true; const c = s.now(); assert.ok(c && c.begin >= c.end && c.end >= 0, JSON.stringify(c));
+});
+
+test('the app: the hands rest at "stop" and go on when it was none, the window hears of the name at once, and a job that begins or ends is told to the ears', async () => {
+  const e = new EventEmitter(); const posts = []; const calls = []; const events = []; let busy = false; e.postMessage = (m) => posts.push(m); e.kill = () => {}; const s = { voice: true, voiceModel: 'quick', voiceLanguage: '', voiceWake: true, voiceAuto: true, voiceStay: false, talks: 'off', callName: 'SwoopDive', nameSpelled: [], voiceOnly: false };
+  const voice = createVoice({ store: { settings: () => s, voice: () => null, set: (p) => Object.assign(s, p) }, service: { busy: () => busy, stop: async () => { calls.push('stop'); busy = false; }, say: async () => ({ ok: true }), call: async (n, a) => { calls.push(`${n} ${a && a.on}`); } }, models: { has: (id) => id === 'quick' || id === 'spot', home: (id) => `/${id}`, config: () => ({}), vadFile: 'v', list: () => [], busy: () => null, stop() {}, hasWho: () => false }, spawn: () => e, emit: (x) => events.push(x), mic() {} });
+  voice.apply(); e.emit('message', { kind: 'ready' }); const spot = posts.filter((p) => p.op === 'spot').pop(); assert.deepStrictEqual([spot.dir, spot.name], ['/spot', ''], 'for "stop" the part is there whatever its name is');
+  e.emit('message', { kind: 'halt', on: true }); assert.deepStrictEqual(calls.filter((c) => c.startsWith('mind')), [], 'nothing runs'); busy = true; voice.aloud({ kind: 'started' }); await rest(5); assert.ok(posts.some((p) => p.op === 'job' && p.args[0] === true), JSON.stringify(posts.slice(-4)));
+  e.emit('message', { kind: 'halt', on: true }); e.emit('message', { kind: 'halt', on: false }); assert.deepStrictEqual(calls.filter((c) => c.startsWith('mind')), ['mind true', 'mind false']); e.emit('message', { kind: 'maybe' }); assert.ok(events.some((x) => x.kind === 'voice_maybe'));
+  e.emit('message', { kind: 'halt', on: true }); e.emit('message', { kind: 'stop', text: 'Stop.' }); await rest(5); assert.ok(calls.includes('stop')); voice.close();
+});

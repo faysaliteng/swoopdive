@@ -246,7 +246,7 @@ async function teach() { $('teach').disabled = true; const r = await api.call('t
 function getting(g) {
   if (g && $('first-voices') && S && S.voice && S.voice.whole) $('first-voices').textContent = comingText({ ...S.voice, getting: g });
   const home = $(g && g.id === 'talk' ? 'talk-get' : g && g.id === 'india' ? 'india' : 'voice-get-home'); if ($('voice-get').parentNode !== home) home.append($('voice-get')); $('voice-get').hidden = !g; if (!g) return; if (g.id === 'talk') $('talk-load').disabled = true; // next to the button that started it
-  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears your own name' : g.id === 'talk' ? ' the natural voices' : g.id === 'india' ? ' the Indian voices' : g.id === 'who' ? ' what tells voices apart' : ' the speech model'}: ${Math.round((g.part / 0.8) * 100)} %` : `Unpacking: ${Math.min(100, Math.max(0, Math.round((g.part - 0.8) * 500)))} %`; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
+  $('voice-get-bar').value = g.part; const t = g.part < 0.8 ? `Downloading${g.id === 'spot' ? ' what hears “stop” and the name at once' : g.id === 'talk' ? ' the natural voices' : g.id === 'india' ? ' the Indian voices' : g.id === 'who' ? ' what tells voices apart' : ' the speech model'}: ${Math.round((g.part / 0.8) * 100)} %` : `Unpacking: ${Math.min(100, Math.max(0, Math.round((g.part - 0.8) * 500)))} %`; if ($('voice-get-text').textContent !== t) $('voice-get-text').textContent = t;
 }
 const pretty = (x) => (!x ? 'Off' : S.platform === 'darwin' ? x.replace('CommandOrControl', '⌘').replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧').replace(/\+/g, ' ') : x.replace('CommandOrControl', 'Ctrl').replace(/\+/g, ' + '));
 
@@ -272,7 +272,7 @@ function event(e) {
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
   if (e.kind === 'voice_teach') return lesson(e);
-  if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears your own name could not be downloaded. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
+  if (e.kind === 'voice_get') { if (e.ended) { if (e.id === 'spot' && e.error) note(`What hears “stop” and the name at once could not be downloaded. Both work without it, a moment later. ${e.error}`, true); refresh(); } else getting(e); return undefined; }
   if (e.kind === 'voice_text' && e.from === 'win') { const box = S && S.busy ? $('steer') : $('task'); box.value = e.text; box.focus(); return undefined; }
   if (e.kind === 'voiceless') { note(e.text); return undefined; }
   if (e.kind === 'noted') { line(`Noted for later: ${e.text}`, 'say'); return undefined; }
