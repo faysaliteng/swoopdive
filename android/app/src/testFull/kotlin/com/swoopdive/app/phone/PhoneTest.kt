@@ -229,7 +229,7 @@ class PhoneTest {
         assertTrue(has("Android's accessibility service")); tap("I agree"); assertTrue(has("Now the AI that thinks for me")); assertFalse(has("Skills")); account(); s.desk.prefs.askedMic = true; a.pause().resume(); assertTrue(has("Ready. What shall I do?") && has("Skills") && has("What I remember") && has("Sessions")); a.pause().stop(); assertTrue("who leaves finds the box", words().contains("Ask first"))
     }
     @Test(timeout = 60000) fun `the box makes room for the pointer`() {
-        s.desk.open(); turn(); val p = box().layoutParams as WindowManager.LayoutParams; val b = s.desk.javaClass.getDeclaredField("box").apply { isAccessible = true }.get(s.desk) as Box; repeat(5) { turn() }
+        s.desk.open(); turn(); val p = box().layoutParams as WindowManager.LayoutParams; val b = s.desk.javaClass.getDeclaredField("box").apply { isAccessible = true }.get(s.desk) as Floating; repeat(5) { turn() }
         val was = p.y; val x = p.x + 100f; val y = p.y + 60f; val t = Thread { b.leave(listOf(x to y)) }; t.start(); while (t.isAlive) turn(); assertNotEquals("it stayed over the place", was, (box().layoutParams as WindowManager.LayoutParams).y)
     }
 }

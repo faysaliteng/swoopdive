@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is true of the full version only: it works in every app, through Android's accessibility service. The version for Google Play has its own words for these names. -->
+<resources>
+    <string name="hello_text">Tell SwoopDive what to do on this phone, by voice or in writing. It opens the apps and does it with its own pointer, while you watch.</string>
+    <string name="tell_access_title">Android\'s accessibility service</string>
+    <string name="tell_access">SwoopDive uses it to read what stands on the screen in any app (names, texts, buttons, what you type into fields), to take pictures of the screen, and to tap, scroll and type for you. It does this only while a job of yours runs.</string>
+    <string name="tell_ai">While a job runs, your words, the texts on the screen and, when needed, pictures of it go over the internet to the AI service that you set up with your own key. Private things that stand on the screen are among them. Nothing goes to the maker of SwoopDive or to anybody else.</string>
+    <string name="tell_not">It buys nothing that you have not asked for, and before it pays you have a moment to say no, or it asks you. It does not see password fields and does not touch password managers. The lock of the screen stays yours. Without a job it reads nothing.</string>
+    <string name="open_box">Show the box</string>
+    <string name="open_box_text">The small box stays on top of every app. Talk to it or type into it there.</string>
+    <string name="works_now">A job is running. You see it in the box.</string>
+    <string name="step_one">First, switch me on</string>
+    <string name="step_access">Accessibility service</string>
+    <string name="step_access_on">On. You can switch it off there at any time.</string>
+    <string name="step_access_off">Android asks you to switch it on yourself. Open the page, choose “SwoopDive”, and switch it on. Android then asks in strong words whether it may have full control. That is what it needs to use your apps for you.</string>
+    <string name="step_access_idle">It is switched on, but Android is not running it at the moment. Switch it off and on again. While a test tool controls this phone, Android lets no such service run.</string>
+    <string name="step_access_blocked">If Android says that this setting is not allowed: open the app info, press the three dots at the top, choose “Allow restricted settings”, and come back.</string>
+    <string name="open_access">Open the settings page</string>
+    <string name="open_info">App info</string>
+    <string name="step_ai_text">Paste the key of the AI you use: OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others, or your own computer. Android encrypts the key on this phone, and it goes to that service only.</string>
+    <string name="get_key">Where do I get a key?</string>
+    <string name="answers">Answer what the phone asks during a job, such as whether an app may use the camera. From Android 14 on, Android shows such a question only to you; then SwoopDive waits for you</string>
+    <string name="pictures">Pictures of the screen, when words are not enough</string>
+    <string name="mic_text">Say “Hey %1$s” and what you want. While the small box is on the screen, the microphone is on and listens for this name; the phone itself turns what it hears into text. What is not said to me is thrown away at once. Close the box, switch the screen off or untick it, and the microphone is off.</string>
+    <string name="standby">Listen for “Hey %1$s” while the box is on the screen</string>
+    <string name="no_voice_behind">This Android does not let me hear you while another app is in front. Please type to me here.</string>
+    <string name="own_listens">I listen for “Hey %1$s” while my box is on the screen.</string>
+    <string name="own_answers">I answer what the phone asks during a job, such as whether an app may use the camera. From Android 14 on, Android shows such a question only to you; then I wait for you.</string>
+    <string name="own_leaves">What the phone asks during a job, I leave to you.</string>
+    <string name="own_pictures">I may take pictures of the screen when words are not enough.</string>
+    <string name="own_no_pictures">I take no pictures of the screen.</string>
+    <string name="ask_erase">This may erase the whole phone. Shall I press “%1$s”?</string>
+    <string name="taken_back">Your yes is taken back and the service is off. SwoopDive reads and sends nothing now.</string>
+    <string name="notice_title">SwoopDive is using this phone for you</string>
+    <string name="notice_text">You see its pointer and its box on the screen.</string>
+    <string name="service_summary">Lets SwoopDive read the screen and use apps for you, while you have given it a job.</string>
+    <string name="service_description">You tell SwoopDive what to do, and it does it in the apps on this phone, with a pointer you can see.\n\nWhile a job runs, it reads what stands on the screen, takes pictures of it when words are not enough, taps, scrolls and types. What it reads goes to the AI service that you have set up yourself, and to nobody else.\n\nWithout a job it reads nothing. You can stop it at any time, by voice, in its box or by switching the screen off, and switch it off here.</string>
+    <string name="order_hint">For example: set an alarm for 7:30</string>
+    <string name="own_no_skills">You have no skills yet. Say “make a skill called Good night: turn the sound off, then set an alarm for seven”.</string>
+    <string name="skill_steps_hint">Turn the sound off. Set an alarm for seven. Turn on Dark theme.</string>
+    <string name="skill_name_hint">Good night</string>
+    <string name="skill_when_hint">When I go to bed</string>
+</resources>

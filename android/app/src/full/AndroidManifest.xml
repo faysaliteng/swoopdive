@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The full version, an APK outside Google Play: it works in every app, through Android's accessibility service. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The apps in the launcher, so that "open Calculator" finds it. -->
+    <queries>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+    </queries>
+
+    <application>
+        <service
+            android:name=".phone.HandsService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/hands" />
+        </service>
+    </application>
+</manifest>

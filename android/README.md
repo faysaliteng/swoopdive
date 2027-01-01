@@ -4,6 +4,20 @@ There is nothing to install yet. This is the source of the app, for people who w
 
 You say or type what you want, and it does it in the apps on your phone. It works through Android's accessibility service: it reads what stands on the screen, taps, types, drags and scrolls, with a pointer of its own and a small box that tells what it does.
 
+**Two versions come from this one source.**
+
+| | `full` | `play` |
+|---|---|---|
+| Where it works | in all your apps | in a browser of its own |
+| How | Android's accessibility service | no such service is in it, not even one that is switched off |
+| Where it will come from | an APK outside the store | Google Play |
+| Its name for Android | `com.swoopdive.full` | `com.swoopdive.app` |
+| State | works, see below | only begun: its browser is not built yet, and the app says so |
+
+What both share lies in `app/src/main`, what only one of them has in `app/src/full` and `app/src/play`. `tools/check-play.sh` reads a finished `play` build and refuses it when anything of the other one, or anything else that Google Play does not allow, is in it; `tools/check-play-proof.sh` puts each of these things in on purpose to see that it does.
+
+What follows is about the full version.
+
 - **Voice.** It listens for its name while the box is on the screen, waits while you think, answers aloud when you spoke, and asks aloud. "Stop" ends everything. The phone's own recognition turns the sound into text, so which languages and accents it understands is up to the phone.
 - **You decide.** "Ask first" or "Auto". Drafts stay drafts. Before something is paid that you ordered you have three seconds to say no; what you did not order waits for your yes. Each of these can be changed in the settings, by voice or in writing too.
 - **Yours.** It remembers what you tell it to, learns skills in your own words, and keeps your last sessions on the phone until you delete them.
@@ -19,9 +33,10 @@ In these tests the steps came from a script instead of an AI, and the words reac
 
 - Android 11 gives the microphone only to the app that is in front. There SwoopDive is typed to.
 - From Android 14 on, Android shows its own questions (may this app use the camera?) only to the person. SwoopDive says so, waits, and goes on.
-- Google Play does not allow an app that uses this service to plan and carry out actions by itself, unless it is made first of all for people with disabilities. As it is, it will have to come from elsewhere.
+- Google Play does not allow an app that uses this service to plan and carry out actions by itself, unless it is made first of all for people with disabilities. So the full version comes from elsewhere, and there is a second one for Google Play.
 
 ```bash
-./gradlew assembleDebug     # needs JDK 17 or newer and the Android SDK
-./device-test.sh            # all checks, on the device or emulator that adb sees; it adds one made-up contact
+./gradlew assembleFullDebug assemblePlayDebug     # needs JDK 17 or newer and the Android SDK
+./device-test.sh                                  # all checks of the full version, on the device or emulator that adb sees; it adds one made-up contact
+./gradlew bundlePlayRelease && tools/check-play.sh app/build/outputs/bundle/playRelease/app-play-release.aab
 ```

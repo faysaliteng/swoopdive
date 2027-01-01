@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words of the version for Google Play, where they differ from those of the full one: it has no accessibility service and works in its own browser. -->
+<resources>
+    <string name="not_yet">This is the beginning of SwoopDive for Google Play. It will work in a browser of its own. That browser is not in this build yet, so it cannot do anything for you.</string>
+
+    <string name="hello_text">Tell SwoopDive what to do on the web, by voice or in writing. It does it in its own browser with its own pointer, while you watch.</string>
+    <string name="tell_web_title">Its own browser</string>
+    <string name="tell_web">SwoopDive opens web pages here, reads them, taps, scrolls and types in them for you. It does this only while a job of yours runs. It neither sees nor uses your other apps.</string>
+    <string name="tell_ai">While a job runs, your words, the texts of the web page in SwoopDive\'s browser and, when needed, pictures of it go over the internet to the AI service that you set up with your own key. Private things that stand on the page are among them. Nothing goes to the maker of SwoopDive.</string>
+    <string name="tell_not">It buys nothing that you have not asked for, and before it pays you have a moment to say no, or it asks you. It does not read what stands in password and card fields. Without a job it reads nothing.</string>
+    <string name="open_box">Open the browser</string>
+    <string name="open_box_text">SwoopDive works in this browser. Talk to it or type to it below the page.</string>
+    <string name="works_now">A job is running. You see it in the browser.</string>
+    <string name="step_ai_text">Paste the key of the AI you use: OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others. You make a key on the website of that service. Android encrypts the key on this phone, and it goes to that service only.</string>
+    <string name="pictures">Pictures of the page, when words are not enough</string>
+    <string name="own_pictures">I may take pictures of the page when words are not enough.</string>
+    <string name="own_no_pictures">I take no pictures of the page.</string>
+    <string name="mic_text">Say “Hey %1$s” and what you want. While SwoopDive is open on the screen, the microphone is on and listens for this name; the phone itself turns what it hears into text. What is not said to me is thrown away at once. Leave SwoopDive, switch the screen off or untick it, and the microphone is off.</string>
+    <string name="standby">Listen for “Hey %1$s” while SwoopDive is open on the screen</string>
+    <string name="own_listens">I listen for “Hey %1$s” while I am open on the screen.</string>
+    <string name="no_voice_behind">This Android does not let me hear you at the moment. Please type to me here.</string>
+    <string name="ask_erase">This may delete everything. Shall I press “%1$s”?</string>
+    <string name="taken_back">Your yes is taken back. SwoopDive reads and sends nothing now.</string>
+    <string name="notice_title">SwoopDive is working for you</string>
+    <string name="notice_text">You see its pointer in its browser.</string>
+    <string name="order_hint">For example: find a train from Graz to Vienna for tomorrow morning</string>
+    <string name="own_no_skills">You have no skills yet. Say “make a skill called Morning news: open the page of my newspaper, then read me the first three headlines”.</string>
+    <string name="skill_name_hint">Morning news</string>
+    <string name="skill_when_hint">When I ask for the news</string>
+    <string name="skill_steps_hint">Open the page of my newspaper. Read me the first three headlines.</string>
+</resources>

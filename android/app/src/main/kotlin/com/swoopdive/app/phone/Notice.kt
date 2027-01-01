@@ -28,4 +28,4 @@ object Notice {
     }
     fun remove(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(ID)
 }
-class StopReceiver : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { HandsService.live?.desk?.stop() } }
+class StopReceiver : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Desk.live?.stop() } }

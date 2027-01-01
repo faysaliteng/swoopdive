@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tries SwoopDive's hands on a connected phone or emulator, with the AI that reads from a script (test build only). No key and no network is needed.
-#   ./gradlew assembleDebug && ./device-test.sh [folder for the pictures]
+# Tries the hands of the full version on a connected phone or emulator, with the AI that reads from a script (test build only). No key and no network is needed.
+#   ./gradlew assembleFullDebug && ./device-test.sh [folder for the pictures]
 # Take a phone or an emulator for tests: it installs the test build, switches its accessibility service on, and adds one made-up contact.
 # No other tool that drives the phone may run beside it (Appium, uiautomator): while one does, Android runs no accessibility service.
 set -u
 cd "$(dirname "$0")" || exit 1
-PKG=com.swoopdive.app.debug; TAG=SwoopDiveTest; PAGE=http://127.0.0.1:8799/test; OUT=${1:-build/device-test}; mkdir -p "$OUT"; good=0; bad=0; n=0; m=0
+PKG=com.swoopdive.full.debug; TAG=SwoopDiveTest; PAGE=http://127.0.0.1:8799/test; OUT=${1:-build/device-test}; mkdir -p "$OUT"; good=0; bad=0; n=0; m=0
 
 ok() { good=$((good + 1)); echo "  ok    $1"; }
 no() { bad=$((bad + 1)); echo "  FAILS $1"; log | tail -25 | sed 's/^/        /'; order nodes > /dev/null; }
@@ -24,7 +24,7 @@ begin() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; order "$2" > /de
 job() { begin "$1" "$2" "$3"; until_log 60 '^end: ' || { no "it comes to an end"; order stop > /dev/null; until_log 5 '^end: '; }; }
 page() { job "The test page" auto "do open $PAGE / wait Full name // done Full name | open"; }
 
-adb wait-for-device; put() { adb install -r -t app/build/outputs/apk/debug/app-debug.apk > /dev/null; }; for i in 1 2 3 4 5 6; do put && break; [ $i = 6 ] && exit 1; sleep 15; done # a phone that has only just started may not take it yet
+adb wait-for-device; put() { adb install -r -t app/build/outputs/apk/full/debug/app-full-debug.apk > /dev/null; }; for i in 1 2 3 4 5 6; do put && break; [ $i = 6 ] && exit 1; sleep 15; done # a phone that has only just started may not take it yet
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
 adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent HOME
 adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null

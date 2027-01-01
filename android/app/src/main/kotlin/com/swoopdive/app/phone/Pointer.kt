@@ -7,45 +7,33 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
-import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.hypot
 
 /** SwoopDive's own pointer. It lies over everything, takes no touch, and is seen at every place that is clicked, pulled or written into. */
-class Pointer(private val c: Context) {
-    private val wm = c.getSystemService(WindowManager::class.java); private val main = Handler(Looper.getMainLooper())
+class Pointer(private val c: Context, private val on: Sheets) : Dot {
+    private val main = Handler(Looper.getMainLooper())
     private var view: Sheet? = null
 
-    fun show() = onMain {
-        if (view != null) return@onMain
-        val v = Sheet(c)
-        val p = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
-        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; p.fitInsetsTypes = 0; p.title = "SwoopDive pointer"
-        wm.addView(v, p); view = v
-    }
-    fun remove() = onMain { view?.let { try { wm.removeViewImmediate(it) } catch (_: IllegalArgumentException) {} }; view = null }
-    /** For a picture of the screen: not to be seen for a moment. */
-    fun hide(on: Boolean) = onMain { view?.alpha = if (on) 0f else 1f }
+    override fun show() = onMain { if (view == null) view = Sheet(c).also { on.put(it) } }
+    override fun remove() = onMain { view?.let { on.take(it) }; view = null }
+    override fun hide(on: Boolean) = onMain { view?.alpha = if (on) 0f else 1f }
 
-    /** Goes there, on a light curve as a hand does, and is there when this returns. */
-    fun go(x: Float, y: Float) {
+    override fun go(x: Float, y: Float) {
         val v = view ?: return; val far = hypot(x - v.px, y - v.py); if (far < 3) return
         val ms = (70 + far * 0.1f).toLong().coerceIn(90, 240)
         onMain { v.fly(x, y, ms) }; SystemClock.sleep(ms + 12)
     }
-    /** Runs along while the finger is pulled. */
-    fun follow(points: List<Pair<Float, Float>>, ms: Long) { val v = view ?: return; main.post { v.follow(points, ms) } }
-    fun press(on: Boolean) { val v = view ?: return; main.post { v.press(on) } }
-    fun writes(on: Boolean) { val v = view ?: return; main.post { v.writing = on; v.invalidate() } }
+    override fun follow(points: List<Pair<Float, Float>>, ms: Long) { val v = view ?: return; main.post { v.follow(points, ms) } }
+    override fun press(on: Boolean) { val v = view ?: return; main.post { v.press(on) } }
+    override fun writes(on: Boolean) { val v = view ?: return; main.post { v.writing = on; v.invalidate() } }
 
     private fun onMain(f: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) return f()

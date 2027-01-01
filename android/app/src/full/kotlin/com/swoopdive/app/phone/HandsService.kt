@@ -36,11 +36,11 @@ class HandsService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        desk = Desk(this); live = this
+        desk = Desk(FullGround(this)); live = this
         listen(false)
         // Switching the screen off is one more way to stop at once.
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
-        desk.begin(); onLive?.invoke()
+        Desk.come(desk)
     }
 
     /** Events are only asked for while a job runs. */
@@ -66,7 +66,7 @@ class HandsService : AccessibilityService() {
     private fun gone() {
         if (live !== this) return
         live = null; try { unregisterReceiver(screenOff) } catch (_: IllegalArgumentException) {}
-        desk.close(); onLive?.invoke()
+        Desk.gone(desk)
     }
 
     /** Carries out the gesture and waits for its end. false: Android broke it off. */
@@ -103,7 +103,6 @@ class HandsService : AccessibilityService() {
     companion object {
         /** The running service, when the person has switched it on. */
         @Volatile var live: HandsService? = null; private set
-        var onLive: (() -> Unit)? = null
         /** Has the person switched it on in the settings? It may still not run, for example after an update. */
         fun switchedOn(c: Context): Boolean {
             val me = ComponentName(c, HandsService::class.java)

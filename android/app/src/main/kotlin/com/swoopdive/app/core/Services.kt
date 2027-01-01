@@ -1,31 +1,32 @@
 package com.swoopdive.app.core
 
+import com.swoopdive.app.BuildConfig
 import java.net.URI
 
 enum class Format { OPENAI, ANTHROPIC }
 
 /** An AI service known by name. Every other address works too; its format is found by trying. */
 /** [key]: how its keys begin. [model]: the one to begin with, where the list of the service does not say which is meant for this. */
-data class Service(val id: String, val name: String, val url: String, val get: String, val format: Format = Format.OPENAI, val key: Regex? = null, val model: String = "", val effort: Boolean = false)
+data class Service(val id: String, val name: String, val url: String, val format: Format = Format.OPENAI, val key: Regex? = null, val model: String = "", val effort: Boolean = false)
 
 /** A place where an address may answer. */
 data class Door(val format: Format, val base: String) { val path get() = base + if (format == Format.OPENAI) "/chat/completions" else "/messages" }
 
 object Services {
     val all = listOf(
-        Service("openai", "OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys", key = Regex("^sk-(?:proj|svcacct|admin)-")),
-        Service("anthropic", "Anthropic", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys", Format.ANTHROPIC, Regex("^sk-ant-"), "claude-sonnet-5-6"),
-        Service("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey", key = Regex("^(?:AIza|AQ\\.)")),
-        Service("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys", key = Regex("^sk-or-")),
-        Service("perplexity", "Perplexity", "https://api.perplexity.ai/orchestrator/v1", "https://console.perplexity.ai", key = Regex("^pplx-"), effort = true),
-        Service("xai", "xAI", "https://api.x.ai/v1", "https://console.x.ai", key = Regex("^xai-")),
-        Service("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys"),
-        Service("mistral", "Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys"),
-        Service("groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys", key = Regex("^gsk_")),
-        Service("qwen", "Alibaba (Qwen)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "https://modelstudio.console.alibabacloud.com"),
-        Service("moonshot", "Moonshot (Kimi)", "https://api.moonshot.ai/v1", "https://platform.moonshot.ai/console/api-keys"),
-        Service("zai", "Z.ai (GLM)", "https://api.z.ai/api/paas/v4", "https://z.ai/manage-apikey/apikey-list", key = Regex("^[0-9a-f]{32}\\.\\w{16}$")),
-        Service("other", "Another service, or my own computer", "", ""),
+        Service("openai", "OpenAI", "https://api.openai.com/v1", key = Regex("^sk-(?:proj|svcacct|admin)-")),
+        Service("anthropic", "Anthropic", "https://api.anthropic.com/v1", Format.ANTHROPIC, Regex("^sk-ant-"), "claude-sonnet-5-6"),
+        Service("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", key = Regex("^(?:AIza|AQ\\.)")),
+        Service("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", key = Regex("^sk-or-")),
+        Service("perplexity", "Perplexity", "https://api.perplexity.ai/orchestrator/v1", key = Regex("^pplx-"), effort = true),
+        Service("xai", "xAI", "https://api.x.ai/v1", key = Regex("^xai-")),
+        Service("deepseek", "DeepSeek", "https://api.deepseek.com/v1"),
+        Service("mistral", "Mistral", "https://api.mistral.ai/v1"),
+        Service("groq", "Groq", "https://api.groq.com/openai/v1", key = Regex("^gsk_")),
+        Service("qwen", "Alibaba (Qwen)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
+        Service("moonshot", "Moonshot (Kimi)", "https://api.moonshot.ai/v1"),
+        Service("zai", "Z.ai (GLM)", "https://api.z.ai/api/paas/v4", key = Regex("^[0-9a-f]{32}\\.\\w{16}$")),
+        Service("other", "Another service, or my own computer", ""),
     )
 
     /** Whose key is this? Only when its form says so for certain. */
@@ -54,14 +55,14 @@ object Services {
     fun base(url: String): String {
         val u = try { URI(url.trim()) } catch (_: Exception) { throw Wrong("This is not a web address.") }
         val host = u.host ?: throw Wrong("This is not a web address.")
-        val near = HERE.matches(host) || NEAR.matches(host)
-        if (!(u.scheme.equals("https", true) || u.scheme.equals("http", true) && near)) throw Wrong("The address must begin with https://. Only a computer in your own network may do without.")
+        val near = HERE.matches(host) && (HOME || BuildConfig.DEBUG) || HOME && NEAR.matches(host)
+        if (!(u.scheme.equals("https", true) || u.scheme.equals("http", true) && near)) throw Wrong("The address must begin with https://." + if (HOME) " Only a computer in your own network may do without." else "")
         if (u.rawUserInfo != null) throw Wrong("Put the key into its own field, not into the address.")
         val port = if (u.port > 0) ":${u.port}" else ""
         return ("${u.scheme.lowercase()}://$host$port${u.rawPath ?: ""}").trimEnd('/').replace(Regex("/(?:chat/completions|messages|responses|models)$"), "").trimEnd('/')
     }
     /** Does this address go through the own network without encryption? */
-    fun open(url: String) = url.trim().startsWith("http://", true) && !HERE.matches(try { URI(url.trim()).host ?: "" } catch (_: Exception) { "" })
+    fun open(url: String) = HOME && url.trim().startsWith("http://", true) && !HERE.matches(try { URI(url.trim()).host ?: "" } catch (_: Exception) { "" })
 
     fun nameOf(url: String): String { val b = try { base(url) } catch (_: Wrong) { return "" }; return all.firstOrNull { it.url == b }?.name ?: (URI(b).host ?: "") }
 

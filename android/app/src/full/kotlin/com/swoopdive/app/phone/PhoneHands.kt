@@ -20,7 +20,7 @@ import com.swoopdive.app.core.*
 import java.io.ByteArrayOutputStream
 
 /** The hands of a job on the real phone. Everything here runs on the job's own thread. */
-class PhoneHands(private val s: HandsService, private val pointer: Pointer, private val box: Box, private val rules: Rules, private val control: Control) : Hands {
+class PhoneHands(private val s: HandsService, private val pointer: Dot, private val box: Floating, private val rules: Rules, private val control: Control) : Hands {
     private val apps = Apps(s, rules)
     private var units = Units(1080, 2400)
     /** The nodes of the last look, by window and number, so that a step reaches the very thing it found. */

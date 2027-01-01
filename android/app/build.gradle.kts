@@ -12,11 +12,18 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.swoopdive.app"
         minSdk = 30 // AccessibilityService.takeScreenshot and "Enter" as an action of a field came with Android 11
         targetSdk = 36
         versionCode = 2
         versionName = "0.2.0"
+    }
+    // Two versions from one source. Neither is a part of the other: what only one of them has lies in its own folder, src/play or src/full, and never in src/main.
+    flavorDimensions += "way"
+    productFlavors {
+        // For Google Play: no accessibility service, not even one that is switched off. It works in its own browser. tools/check-play.sh reads the finished build.
+        create("play") { dimension = "way"; applicationId = "com.swoopdive.app" }
+        // An APK outside the store, with a name of its own, so that both can stand side by side: it works in every app, through Android's accessibility service.
+        create("full") { dimension = "way"; applicationId = "com.swoopdive.full" }
     }
     if (signing != null) signingConfigs.create("owner") {
         storeFile = rootProject.file(signing.getProperty("storeFile")); storePassword = signing.getProperty("storePassword"); keyAlias = signing.getProperty("keyAlias"); keyPassword = signing.getProperty("keyPassword")

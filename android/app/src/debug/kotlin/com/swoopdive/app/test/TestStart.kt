@@ -3,24 +3,20 @@ package com.swoopdive.app.test
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.net.Uri
-import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
-import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
 import com.swoopdive.app.core.AiAccount
 import com.swoopdive.app.core.Mode
 import com.swoopdive.app.core.Outcome
 import com.swoopdive.app.core.Shown
 import com.swoopdive.app.phone.Desk
-import com.swoopdive.app.phone.HandsService
 
 /**
  * Android calls this before anything else of the app: the scripted AI begins to listen, and what happens is written into the phone's log.
- * A connected computer gives orders with: adb shell content call --uri content://com.swoopdive.app.debug.test --method job --arg <the order in Base64>
+ * A connected computer gives orders with: adb shell content call --uri content://com.swoopdive.full.debug.test --method job --arg <the order in Base64>
  */
 class TestStart : ContentProvider() {
     override fun onCreate(): Boolean {
@@ -39,7 +35,7 @@ class TestStart : ContentProvider() {
         return true
     }
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }; val desk = HandsService.live?.desk ?: return out.apply { putString("says", "the service is off") }
+        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }; val desk = Desk.live ?: return out.apply { putString("says", "there is no desk") }
         Handler(Looper.getMainLooper()).post {
             when (method) {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }
@@ -49,26 +45,11 @@ class TestStart : ContentProvider() {
                 // Everything is set up, with the AI that reads from a script.
                 "account" -> desk.prefs.apply { named = true; agreed = true; askedMic = true; service = "other"; url = FakeAi.URL; model = "script"; vault.put("not-a-key"); standby = true; speech = "auto" }.also { desk.settle() }
                 "answers" -> { desk.prefs.answers = words == "on"; Log.i(FakeAi.TAG, "answers: $words") }
-                "nodes" -> HandsService.live?.windows?.forEach { w -> w.root?.let { nodes(it, 0) } }
-                "where" -> where(words)
+                "nodes" -> Sight.nodes(); "where" -> Sight.where(words)
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
             }
         }
         return out.apply { putString("says", if (desk.working) "working" else "ready") }
-    }
-    /** Can the person see the button of this name, or does the box lie over it? Both places as Android tells them, not as the box thinks. */
-    private fun where(name: String) {
-        val all = HandsService.live?.windows ?: return; val screen = Rect(); all.forEach { val r = Rect(); it.getBoundsInScreen(r); screen.union(r) }
-        val box = all.filter { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }.map { w -> Rect().also { w.getBoundsInScreen(it) } }.firstOrNull { it.height() < screen.height() * 0.8 }
-        fun look(n: AccessibilityNodeInfo): Rect? = if (n.isClickable && (n.text?.toString() == name || n.contentDescription?.toString() == name)) Rect().also { n.getBoundsInScreen(it) } else (0 until n.childCount).firstNotNullOfOrNull { i -> n.getChild(i)?.let { look(it) } }
-        val it = all.filter { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION }.firstNotNullOfOrNull { w -> w.root?.let { look(it) } }
-        Log.i(FakeAi.TAG, "where: $name $it, the box $box, ${if (it == null || box == null) "not found" else if (Rect.intersects(it, box)) "covered" else "in sight"}")
-    }
-    /** Everything Android says of what stands on the screen, for the log. */
-    private fun nodes(n: AccessibilityNodeInfo, deep: Int) {
-        val r = Rect(); n.getBoundsInScreen(r); val more = n.extras?.keySet()?.joinToString { k -> "$k=${n.extras.getCharSequence(k)}" }
-        Log.i("SwoopDiveNodes", "${" ".repeat(deep)}${n.className} text=${n.text} desc=${n.contentDescription} hint=${n.hintText} state=${n.stateDescription} tip=${n.tooltipText} pane=${n.paneTitle} label=${n.labeledBy?.text} click=${n.isClickable} edit=${n.isEditable} focus=${n.isFocused} seen=${n.isVisibleToUser} $r $more")
-        for (i in 0 until n.childCount) n.getChild(i)?.let { nodes(it, deep + 1) }
     }
     override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
     override fun getType(u: Uri): String? = null

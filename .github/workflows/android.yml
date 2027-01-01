@@ -1,12 +1,17 @@
 name: Android
-# Builds the app for Android phones and runs its unit tests. The APK is a test build, signed with a key that is made anew each time; nothing is published here.
+# Builds the two versions of the app for Android phones (play: for Google Play, full: an APK outside it) and runs their unit tests. What can be fetched here are test
+# builds, signed with a key that is made anew each time; nothing is published here.
 on:
   push:
-    branches: [main, android]
+    branches: [main, android, android-try]
     paths: ['android/**', '.github/workflows/android.yml']
   pull_request:
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
+    inputs:
+      images:
+        description: 'For a short try: only these Androids, for example ["android-34;default"]. Empty: all.'
+        default: ''
 permissions:
   contents: read
 # A newer push to the same branch takes the place of a run that is still going.
@@ -32,13 +37,15 @@ jobs:
             android/gradle/wrapper/gradle-wrapper.properties
       # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
       - name: Unit tests
-        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
-      - name: Lint, the test build, and whether the release compiles
-        run: ./gradlew --no-daemon --console=plain lintDebug assembleDebug assembleRelease
+        run: ./gradlew --no-daemon --console=plain testFullDebugUnitTest testPlayDebugUnitTest
+      - name: Lint, the test builds, and whether the releases compile
+        run: ./gradlew --no-daemon --console=plain lintFullDebug lintPlayDebug assembleDebug assembleRelease bundlePlayRelease
+      - name: Nothing is in the version for Google Play that must not be there
+        run: tools/check-play.sh app/build/outputs/apk/play/release/app-play-release-unsigned.apk app/build/outputs/bundle/playRelease/app-play-release.aab
       - uses: actions/upload-artifact@v4
         with:
           name: SwoopDive-android-test
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
       - if: failure()
         uses: actions/upload-artifact@v4
@@ -46,16 +53,35 @@ jobs:
           name: android-reports
           path: android/app/build/reports
 
-  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). On the branch android, or when somebody starts it by hand.
+  # Can the check for Google Play say no? Every forbidden thing is put into a build on purpose.
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+      - run: tools/check-play-proof.sh
+
+  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). On the branches android and android-try, or when somebody starts it by hand.
   phone:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/android-try'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         # Not Android 17: the emulator's screen service breaks down with it on these machines (surfaceflinger, hasReadColorBufferDma; seen on 1 January 2027).
-        image: ['android-30;default', 'android-31;default', 'android-33;default', 'android-34;default', 'android-36;google_apis']
+        image: ${{ fromJSON(inputs.images || '["android-30;default", "android-31;default", "android-33;default", "android-34;default", "android-36;google_apis"]') }}
     defaults:
       run:
         working-directory: android
@@ -70,7 +96,7 @@ jobs:
             android/**/*.kts
             android/gradle/wrapper/gradle-wrapper.properties
       - name: The test build
-        run: ./gradlew --no-daemon --console=plain assembleDebug
+        run: ./gradlew --no-daemon --console=plain assembleFullDebug
       - name: Get the emulator and its Android
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "system-images;${{ matrix.image }};x86_64" < /dev/null | grep -v '%' || true

@@ -1,6 +1,5 @@
 package com.swoopdive.app.phone
 
-import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.Intent
 import android.icu.text.Transliterator
@@ -11,16 +10,17 @@ import android.os.SystemClock
 import android.speech.SpeechRecognizer
 import com.swoopdive.app.MainActivity
 import com.swoopdive.app.R
+import com.swoopdive.app.Way
 import com.swoopdive.app.core.*
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Where everything comes together while the service runs: the box, the pointer, ear and mouth, and one job at a time. Used on the main thread. */
-class Desk(private val s: HandsService) : BoxTalk {
-    private val main = Handler(Looper.getMainLooper())
+/** Where everything comes together: the box, the pointer, ear and mouth, and one job at a time. It lives as long as its [Ground]. Used on the main thread. */
+class Desk(private val g: Ground) : BoxTalk {
+    private val s = g.context; private val main = Handler(Looper.getMainLooper())
     val prefs = Prefs(s); private val store = Store.of(s)
-    private val box = Box(s, this); private val pointer = Pointer(s)
+    private val box = g.panel(this); private val pointer = g.pointer()
     private var control: Control? = null
     private val hearing = Hearing({ SystemClock.elapsedRealtime() }, ::heard)
     private val voice = Voice(s, { hearing.part(it) }, { hearing.whole(it) }, ::deaf)
@@ -35,7 +35,14 @@ class Desk(private val s: HandsService) : BoxTalk {
 
     /** For the test build, which writes down what it sees here. Nobody listens in any other. */
     interface Watch { fun shown(s: Shown); fun ended(o: Outcome); fun picture(jpeg: ByteArray); fun did(line: String, ms: Long) {}; fun part(what: String, ms: Long) {}; fun heard(h: Heard) {} }
-    companion object { var watch: Watch? = null }
+    companion object {
+        var watch: Watch? = null
+        /** The one that is there now, if there is one. [onLive] is told when it comes and when it goes. */
+        @Volatile var live: Desk? = null; private set
+        var onLive: (() -> Unit)? = null
+        fun come(d: Desk) { live = d; d.begin(); onLive?.invoke() }
+        fun gone(d: Desk) { if (live !== d) return; live = null; d.close(); onLive?.invoke() }
+    }
 
     fun open() { prefs.boxOn = true; box.mode(prefs.mode); box.show(); settle(); ears() }
     fun close() { stop(); tick(false); main.removeCallbacks(earAgain); voice.stop(); mouth.close(); box.remove(); pointer.remove(); Notice.remove(s) }
@@ -57,15 +64,15 @@ class Desk(private val s: HandsService) : BoxTalk {
         if (account == null && !prefs.ready && plan == null) { ears(); answer(s.getString(R.string.first_set_up)); return settings() }
         mouth.hush(); hearing.close()
         val c = Control(prefs.mode) { x -> main.post { if (control != null) shown(x) } }
-        val rules = Rules(s.packageName, s.getString(R.string.app_name), prefs.answers, prefs.payAsk); val a = account ?: prefs.account()
+        val rules = Rules(s.packageName, s.getString(R.string.app_name), Way.answers != null && prefs.answers, prefs.payAsk); val a = account ?: prefs.account()
         val real = if (account != null || prefs.ready) AiClient(a) { d -> if (account == null) prefs.door = d } else null
         val ai = if (plan != null) QuickAi(plan.lines, Quick.says(plan, language(order)), real) else real!!
         val lines = ArrayList<String>(); lastLines = lines
-        val inner = PhoneHands(s, pointer, box, rules, c); val hands = object : Hands by inner { override fun did(line: String, ms: Long) { steps++; synchronized(lines) { lines += line }; inner.did(line, ms) } }
+        val inner = g.hands(rules, c); val hands = object : Hands by inner { override fun did(line: String, ms: Long) { steps++; synchronized(lines) { lines += line }; inner.did(line, ms) } }
         val about = listOf(store.memory.told(), store.skills.told(order)).filter { it.isNotEmpty() }.joinToString("\n\n")
         val job = Job(order.trim(), hands, ai, rules, c, prefs.pictures, store.sessions.talk(), "Now it is ${java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())}. The phone is set to ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}; the person is answered in the language of their job.", about, self)
         control = c; phase = Phase.WORKING; told = ""; steps = 0; began = SystemClock.elapsedRealtime(); hearing.working = true; hearing.asks = false
-        s.listen(true); pointer.show(); box.begins(); Notice.show(s); keyboard(Phase.WORKING); ears()
+        g.listen(true); pointer.show(); box.begins(); Notice.show(s); keyboard(Phase.WORKING); ears()
         Thread({
             val o = try { job.run() } catch (e: Exception) { Outcome(false, s.getString(R.string.broke, e.javaClass.simpleName)) }
             main.post { over(order, c, o) }
@@ -86,14 +93,14 @@ class Desk(private val s: HandsService) : BoxTalk {
 
     private fun over(order: String, c: Control, o: Outcome) {
         control = null; phase = Phase.OVER; hearing.working = false; hearing.asks = false
-        s.listen(false); s.softKeyboardController.setShowMode(AccessibilityService.SHOW_MODE_AUTO); pointer.remove(); Notice.remove(s)
+        g.listen(false); g.keyboard(false); pointer.remove(); Notice.remove(s)
         store.sessions.add(listOf(Job.SAID + order) + c.saidSoFar().map { Job.SAID + it } + "SwoopDive: ${o.say}")
         val t = if (o.stopped) s.getString(R.string.stopped) else o.say; box.ends(t, o.done); watch?.ended(o)
         if (!o.stopped) { lastSaid = t; answerable = aloud && t.trimEnd().endsWith('?'); say(t); if (answerable) waits() }
         ears()
     }
     /** While the hands work, the phone's keyboard stays away: it would cover half of the page. When it is the person's turn, it is there. */
-    private fun keyboard(p: Phase) { s.softKeyboardController.setShowMode(if (p == Phase.WORKING) AccessibilityService.SHOW_MODE_HIDDEN else AccessibilityService.SHOW_MODE_AUTO) }
+    private fun keyboard(p: Phase) = g.keyboard(p == Phase.WORKING)
 
     // --- What the person says or types
 
@@ -142,7 +149,7 @@ class Desk(private val s: HandsService) : BoxTalk {
             }
             "listening" -> { prefs.standby = on; if (!on) hearing.close(); if (on) t(R.string.own_listens, prefs.name.ifEmpty { "SwoopDive" }) else t(R.string.own_deaf) }
             "pictures" -> { prefs.pictures = on; t(if (on) R.string.own_pictures else R.string.own_no_pictures) }
-            "questions" -> { prefs.answers = on; t(if (on) R.string.own_answers else R.string.own_leaves) }
+            "questions" -> { val a = Way.answers ?: return null; prefs.answers = on; t(if (on) a.on else a.off) }
             "payments" -> { prefs.payAsk = !(on || v.startsWith("sec") || v.startsWith("auto")); t(if (prefs.payAsk) R.string.own_pay_ask else R.string.own_pay_seconds) }
             "name" -> { if (value.isBlank()) return null; prefs.name = if (value.equals("SwoopDive", true)) "" else value; t(R.string.own_name, prefs.name.ifEmpty { "SwoopDive" }) }
             else -> return null
@@ -151,8 +158,8 @@ class Desk(private val s: HandsService) : BoxTalk {
     }
     /** What the AI may change when the person asks for it in their own words. Called from the job's thread. */
     private val self = object : Self {
-        override fun wider(key: String, value: String): Boolean { val v = value.trim().lowercase(); return key == "mode" && v.startsWith("auto") && prefs.mode == Mode.ASK || key == "questions" && v == "on" && !prefs.answers || key == "payments" && !v.startsWith("ask") && prefs.payAsk || key == "pictures" && v == "on" && !prefs.pictures }
-        override fun says(key: String, value: String) = s.getString(when (key) { "mode" -> R.string.auto_text; "questions" -> R.string.own_answers; "payments" -> R.string.own_pay_seconds; else -> R.string.own_pictures })
+        override fun wider(key: String, value: String): Boolean { val v = value.trim().lowercase(); return key == "mode" && v.startsWith("auto") && prefs.mode == Mode.ASK || key == "questions" && Way.answers != null && v == "on" && !prefs.answers || key == "payments" && !v.startsWith("ask") && prefs.payAsk || key == "pictures" && v == "on" && !prefs.pictures }
+        override fun says(key: String, value: String) = s.getString(when (key) { "mode" -> R.string.auto_text; "questions" -> Way.answers?.on ?: R.string.own_unknown; "payments" -> R.string.own_pay_seconds; else -> R.string.own_pictures })
         override fun own(key: String, value: String): String = when (key) {
             "remember" -> store.memory.add(value)?.let { tell(s.getString(R.string.own_kept, it)); "It is kept: $it" } ?: "There was nothing to keep."
             "forget" -> store.memory.forget(value).let { if (it.isEmpty()) "Nothing of that is in the memory." else { tell(s.getString(R.string.own_forgot, it.joinToString("; "))); "Taken out of the memory: ${it.joinToString("; ")}" } }
@@ -190,7 +197,7 @@ class Desk(private val s: HandsService) : BoxTalk {
     private fun ears() {
         val on = box.shown && !off && gone == 0 && Voice.allowed(s) && (Voice.there(s) || prefs.far) && (prefs.standby || hearing.isOpen)
         if (on) { voice.start(); mouth.warm() } else voice.stop()
-        tick(on); box.listening(if (!on) Box.Ear.OFF else if (hearing.isOpen || working) Box.Ear.OPEN else Box.Ear.NAME)
+        tick(on); box.listening(if (!on) Panel.Ear.OFF else if (hearing.isOpen || working) Panel.Ear.OPEN else Panel.Ear.NAME)
     }
     private val beat = object : Runnable { override fun run() { if (!ticking) return; hearing.tick(); if (++turn % 20 == 0) calls(); main.postDelayed(this, 80) } }
     private fun tick(on: Boolean) { if (on == ticking) return; ticking = on; main.removeCallbacks(beat); if (on) main.post(beat) }
@@ -203,7 +210,7 @@ class Desk(private val s: HandsService) : BoxTalk {
         if (off) { hearing.close(); mouth.hush(); if (box.shown) { hidden = true; box.remove() } } else if (hidden) { hidden = false; box.show() }
         ears()
     }
-    /** The service has begun, after the phone was switched on or after an update. */
+    /** Its ground is there: the app was opened, or the service began after the phone was switched on or after an update. */
     fun begin() { if (prefs.agreed && prefs.ready && prefs.boxOn) { box.show(); settle(); hidden = true; screen(true) } }
 
     private fun heard(h: Heard) {
@@ -214,17 +221,17 @@ class Desk(private val s: HandsService) : BoxTalk {
             Heard.Stop -> { box.heard(""); voice.fresh(); mouth.hush(); c?.stop(); ears() }
             Heard.Hush -> mouth.hush()
             Heard.Called -> { box.heard(""); voice.fresh(); mouth.hush(); mouth.warm(); ears() }
-            is Heard.Words -> { box.heard(h.text); if (c == null) box.listening(Box.Ear.OPEN) }
+            is Heard.Words -> { box.heard(h.text); if (c == null) box.listening(Panel.Ear.OPEN) }
             is Heard.Order -> { box.heard(""); voice.fresh(); said(h.text, true); ears() }
             Heard.Nothing -> { box.heard(""); ears() }
         }
     }
     /** The ear gave up. */
     private fun deaf(e: Int) {
-        gone = e; hearing.close(); tick(false); box.listening(Box.Ear.OFF)
+        gone = e; hearing.close(); tick(false); box.listening(Panel.Ear.OFF)
         main.removeCallbacks(earAgain); if (e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) main.postDelayed(earAgain, 60_000)
         if (e == toldGone) return; toldGone = e
         box.say(when (e) { SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> R.string.no_voice_language; Voice.NO_RECOGNITION -> R.string.no_voice; SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> if (Voice.allowed(s)) R.string.no_voice_behind else R.string.no_voice_now; else -> R.string.no_voice_now })
     }
-    private fun Box.say(id: Int) { if (working) control?.tells(s.getString(id)) else note(s.getString(id)) }
+    private fun Panel.say(id: Int) { if (working) control?.tells(s.getString(id)) else note(s.getString(id)) }
 }
