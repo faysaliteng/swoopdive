@@ -35,6 +35,7 @@ import UIKit
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "SwoopDive")
         #if DEBUG
         if ProcessInfo.processInfo.environment["SWOOP_FRESH"] == "1" { try? FileManager.default.removeItem(at: base); for s in Services.all { try? Keys.write(s.id, "") } } // the tests begin like a first start
+        if let n = ProcessInfo.processInfo.environment["SWOOP_PROBE"] { Task { @MainActor in try? await Task.sleep(for: .seconds(4)); for i in 1...3 { FileHandle.standardError.write(Data("PROBE \(n) \(i) begins\n".utf8)); let a = Date(); let c = Mouth.all.count; FileHandle.standardError.write(Data("PROBE \(n) \(i): \(c) voices in \(Date().timeIntervalSince(a)) s\n".utf8)) } } }
         #endif
         shelf = Shelf(base); settings = shelf.settings; memory = shelf.memory; skills = shelf.skills; chats = shelf.chats
         mouth.changed = { [weak self] in self?.look() }; mic.heard = { [weak self] in self?.heard($0) }; mic.loud = { [weak self] in self?.loud($0) }; mic.broken = { [weak self] why in self?.hush(); if let why { self?.notice = why } }

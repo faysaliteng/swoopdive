@@ -1,40 +1,17 @@
-name: iPhone
-# Builds the app for iPhone and tests it in Apple's simulator, without signing. Nothing is published here, and no key is needed: the AI of these tests reads from a script.
+name: iPhone, try
+# A branch for finding a fault: it shows where the app's threads stand while a page test waits. Not for main.
 on:
   push:
-    branches: [main, ios]
-    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
-  pull_request:
-    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
-  workflow_dispatch:
+    branches: [ios-try]
 permissions:
   contents: read
-# A newer push to the same branch takes the place of a run that is still going.
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # What does not need a phone: the two AI formats, the steps, the stop, the words, the files.
-  core:
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: The stop words are those of the computer's app
-        run: node ios/tools/words.js --check
-      - name: Unit tests
-        working-directory: ios/SwoopCore
-        run: swift test
-
   phone:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: xcode-27, xcode: '27.2', system: '27.2', device: iPhone 18 Pro, name: new }
-          - { runner: macos-26, xcode: '', system: '26', device: iPhone 17e, name: older }
+    runs-on: xcode-27
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: ios
@@ -42,17 +19,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Choose Xcode and a simulator
         run: |
-          if [ -n "${{ matrix.xcode }}" ]; then sudo xcode-select -s "/Applications/Xcode_${{ matrix.xcode }}.app"; fi
+          if [ -n "27.2" ]; then sudo xcode-select -s "/Applications/Xcode_27.2.app"; fi
           xcodebuild -version
           # the newest system of this kind that the machine has, and the wanted phone on it, or else any iPhone
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json, re, subprocess
           d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))['devices']
-          want = '${{ matrix.system }}'
+          want = '27.2'
           system = lambda r: tuple(int(x) for x in re.search(r'\.iOS-(\d+(?:-\d+)*)$', r)[1].split('-'))
           rs = sorted((r for r in d if re.search(r'\.iOS-\d+(?:-\d+)*$', r) and '.'.join(map(str, system(r))).startswith(want) and any('iPhone' in x['name'] for x in d[r])), key=system)
           l = [x for x in d[rs[-1]] if 'iPhone' in x['name']]
-          x = next((x for x in l if x['name'] == '${{ matrix.device }}'), l[0])
+          x = next((x for x in l if x['name'] == 'iPhone 18 Pro'), l[0])
           print('UDID=' + x['udid']); print('PHONE=' + x['name'] + ', iOS ' + '.'.join(map(str, system(rs[-1]))))
           PY
       - name: Build
@@ -60,8 +37,6 @@ jobs:
           echo "$PHONE"
           xcodebuild build-for-testing -project SwoopDive.xcodeproj -scheme SwoopDive -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -40; tail -20 build.log; exit 1; }
           grep -E 'warning: ' build.log | grep -F SwoopDive | sort -u | head -20 || true
-      - name: The app as it would be given out also compiles (not signed)
-        run: xcodebuild build -quiet -project SwoopDive.xcodeproj -scheme SwoopDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build-release CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
       - name: Permissions of the test phone
         run: |
           time xcrun simctl bootstatus "$UDID" -b > /dev/null
@@ -69,28 +44,22 @@ jobs:
           for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
           # the keyboard's first-time lesson would cover the keys
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-      # First as a person does it: whoever is asked for a permission there allows it, and the tests inside the app, where nobody can press, find it allowed.
-      - name: Tests as a person uses it
-        timeout-minutes: 25
-        run: &run |
-          set -o pipefail
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
-        env: { WHAT: SwoopDiveUITests }
-      - name: Tests inside the app
-        if: ${{ !cancelled() }}
+      - name: Without a test, with and without an accessibility client
+        timeout-minutes: 6
+        run: |
+          mkdir -p stacks
+          try() { SIMCTL_CHILD_SWOOP_PROBE="$1" xcrun simctl launch --console --terminate-running-process "$UDID" com.swoopdive.app > "stacks/probe-$1.log" 2>&1 & local l=$!; sleep 25; local p=$(pgrep -x SwoopDive | head -1); [ -n "$p" ] && sudo sample "$p" 1 -mayDie -file "$PWD/stacks/probe-$1.txt" > /dev/null 2>&1; xcrun simctl terminate "$UDID" com.swoopdive.app || true; wait $l || true; echo "== $1"; grep PROBE "stacks/probe-$1.log" || true; }
+          try plain
+          for k in AccessibilityEnabled ApplicationAccessibilityEnabled; do xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility $k -bool true; done; try accessibility
+          for k in AccessibilityEnabled ApplicationAccessibilityEnabled; do xcrun simctl spawn "$UDID" defaults delete com.apple.Accessibility $k; done
+      - name: The shortest failing test, with the threads of the app beside it
         timeout-minutes: 12
-        run: *run
-        env: { WHAT: SwoopDiveTests }
-      - name: Pictures
-        if: always()
-        run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; ls pictures | wc -l
+        run: |
+          ( n=0; while true; do p=$(pgrep -x SwoopDive | head -1); if [ -n "$p" ]; then n=$((n+1)); f="$PWD/stacks/$(printf %03d $n).txt"; sudo sample "$p" 1 -mayDie -file "$f" > /dev/null 2>&1; if grep -q speechVoices "$f" 2>/dev/null && [ ! -e stacks/lldb.txt ]; then h=$((${h:-0}+1)); [ $h -ge 4 ] && sudo xcrun lldb -p "$p" --batch -o 'thread backtrace all' -o detach > stacks/lldb.txt 2>&1; else h=0; fi; fi; sleep 3; done ) & loop=$!
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath try.xcresult -parallel-testing-enabled NO -only-testing:SwoopDiveUITests/AppTests/testStopEndsEverything > stacks/test.log 2>&1 || true
+          kill $loop || true; sudo chmod -R a+rX stacks; grep -E "error:|Test Case|STOP:|TEST EXECUTE" stacks/test.log || true; ls stacks | wc -l; grep -l speechVoices stacks/*.txt | wc -l
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.name }}
-          path: ios/pictures
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: result-${{ matrix.name }}
-          path: ios/*.xcresult
+          name: stacks
+          path: ios/stacks
