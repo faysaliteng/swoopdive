@@ -63,6 +63,7 @@ job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boa
 # The computer's rules for sending in this phone's own web view: every case of phones/cases, and what happens when the file is not there or hangs.
 echo "The rules for sending"; m=$((m + 1)); order mark "$m" > /dev/null; order gate > /dev/null; until_log 300 '^gate: through' || no "it comes to an end"; log | grep '^gate: ' | sed 's/^/        /'; has "every answer is the computer's" '^gate: [0-9]{4} answers, 0 wrong'
 for w in empty broken "without an end"; do has "with a file that is $w the person is asked" "^gate: with a file that is $w: the person is asked"; done; has "a request made by hand is seen" '^GET /by-hand'; hasnt "the web view makes none" '^GET /went-out'
+echo "The reader of web pages in this phone's own web view"; m=$((m + 1)); order mark "$m" > /dev/null; order pages > /dev/null; until_log 120 '^pages: through' || no "it comes to an end"; log | grep '^pages: ' | sed 's/^/        /'; has "every page is read as on the computer" '^pages: [0-9]+ things, 0 wrong'
 order gate off > /dev/null; begin "Auto without the rules: sending" auto "do fill Message = Hello all / click Send // done Message | over"
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks all the same"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is sent" '"Kim got: Hello all'; else no "it asks all the same"; order stop > /dev/null; fi; order gate on > /dev/null; page
 

@@ -364,8 +364,9 @@ function swoopPage(ask) {
   function presses(el, cs, c, r) { const t = tagOf(el); if (t === 'html' || t === 'body' || t === 'label' || wide(r) * high(r) > view.w * view.h * 0.8) return false; return hasAttribute.call(el, 'onclick') || (css(cs, 'cursor') === 'pointer' && !c.hand) || (hasAttribute.call(el, 'tabindex') && num(attr(el, 'tabindex')) >= 0 && !roleOf(el) && css(cs, 'overflow-y') === 'visible' && css(cs, 'overflow-x') === 'visible'); }
   function children(el, tag, path, c, deep, cs) {
     if (css(cs, 'content-visibility') === 'hidden') return; const b = extra(el, '::before', c, c.clip); if (b) { const r = put(rectOf.call(el), c.f); b.box = both(r, c.clip); if (high(b.box)) take(b, c, `${path}tb`); }
-    const k = kids(el, tag, c.f); const l = k.list; let n = 0; const near = arr(); if (l.length > 300) for (let i = 0; i < l.length; i++) if (nodeType.call(l[i]) === 1 && must.has(l[i])) push(near, i); let q = 0;
-    for (let i = 0; i < l.length; i++) { const e = nodeType.call(l[i]) === 1; const me = e ? n++ : -1; if (near.length) { while (q < near.length && near[q] < i - 60) q++; if (q >= near.length) break; if (near[q] > i + 60) continue; } walk(l[i], e ? `${path}${path ? '.' : ''}${me}` : `${path}t${i}`, c, deep + 1); if (late || full) break; }
+    // WebKit gives the words of a folded part a place, as if one saw them.
+    const closed = tag === 'details' && !hasAttribute.call(el, 'open'); let head = false; const k = kids(el, tag, c.f); const l = k.list; let n = 0; const near = arr(); if (l.length > 300) for (let i = 0; i < l.length; i++) if (nodeType.call(l[i]) === 1 && must.has(l[i])) push(near, i); let q = 0;
+    for (let i = 0; i < l.length; i++) { const e = nodeType.call(l[i]) === 1; const me = e ? n++ : -1; if (near.length) { while (q < near.length && near[q] < i - 60) q++; if (q >= near.length) break; if (near[q] > i + 60) continue; } if (closed) { if (!e || head || localName.call(l[i]) !== 'summary') continue; head = true; } walk(l[i], e ? `${path}${path ? '.' : ''}${me}` : `${path}t${i}`, c, deep + 1); if (late || full) break; }
     const f = extra(el, '::after', c, c.clip); if (f) { const r = put(rectOf.call(el), c.f); f.box = both(r, c.clip); if (high(f.box)) take(f, c, `${path}ta`); }
     if (!l.length || (tag[0] !== ':' && at(tag, '-') > 0) || tag === 'div') shut(el, tag, l, path, c);
   }

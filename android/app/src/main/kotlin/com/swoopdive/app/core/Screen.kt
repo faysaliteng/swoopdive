@@ -68,7 +68,8 @@ data class Window(
 
 /** What the service read: windows from the top one down. The app's own windows and the keyboard are not among them. */
 /** [shut]: the phone is unlocked, and Android shows nothing of what is in front to an app like this one. From Android 14 on its own questions are like that. */
-data class Reading(val w: Int, val h: Int, val app: String, val windows: List<Window>, val locked: Boolean = false, val shut: Boolean = false)
+/** [web]: in front stands a web page that the shared reader has read; then it alone is the screen. */
+data class Reading(val w: Int, val h: Int, val app: String, val windows: List<Window>, val locked: Boolean = false, val shut: Boolean = false, val web: WebPage? = null)
 
 enum class Kind(val word: String) {
     BUTTON("button"), LINK("link"), ENTRY("entry"), FIELD("text field"), PASSWORD("password field"), SWITCH("switch"), CHECK("check box"), RADIO("radio button"),
@@ -139,6 +140,7 @@ object ScreenReader {
     private fun simple(cls: String) = cls.substringAfterLast('.')
 
     fun read(r: Reading): Screen {
+        if (r.web != null) return r.web.screen(r)
         val shown = visible(r.windows)
         val front = shown.firstOrNull { it.active && !it.system } ?: shown.firstOrNull { !it.system } ?: shown.firstOrNull()
         val things = ArrayList<Thing>(); val scrollers = ArrayList<Scroller>()
