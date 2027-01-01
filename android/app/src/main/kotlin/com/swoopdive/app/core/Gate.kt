@@ -45,7 +45,7 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     var hand = false
     /** Has a text been written in this job, or was one left open before it? */
     private var open = false
-    /** What the person was asked about, and what they said yes to, where the gate itself does not answer. */
+    /** What the person was asked about last, and what they said yes to: text, place and button. Kept here too, for a gate that was late has forgotten it. */
     private var asked = ""; private var agreed = ""
 
     private fun question(what: String, vararg more: Pair<String, Any?>): String = JSONObject().put("do", what).put("said", JSONArray(said())).also { o -> for ((k, v) in more) if (v != null) o.put(k, v) }.toString()
@@ -64,25 +64,27 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     private fun texts(s: Screen) = s.things.filter { it.kind == Kind.FIELD && it.value.isNotBlank() }
     /** Before a press that could let a text go out. null: as far as the person's words go, it may. [sends]: the rules know the button as one that sends; else only its name speaks for it. */
     fun may(s: Screen, label: String, sends: Boolean, words: String = label.ifEmpty { "Enter" }): Verdict? {
-        val own = texts(s); if (!sends && (!open || own.isEmpty())) return null
+        val yes = agreed; agreed = ""; asked = ""; val own = texts(s); if (!sends && (!open || own.isEmpty())) return null
+        // Who has just said yes to this very text, place and button is not asked again, whatever the gate says or does not say. It counts for the next look only, and the gate hears that it is used up.
+        val key = listOf(s.pkg, s.title, words).plus(own.map { it.value.trim() }).joinToString("\u0001"); if (yes == key) { tell("agreed", "button" to false); return Verdict.Go }
         val a = ask("may", "texts" to JSONArray(own.map { JSONObject().put("label", it.name).put("text", it.value) }), "label" to label, "sends" to sends, "where" to s.title.ifEmpty { s.app })
         fun again(now: Screen): Verdict = may(now, label, sends, words) ?: Verdict.Go
         if (a == null) {
             if (!sends && !(store && label.isEmpty())) return null
-            val text = own.joinToString("\n") { it.value.trim() }; if (agreed.isNotEmpty() && agreed == text + "\n" + s.title) { agreed = ""; return Verdict.Go }
-            agreed = ""; asked = text + "\n" + s.title; return Verdict.Ask(Verdict.Why.SEND, words, 0, "", text, ::again)
+            asked = key; return Verdict.Ask(Verdict.Why.SEND, words, 0, "", own.joinToString("\n") { it.value.trim() }, ::again)
         }
         return when (a.optString("is")) {
             "stays", "nod", "change", "doubt" -> Verdict.No(a.optString("tell").trim().trimEnd('.'))
-            "ask" -> Verdict.Ask(Verdict.Why.SEND, words, 0, a.optString("to"), a.optString("text"), ::again)
+            "ask" -> { asked = key; Verdict.Ask(Verdict.Why.SEND, words, 0, a.optString("to"), a.optString("text"), ::again) }
             "goes" -> if (store) Verdict.Go else null
             else -> null
         }
     }
     /** Is this the person's yes to "Send it?" [words]: what they said; null: they pressed Yes. Silence never comes here. */
     fun agreed(words: String? = null): Boolean {
-        val a = (if (words == null) ask("agreed", "button" to true) else ask("agreed", "words" to words)); val yes = if (a == null) words == null else a.optBoolean("yes")
-        agreed = if (yes) asked else ""; asked = ""; return yes
+        val about = asked; asked = ""; agreed = ""; if (about.isEmpty()) return false
+        // Yes pressed is a yes. What words mean the rules decide, also where they do not remember the question.
+        val yes = words == null || ask("yes", "to" to "send", "words" to words)?.optBoolean("yes") == true; if (yes) agreed = about; return yes
     }
 
     /** In a build for a store, before every press: what costs money is pressed by the person, and into a basket comes only what is surely a real thing. null: it may be pressed. */

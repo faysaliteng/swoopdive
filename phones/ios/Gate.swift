@@ -116,7 +116,7 @@ public actor Sending {
         /** `why`: tobacco, cannabis, drugs, weapons or betting. */
         case never(why: String, tell: String)
     }
-    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var asked = ""; private var yes = ""
+    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
     public init(gate: Gate = Gate(), store: Bool = true) { self.gate = gate; self.store = store }
 
     private func question(_ what: String, _ more: [String: Any]) -> String { var q = more; q["do"] = what; q["said"] = said; return (try? JSONSerialization.data(withJSONObject: q)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
@@ -137,20 +137,25 @@ public actor Sending {
 
     /** Before a press that could let a text go out. `sends`: the app's own rules know the button as one that sends; else only its name speaks for it. Enter, and a button without words: `label` is "". */
     public func may(_ s: Sight, label: String, sends: Bool) async -> May {
-        let own = s.texts; if !sends && (!open || own.isEmpty) { return .goes }
-        let place = s.title.isEmpty ? s.app : s.title; let a = await ask("may", ["texts": own.map { ["label": $0.label, "text": $0.text] }, "label": label, "sends": sends, "to": s.to, "where": place])
+        let agreed = yes; yes = ""; asked = ""; let own = s.texts; if !sends && (!open || own.isEmpty) { return .goes }
+        // Who has just said yes to this very text, receiver, place and button is not asked again, whatever the rules say or do not say. It counts for the next look only, and the rules hear that it is used up.
+        let place = s.title.isEmpty ? s.app : s.title; let key = ([s.to, s.at, place, label.isEmpty ? "Enter" : label] + own.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }).joined(separator: "\u{1}"); if agreed == key { tell("agreed", ["button": false]); return .goes }
+        let a = await ask("may", ["texts": own.map { ["label": $0.label, "text": $0.text] }, "label": label, "sends": sends, "to": s.to, "where": place])
         guard let a else {
             if !sends && !(store && label.isEmpty) { return .goes }
-            let text = own.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: "\n"); let key = "\(s.to)\n\(text)\n\(s.at)"; if !yes.isEmpty && yes == key { yes = ""; return .goes }; yes = ""; asked = key; return .ask(to: s.to, text: text, place: place)
+            let text = own.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.joined(separator: "\n"); asked = key; return .ask(to: s.to, text: text, place: place)
         }
         switch a["is"] as? String ?? "" {
         case "stays", "nod", "change", "doubt": return .held(a["tell"] as? String ?? "")
-        case "ask": return .ask(to: a["to"] as? String ?? "", text: a["text"] as? String ?? "", place: a["where"] as? String ?? place)
+        case "ask": asked = key; return .ask(to: a["to"] as? String ?? "", text: a["text"] as? String ?? "", place: a["where"] as? String ?? place)
         default: return .goes
         }
     }
     /** The person's answer to "Send it?". `words`: what they said; nil: they pressed Yes. Whether words are a yes is decided by the rules. */
-    public func agreed(words: String? = nil) async -> Bool { let a = await ask("agreed", words.map { ["words": $0] } ?? ["button": true]); let y = a == nil ? words == nil : a?["yes"] as? Bool ?? false; yes = y ? asked : ""; asked = ""; return y }
+    public func agreed(words: String? = nil) async -> Bool {
+        let about = asked; asked = ""; yes = ""; if about.isEmpty { return false }
+        if let words, await ask("yes", ["to": "send", "words": words])?["yes"] as? Bool != true { return false }; yes = about; return true
+    }
 
     /** Before every press on a page. `words`: what can be read there, without the names of links and advertisements; `pays`: the app's own rules say that this press pays. Paying itself is always the person's. */
     public func shop(label: String, name: String, words: [String], title: String, host: String, pays: Bool) async -> Shop {

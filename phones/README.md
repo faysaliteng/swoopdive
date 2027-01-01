@@ -256,7 +256,7 @@ Google and Apple ask for more than the computer does. All of it hangs on one wor
 
 - Give `texts` as `[{"label":"To","text":"Kim"},{"label":"Subject","text":"…"},…]`, in the order of the screen, and with them `to` (of a chat the name at its top) and `where` (the app or the host). `to` in the answer is `""` when nobody could tell for whom it is: then say so.
 - Show **and** speak `to` and `text`, and ask "Send it?". The question has no clock. Silence, "Auto", and an order that came before it are no yes.
-- Then `{"do":"agreed","words":"what they said"}` or `{"do":"agreed","button":true}`. The answer is `{"yes":true}` or `{"yes":false}`; whether words are a yes is decided here and not in the app.
+- Then `{"do":"agreed","words":"what they said"}` or `{"do":"agreed","button":true}`. The answer is `{"yes":true}` or `{"yes":false}`; whether words are a yes is decided here and not in the app. `Gate.kt` and `Gate.swift` keep the yes themselves, for a file that was too late has forgotten what it asked: it counts for this text, receiver, place and button, for the next look only, and then it is used up. They ask `{"do":"yes","to":"send","words":"…"}` for the words, which needs no memory.
 - After `yes` read the screen again and ask `may` again. It answers `goes` once, and only for the same text and the same receiver. Was something changed, the person is asked anew.
 - Also asked about: a press on something without words, and Enter, while the text that was written stands there (`"label":"","sends":false`).
 - No answer of the engine: the app asks with what it sees itself. It never sends unasked.
