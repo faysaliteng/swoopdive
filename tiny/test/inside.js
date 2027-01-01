@@ -2,7 +2,7 @@
 /** Runs inside the engine of the small version (SWOOPDIVE_APP_TEST): goes through the pages, does one job with a made-up AI, and writes what it saw. Started by tiny/test/try.js. */
 const fs = require('fs'); const path = require('path'); const out = process.env.SHOTS; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); exports.unseen = !!process.env.SWOOPDIVE_UNSEEN;
 /** The sign at the top of the screen and the one at the mouse come from the helper program, not from a window of the app: in a run nobody is to see there are none. src/mac.rs ends the run when something shows all the same. */
-if (exports.unseen) exports.options = { tools: { ...require('../../src/mcp'), createBadge: () => new Proxy({}, { get: (_t, k) => (k === 'pid' ? async () => 0 : k === 'then' ? undefined : () => {}) }), createSign: () => ({ hud: {} }) } };
+if (exports.unseen) exports.options = { tools: { ...require('../../src/mcp'), createBadge: () => new Proxy({}, { get: (_t, k) => (k === 'pid' ? async () => 0 : k === 'then' ? undefined : k === 'drawn' ? () => [] : () => {}) }), createSign: () => ({ hud: {} }) } };
 exports.start = async ({ app, win, box, service, store }) => {
   const seen = { upMs: Math.round(Date.now() - Number(process.env.BEGAN)), engineMs: Math.round(performance.now()), pages: {} }; const say = (k, v) => { seen[k] = v; console.log(`${k}: ${JSON.stringify(v)}`); };
   const js = (w, c) => w.webContents.executeJavaScript(`(() => { try { return ${c}; } catch (e) { return 'ERR ' + e.message; } })()`, true); const shot = async (w, n) => { try { fs.writeFileSync(path.join(out, `${n}.png`), (await w.webContents.capturePage()).toPNG()); } catch (e) { say(`shot ${n}`, e.message); } };

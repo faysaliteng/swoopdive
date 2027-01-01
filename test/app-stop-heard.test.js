@@ -36,6 +36,16 @@ test('stop: in two pieces, and with what people put around it', back(async () =>
   for (const t of ['No', 'Wait', 'Right now', 'Can you', 'No, stop the music', 'Hey, stop at the third picture', 'You can cancel the order', 'I said no']) assert.ok(!W.isStop(t), t);
 }));
 
+test('stop on a slow computer: one short word that sounds like it ends the job before it is written down, with and without the name; where the words are there in time, they decide', back(async () => {
+  const on = (s, sure) => sure === true; // a look at the sound every millisecond or so: what the reading takes here is far more than is played meanwhile
+  const slow = async (words, o = {}) => { let now = 'So we went home and had tea.'; const x = ears({ ...o, text: async () => { await rest(900); return now; }, heard: (s, sure) => now === words && on(s, sure) }); await x.say(0.3, 1200); await x.say(0, 640); await rest(1000); await x.say(0, 2600); await rest(1000); await x.say(0, 640); now = words; x.out.length = 0; return x; }; // it has read one sentence, so it knows how slow this computer is
+  const x = await slow('Stop.'); await x.say(0.3, 450); const end = x.at; await x.say(0, 640); assert.ok(x.of('stop'), x.kinds().join()); assert.ok(x.of('stop').at - end <= ms(400), `stopped after ${(x.of('stop').at - end) / 16} ms`); await rest(1000); await x.say(0, 400); assert.deepStrictEqual(x.kinds().filter((k) => k === 'stop').length, 1, 'once');
+  const long = await slow('So then we went home and had some tea.'); await long.say(0.3, 1800); await long.say(0, 640); assert.ok(!long.of('stop'), 'a whole sentence is read, however long that takes');
+  const other = ears({ text: () => 'Hey David.', heard: on }); await other.say(0.3, 400); await other.say(0, 900); assert.ok(!other.of('stop'), 'the words were there in time');
+  const david = ears({ text: async () => { await rest(60); return 'Hey David.'; }, heard: on }); await david.say(0.3, 400); await david.say(0, 500); await rest(80); await david.say(0, 600); assert.ok(david.kinds().includes('halt true') && !david.of('stop'), `a quick computer waits for the words: ${david.kinds().join()}`);
+  const named = await slow('Alex, stop.', { name: 'Alex', now: (at) => (at > ms(5000) ? { begin: ms(900), end: ms(500) } : null) }); await named.say(0.3, 950); const over = named.at; await named.say(0, 640); assert.ok(named.of('stop'), named.kinds().join()); assert.ok(named.of('stop').at - over <= ms(400));
+}));
+
 test('the name: the window looks up at the pause, and it is awake as soon as that moment was read; a name that was none leaves nothing behind', back(async () => {
   const call = (at) => ({ begin: at - ms(600), end: at - ms(60) }); const x = ears({ text: () => 'Hey Diva.', now: call, job: false }); await x.say(0.3, 700); const end = x.at; await x.say(0, 400);
   assert.deepStrictEqual(x.kinds().slice(0, 2), ['maybe', 'wake']); assert.ok(x.of('maybe').at - end <= ms(64)); assert.ok(x.of('wake').at - end <= ms(130));

@@ -128,7 +128,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   /** The page scrolls by itself, or what is said is written down: 'roll', 'write' or ''. Until it is over no name is needed for that. */
   const goesOn = () => (talks() && isBusy() && !cards && !(service.quiet && service.quiet()) && service.onward ? service.onward() : '');
   /** Without hands-free the button was pressed: the microphone is opened again for each piece, until they say that they are done. */
-  function more() { if (hands() || closed || turn || speaking || goesOn() !== 'write') return; start(); turn = { id: ++n, mode: 'tap', from: 'next', at: now(), next: true }; op('begin', 'tap', turn.id, 60000); sound(); tell({ text: '', ready, next: true }); }
+  function more() { if (hands() || closed || turn || speaking || goesOn() !== 'write') return; start(); turn = { id: ++n, mode: 'tap', from: 'next', at: now(), next: true }; op('begin', 'tap', turn.id, 60000, true); sound(); tell({ text: '', ready, next: true }); }
   /** In the middle of a talk they may cut in without the name, as they may speak without it as soon as we are silent. */
   let tongue = ''; const freely = () => talks() && !!hands() && !cards && (!!owed || spokenJob) && !(service.quiet && service.quiet()) && !(service.byEar && service.byEar() && !s().voiceOnly);
   /** The talk goes on: after a job that was spoken, and after our own answer, the next sentence needs no name and no button. */
@@ -137,7 +137,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (service.quiet && service.quiet()) { tell({ text: '', final: true, rest: true, was: from }); return; } // they talk with somebody: only the name counts now
     // Talk in the room that was not for us does not make this time any longer.
     const ms = theirs ? ANSWER : room ? till - now() : asked ? (stays() ? ANSWER : REPLY) : NEXT; room = false; if (ms < 1500) { tell({ text: '', final: true, rest: true, was: from }); return; }
-    till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms); sound(); tell({ text: '', ready, next: true });
+    till = now() + ms; start(); turn = { id: ++n, mode: 'tap', from, at: now(), next: true }; op('begin', 'tap', turn.id, ms, !!(asked || theirs)); sound(); tell({ text: '', ready, next: true });
   }
   /** Right after an answer it listens for the next sentence, so “between two jobs” is mostly the moment when nobody said anything more. */
   function over() { clearTimeout(ended); turn = null; sound(); if (better === 'now' || better === 'names') { const t = setTimeout(improve, 400); if (t.unref) t.unref(); } }
@@ -206,7 +206,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   }
   /** While a card asks, the next words are heard without the name being called: only where the user has turned the voice on, never while our own voice is in the room, and not while they talk with somebody else or a job goes by what the computer plays: a voice from there is not theirs, unless it has learnt theirs. */
   let cards = false; let ours = null; // what our own voice said last, and until when
-  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER); sound(); tell({ text: '', ready }); return true; }
+  function forCard() { if (!cards || turn || speaking || closed || lesson || !on() || (service.quiet && service.quiet()) || (service.byEar && service.byEar() && !s().voiceOnly)) return false; start(); turn = { id: ++n, mode: 'tap', from: 'card', at: now() }; op('begin', 'tap', turn.id, ANSWER, true); sound(); tell({ text: '', ready }); return true; }
   /** Our own voice stops the moment the user has something to say. */
   function quiet() { if (speaking) { part.breaks(); if (mouth) mouth.hush(); emit({ kind: 'hush' }); spoken(''); } }
   function spoken(text) {
