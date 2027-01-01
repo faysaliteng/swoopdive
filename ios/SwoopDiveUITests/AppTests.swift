@@ -37,7 +37,7 @@ import XCTest
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Deleted'")).count, 0, "it was deleted after the stop")
         // and once without a stop, with the real three seconds
         app.terminate(); app.launchEnvironment["SWOOP_SLOWER"] = "1"; app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch()
-        give("Make room tomorrow"); wait(the("pause")); let t = Date(); answer("Deleted: Lunch with Lena"); let s = Date().timeIntervalSince(t); XCTAssertLessThan(s, 8) /* that it is three seconds and not less is measured in StopTests */; see("8 Deleted")
+        give("Make room tomorrow"); wait(the("pause")); answer("Deleted: Lunch with Lena"); let s = server.took("calendar_delete") ?? 0; print("SCREEN: deleted \(s) s after the step came"); XCTAssertGreaterThanOrEqual(s, 3); XCTAssertLessThan(s, 8); see("8 Deleted")
     }
     func testTruthNameAndMemory() {
         begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest"); give("Wake me tomorrow at seven"); answer("Alarms:", 25); print("ALARM: \(app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label BEGINSWITH 'Alarms:'")).firstMatch.label)"); if #unavailable(iOS 27) { answer("Get up [id A") }; see("9 Alarm"); give("Remind me tomorrow evening to water the plants"); answer("Water the plants", 25) // no message, no such app on the test device: it says so
