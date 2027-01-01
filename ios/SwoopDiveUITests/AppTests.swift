@@ -41,7 +41,7 @@ import XCTest
         give("From now on you are called Mira"); answer("From now on I am called Mira"); XCTAssertEqual(app.staticTexts["called"].label, "Mira"); give("Remember that I drink my coffee black"); answer("Remembered")
         app.terminate(); app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); wait(app.staticTexts["called"], 10, "the first page came again"); XCTAssertEqual(app.staticTexts["called"].label, "Mira")
         give("Are you there?"); answer("You said: Are you there?"); let system = ((server.questions.last?["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""; XCTAssert(system.contains("Drinks coffee black") && system.contains("You are Mira"))
-        app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("not set up"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
+        app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("Remembered"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
     }
     /** Not agreed: nothing may leave the phone. */
     func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }

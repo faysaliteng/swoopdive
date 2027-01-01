@@ -44,4 +44,10 @@ open ios/SwoopDive.xcodeproj          # the app, for iOS 26 or later
 
 ## What was tested, and what not
 
-Everything so far ran on test machines: the unit tests, the app's own tests inside iOS simulators, and orders to real AIs on a made-up phone. **Nobody has used it on a real iPhone yet.** So the microphone, its own voice in the room, the camera, real messages and calls, and Siri are not proven.
+On simulators with iOS 26.5 and iOS 27.2, with a made-up AI service on the same machine: the first start, a wrong key, "stop" in the middle of an answer and in the three seconds before something is deleted, calendar, reminders, contacts, the new name, memory, old talks, and that nothing leaves the phone before you agree. Orders to DeepSeek and to Apple's own model were tried on a made-up phone. Apple's speech recognition was tried on a Mac, in English, with a voice made by the machine.
+
+Known so far:
+
+- **Nobody has used it on a real iPhone yet.** The microphone, hearing you while it speaks, the camera, real messages and calls, your own shortcuts and Siri are not proven.
+- Alarms work on iOS 26.5. The simulator with iOS 27.2 refused them without asking; why is not known yet.
+- Claude, GPT, Grok and Perplexity have not been tried in this app with a real key.
