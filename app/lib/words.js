@@ -187,6 +187,17 @@ function ourStop(text, own) {
   const w = flat(text).split(' '); const o = spoken(own).flat; const at = w.map((x, i) => (STOPS.has(x) ? i : -1)).filter((i) => i >= 0); if (!at.length) return false;
   return at.every((i) => o.some((x, k) => (w[i + 1] ? o[k + 1] === w[i + 1] && (!w[i + 2] || !o[k + 2] || o[k + 2] === w[i + 2]) : i > 1 && o[k - 1] === w[i - 1] && o[k - 2] === w[i - 2]) && apart(sound(w[i]), sound(x)) <= 1));
 }
+/** The stop words that stand in a text, each of them once and as short as it can be: of "stop it" the "stop". */
+function stopsIn(text) { const t = ` ${flat(text)} `; const l = [...STOPS].filter((s) => (NO_SPACES.test(s) ? t.includes(s) : t.includes(` ${s} `))); return l.filter((s) => !l.some((x) => x !== s && s.includes(x))); }
+/** Do we say "stop" ourselves, or a word that sounds like it? Everyday words that are a stop word somewhere ("para", "enough", "बस") do not. */
+const LIKE_STOP = ['stop', 'ストップ', '스톱', '스탑'].map(flat); function saysStop(own) { const o = spoken(own); if (o.says === undefined) o.says = o.words.some((w) => /^s[td][aou][pb]/.test(w)) || LIKE_STOP.slice(1).some((w) => flat(own).includes(w)); return o.says; }
+/**
+ * A stop of theirs, heard while we speak: '' when it is none. Only the same word of our own can be ours come back, or one that stands where a word of ours stands; any other stop word is theirs, whatever we are saying. `loud`: they
+ * are louder than what comes back of us. Then also the same word is theirs, when it was heard by itself.
+ */
+function theirStop(text, own, loud = false) {
+  if (!hasStop(text) || ourStop(text, own)) return ''; const o = spoken(own); if (!o.stops) o.stops = stopsIn(own); if (o.stops.length && !(loud && aloneStop(text)) && stopsIn(text).every((s) => o.stops.some((x) => s === x || apart(sound(s), sound(x)) <= 1))) return ''; return stopAside(text, own);
+}
 /** How the model wrote the name in a sentence that was read out ("Hey Minu, open the browser."), when that is worth remembering: what stands between the greeting and the known word. Never a word that people say after "hey" anyway. */
 function spelling(text, after) {
   const m = new RegExp(`^\\W*(?:${HEY})[\\s,.!-]+(.{2,30}?)[\\s,.!?-]+${after}\\b`, 'iu').exec(String(text || '')); if (!m || !own) return ''; const s = sound(m[1]);
@@ -198,13 +209,18 @@ function echoes(text, own) { const [n, ours] = shared(text, own); return n < 2 |
 function notOurs(text, own, most = 0.5) { const [n, ours] = shared(text, own); return !n || ours / n >= most ? 0 : n - ours; }
 /** Somebody cut in: what stands before their words, and is ours, goes. Three of our words in a row at least, so that "open the second one" stays whole after our "Shall I open the first one?". */
 function without(text, own) {
-  const w = String(text || '').split(/\s+/).filter(Boolean); const s = w.map(sounds); const b = spoken(own); let cut = 0; for (let k = 3; k < w.length; k++) { const [n, ours] = share(s.slice(0, k).flat(), b); if (n > 2 && ours / n >= 0.7 && ours > 2 && share([...s[k - 1], ...s[k - 1]], b)[1]) cut = k; else if (cut) break; }
+  const w = String(text || '').split(/\s+/).filter(Boolean); const s = w.map(sounds); const b = spoken(own); let cut = 0; const at = (i) => (s[i].length === 1 ? b.at(s[i][0]) : []);
+  const theirs = (i) => s[i].some((x) => !b.at(x).length) && !(i > 0 && i + 1 < w.length && at(i - 1).some((p) => at(i + 1).includes(p + 2))); // no word of ours, and none misheard between two of ours: from there on it is them. "Cancel the dentist at nine" begins with such a word
+  for (let k = 1; k < w.length; k++) { if (theirs(k - 1)) break; if (k < 3) continue; const [n, ours] = share(s.slice(0, k).flat(), b); if (n > 2 && ours / n >= 0.7 && ours > 2 && share([...s[k - 1], ...s[k - 1]], b)[1]) cut = k; else if (cut) break; }
   return cut ? w.slice(cut).join(' ') : String(text || '');
 }
+const NOT = new Set(['not', "don't", 'never', 'nicht', 'nie', 'niemals', 'pas', 'jamais', 'nunca', 'não', 'niet', 'nooit', 'не', 'मत'].map(flat));
 /** "Stop", said into our own sentence, and both were written down as one: what is left without our words. Nothing but the stop word: that is what they said. Anything else of theirs beside it ("the next bus stop") stays a sentence. */
 function stopAside(text, own) {
   if (aloneStop(text) || !own) return text; const theirs = without(text, own); if (theirs !== text && aloneStop(theirs)) return theirs;
-  const all = flat(text).split(' ').filter(Boolean); const rest = all.filter((w) => !STOPS.has(w)); if (rest.length < 2 || rest.length === all.length) return text; const [n, ours] = shared(rest.join(' '), own); return ours / n >= 0.8 ? 'Stop.' : text;
+  const all = flat(text).split(' ').filter(Boolean); const is = all.map(() => false); for (let i = 0; i < all.length; i++) for (let k = Math.min(4, all.length - i); k > 0; k--) if (STOPS.has(all.slice(i, i + k).join(' '))) { if (NOT.has(all[i - 1])) return text; is.fill(true, i, i + k); i += k - 1; break; }
+  const rest = all.filter((_, i) => !is[i]); if (!rest.length || rest.length === all.length) return text; const o = spoken(own).flat; if (rest.length === 1 ? o.includes(rest[0]) : ((n, ours) => ours / n >= 0.8)(...shared(rest.join(' '), own))) return 'Stop.';
+  const left = all.filter((w, i) => is[i] || !o.includes(w)); return left.length < all.length && aloneStop(left.join(' ')) ? 'Stop.' : text; // "No no, stop", and two words of ours
 }
 const sounds = (s) => flat(s).split(' ').filter(Boolean).map((w) => sound(w) || w);
 /**
@@ -246,4 +262,4 @@ function share(a, b) { const [n, ours] = inRow(a, b); if (n < 6 || ours / n >= 0
 /** Said in the middle of a dictation, and meant for us: 'line', 'paragraph' or 'undo'; '' is a piece of the text. */
 const PIECES = { line: ['new line', 'next line', 'neue zeile', 'nouvelle ligne', 'nueva linea', 'nova linha', 'nuova riga', 'नई लाइन', 'নতুন লাইন'], paragraph: ['new paragraph', 'neuer absatz', 'nouveau paragraphe', 'nuevo parrafo', 'novo paragrafo', 'nuovo paragrafo', 'नया पैराग्राफ', 'নতুন প্যারাগ্রাফ'], undo: ['scratch that', 'delete that', 'undo that', 'streich das', 'losch das', 'efface ca', 'borra eso', 'apaga isso', 'cancella questo', 'यह हटा दो', 'ওটা মুছে দাও'] };
 const piece = (text) => { const t = flat(text); return Object.keys(PIECES).find((k) => PIECES[k].some((x) => flat(x) === t)) || ''; };
-module.exports = { turnsRound, piece, paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledLike, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, ourStop, stopAside, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { turnsRound, piece, paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledLike, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, ourStop, theirStop, saysStop, stopAside, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };

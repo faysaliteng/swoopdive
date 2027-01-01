@@ -215,3 +215,20 @@ test('an answer that somebody in a call waits for: the program is started and ha
 test('Codex is started with the effort of the job named beforehand, so that an older one does not stumble over an effort in the settings that only a newer one knows', async () => {
   for (const [effort, want] of [['medium', ['-c', 'model_reasoning_effort=medium', 'app-server']], [undefined, ['-c', 'model_reasoning_effort=low', 'app-server']]]) { const w = screen(); const f = codex(JOB); const d = createCliLines({ kind: 'codex', command: '/x/codex', effort, env: { PATH: '/bin' }, home: empty, tools: () => w.tools, spawnFn: f.spawnFn }); const r = await d.run({ task: 'press Next and Save' }); d.close(); assert.equal(r.status, 'done', JSON.stringify(r).slice(0, 200)); assert.deepEqual(f.made[0].args, want); assert.deepEqual(clicks(w), ['Next', 'Save']); }
 });
+
+test('Cursor is always started in the same empty folder, others each in one of their own: it keeps a helper running for every folder it has seen', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-room-')); const was = process.env.TMPDIR; process.env.TMPDIR = tmp; try {
+    const places = async (kind) => { const f = acp([...JOB, ...JOB]); const d = createCliLines({ kind, command: `/x/${kind}`, env: { PATH: '/bin' }, home: empty, tools: () => screen().tools, spawnFn: f.spawnFn }); await d.run({ task: 'Press Next, then Save.' }); await d.run({ task: 'Press Next, then Save.' }); d.close(); return { at: new Set(f.made.map((c) => c.opt.cwd)), told: new Set(f.said('session/new').map((x) => x.cwd)), n: f.made.length }; };
+    const c = await places('cursor'); assert.ok(c.n >= 2); assert.equal(c.at.size, 1); assert.deepEqual([...c.told], [...c.at]); const [room] = c.at; assert.deepEqual(fs.readdirSync(room), [], 'the rules of a job do not lie in it'); if (process.getuid) assert.equal(fs.statSync(room).mode & 0o777, 0o700);
+    const k = await places('kimi'); assert.ok(k.at.size >= 2);
+    fs.writeFileSync(path.join(room, 'AGENTS.md'), 'somebody else wrote this'); const o = await places('cursor'); assert.ok(!o.at.has(room), 'a folder with something in it is not trusted'); assert.ok(o.at.size >= 2);
+  } finally { if (was === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = was; fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('A second program that was started in case the first is slow, and was never asked, serves the next job; a closed driver keeps none', async () => {
+  const slow = (text) => (c) => new Promise((r) => { setTimeout(() => { c.tell('session/update', { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } }); r({ stopReason: 'end_turn' }); }, 260); });
+  const make = () => { const f = acp([slow(JOB[0]), JOB[1], ...JOB]); return { f, d: createCliLines({ kind: 'cursor', command: '/x/cursor-agent', env: { PATH: '/bin' }, home: empty, tools: () => screen().tools, spawnFn: f.spawnFn, slowMs: 400 }) }; };
+  const a = make(); assert.equal((await a.d.run({ task: 'Press Next, then Save.' })).status, 'done'); assert.equal(a.f.made.length, 2, 'a second one stood by'); await new Promise((r) => setTimeout(r, 30)); assert.deepEqual(a.f.made.map((c) => !!c.dead), [true, false]);
+  assert.equal((await a.d.run({ task: 'Press Next, then Save.' })).status, 'done'); assert.equal(a.f.made.length, 3, 'only the one for the job after that was started'); assert.deepEqual(a.f.made.map((c) => c.heard.some((m) => m.method === 'session/prompt')), [true, true, false], 'the second job went to the one that stood by'); a.d.close(); await new Promise((r) => setTimeout(r, 30)); assert.ok(a.f.made.every((c) => c.dead));
+  const b = make(); const job = b.d.run({ task: 'Press Next, then Save.' }); await new Promise((r) => setTimeout(r, 230)); b.d.close(); await job; await new Promise((r) => setTimeout(r, 60)); assert.ok(b.f.made.every((c) => c.dead), 'nothing of a closed driver stays');
+});

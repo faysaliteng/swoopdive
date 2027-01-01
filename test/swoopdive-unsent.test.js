@@ -100,7 +100,7 @@ test('unsent: what is added to a draft leaves it a draft, in "Auto" too; a new p
     const r = await me.say(order); assert.strictEqual(w.posted.length, 0, order); assert.strictEqual(w.text, TEXT + MORE); assert.ok(r.heard.some((q) => /call this a draft/.test(q)), order);
   }
   for (const order of ['Write a new post that says: The shop is open again on Sunday.', 'Post it.', 'Add that the water was like glass and post it.']) {
-    const w = page(); let n = 0; const me = await talk(t, w, () => [WRITES, LEFT, /new/.test(order) ? 'click New post\ntype The shop is open again on Sunday.\nclick Post' : 'click Post', 'done You: | It is posted.'][n++] || 'done | It is posted.'); await me.say('Write a post about the lake, but let me see it first.'); if (/new/.test(order)) { w.open = false; w.onDid('none'); }
+    const w = page(); let n = 0; const me = await talk(t, w, () => [WRITES, LEFT, /new/.test(order) ? 'click New post\ntype The shop is open again on Sunday.\nclick Post' : /^Add/.test(order) ? `type ${MORE}\nclick Post` : 'click Post', 'done You: | It is posted.'][n++] || 'done | It is posted.'); await me.say('Write a post about the lake, but let me see it first.'); if (/new/.test(order)) { w.open = false; w.onDid('none'); }
     await me.say(order); assert.strictEqual(w.posted.length, 1, order);
   }
 });

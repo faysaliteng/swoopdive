@@ -286,6 +286,8 @@ test('voice: a stop the model wrote down wrongly still stops a running job, and 
   const c = room(); c.ears.wake(true); await c.play(500, 'the', 'council', 'is', 'stuck', 1200); assert.strictEqual(c.of('stop').length, 0, 'inside a sentence it is talk');
   const w = desk({ settings: { voiceWake: true } }); w.voice.apply(); w.hears({ kind: 'ready' }); w.busy = true; w.hears({ kind: 'wake', id: 'w1' }); assert.ok(w.voice.status().listening); w.hears({ kind: 'stop', text: 'Stop.', id: 'w1' }); assert.deepStrictEqual([w.stops, w.voice.status().listening], [1, false], '"Alex, stop.": the turn that the name began is over with it');
   const z = desk({ settings: { voiceWake: true } }); z.voice.apply(); z.hears({ kind: 'ready' }); z.busy = true; z.hears({ kind: 'stop', text: 'Stock it.' }); assert.strictEqual(z.stops, 1); z.hears({ kind: 'stop', text: 'Council.' }); assert.strictEqual(z.stops, 1, 'nothing runs any more'); z.voice.close();
+  for (const [callName, l] of [['alex', ['Alex, stop.', 'Hey Alex, stop.', 'Alex. Cancel.']], ['', ['SwoopDive, stop.', 'Hey SwoopDive, stop.']]]) for (const text of l) { const k = desk({ settings: { voiceWake: true, callName } }); k.voice.apply(); k.hears({ kind: 'ready' }); k.busy = true; k.hears({ kind: 'stop', text }); assert.strictEqual(k.stops, 1, `heard with the name in front of it: ${text}`); k.voice.close(); }
+  { const k = desk({ settings: { voiceWake: true, callName: 'alex' } }); k.voice.apply(); k.hears({ kind: 'ready' }); k.busy = true; k.hears({ kind: 'stop', text: 'Alex, stop at the third picture.' }); assert.strictEqual(k.stops, 0, 'more than the word: no stop'); k.voice.close(); } require('../app/lib/words').nameIs('');
 });
 
 test('voice: an app is found by its exact name', async () => {

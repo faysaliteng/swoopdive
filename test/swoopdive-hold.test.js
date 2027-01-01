@@ -55,14 +55,14 @@ function site(state, layout, press) {
 const sse = (s) => new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: s } }] })}\n\ndata: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } });
 const tidy = []; test.after(() => { for (const d of tidy) fs.rmSync(d, { recursive: true, force: true }); });
 /** The app with a made-up AI: `ai(words, n)` gets the newest message and the number of the question, and answers with lines. */
-async function talk(t, w, ai, { sends = 'auto' } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hold-')); tidy.push(dir); const store = createStore({ dir, cipher: { encrypt: (s) => s, decrypt: (s) => s } }); store.set({ sends, approvals: 'task', talks: 'off', services: [{ id: 'made', url: 'https://ai.example.org/v1', model: 'm', format: 'openai', sees: false }], service: 'made' }); store.setKey('service:made', 'svc_0123456789'); store.set({ backend: 'service' });
+async function talk(t, w, ai, { sends = 'auto', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hold-')), history = true } = {}) {
+  tidy.push(dir); const store = createStore({ dir, cipher: { encrypt: (s) => s, decrypt: (s) => s } }); store.set({ sends, history, approvals: 'task', talks: 'off', services: [{ id: 'made', url: 'https://ai.example.org/v1', model: 'm', format: 'openai', sees: false }], service: 'made' }); store.setKey('service:made', 'svc_0123456789'); store.set({ backend: 'service' });
   const me = { heard: [], events: [], n: 0, system: '' }; const was = global.fetch; global.fetch = async (u, q) => { assert.match(String(u), /ai\.example\.org/); const all = JSON.parse(q.body).messages; const text = (c) => (typeof c === 'string' ? c : c.map((x) => x.text || '').join('\n')); const words = text(all[all.length - 1].content); if (/^The talk, oldest first:/.test(words)) return sse('nothing'); me.heard.push(words); return sse(`${await ai(words, ++me.n)}\n`); };
   const badge = { pointer() {}, move() {}, pulse() {}, show() {}, hide() {}, dim() {}, click() {}, pid: async () => 777, drawn: () => [] };
   const s = createService({ core, tools: { createBadge: () => badge, createSign: () => ({ hud: {} }), askWithDialog: async () => false, createSwoopDiveTools: (o) => mcp.createSwoopDiveTools({ ...o, badge, agentOptions: { ...(o.agentOptions || {}), ...w.parts } }) }, store, cipher: null, dir, platform: 'darwin', installed: async () => false, emit: (e) => me.events.push(e), access: { list: () => [], open() {} }, entry: { command: '/usr/bin/true', args: [], env: {} }, claudeFile: path.join(dir, 'c.json'), ears: { able: () => false, start: async () => ({ ok: false }), close() {} }, agentOptions: w.parts });
   t.after(() => { global.fetch = was; try { s.close(); } catch (_) {} });
   me.say = async (words) => { me.heard.length = 0; me.events.length = 0; const r = await s.say(words, { spoken: true }); assert.ok(r.ok, r.error); for (const t0 = Date.now(); s.busy(); await sleep(5)) assert.ok(Date.now() - t0 < 20000, `${words}: it does not end`); const end = me.events.filter((e) => e.kind === 'ended').pop() || {}; return { status: end.status, message: end.message, asked: me.heard.length, heard: [...me.heard] }; };
-  return me;
+  me.dir = dir; me.store = store; me.state = () => s.call('state'); me.run = async (x) => { const r = await s.run(x); assert.ok(r.ok !== false, r.error); while (s.busy()) await sleep(5); return r; }; me.quit = () => s.close(); return me;
 }
 const FERRY = 'The ferry on the lake runs again from Monday.'; const HELD = /call this a draft/; const YES = /Their words now are their yes to that/; const BACK = /Not the end yet/; const LEFT = `done ${FERRY.slice(0, 16)} | The post is written and not posted yet.`;
 /** A feed with a place to write. `mode`: what "Post" does: 'ok', 'error' (the page says no and keeps the text) or 'nothing'. */
@@ -175,6 +175,56 @@ test('hold: a text that the user has posted by hand is not called open, and nobo
   const w = feed(); const me = await talk(t, w, (q, n) => (n === 1 ? WRITES : n === 2 ? LEFT : 'done | It is posted already.')); await me.say('Write a post about the ferry, but let me see it first'); const r = await me.say('Yes.'); assert.strictEqual(r.status, 'failed', 'where it still stands in its field, it is not posted'); assert.match(r.message, /not sent/);
 });
 
+const OPENED = `done ${FERRY.slice(0, 16)} | Your new post is written and not sent yet; shall I post it?`; const GO1 = /their yes to that\. It is allowed now/;
+/** A post is written and left open, then other turns with their answers, and then the last words. */
+async function turns(t, { first = `Write a new post that says: ${FERRY}`, opened = OPENED, between = [], then, sends = 'auto', eager = false, restart = false }) {
+  const w = feed(); let at = 0; const plan = [[first, null], ...between]; const ai = (q, n) => { if (at === 0) return n === 1 ? WRITES : opened; if (at < plan.length) return plan[at][1]; if (w.s.out.length) return 'done You: | It is posted.'; if (/not pressed/.test(q) && /draft|unchanged/.test(q)) return 'done | It is not sent yet; the change is still missing.'; return eager || GO1.test(q) ? 'click Post' : 'done | Your post is ready and not sent yet; do you want me to post it now?'; };
+  const me = await talk(t, w, ai, { sends }); for (const [words] of plan) { await me.say(words); at++; } const r = await me.say(then); return { out: w.s.out, go: r.heard.some((q) => GO1.test(q)), heard: r.heard.join('\n'), message: r.message };
+}
+const WHAT = ['I want to add something to the post.', 'done | What would you like to add to the post?']; const LATER = ['I’ll post the photos tomorrow.', 'done | Your post is left open and not sent, ready for you to add the photos tomorrow.']; const SUNNY = ['What is the weather like?', 'done | Sunny and warm.'];
+
+test('hold: a bare order to send it means the text that is still open, also when other turns lie between, in every language, and sends it once', async (t) => {
+  for (const sends of ['ask', 'auto']) for (const between of [[WHAT, LATER], [SUNNY], [WHAT, SUNNY, SUNNY]]) for (const then of ['Post it.', 'send it']) { const r = await turns(t, { sends, between, then }); assert.deepStrictEqual([r.out, r.go], [[FERRY], true], `${sends}, ${between.length} turns, "${then}"`); }
+  for (const then of ['Publish that', 'Ok, post it now please', 'Schick es ab', 'Poste es', 'Publie-le', 'Publícalo', 'Pubblicalo', 'Опубликуй', 'Opublikuj to', 'পোস্ট করো', 'এটা পাঠিয়ে দাও', 'इसे पोस्ट कर दो', 'انشره', '投稿して', '发布吧', '올려 줘']) { const r = await turns(t, { sends: 'ask', between: [SUNNY], then }); assert.deepStrictEqual([r.out.length, r.go], [1, true], then); }
+  const mine = await turns(t, { first: `Write a post that says: ${FERRY} I will post it myself.`, opened: LEFT, between: [SUNNY], then: 'Post it.' }); assert.deepStrictEqual([mine.out.length, mine.go], [1, true], 'also one that they wanted to post themselves');
+  const r = await turns(t, { sends: 'ask', between: [SUNNY], then: 'Post it.' }); assert.match(r.heard, /You had told the user: “Your new post is written and not sent yet/, 'the AI hears which text is meant'); assert.doesNotMatch(r.heard, /You had told the user: “Sunny/);
+});
+
+test('hold: a "yes" or "ok" means the open text over a turn only where the last answer spoke of it; an order with a content of its own never does', async (t) => {
+  for (const sends of ['ask', 'auto']) for (const then of ['Yes.', 'ok']) {
+    const a = await turns(t, { sends, between: [WHAT, LATER], then }); assert.deepStrictEqual([a.out.length, a.go], [1, true], `${sends} "${then}" after "left open and not sent"`);
+    const b = await turns(t, { sends, between: [SUNNY], then }); assert.deepStrictEqual([b.out.length, b.go], [0, false], `${sends} "${then}" after the weather`);
+    const c = await turns(t, { sends, between: [WHAT], then }); assert.deepStrictEqual([c.out.length, c.go], [0, false], `${sends} "${then}" after "what would you like to add?"`);
+  }
+  const mine = await turns(t, { first: `Write a post that says: ${FERRY} I will post it myself.`, opened: LEFT, between: [LATER], then: 'Yes.' }); assert.deepStrictEqual([mine.out.length, mine.go], [0, false], 'nor where they post it themselves');
+  for (const then of ['Send Ben that I am late', 'Post a photo of the lake', 'Post it on Monday', 'Don’t post it', 'Should I post it?', 'Who can post it?', 'Schick Ben, dass ich später komme']) { const r = await turns(t, { sends: 'ask', between: [SUNNY], then }); assert.strictEqual(r.go, false, then); }
+});
+
+test('hold: an order to change the open text is no yes: with nothing changed, the press is held and the change is said to be missing; a yes in any language goes on working', async (t) => {
+  const first = 'Write a post about the ferry, but let me see it first';
+  for (const then of ['add that we are back on Sunday', 'Make it a bit shorter', 'Change Monday to Tuesday', 'I want to mention the price as well', 'It should say Tuesday', 'Füg hinzu, dass wir Sonntag zurück sind', 'Mach ihn kürzer', 'Ajoute que nous rentrons dimanche', 'Añade que volvemos el domingo', 'Добавь, что мы вернёмся в воскресенье', 'যোগ করো যে আমরা রবিবার ফিরব', 'इसमें जोड़ो कि हम रविवार को लौटेंगे', '改短一点', 'もっと短くして', 'Add that we are back on Sunday and post it']) { const r = await turns(t, { first, opened: LEFT, then, eager: true }); assert.deepStrictEqual(r.out, [], then); assert.match(r.message, /not sent yet/, then); }
+  for (const then of ['Yes.', 'Post it.', 'Of course', 'Love it. Go.', 'Looks great, nothing to change', 'I would not change a thing, out with it', 'Klingt gut', 'Stell ihn online', 'Da ist nichts zu ändern, raus damit', 'Vas-y', 'Adelante', 'Публикуй', 'দারুণ, দাও', 'बढ़िया, डाल दो', 'いいね、それで']) { const r = await turns(t, { first, opened: LEFT, then, eager: true }); assert.strictEqual(r.out.length, 1, then); }
+});
+
+test('hold: what happens in between leaves the open text alone: a message sent in another window, a job of a plan; once it is out, no "post it" means it again', async (t) => {
+  const { createUnsent } = require('../src/unsent'); const at = (w, fields, more = {}) => async () => ({ at: w, fields, names: ['Post'], button: true, sends: true, chat: false, hand: false, ...more }); const POST = 'The ferry on the lake runs again from Monday.';
+  const first = async (order = 'Write a new post about the ferry') => { const un = createUnsent(); un.begin({ order }); un.looks = at('1|news', [POST]); un.wrote(POST, '1|news'); return un.left('The post is written and not sent yet.'); };
+  const next = async (left, order, does, answer) => { const un = createUnsent(); un.begin({ order, before: left }); await does(un); return un.left(answer); };
+  for (const order of ['Write a new post about the ferry', 'Draft a post about the ferry']) { const left = await first(order); assert.ok(left.open);
+    const sent = await next(left, 'Send Ben that I am late', (un) => { un.looks = at('2|', ['']); un.wrote('I am late', '2|'); un.pressed(true, false, '2|'); }, 'Ben knows it.'); assert.deepStrictEqual([sent.open, sent.waits, sent.texts, sent.told], [true, false, [POST], 'The post is written and not sent yet.'], `${order}: a message to Ben`);
+    const looked = await next(left, 'What is the weather like?', (un) => { un.looks = at('1|weather', ['Berlin']); un.pressed(false, false, '1|weather'); }, 'Sunny.'); assert.deepStrictEqual([looked.open, looked.waits], [true, false], `${order}: the weather`);
+    const out = await next(left, 'Post it.', (un) => { un.looks = at('1|news', []); un.pressed(true, false, '1|news'); }, 'It is posted.'); assert.deepStrictEqual([out.open, out.waits], [false, false], `${order}: posted`);
+    const other = await next(left, 'Write something else there instead and post it', (un) => { un.looks = at('1|news', []); un.wrote('No boats today.', '1|news'); un.pressed(true, false, '1|news'); }, 'It is posted.'); assert.strictEqual(other.open, false, `${order}: another text in its place`); }
+  const w = feed(); let go = false; let n = 0; const me = await talk(t, w, (q) => { go = GO1.test(q); return [WRITES, OPENED][n++] || (w.s.out.length ? 'done You: | It is posted.' : go ? 'click Post' : 'done | Fine.'); }, { sends: 'ask' }); await me.say('Write a new post about the ferry'); await me.run({ task: 'Tell me to drink some water', planned: { title: 'Water' } }); await me.say('Post it.'); assert.strictEqual(w.s.out.length, 1, 'a job of a plan lay between'); await me.say('Post it.'); assert.deepStrictEqual([w.s.out.length, go], [1, false], 'once');
+});
+
+test('hold: a change that is made is not held: a picture that was added, a word that was deleted, a text that was written anew', async (t) => {
+  const page = () => site({ text: '', out: [], key: 'text', photo: false }, (s) => [T('Create', 400, 20), box('What is new?', s.text, 400, 140, { focused: true }), btn('Add photo', 300, 200), btn('Bold', 200, 200), btn('Post', 500, 200), ...(s.photo ? [T('harbour.jpg', 300, 260)] : []), ...s.out.map((p, i) => T(`You: ${p}`, 400, 300 + 40 * i))], (l, s) => { if (l === 'Add photo') s.photo = true; else if (l === 'Post' && s.text) { s.out.push(s.text + (s.photo ? ' +photo' : '')); s.text = ''; } });
+  for (const [order, does, out, held] of [['Add the photo from yesterday and post it', 'click Add photo\nclick Post', `${FERRY} +photo`, 0], ['Add that it costs nothing and post it', 'type  It costs nothing.\nclick Post', `${FERRY} It costs nothing.`, 0], ['Shorten it and post it', 'click Bold\nclick Post', '', 1], ['Shorten it and post it', 'click Post', '', 1]]) {
+    const w = page(); let n = 0; let no = 0; const first = ['type ' + FERRY, 'done The ferry on | Your post is written and not sent yet; shall I post it?', does]; const me = await talk(t, w, (q) => { if (/stands there unchanged/.test(q)) { no++; return 'done | It is not sent yet.'; } return first[n++] || (w.s.out.length ? 'done You: | It is posted.' : 'done | It is not sent yet.'); }); await me.say('Write a post about the ferry, but let me see it first'); await me.say(order); assert.deepStrictEqual([w.s.out.join(), no], [out, held], `${order}: ${does}`);
+  }
+});
+
 test('hold: a form that was filled in is not sent off by an "ok" or a "yes"; "send it" sends it, and a comment goes out with a yes', async (t) => {
   const form = (send, names) => site({ out: [], key: '', ...Object.fromEntries(names.map(([n]) => [n, ''])) }, (s) => [T('Summer course', 400, 20), ...names.map(([n, kind], i) => box(n, s[n], 400, 100 + 60 * i, { kind, focused: s.key === n })), btn(send, 420, 130 + 60 * names.length), ...s.out.map((p, i) => T(`Thank you, ${p}`, 400, 500 + 40 * i))],
     (l, s) => { if (names.some(([n]) => n === l)) s.key = l; else if (l === send && names.some(([n]) => s[n])) { s.out.push(s[names[0][0]]); for (const [n] of names) s[n] = ''; } });
@@ -187,6 +237,15 @@ test('hold: a form that was filled in is not sent off by an "ok" or a "yes"; "se
     const w = form(send, put.map(([f]) => f)); const me = await talk(t, w, (q, n) => (n === 1 ? put.map(([f, x]) => `click ${f[0]}\ntype ${x}`).join('\n') : n === 2 ? `done ${put[0][1]} | It is filled in.` : w.s.out.length ? 'done Thank you | It is sent.' : YES.test(q) || (then === 'send it' && !HELD.test(q)) ? `click ${send}` : 'done | Good.'));
     await me.say(order); await me.say(then); assert.strictEqual(w.s.out.length, out, `${order} (${send}), then "${then}"`);
   }
+});
+
+test('hold: a text that was left open is still known after the app was started anew: whose it is to send, and what a yes means; without a history nothing of it is written down', async (t) => {
+  const eager = (w) => (q) => (w.s.out.length ? 'done You: | It is posted.' : HELD.test(q) ? 'done The ferry on | It is still open.' : 'click Post'); const first = (q, n) => (n === 1 ? WRITES : LEFT); const open = (me) => me.store.jobs().past.filter((j) => j.left);
+  for (const [order, then, out, meant] of [['Write a post about the ferry. I will post it myself.', 'ok', 0, false], ['Write a post about the ferry. I will post it myself.', 'Yes.', 0, false], ['Write a post about the ferry. I will post it myself.', 'Post it.', 1, true], ['Write a post about the ferry, but let me see it first', 'Yes.', 1, true], ['Draft a post about the ferry', 'Yes.', 1, true]]) {
+    const w = feed(); const me = await talk(t, w, first); await me.say(order); assert.strictEqual(open(me).length, 1); const seen = await me.state(); assert.ok(seen.jobs.past.length === 1 && !JSON.stringify(seen).includes(FERRY), 'the window does not get the text'); await me.quit();
+    const later = await talk(t, w, eager(w), { dir: me.dir }); const r = await later.say(then); assert.deepStrictEqual([w.s.out.length, r.heard.some((q) => YES.test(q))], [out, meant], `${order}, then "${then}"`); if (out) assert.strictEqual(open(later).length, 0, 'what is out is kept no longer');
+  }
+  { const w = feed(); const me = await talk(t, w, first, { history: false }); await me.say('Write a post about the ferry, but let me see it first'); await me.quit(); for (const f of fs.readdirSync(me.dir)) if (fs.statSync(path.join(me.dir, f)).isFile()) assert.ok(!fs.readFileSync(path.join(me.dir, f), 'utf8').includes(FERRY.slice(0, 20)), `the text stands in ${f}`); }
 });
 
 // order | name of the field | its kind | what was written | what the user was told. A bare yes means the texts of the second list, and not those of the first.

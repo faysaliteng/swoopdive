@@ -192,6 +192,12 @@ function wordsFor(name, text) {
   return t.slice(0, 300);
 }
 
+/** Cursor keeps a helper of its own running for every folder it was ever started in, and a folder in its own place as well: with a new folder for each start both grew with every job. So it always gets the same one, empty and the user's alone; anything odd about it, and it is a new one after all. */
+function roomFor(kind, dir, tmp = os.tmpdir()) {
+  if (kind !== 'cursor') return dir; const mine = process.getuid ? process.getuid() : ''; const room = path.join(tmp, `swoopdive-cursor${mine === '' ? '' : `-${mine}`}`);
+  try { try { fs.mkdirSync(room, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; } const s = fs.lstatSync(room); return s.isDirectory() && (mine === '' || (s.uid === mine && !(s.mode & 0o022))) && !fs.readdirSync(room).length ? room : dir; } catch (_) { return dir; }
+}
+
 /** The program, started as a server in an empty folder. */
 function started({ kind, command, model, effort, spawnFn, env, cwd }) {
   const args = kind === 'codex' ? [...(effort ? ['-c', `model_reasoning_effort=${effort}`] : []), 'app-server'] : // an older Codex does not start at all where a newer one has written an effort into the settings that it does not know
@@ -239,7 +245,7 @@ const versionsKnown = () => Promise.all([...soon.values()]);
 /** Its models, as it lists them itself: `[{ id, name, own, sees }]`, `own` the one it takes when none is named. Nothing is asked of an AI. */
 async function agentModels({ kind, command, spawnFn = spawn, env = process.env, ms = 20000 }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-'));
-  const c = started({ kind, command, model: '', effort: '', spawnFn, env, cwd }); let late = null; const { ask, tell } = rpc(c, { told: () => {}, asked: () => undefined });
+  const at = roomFor(kind, cwd); const c = started({ kind, command, model: '', effort: '', spawnFn, env, cwd: at }); let late = null; const { ask, tell } = rpc(c, { told: () => {}, asked: () => undefined });
   const gone = new Promise((_, no) => { c.on('error', () => no(new Error(`${NAMES[kind]} could not be started.`))); c.on('close', () => no(new Error(`${NAMES[kind]} ended without an answer.`))); late = setTimeout(() => no(new Error(`${NAMES[kind]} did not answer.`)), ms); });
   const look = async () => {
     if (kind === 'codex') {
@@ -247,7 +253,7 @@ async function agentModels({ kind, command, spawnFn = spawn, env = process.env, 
       return (r.data || []).filter((m) => m && !m.hidden).map((m) => ({ id: m.model || m.id, name: m.displayName || m.model || m.id, own: !!m.isDefault, sees: !Array.isArray(m.inputModalities) || m.inputModalities.includes('image') }));
     }
     const i = await ask('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'swoopdive', title: 'SwoopDive', version: require('../package.json').version } });
-    const have = (i.authMethods || []).find((m) => HAS_LOGIN.includes(m.id)); if (have) await ask('authenticate', { methodId: have.id }); const r = await ask('session/new', { cwd, mcpServers: [] });
+    const have = (i.authMethods || []).find((m) => HAS_LOGIN.includes(m.id)); if (have) await ask('authenticate', { methodId: have.id }); const r = await ask('session/new', { cwd: at, mcpServers: [] });
     const o = (r.configOptions || []).find((x) => x && (x.id === 'model' || x.category === 'model')); const list = o ? (o.options || []).flatMap((x) => (x && x.options ? x.options : [x])).filter(Boolean).map((x) => ({ id: x.value, name: x.name || x.value, own: x.value === o.currentValue })) : ((r.models && r.models.availableModels) || []).map((x) => ({ id: x.modelId, name: x.name || x.modelId, own: x.modelId === r.models.currentModelId }));
     return list.filter((x) => through(kind, x.id)).map((x) => ({ ...x, sees: true }));
   };
@@ -264,13 +270,13 @@ async function agentModels({ kind, command, spawnFn = spawn, env = process.env, 
  */
 function createCliLines({ kind, command, model = '', effort = 'low', harder = 'high', fast = false, sees = true, startMs = 45000, spawnFn = spawn, env = process.env, home = os.homedir(), ...rest }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); const name = NAMES[kind]; allowed(kind, model);
-  const open = ({ dir, rules, quick = false }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: dir }), { dir, rules, quick, model, effort: quick ? 'low' : effort, kind, sees, fast, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
-  return createClaudeLines({ ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
+  const open = ({ dir, rules, quick = false }) => (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort, spawnFn, env, cwd: roomFor(kind, dir) }), { dir: roomFor(kind, dir), rules, quick, model, effort: quick ? 'low' : effort, kind, sees, fast, startMs, servers: kind === 'codex' ? serversOf(env, home) : [] });
+  return createClaudeLines({ again: kind === 'cursor', ...rest, command, model, effort, harder, env, open, name, plain: (t) => wordsFor(name, t) });
 }
 /** Does it answer, signed in and with this model? One word is asked for; nothing of the screen is sent. → what it said; throws what is wrong. */
 async function askAgent({ kind, command, model = '', text = 'Answer with the one word: ready', rules = 'Answer in one word.', spawnFn = spawn, env = process.env, home = os.homedir(), ms = 60000 }) {
   if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); allowed(kind, model); const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-'));
-  const c = (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort: 'low', spawnFn, env, cwd }), { dir: cwd, rules, model, effort: 'low', kind, sees: true, servers: kind === 'codex' ? serversOf(env, home) : [] }); let late = null; let said = '';
+  const c = (kind === 'codex' ? codex : acp)(started({ kind, command, model, effort: 'low', spawnFn, env, cwd: roomFor(kind, cwd) }), { dir: roomFor(kind, cwd), rules, model, effort: 'low', kind, sees: true, servers: kind === 'codex' ? serversOf(env, home) : [] }); let late = null; let said = '';
   try {
     return await new Promise((yes, no) => {
       late = setTimeout(() => no(new Error(`${NAMES[kind]} did not answer.`)), ms); c.on('error', () => no(new Error(`${NAMES[kind]} could not be started.`))); c.on('close', () => no(new Error(`${NAMES[kind]} ended without an answer.`)));
@@ -282,8 +288,8 @@ async function askAgent({ kind, command, model = '', text = 'Answer with the one
 
 /** Answers that somebody waits for: see agent-asker.js. */
 function createCliAsker({ kind, model = '', ...o }) {
-  if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); allowed(kind, model); const open = (x) => (kind === 'codex' ? codex : acp)(started({ ...x, cwd: x.dir }), { ...x, sees: false, talks: true, servers: kind === 'codex' ? serversOf(x.env, x.home) : [] });
+  if (!NAMES[kind]) throw new Error(`There is no way to ${kind}.`); allowed(kind, model); const open = (x) => (kind === 'codex' ? codex : acp)(started({ ...x, cwd: roomFor(kind, x.dir) }), { ...x, dir: roomFor(kind, x.dir), sees: false, talks: true, servers: kind === 'codex' ? serversOf(x.env, x.home) : [] });
   return createAgentAsker({ ...o, kind, model, open, name: NAMES[kind], plain: (t) => wordsFor(NAMES[kind], t) });
 }
 
-module.exports = { createCliLines, createCliAsker, askAgent, findAgent, versionOf, versionSoon, versionsKnown, agentModels, through, NAMES, codexConfig, serversOf, wordsFor };
+module.exports = { createCliLines, createCliAsker, askAgent, findAgent, versionOf, versionSoon, versionsKnown, agentModels, through, NAMES, codexConfig, serversOf, wordsFor, roomFor };

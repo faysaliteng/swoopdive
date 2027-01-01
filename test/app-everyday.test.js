@@ -7,7 +7,7 @@ const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'everyday-')); const re
 const cipher = { encrypt: (s) => Buffer.from(s).toString('hex'), decrypt: (s) => Buffer.from(s, 'hex').toString() };
 
 /** The app without windows; the AI is made up. */
-function desk({ dir = temp(), past = [], settings = {} } = {}) {
+function desk({ dir = temp(), past = [], settings = {}, more = {} } = {}) {
   const x = { dir, runs: [], events: [], steers: [] }; let end = null; let on = null; x.store = createStore({ dir, cipher }); x.store.set({ historyDays: 0, ...settings });
   for (const [ago, task, message] of past) x.store.past({ at: Date.now() - ago * HOUR, ms: 60000, task, app: '', status: 'done', message, by: 'claude' });
   const core = { secrets: require('../src/secrets'), memory: require('../src/memory'), sending: require('../src/sending'), gate: { isBrowser: () => false }, createAgent: () => ({ native: {}, close: async () => {}, hold: async () => true }),
@@ -15,7 +15,7 @@ function desk({ dir = temp(), past = [], settings = {} } = {}) {
       run: (o) => { o1.tools(); x.runs.push({ ...o, hint: o.before() }); on = o.onEvent; on({ kind: 'started', task: o.task }); return new Promise((r) => { end = r; }); } }) };
   x.finish = (e) => { const f = end; end = null; const r = { actions: 2, ms: 900, status: 'done', message: 'Done.', ...e }; on({ kind: 'ended', ...r }); f(r); };
   const tools = { createBadge: () => ({ hide() {} }), createSign: () => ({ hud: {} }), askWithDialog: async () => false, createSwoopDiveTools: () => ({ hold: async () => true, call: async () => ({ content: [{ type: 'text', text: 'Done. Picture 1, 100×100 pixels.' }] }), close: async () => {} }) };
-  x.service = createService({ core, tools, store: x.store, cipher, dir, platform: 'darwin', browserMs: 20, installed: async () => true, emit: (e) => x.events.push(e), access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(dir, 'c.json') });
+  x.service = createService({ ...more, core, tools, store: x.store, cipher, dir, platform: 'darwin', browserMs: 20, installed: async () => true, emit: (e) => x.events.push(e), access: { list: () => [], open() {} }, entry: { command: 'c', args: [], env: {} }, claudeFile: path.join(dir, 'c.json') });
   x.idle = async () => { for (let i = 0; i < 400 && x.service.busy(); i++) await rest(3); assert.ok(!x.service.busy()); };
   x.job = async (t, message = 'Done.') => { const n = x.runs.length; const r = await x.service.say(t); assert.ok(r.ok, r.error); for (let i = 0; i < 500 && x.runs.length === n; i++) await rest(2); assert.ok(x.runs.length > n, `no job for “${t}”: ${JSON.stringify(r)}`); x.finish({ message }); await x.idle(); return x.runs[n]; };
   x.tasks = () => x.store.jobs().past.map((j) => j.task); return x;
@@ -60,4 +60,11 @@ test('no order is dropped because of its language, also when an earlier version 
   const models = { home: (id) => `/${id}`, has: () => true, config: (id) => ({ id }), vadFile: 'v', list: () => [{ id: 'quick', has: true }], busy: () => null, stop() {}, drop() {}, get: async () => {}, whoFile: 'w', hasWho: () => false, getWho: async () => {}, dropWho() {} };
   const v = createVoice({ store, service: { busy: () => false, stop: async () => ({ ok: true }), say: async (t) => { x.said.push(t); return { ok: true, did: 'run' }; } }, models, spawn: () => ({ postMessage: (m) => x.posts.push(m), on: (k, f) => { if (k === 'message') hears = f; }, kill() {} }), emit: (e) => x.events.push(e), mic() {}, idleMs: 30 }); v.apply();
   const all = ['open the calculator', 'Was gibt es heute zum Essen', 'ক্যালকুলেটর খোলো', 'call may gee pee', 'calculator open koro']; for (const [i, text] of all.entries()) { const id = `n${i}`; hears({ kind: 'wake', id }); hears({ kind: 'partial', id, text }); hears({ kind: 'final', id, text }); await rest(5); } assert.deepStrictEqual(x.said, all); v.close(); fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('"can you hear me?" is not answered with a yes while the microphone is out of order', async () => {
+  let out = ''; const x = desk({ more: { whyDeaf: () => out } }); try {
+    assert.strictEqual((await x.service.say('can you hear me')).why, 'Yes, I am here.'); out = 'I cannot hear you: the microphone “Desk” is muted.';
+    assert.strictEqual((await x.service.say('Can you hear me?')).why, 'Yes, I am here. I cannot hear you: the microphone “Desk” is muted.'); assert.strictEqual(x.runs.length, 0);
+  } finally { x.service.close && x.service.close(); }
 });

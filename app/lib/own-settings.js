@@ -143,7 +143,7 @@ function understand(text, now = {}) {
   const raw = String(text || '').trim(); if (!raw || raw.length > 120 || /[\n"“”„«»]/.test(raw)) return null; const said = tail(tail(lead(raw))); const c = CALL.exec(said); if (c && c[1].trim().split(/\s+/).length <= 3 && !NO_NAME.test(flat(c[1]))) return { name: c[1].trim() };
   let t = flat(said); if (!t) return null; const own = String(now.callName || '').toLowerCase(); if (own && t.startsWith(`${own} `)) t = flat(lead(t.slice(own.length + 1))); t = t.replace(/^(?:please|bitte|and|now|so|just|প্লিজ|कृपया) /, '');
   for (const [r, what] of SPOKEN) { const m = r.exec(t); if (!m) continue; const l = langOf(m[1]); if (l === undefined) continue; return what === 'hear' ? { hear: l } : what === 'say' ? { say: l } : { hear: l, say: l }; }
-  for (const [r, f] of REST) { const m = r.exec(t); if (m) return f({ talkSpeed: 1, pointer: 'normal', speed: 'balanced', barSize: 100, barSeen: 100, talks: 'off', ...now }, m); }
+  for (const [r, f] of REST) { const m = r.exec(t); if (m) return f({ talkSpeed: 1, pointer: 'normal', speed: 'balanced', barSize: 100, barSeen: 100, talks: 'off', ...now, asked: /[?？؟]\s*$/.test(raw) }, m); }
   return null;
 }
 const nameOf = (id) => (NAMES[id] || [''])[0];
@@ -194,7 +194,7 @@ function readAnswer(text) {
   return Object.keys(set).length ? { set, why: typeof j.say === 'string' && j.say.trim() ? j.say.replace(/\s+/g, ' ').trim().slice(0, 200) : 'Done, that is changed.' } : null;
 }
 
-/** @param {object} o { mic(what, name) → { ok, why, error }: 'fix' repairs the microphone, 'use' takes the one with that name, 'next' another one; brings(what) → { ok, why, error }: 'talk' or a part that listens is there from now on, and is downloaded when it is not; natural(): whether the natural voices are there and in use; settings(), set(patch) → { ok, error }, hears(language) → { ok, why, error }: makes the listening part fit for a language ('' finds it out by itself) and fetches what it lacks; think(): the AI for short questions, or null } */
+/** @param {object} o { mic(what, name) → { ok, why, error }: 'state' only says how the microphone is, 'fix' repairs it, 'use' takes the one with that name, 'next' another one; brings(what) → { ok, why, error }: 'talk' or a part that listens is there from now on, and is downloaded when it is not; natural(): whether the natural voices are there and in use; settings(), set(patch) → { ok, error }, hears(language) → { ok, why, error }: makes the listening part fit for a language ('' finds it out by itself) and fetches what it lacks; think(): the AI for short questions, or null } */
 /** `text()`: the words of the job that has just written a text, or is at it, '' when there is none; `job()`: those of the last or present one, whatever it was. */
 function createOwnSettings({ text = () => '', job = () => '', settings, set, hears = null, brings = null, signIn = null, mic = null, natural = () => false, think = () => null }) {
   const now = () => ({ ...settings(), naturalVoices: !!natural() });
@@ -227,6 +227,7 @@ function createOwnSettings({ text = () => '', job = () => '', settings, set, hea
   /** The same in the user's own words, understood by the AI. Null: it is no wish of that kind, or nobody could be asked. */
   async function meant(text, { sure = false } = {}) {
     if (!sure && !suspects(text, settings().callName)) return null; const ai = think(); if (!ai) return null; const said = String(text).trim(); let r; try { const a = await ai.ask(`The user says: «${sure ? said.slice(-900) : said.slice(0, 240)}»${inTheir(said)}`, { rules: RULES(now()), ms: 15000 }); r = readAnswer(a && a.text); } catch (_) { return null; } if (!r) return null;
+    if ((r.set.micFix || r.set.voice === true || r.set.voiceWake === true) && micWords.asks(said)) { const s = mic ? await mic('state') : null; return s ? { ok: s.ok !== false, did: 'setting', why: s.why, ...(s.ok === false ? { error: s.error } : {}) } : null; } // a question is answered, whatever the small AI makes of it
     const x = await apply(said, r.set); if (!x.ok) return { ok: false, did: 'setting', error: x.error }; return { ok: true, did: 'setting', why: [r.why, ENGLISH.test(r.why) ? x.why : ''].filter(Boolean).join(' ') }; // two languages in one breath are hard to listen to
   }
   /**

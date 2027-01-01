@@ -99,7 +99,7 @@ function createStore({ dir, cipher = null, shop = false }) {
     prune() { const left = recent(jobs.past); if (left.length === jobs.past.length) return 0; const n = jobs.past.length - left.length; jobs.past = left; writeSealed('jobs.bin', jobs); return n; },
     save(job) { const name = String(job.name || job.task).trim().slice(0, 80); const same = jobs.saved.find((j) => j.task === String(job.task).trim().slice(0, 4000) && j.app === String(job.app || '').trim().slice(0, 80)); if (same) return same; /* the same job pressed twice is one */ saved([{ id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, task: String(job.task).trim().slice(0, 4000), app: String(job.app || '').trim().slice(0, 80) }, ...jobs.saved].slice(0, 100)); return jobs.saved[0]; },
     unsave(id) { saved(jobs.saved.filter((j) => j.id !== id)); },
-    past(entry) { if (!settings.history) return; jobs.past = recent([{ ...entry, s: nextOf(jobs.past, entry.at, jobs.begun) }, ...jobs.past]).slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
+    past(entry) { if (!settings.history) return; /* the text that a job left open is kept with the newest job only */ jobs.past = recent([{ ...entry, s: nextOf(jobs.past, entry.at, jobs.begun) }, ...jobs.past.map(({ left, ...j }) => j)]).slice(0, HISTORY); writeSealed('jobs.bin', jobs); },
     /** From here on a new session: when the last one was begun by a word, and the word itself. */
     get begun() { return jobs.begun || 0; },
     begin(at) { jobs.begun = at; if (settings.history) writeSealed('jobs.bin', jobs); },
