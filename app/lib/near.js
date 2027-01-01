@@ -93,8 +93,13 @@ function createNear() {
     rose() { if (!risen) return null; risen = false; return (loud.length - start) * FRAME; },
     /** How loud the voice of this moment is: the third loudest of the last ten frames. */
     now: () => third(loud.length - WORD, loud.length),
-    /** Has somebody been talking in the last minute who is never louder than that, for half a second in one go? */
-    talked(most) { let run = 0; for (let i = Math.max(0, loud.length - AGO); i < loud.length; i++) { run = voiced[i] && third(i + 1 - WORD, i + 1) <= most ? run + 1 : 0; if (run >= 16) return true; } return false; },
+    /**
+     * How loud are others who have been talking in the last minute, when somebody speaks as loud as `loud`? Others are a voice that stays far below for half a second, or clearly below for a second and a half: nobody
+     * speaks a whole sentence that much softer than the one before. null: nobody was there.
+     */
+    others(loud1) {
+      let top = null; for (const [less, long] of [[10, 16], [5, 48]]) { let run = 0; for (let i = Math.max(0, loud.length - AGO); i < loud.length; i++) { const w = voiced[i] ? third(i + 1 - WORD, i + 1) : 0; if (!voiced[i] || w > loud1 - less) { run = 0; continue; } if (++run >= long && (top === null || w > top)) top = w; } } return top;
+    },
     /** Have they only just begun? Then what sounds like the room may still be them. */
     young,
     /** For how many samples they have been silent. */
