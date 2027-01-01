@@ -132,6 +132,12 @@ import XCTest
         web.buttons["Ask me"].tap(); wait(app.alerts["127.0.0.1 says"]); app.alerts.buttons["OK"].tap(); wait(web.staticTexts["You said yes"]); web.links["Without encryption"].tap(); wait(the("web-said"), 20); print("WEB: \(the("web-said").label)"); XCTAssertFalse(server.pages.contains("/web/plain"), "a page without encryption was loaded"); see("45 Not encrypted")
         app.buttons["web-close"].tap(); wait(the("order")); XCTAssertEqual(server.questions.count, 0)
     }
+    /** A page asks for a file: the person chooses it in Apple's own window, and a closed window gives the page nothing. */
+    func testAFileForAPage() {
+        app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); app.buttons["Browser"].tap(); let line = app.textFields["web-address"]; wait(line); let web = app.webViews.firstMatch
+        type("http://127.0.0.1:\(server.port)/web/upload\n", line); wait(web.staticTexts["Nothing chosen"], 20); let b = web.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d AND (label CONTAINS[c] 'file')", XCUIElement.ElementType.button.rawValue)).firstMatch; if !b.waitForExistence(timeout: 5) { print("WEB: \(web.debugDescription)") }; b.tap()
+        let files = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Choose File'")).firstMatch, photos = app.buttons["Photo Library"]; wait(photos); print("WEB: a file from \(app.buttons.allElementsBoundByIndex.map(\.label))"); see("46 A file for a page"); files.tap(); let cancel = app.navigationBars.buttons["Cancel"].firstMatch; wait(cancel, 15); see("47 Apple's own window"); cancel.tap(); wait(web.staticTexts["Nothing chosen"])
+    }
     /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
         app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("13 Big letters, questions"); doors(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
