@@ -1,0 +1,16 @@
+'use strict';
+require('./helpers/seal');
+/** Who is to be called is called with the voice, in whatever language the program for chats is, and nothing is pressed beside a call that is on already. The program is made up, and nobody is called. */
+const { test, describe } = require('node:test'); const assert = require('node:assert'); const { chats } = require('./helpers/made-up-chats'); const { video } = require('../src/call-video');
+describe('the button that is pressed', { concurrency: 8 }, () => {
+  const HEADS = { ru: ['Видеозвонок', 'Аудиозвонок'], bn: ['ভিডিও কল', 'ভয়েস কল'], hi: ['वीडियो कॉल', 'वॉयस कॉल'], ar: ['مكالمة فيديو', 'مكالمة صوتية'], zh: ['视频通话', '语音通话'], tw: ['視訊通話', '語音通話'], ja: ['ビデオ通話', '音声通話'], ko: ['영상 통화', '음성 통화'], tr: ['Görüntülü arama', 'Sesli arama'], pl: ['Połączenie wideo', 'Połączenie głosowe'], fr: ['Appel vidéo', 'Appel vocal'], pt: ['Chamada de vídeo', 'Chamada de voz'], es: ['Videollamada', 'Llamada de voz'], it: ['Videochiamata', 'Chiamata vocale'], de: ['Videoanruf', 'Sprachanruf'], en: ['Video call', 'Voice call'] };
+  for (const [k, l] of Object.entries(HEADS)) test(`${k}: with the button for a video call first, the other one is pressed`, async () => { const w = chats({ buttons: l }); const r = await w.hands.call({ app: 'WhatsApp', page: '' }, { name: 'Anna' }, { start: true }); assert.ok(r.ok, r.why); assert.deepStrictEqual(w.did, ['open Anna', l[1]]); });
+  for (const k of ['en', 'ru', 'fr', 'bn', 'ar', 'ja']) test(`${k}: only a video call is offered: nothing is pressed, and the AI takes over`, async () => { const w = chats({ buttons: HEADS[k].slice(0, 1) }); const r = await w.hands.call({ app: 'WhatsApp', page: '' }, { name: 'Anna' }, { start: true }); assert.strictEqual(r.ok, false); assert.deepStrictEqual(w.did, ['open Anna']); });
+  test('in an emergency a video call is better than none, and a call that is on is no reason not to call', async () => { const w = chats({ buttons: ['Appel vidéo'], running: 'Ben' }); const r = await w.hands.call({ app: 'WhatsApp', page: '' }, { name: 'Anna' }, {}); assert.ok(r.ok); assert.deepStrictEqual(w.rang, ['Anna']); });
+  test('a call that is on already, with whomever: nothing is pressed', async () => { for (const running of ['Ben', 'Anna']) { const w = chats({ running }); const r = await w.hands.call({ app: 'WhatsApp', page: '' }, { name: 'Anna' }, { start: true }); assert.deepStrictEqual([r.ok, r.busy, w.rang], [false, true, []]); } });
+  test('the one button with a menu: the voice call is chosen, and somebody who calls just then is not taken for the one who was called', async () => { const w = chats({ menu: true }); const r = await w.hands.call({ app: 'WhatsApp', page: '' }, { name: 'Anna' }, { start: true }); assert.ok(r.ok, r.why); assert.deepStrictEqual(w.did, ['open Anna', 'menu', 'Voice call']); });
+});
+test('which labels are a video call', () => {
+  for (const t of ['Start a video call', 'Відеодзвінок', 'Cuộc gọi video', 'Panggilan video', 'تماس تصویری', 'ویڈیو کال', 'फेसटाइम वीडियो', 'FaceTime', 'FaceTime Video', 'Videogesprek', 'Videosamtal']) assert.ok(video(t), t);
+  for (const t of ['Call', 'Anrufen', 'Start a voice call', 'FaceTime Audio', 'Appel audio', 'Llamar', 'Chamada de voz', 'Голосовий дзвінок', 'تماس صوتی', 'কল', 'কল করুন', '通話', '']) assert.ok(!video(t), t);
+});

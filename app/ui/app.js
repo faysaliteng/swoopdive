@@ -266,7 +266,7 @@ function event(e) {
   if (e.kind === 'updates') return updates.event(e);
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { if (e.at) return putRight(e.at); if (e.set) return find.go({ e: $(e.set) }); page(e.page); if (e.record) own.record(); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open || e.same ? undefined : refresh();
-  if (e.kind === 'mic') return mic(e.on, e.bare, e.wish); if (e.kind === 'mic_look') return theMic.look({ name: e.name, stay: e.stay }).then((r) => api.call('micLooked', r), () => api.call('micLooked', { name: e.name, sound: true })); if (e.kind === 'mic_forget') { theMic.forget(); return undefined; } if (e.kind === 'mic_trouble') return deaf(e); if (e.kind === 'mic_other') { note(e.text); return undefined; }
+  if (e.kind === 'mic') return mic(e.on, e.bare, e.wish); if (e.kind === 'mic_look') return theMic.look({ name: e.name, stay: e.stay }).then((r) => api.call('micLooked', r), () => api.call('micLooked', { name: e.name, sound: true })); if (e.kind === 'mic_forget') { theMic.forget(); return undefined; } if (e.kind === 'mic_names') { elsewhere(e.name, e.names); return undefined; } if (e.kind === 'mic_trouble') return deaf(e); if (e.kind === 'mic_other') { note(e.text); return undefined; }
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'duck') return softer(e.on); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
@@ -305,15 +305,16 @@ async function mic(on, bare = false, wish = '') {
   }
 }
 /** The list on the page of the voice: the computer's own first, then each that is there. Before one was ever opened the computer is asked for the names, once, when somebody looks. */
-let mics = null; let micsDrawn = ''; function micList(names) { mics = names; drawMics(); }
+let mics = null; let micsDrawn = ''; let byApp = ''; function micList(names) { mics = names; drawMics(); } const elsewhere = (name, names) => { byApp = name; micList(names); }; // on Linux the app itself has it open
 function drawMics() {
   if (!mics && !$('look').hidden) { mics = []; api.call('micAll').then((r) => { if (r && Array.isArray(r.names) && r.names.length && !mics.length) micList(r.names); }).catch(() => {}); }
-  const pick = $('micName'); const chosen = (S && S.settings && S.settings.micName) || ''; const now = stream ? micNow : ''; const names = mics || []; const all = [...new Set([...names, ...(chosen ? [chosen] : [])])];
+  const pick = $('micName'); const chosen = (S && S.settings && S.settings.micName) || ''; const now = stream ? micNow : byApp; const names = mics || []; const all = [...new Set([...names, ...(chosen ? [chosen] : [])])];
   const rows = [['', now && !chosen ? `The one of this computer (${now})` : 'The one of this computer'], ...all.map((n) => [n, names.length && !names.includes(n) ? `${n} (not here now)` : n])]; const text = JSON.stringify(rows); if (text !== micsDrawn) { micsDrawn = text; pick.replaceChildren(...rows.map(([value, textContent]) => el('option', { value, textContent }))); } if (pick.value !== chosen) pick.value = chosen;
 }
 $('micName').addEventListener('change', async () => { const r = await api.call('micUse', { name: $('micName').value }); if (r) note(r.why || r.error, r.ok === false); });
 /** It is deaf: that stands at the top of the window until it is over, with the one thing that helps. */
 function deaf(e) { $('deaf').hidden = !e.on; if (!e.on) return; $('deaf-text').textContent = e.text; $('deaf-fix').textContent = e.busy ? 'One moment…' : e.button || 'Try again'; $('deaf-fix').disabled = !!e.busy; }
+if (document.documentElement.classList.contains('linux')) $('mic-how').textContent = 'When the one that you have chosen is not connected, SwoopDive takes another one and tells you.'; // there one that is silent is not tried against the others
 $('deaf-fix').addEventListener('click', async () => { const r = await api.call('micFix'); if (r) note(r.why || r.error, r.ok === false); }); $('deaf-hide').addEventListener('click', () => api.call('micHide')); api.call('micState').then((e) => { if (e && e.on !== undefined) deaf(e); }).catch(() => {});
 /** The system's own voices only: nothing that is read aloud leaves the computer. */
 function speak({ text, lang, loud: l = 1 }) {

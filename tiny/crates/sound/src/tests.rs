@@ -146,7 +146,10 @@ mod server {
     use std::io::{BufReader, Write};
     use std::os::unix::net::UnixStream;
     pub fn feed() -> (Feed, mpsc::Receiver<super::super::Piece>, impl Fn() -> Option<String>) { let (to, from) = mpsc::sync_channel(512); let word: Arc<Mutex<Option<(u64, Word)>>> = Arc::default(); (Feed { to, word: word.clone(), turn: 1, lost: Arc::default() }, from, move || lock(&word).as_ref().map(|(_, w)| match w { Word::Changed => "changed".into(), Word::Ended(e) => e.clone() })) }
-    fn names(sink: &str) -> p::ServerInfo { p::ServerInfo { default_sink_name: std::ffi::CString::new(sink).ok(), default_source_name: std::ffi::CString::new(if sink == "speakers" { "microphone" } else if sink == "headphones" { "headset" } else { "speakers.monitor" }).ok(), ..Default::default() } }
+    fn names(sink: &str) -> p::ServerInfo { p::ServerInfo { default_sink_name: std::ffi::CString::new(sink).ok(), default_source_name: std::ffi::CString::new(if sink == "speakers" { "microphone" } else if sink == "headphones" { "headset" } else if sink == "in a call" { "swoopdive_mic" } else { "speakers.monitor" }).ok(), ..Default::default() } }
+    /// Its sources: the name that the server uses, the one that a person reads, and whether it is the sound of loudspeakers.
+    fn sources(l: &[(&str, &str, bool)]) -> p::SourceInfoList { l.iter().enumerate().map(|(i, (n, d, m))| p::SourceInfo { index: i as u32, name: std::ffi::CString::new(*n).unwrap(), description: std::ffi::CString::new(*d).ok(), monitor_of_sink_index: m.then_some(3), sample_spec: p::SampleSpec { format: p::SampleFormat::S16Le, channels: 1, sample_rate: 48000 }, channel_map: p::ChannelMap::mono(), cvolume: p::ChannelVolume::norm(1), ..Default::default() }).collect() }
+    const THREE: [(&str, &str, bool); 4] = [("speakers.monitor", "Monitor of Speakers", true), ("microphone", "Built-in Audio", false), ("headset", "Headset Mono", false), ("swoopdive_mic", "SwoopDive Voice", false)];
     /// Answers until the recording is there; `sink`: the usual loudspeakers.
     fn serve(line: UnixStream, sink: &str) -> (UnixStream, BufReader<UnixStream>, p::RecordStreamParams) {
         let (mut to, mut from) = (line.try_clone().unwrap(), BufReader::new(line)); let v = 32;
@@ -154,7 +157,7 @@ mod server {
         loop {
             let (n, c) = p::read_command_message(&mut from, v).unwrap();
             match c {
-                Command::SetClientName(_) => p::write_reply_message(&mut to, n, &p::SetClientNameReply { client_id: 7 }, v).unwrap(), Command::Subscribe(_) => { p::write_command_message(&mut to, u32::MAX, &event(), v).unwrap(); p::write_ack_message(&mut to, n).unwrap(); } Command::GetServerInfo => p::write_reply_message(&mut to, n, &names(sink), v).unwrap(),
+                Command::SetClientName(_) => p::write_reply_message(&mut to, n, &p::SetClientNameReply { client_id: 7 }, v).unwrap(), Command::Subscribe(_) => { p::write_command_message(&mut to, u32::MAX, &event(), v).unwrap(); p::write_ack_message(&mut to, n).unwrap(); } Command::GetServerInfo => p::write_reply_message(&mut to, n, &names(sink), v).unwrap(), Command::GetSourceInfoList => p::write_reply_message(&mut to, n, &sources(&THREE), v).unwrap(),
                 Command::CreateRecordStream(r) => { if r.source_name.as_deref() == Some(c"no.monitor") { p::write_error(&mut to, n, &p::PulseError::NoEntity).unwrap(); } else { p::write_reply_message(&mut to, n, &p::CreateRecordStreamReply { sample_spec: r.sample_spec, channel_map: r.channel_map, ..Default::default() }, v).unwrap(); } return (to, from, r); } c => panic!("{c:?}"),
             }
         }
@@ -171,14 +174,41 @@ mod server {
         p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, c) = p::read_command_message(&mut from, 32).unwrap(); assert!(matches!(c, Command::GetServerInfo)); p::write_reply_message(&mut to, n, &names("speakers"), 32).unwrap(); sound(&mut to, &b); assert_eq!(got.recv_timeout(Duration::from_secs(5)).unwrap().2, [0.375, 0.5]); assert!(word().is_none(), "the same ones");
         p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("headphones"), 32).unwrap(); until("headphones", || word().as_deref() == Some("changed")); drop(held);
     }
+    fn says(e: p::SubscriptionEventFacility, t: SubscriptionEventType) -> Command { Command::SubscribeEvent(SubscriptionEvent { event_facility: e, event_type: t, index: Some(1) }) }
+    /// Something is told, and it looks again: which one is the usual one now, and which ones are there.
+    fn looks(to: &mut UnixStream, from: &mut BufReader<UnixStream>, e: &Command, sink: &str, l: &[(&str, &str, bool)]) {
+        p::write_command_message(to, u32::MAX, e, 32).unwrap(); let (n, c) = p::read_command_message(from, 32).unwrap(); assert!(matches!(c, Command::GetServerInfo), "{c:?}"); p::write_reply_message(to, n, &names(sink), 32).unwrap(); let (n, c) = p::read_command_message(from, 32).unwrap(); assert!(matches!(c, Command::GetSourceInfoList), "{c:?}"); p::write_reply_message(to, n, &sources(l), 32).unwrap();
+    }
+    type Opened = (Result<pulse::Held, Fail>, (UnixStream, BufReader<UnixStream>, p::RecordStreamParams), mpsc::Receiver<super::super::Piece>, Box<dyn Fn() -> Option<String>>, pulse::Desk);
+    fn wished(sink: &'static str, want: &str, last: &str) -> Opened { let (a, b) = UnixStream::pair().unwrap(); let t = thread::spawn(move || serve(b, sink)); let (f, got, word) = feed(); let desk = pulse::Desk::default(); { let mut d = lock(&desk); d.want = want.into(); d.now.id = last.into(); } let r = pulse::open_for(a, b"cookie".to_vec(), What::Said, &desk, f); (r, t.join().unwrap(), got, Box::new(word), desk) }
     #[test]
     fn it_takes_the_usual_microphone() {
         let (r, (mut to, mut from, asked), got, word) = all("speakers", What::Said); let held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"microphone")); assert_eq!(asked.props.get(p::Prop::MediaName), Some(&b"Microphone\0"[..]));
         let b: Vec<u8> = [0.5f32, 0.25].iter().flat_map(|v| v.to_le_bytes()).collect(); sound(&mut to, &b); assert_eq!(got.recv_timeout(Duration::from_secs(5)).unwrap().2, [0.375]);
-        p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("speakers"), 32).unwrap(); sound(&mut to, &b); assert_eq!(got.recv_timeout(Duration::from_secs(5)).unwrap().2, [0.375]); assert!(word().is_none(), "the same one");
-        p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("headphones"), 32).unwrap(); until("a headset", || word().as_deref() == Some("changed")); drop(held);
-        let (r, (mut to, mut from, _), _got, word) = all("speakers", What::Said); let _held = r.unwrap(); p::write_command_message(&mut to, u32::MAX, &event(), 32).unwrap(); let (n, _) = p::read_command_message(&mut from, 32).unwrap(); p::write_reply_message(&mut to, n, &names("only a monitor"), 32).unwrap(); until("it was unplugged", || word().as_deref() == Some("changed"));
+        looks(&mut to, &mut from, &event(), "speakers", &THREE); sound(&mut to, &b); assert_eq!(got.recv_timeout(Duration::from_secs(5)).unwrap().2, [0.375]); assert!(word().is_none(), "the same one");
+        looks(&mut to, &mut from, &event(), "headphones", &THREE); until("a headset", || word().as_deref() == Some("changed")); drop(held);
+        let (r, (mut to, mut from, _), _got, word) = all("speakers", What::Said); let _held = r.unwrap(); looks(&mut to, &mut from, &event(), "only a monitor", &THREE[..1]); until("it was unplugged", || word().as_deref() == Some("changed"));
     }
+    #[test]
+    fn it_takes_the_microphone_that_the_user_has_chosen() {
+        let name = |d: &pulse::Desk| { let d = lock(d); (d.now.name.clone(), d.other) };
+        let (r, (mut to, mut from, asked), got, word, desk) = wished("speakers", "Headset Mono", ""); let _held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"headset")); assert_eq!(name(&desk), ("Headset Mono".into(), "")); assert_eq!(lock(&desk).all.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), ["Built-in Audio", "Headset Mono"], "no loudspeakers, and not its own voice for calls"); assert_eq!(lock(&desk).turn, 1);
+        let b: Vec<u8> = [0.5f32, 0.25].iter().flat_map(|v| v.to_le_bytes()).collect(); looks(&mut to, &mut from, &event(), "headphones", &THREE); looks(&mut to, &mut from, &event(), "speakers", &THREE); sound(&mut to, &b); got.recv_timeout(Duration::from_secs(5)).unwrap(); assert!(word().is_none(), "whichever is the usual one"); assert_eq!(lock(&desk).turn, 1, "nothing new to tell");
+        let more = [THREE[1], THREE[2], ("webcam", "Webcam Mono", false)]; looks(&mut to, &mut from, &says(p::SubscriptionEventFacility::Source, SubscriptionEventType::New), "speakers", &more); until("another one is there", || lock(&desk).turn == 2); assert_eq!(lock(&desk).all.len(), 3); assert!(word().is_none());
+        looks(&mut to, &mut from, &says(p::SubscriptionEventFacility::Source, SubscriptionEventType::Removed), "speakers", &THREE[..2]); until("it was unplugged", || word().as_deref() == Some("changed"));
+        // not here, and here again
+        let (r, (mut to, mut from, asked), _got, word, desk) = wished("speakers", "Webcam Mono", ""); let _held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"microphone")); assert_eq!(name(&desk), ("Built-in Audio".into(), "chosen")); looks(&mut to, &mut from, &says(p::SubscriptionEventFacility::Source, SubscriptionEventType::New), "speakers", &more); until("the webcam is back", || word().as_deref() == Some("changed"));
+    }
+    #[test]
+    fn a_volume_that_changes_is_no_reason_to_look() { let (r, (mut to, mut from, _), _got, word, _) = wished("speakers", "", ""); let _held = r.unwrap(); p::write_command_message(&mut to, u32::MAX, &says(p::SubscriptionEventFacility::Source, SubscriptionEventType::Changed), 32).unwrap(); looks(&mut to, &mut from, &event(), "speakers", &THREE); assert!(word().is_none()); }
+    #[test]
+    fn a_computer_whose_usual_one_is_none_has_another() {
+        let (r, (_to, _from, asked), _got, _, desk) = wished("only a monitor", "", ""); let _held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"microphone")); assert_eq!(lock(&desk).now.name, "Built-in Audio"); assert_eq!(lock(&desk).other, "usual"); let (r, (_to, _from, asked), ..) = wished("only a monitor", "", "headset"); let _held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"headset"), "the one from before");
+        // while it talks in a call its own voice is the usual microphone: it goes on hearing the user
+        let (r, (_to, _from, asked), _got, _, desk) = wished("in a call", "", "headset"); let _held = r.unwrap(); assert_eq!(asked.source_name.as_deref(), Some(c"headset")); assert_eq!(lock(&desk).other, "");
+    }
+    #[test]
+    fn they_are_listed_without_opening_one() { let (a, b) = UnixStream::pair().unwrap(); let t = thread::spawn(move || { let (mut to, mut from) = (b.try_clone().unwrap(), BufReader::new(b)); let (n, _) = p::read_command_message(&mut from, p::MAX_VERSION).unwrap(); p::write_reply_message(&mut to, n, &p::AuthReply { version: 32, use_memfd: false, use_shm: false }, p::MAX_VERSION).unwrap(); while let Ok((n, c)) = p::read_command_message(&mut from, 32) { match c { Command::SetClientName(_) => p::write_reply_message(&mut to, n, &p::SetClientNameReply { client_id: 7 }, 32).unwrap(), Command::GetServerInfo => p::write_reply_message(&mut to, n, &names("headphones"), 32).unwrap(), Command::GetSourceInfoList => p::write_reply_message(&mut to, n, &sources(&THREE), 32).unwrap(), c => panic!("{c:?}") } } }); let (l, usual) = pulse::list(a, b"cookie".to_vec()).unwrap(); assert_eq!(l.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["microphone", "headset"]); assert_eq!(usual, "headset"); t.join().unwrap(); }
     #[test]
     fn its_loudspeakers_or_the_server_go_away() {
         let (r, (mut to, _from, _), _got, word) = both("speakers"); let _held = r.unwrap(); p::write_command_message(&mut to, u32::MAX, &Command::RecordStreamKilled(0), 32).unwrap(); until("they are gone", || word().as_deref() == Some("changed"));

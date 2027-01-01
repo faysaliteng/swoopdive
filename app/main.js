@@ -377,8 +377,8 @@ const noMic = (p) => { const asked = voice.status().listening; voice.micFailed(p
 /** The window opens the microphone; on a Mac the system is asked first, and a no is said, not silence. */
 function micSwitch() {
   let want = false; let asks = null; let last = false; let bare = false; const page = (on, was = !on) => { if (!win || win.isDestroyed()) return null; const gone = !on && was ? new Promise((r) => { closedMic = r; setTimeout(r, 800); }) : null; win.webContents.send('event', { kind: 'mic', on, ...(on && bare ? { bare } : {}), ...(on ? { wish: store.settings().micName } : {}) }); return gone; }; // closing is over when the window says so
-  const own = linux && linux.microphone ? linux.microphone({ hear: said, failed: (error) => noMic({ error, why: 'none' }), page }) : null; // where the app hears by itself, the window is asked only when that does not work
-  const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); return own ? own(on) : page(on, was); };
+  const own = linux && linux.microphone ? linux.microphone({ hear: said, failed: (error) => noMic({ error, why: 'none' }), page, opened: (p) => { if (care) care.opened(p); if (win && !win.isDestroyed()) win.webContents.send('event', { kind: 'mic_names', name: p.name, names: p.names }); } }) : null; // where the app hears by itself, the window is asked only when that does not work
+  const send = (on) => { const was = last; last = on; if (!!on !== !!was && service) service.log('voice', { text: `The microphone is ${on ? 'on' : 'off'}` }); return own ? own(on, store.settings().micName) : page(on, was); };
   return async (on, raw = false) => {
     want = on; bare = raw; if (!on || !mac) return send(on);
     let s = systemPreferences.getMediaAccessStatus('microphone'); if (s === 'not-determined') { log('microphone: macOS asks the user now'); asks = asks || systemPreferences.askForMediaAccess('microphone').catch(() => false); s = (await asks) ? 'granted' : 'denied'; asks = null; } else await null;
@@ -511,7 +511,7 @@ else {
       spawn: (fake && fake.ears && fake.ears(ears)) || ears,
     });
     care = require('./lib/mic-care').createMicCare({
-      native: (x) => (service.absent && service.absent.line ? service.absent.line.mics(x) : null), allowed: () => (linux ? 'granted' : systemPreferences.getMediaAccessStatus('microphone')), ask: mac ? () => systemPreferences.askForMediaAccess('microphone').catch(() => false) : null,
+      native: (x) => (x.do === 'mics' && linux && linux.mics ? linux.mics() : service.absent && service.absent.line ? service.absent.line.mics(x) : null), allowed: () => (linux ? 'granted' : systemPreferences.getMediaAccessStatus('microphone')), ask: mac ? () => systemPreferences.askForMediaAccess('microphone').catch(() => false) : null,
       page: (e) => { if (win && !win.isDestroyed()) win.webContents.send('event', e); }, reopen: () => voice.reopen(), wanted: () => voice.wants(), voiced: () => voice.on(), listen: () => voice.wakes(), chosen: () => store.settings().micName, stays: (list) => { if (list !== undefined) store.set({ micStays: list }); return store.settings().micStays; }, emit: (e) => tell({ at: Date.now(), ...e }), settings: () => access.open('mic'), choose: (name) => service.call('set', { micName: name }), hushed: (why) => { if (why !== undefined) store.set({ micHushed: why }); return store.settings().micHushed; }, self: () => store.settings().micCare === 'self', agreed: (yes) => { if (yes !== undefined) store.set({ micAgreed: !!yes }); return store.settings().micAgreed; }, log: (t, why) => { log(`microphone: ${t}`); service.log('voice', why ? { text: 'The microphone does not work', ok: false, why } : { text: 'The microphone works again' }); },
     });
     const talk = {

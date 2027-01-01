@@ -101,7 +101,7 @@ function createAbsent(o) {
   const state = () => ({ standby: standby.state(), watch: watch.state(), setup: watch.setup(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS });
   return {
     /** SwoopDive speaks in a call that has been started. `me`: whose assistant it is. */
-    callOut: ({ said, ...x }) => inCall(x.person.name, x.place, (c) => out.run({ ...x, me: x.me || names().find(Boolean) || '', ready: c.ready, said: (y) => { c.said(y); if (said) said(y); } })), callOff: () => { out.stop(); line.close(); }, line,
+    callOut: ({ said, ...x }) => { const f = (c) => out.run({ ...x, me: x.me || names().find(Boolean) || '', ready: c.ready, said: (y) => { c.said(y); if (said) said(y); } }); return x.gone && x.gone() ? f({ ready: null, said() {} }) : inCall(x.person.name, x.place, f); }, /* stopped before it began: what rings is only ended */ callOff: () => { out.stop(); line.close(); }, line,
     standby, watch, state, hands, help, ask, speak: (x) => speaker.say(x),
     /** The app has started: what was on goes on. */
     wake() { if (set().callUsb === true && line.dress) { const t = setTimeout(() => { line.dress(); }, 5000); if (t.unref) t.unref(); } const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },
@@ -115,7 +115,7 @@ function createAbsent(o) {
       standby: ({ action, config } = {}) => one(() => (action === 'start' ? standby.start(config) : action === 'stop' ? { ok: true, report: standby.end('you ended it') } : action === 'set' ? kept(standby, { config: standby.set(config) }) : { ok: true, ...standby.state(), lacks: standby.lacks(), needs: needs(), calls: CALLS })),
       watch: ({ action, config, text, at } = {}) => one(() => (action === 'start' ? watch.start(config) : action === 'stop' ? watch.stop() : action === 'practise' ? watch.practise(config) : action === 'set' ? kept(watch, { config: watch.set(config), setup: watch.setup() }) : action === 'ok' ? (Array.isArray(at) && hands.mine && hands.mine(Number(at[0]), Number(at[1])) ? { ok: false, own: true } : { ok: true, did: watch.alive('button') }) : action === 'help' ? watch.call() : action === 'say' ? { ok: true, did: watch.alive('word', text) } : { ok: true, ...watch.state(), ...watch.setup(), lacks: watch.lacks(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS })),
     },
-    forget() { standby.forget(); watch.forget(); ready = null; keep.clear(); }, async close() { talk.stop(); out.stop(); await line.close(); standby.close(); watch.close(); await hands.close(); },
+    forget() { standby.forget(); watch.forget(); ready = null; keep.clear(); }, async close() { talk.stop(); out.stop(); await line.close(); standby.close(); watch.close(); await new Promise(setImmediate); { let t = null; await Promise.race([out.ended(), new Promise((r) => { t = setTimeout(r, 2500); })]); clearTimeout(t); } /* the app ends, but not before the call does */ await hands.close(); },
   };
 }
 module.exports = { createAbsent, theJob, theTurn, apart, LAW, PAGES };

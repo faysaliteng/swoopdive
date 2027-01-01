@@ -70,3 +70,9 @@ test('main.js carries all of it', () => {
   const made = MAIN.slice(MAIN.indexOf('.createMicCare({'), MAIN.indexOf('const talk = {')); for (const k of ['stays', 'chosen', 'listen', 'voiced', 'hushed', 'agreed', 'self']) assert.match(made, new RegExp(`\\b${k}: `), k); assert.match(MAIN, /care\.off\(\)/); assert.match(MAIN, /deaf: \(\) => !!care && !!care\.state\(\)\.why/);
   const dir = fs.mkdtempSync(path.join(os.homedir(), 'mic-stays-')); let s = createStore({ dir, cipher }); assert.deepEqual(s.settings().micStays, []); s.set({ micStays: ['muted Headset (USB)', 'disabled X', 'off', 'muted ', 7, 'else', `muted ${'x'.repeat(300)}`] }); s = createStore({ dir, cipher }); assert.deepEqual(s.settings().micStays, ['muted Headset (USB)', 'disabled X', 'off', 'muted ']);
 });
+test('the short forms of it, too', () => {
+  for (const t of ['turn on microphone', 'microphone on', 'mic on', 'Mikrofon an']) { assert.equal((says(t) || {}).mic, 'on', t); assert.equal(says(t, { working: true }), null, t); }
+  for (const t of ['is your microphone working?', 'does your mic work', 'is your microphone on?', 'I think your mic is muted']) assert.equal((says(t) || {}).mic, 'fix', t);
+  for (const t of ['make the pause longer', 'increase the pause', 'a longer pause please', 'make your pause longer']) { assert.deepEqual((says(t) || {}).set, { voicePause: 3 }, t); assert.equal(says(t, { working: true }), null, t); } for (const t of ['make the pause shorter', 'shorten the pause', 'shorter pause']) assert.deepEqual((says(t) || {}).set, { voicePause: 1 }, t);
+  for (const t of ['microphone on sale', 'make the pause in the video longer', 'increase the pause between the songs', 'is the microphone in Zoom on', 'is my microphone broken', 'make the video longer', 'shorten the text', 'longer']) { assert.equal(says(t), null, t); assert.equal(suspects(t, 'SwoopDive'), false, t); }
+});

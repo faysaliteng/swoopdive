@@ -184,7 +184,7 @@ const unnamed = (t) => { if (!own) return t; const w = t.split(' '); for (let n 
 const isBye = (text) => { const t = unnamed(flat(text)).replace(/^(?:oh|ah|okay|ok|alright|all right|great|perfect|good|well|super|gut) (?=.)/, '').replace(/ s[wv]?(?:oo|ou|u|ee)p ?div?e$/, ''); return BYES.has(flat(text)) || BYES.has(t); };
 /** The stop word that was heard is a word of our own, misheard: we say "the shop on the corner", and "stop on the corner" comes back. What stands beside it in the text stands beside that word in ours. */
 function ourStop(text, own) {
-  const w = flat(text).split(' '); const o = flat(own).split(' '); const at = w.map((x, i) => (STOPS.has(x) ? i : -1)).filter((i) => i >= 0); if (!at.length) return false;
+  const w = flat(text).split(' '); const o = spoken(own).flat; const at = w.map((x, i) => (STOPS.has(x) ? i : -1)).filter((i) => i >= 0); if (!at.length) return false;
   return at.every((i) => o.some((x, k) => (w[i + 1] ? o[k + 1] === w[i + 1] && (!w[i + 2] || !o[k + 2] || o[k + 2] === w[i + 2]) : i > 1 && o[k - 1] === w[i - 1] && o[k - 2] === w[i - 2]) && apart(sound(w[i]), sound(x)) <= 1));
 }
 /** How the model wrote the name in a sentence that was read out ("Hey Minu, open the browser."), when that is worth remembering: what stands between the greeting and the known word. Never a word that people say after "hey" anyway. */
@@ -198,7 +198,7 @@ function echoes(text, own) { const [n, ours] = shared(text, own); return n < 2 |
 function notOurs(text, own, most = 0.5) { const [n, ours] = shared(text, own); return !n || ours / n >= most ? 0 : n - ours; }
 /** Somebody cut in: what stands before their words, and is ours, goes. Three of our words in a row at least, so that "open the second one" stays whole after our "Shall I open the first one?". */
 function without(text, own) {
-  const w = String(text || '').split(/\s+/).filter(Boolean); let cut = 0; for (let k = 3; k < w.length; k++) { const [n, ours] = shared(w.slice(0, k).join(' '), own); if (n > 2 && ours / n >= 0.7 && ours > 2 && shared(`${w[k - 1]} ${w[k - 1]}`, own)[1]) cut = k; else if (cut) break; }
+  const w = String(text || '').split(/\s+/).filter(Boolean); const s = w.map(sounds); const b = spoken(own); let cut = 0; for (let k = 3; k < w.length; k++) { const [n, ours] = share(s.slice(0, k).flat(), b); if (n > 2 && ours / n >= 0.7 && ours > 2 && share([...s[k - 1], ...s[k - 1]], b)[1]) cut = k; else if (cut) break; }
   return cut ? w.slice(cut).join(' ') : String(text || '');
 }
 /** "Stop", said into our own sentence, and both were written down as one: what is left without our words. Nothing but the stop word: that is what they said. Anything else of theirs beside it ("the next bus stop") stays a sentence. */
@@ -206,11 +206,29 @@ function stopAside(text, own) {
   if (aloneStop(text) || !own) return text; const theirs = without(text, own); if (theirs !== text && aloneStop(theirs)) return theirs;
   const all = flat(text).split(' ').filter(Boolean); const rest = all.filter((w) => !STOPS.has(w)); if (rest.length < 2 || rest.length === all.length) return text; const [n, ours] = shared(rest.join(' '), own); return ours / n >= 0.8 ? 'Stop.' : text;
 }
-function inRow(text, own) {
-  const cut = (s) => flat(s).split(' ').filter(Boolean).map((w) => sound(w) || w); const a = cut(text); const b = cut(own); if (!a.length || !b.length) return [0, 0];
-  const same = (x, y) => x === y || (Math.min(x.length, y.length) > 2 && apart(x, y) <= Math.max(0.5, Math.min(x.length, y.length) * 0.25)); const wide = Math.ceil(a.length * 1.4) + 1; let ours = 0;
-  for (let from = 0; from === 0 || from + wide <= b.length + 2; from++) { let row = new Array(a.length + 1).fill(0); for (const w of b.slice(from, from + wide)) { const was = row; row = [0]; a.forEach((x, i) => row.push(same(x, w) ? was[i] + 1 : Math.max(was[i + 1], row[i]))); } ours = Math.max(ours, row[a.length]); }
-  return [a.length, ours];
+const sounds = (s) => flat(s).split(' ').filter(Boolean).map((w) => sound(w) || w);
+/**
+ * What we say, made ready once: it can be 8000 letters long, it is asked for at every look at the sound, and the small engine in which this runs took seconds for each of them, in which nobody was heard, not even a stop (1 January 2027).
+ * `at(word)`: the places where a word like that stands in it.
+ */
+const ready = []; function spoken(own) {
+  const had = ready.find((r) => r.own === own); if (had) return had; const words = sounds(own); const places = new Map(); words.forEach((w, i) => { const l = places.get(w); if (l) l.push(i); else places.set(w, [i]); }); const kinds = [...places].map(([w, l]) => [coded(w), l]); const known = new Map();
+  const r = { own, words, flat: flat(own).split(' '), at(x) { let l = known.get(x); if (!l) { const c = coded(x); l = kinds.filter(([w]) => alike(c, w)).flatMap(([, p]) => p).sort((p, q) => p - q); if (known.size > 2000) known.clear(); known.set(x, l); } return l; } }; ready.push(r); if (ready.length > 3) ready.shift(); return r;
+}
+/** Is it the same word, misheard at most? As `apart` counts it, in halves, and given up as soon as it cannot be. */
+const coded = (s) => ({ s, l: s.length, c: [...s].map((c) => c.codePointAt(0)) }); const vowel = (c) => c === 97 || c === 101 || c === 105 || c === 111 || c === 117; const NEXT_TO = new Set(Object.entries(NEAR_BY).flatMap(([a, b]) => [[a, b], [b, a]]).map(([a, b]) => a.charCodeAt(0) * 65536 + b.charCodeAt(0)));
+function alike(x, y) {
+  if (x.s === y.s) return true; const least = Math.min(x.l, y.l); if (least <= 2) return false; const most = 2 * Math.max(0.5, least * 0.25); const a = x.c; const b = y.c; if (Math.abs(a.length - b.length) > most) return false;
+  let row = [0]; for (let j = 0; j < b.length; j++) row.push(row[j] + (vowel(b[j]) ? 1 : 2));
+  for (let i = 0; i < a.length; i++) { const c = a[i]; const va = vowel(c); const gone = va ? 1 : 2; const was = row; let low = was[0] + gone; row = [low]; for (let j = 0; j < b.length; j++) { const d = b[j]; const vb = vowel(d); let n = was[j] + (c === d ? 0 : (va && vb) || NEXT_TO.has(c * 65536 + d) ? 1 : 2); if (was[j + 1] + gone < n) n = was[j + 1] + gone; const more = row[j] + (vb ? 1 : 2); if (more < n) n = more; row.push(n); if (n < low) low = n; } if (low > most) return false; }
+  return row[b.length] <= most;
+}
+/** How many of the words `a` stand in what we say, in the same order and not much further apart: [how many they are, how many of them]. A row of bits says for each word whether it has been found, so that one step takes all of them along. */
+function inRow(a, b) {
+  const n = a.length; if (!n || !b.words.length) return [0, 0]; const wide = Math.ceil(n * 1.4) + 1; const end = Math.max(0, b.words.length + 2 - wide); const parts = Math.ceil(n / 30); const full = 2 ** 30 - 1;
+  const has = new Map(); a.forEach((x, i) => { for (const p of b.at(x)) { let m = has.get(p); if (!m) has.set(p, (m = new Array(parts).fill(0))); m[Math.floor(i / 30)] |= 1 << i % 30; } }); const hits = [...has].sort((p, q) => p[0] - q[0]); let ours = 0; if (!hits.length) return [n, 0];
+  const from = (start, k) => { const v = new Array(parts).fill(full); for (; k < hits.length && hits[k][0] < start + wide; k++) { const m = hits[k][1]; let over = 0; for (let j = 0; j < parts; j++) { const s = v[j] + (v[j] & m[j]) + over; over = s > full ? 1 : 0; v[j] = (s & full) | (v[j] & ~m[j]); } } let found = 0; for (let i = 0; i < n; i++) if (!(v[Math.floor(i / 30)] & (1 << i % 30))) found++; if (found > ours) ours = found; };
+  let k = 0; for (; k < hits.length && hits[k][0] <= end; k++) from(hits[k][0], k); let last = 0; while (last < hits.length && hits[last][0] < end) last++; from(end, last); return [n, ours];
 }
 /** What comes back of us may begin at the end of one sentence and go on with another: each half is looked for by itself too. */
 /** One word, said loudly over our own voice, that is nearly a stop word: the word it was meant to be, or ''. "তামু" is "থামো" with our English under it. */
@@ -223,7 +241,8 @@ function nearStop(text) { const w = flat(text).split(' ').filter(Boolean); if (w
 const HANGS = new Set(('the a and or but because if to of from with for my your our their which than into about between could would i we' + ' und oder aber weil wenn dass der den dem des eine einen einem von für meine meinen deine deinen kannst könntest' + ' et ou mais parce que un une des du de pour avec mon ma mes ton ta tes dans' + ' y o pero porque el una del para con mi en' + ' e ma perché il lo gli di per nel nella mio mia tuo tua' + ' и или но потому что если в на с для из мой твой' + ' و أو لكن من إلى في على'
   + ' থেকে এবং আর কিন্তু কারণ যদি যে জন্য জন্যে দিয়ে সাথে সঙ্গে আমার তোমার আপনার আমাদের একটা একটি এই সেই মধ্যে তারপর তাহলে' + ' और लेकिन क्योंकि अगर कि से का की के को लिए मेरा मेरी मेरे तुम्हारा तुम्हारी तुम्हारे आपका आपकी आपके अपना अपनी अपने एक फिर').split(' ').map((w) => flat(w)));
 function hangs(text) { const raw = String(text || '').trim(); if (!raw) return false; if (/(?:[,،、:;-]|\.\.\.|…)$/u.test(raw)) return true; const w = flat(raw).split(' ').filter(Boolean); return w.length > 1 && !/[?!？！]$/.test(raw) && HANGS.has(w[w.length - 1]); }
-function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ours / n >= 0.6) return [n, ours]; const w = flat(text).split(' ').filter(Boolean); const h = w.length >> 1; return [n, Math.max(ours, inRow(w.slice(0, h).join(' '), own)[1] + inRow(w.slice(h).join(' '), own)[1])]; }
+function shared(text, own) { return share(sounds(text), spoken(own)); }
+function share(a, b) { const [n, ours] = inRow(a, b); if (n < 6 || ours / n >= 0.6) return [n, ours]; const h = n >> 1; return [n, Math.max(ours, inRow(a.slice(0, h), b)[1] + inRow(a.slice(h), b)[1])]; }
 /** Said in the middle of a dictation, and meant for us: 'line', 'paragraph' or 'undo'; '' is a piece of the text. */
 const PIECES = { line: ['new line', 'next line', 'neue zeile', 'nouvelle ligne', 'nueva linea', 'nova linha', 'nuova riga', 'नई लाइन', 'নতুন লাইন'], paragraph: ['new paragraph', 'neuer absatz', 'nouveau paragraphe', 'nuevo parrafo', 'novo paragrafo', 'nuovo paragrafo', 'नया पैराग्राफ', 'নতুন প্যারাগ্রাফ'], undo: ['scratch that', 'delete that', 'undo that', 'streich das', 'losch das', 'efface ca', 'borra eso', 'apaga isso', 'cancella questo', 'यह हटा दो', 'ওটা মুছে দাও'] };
 const piece = (text) => { const t = flat(text); return Object.keys(PIECES).find((k) => PIECES[k].some((x) => flat(x) === t)) || ''; };

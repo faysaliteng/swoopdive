@@ -72,7 +72,7 @@ pub fn here() -> Arc<dyn System> {
 #[cfg(target_os = "linux")]
 pub fn mic() -> Arc<dyn System> { Arc::new(linux::Linux(pulse::What::Said)) }
 #[cfg(target_os = "linux")]
-pub use pulse::NO_MIC;
+pub use {linux::{all as mics, news as mic_news, want as want_mic}, pulse::NO_MIC};
 
 type Piece = (u64, u32, Vec<f32>);
 enum Word { Changed, Ended(String) }
