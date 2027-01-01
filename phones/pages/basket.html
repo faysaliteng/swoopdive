@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:12px;font:16px/1.4 sans-serif;background:#fff;color:#222}p,h1,h2,h3{margin:0 0 10px}input,select,textarea,button{font:inherit}</style><title>Your basket</title></head><body>
+<h1 id="h">Your basket</h1><p>Two things are in it, and the <a href="#terms">terms</a> are short.</p>
+<label for="town">Town</label> <input id="town" value="Graz"><br><label>Street <input id="street" placeholder="Street and number" required></label>
+<p><label><input type="checkbox" id="gift" checked> Gift wrap</label> <label><input type="radio" name="s" id="m"> Size M</label> <label><input type="radio" name="s" id="l" checked> Size L</label></p>
+<p><label for="country">Country</label> <select id="country"><option>Austria</option><option selected>Italy</option><option>Bangladesh</option></select></p>
+<textarea aria-label="Note" id="note">First line
+second line</textarea>
+<p><input type="range" id="volume" aria-label="Volume" min="0" max="10" value="4"> <progress aria-label="Loading" max="100" value="40"></progress></p>
+<details><summary>More about the parcel</summary><p>Hidden in here</p></details>
+<p><button id="save">Save</button> <button id="off" disabled>Delete</button> <button id="menu" aria-expanded="false"><svg width="24" height="24" aria-label="Menu"><rect width="24" height="24"/></svg></button> <span role="switch" aria-checked="true" tabindex="0" id="sw">Newsletter</span></p>
+<div onclick="this.dataset.x=1" style="cursor:pointer" id="card">A card that can be pressed</div>
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="80" height="60" alt="A red lamp">
+<div contenteditable="true" id="rich" aria-label="Message">Hello <b>Kim</b></div>
+<ul><li><a href="#1">First entry</a> <button>Remove</button></li><li><a href="#2">Second entry</a> <button>Remove</button></li></ul>
+<label class="own"><input type="checkbox" id="own" style="position:absolute;opacity:0;width:1px;height:1px"><span style="display:inline-block;width:20px;height:20px;border:1px solid #000"></span> Drawn by the page</label>
+</body></html>
