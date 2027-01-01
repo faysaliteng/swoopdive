@@ -39,6 +39,8 @@ import Testing
 }
 @Suite struct HearingTests {
     typealias P = Hearing.Piece
+    /** Measured with Apple's recognition on 1 January 2027: a single short word came back as a mere full stop when it was made final. */
+    @Test func aShortWordThatBecomesAFullStop() { typealias P = Hearing.Piece; var h = Hearing(); h.add(P("Yes", 2.675, 3.77, final: false)); h.add(P("Yes.", 2.675, 4.67, final: false)); h.add(P(".", 2.735, 3.755, final: true)); #expect(h.text == "Yes."); h.add(P(" Call Ana", 5, 6, final: false)); #expect(h.text == "Yes. Call Ana") }
     @Test func whatWasTakenDoesNotComeBack() {
         var h = Hearing(); h.add(P("Call", 0, 0.4, final: false)); h.add(P("Call Ana", 0, 1, final: false)); #expect(h.text == "Call Ana"); h.take(); #expect(h.text == "")
         h.add(P("Call Ana.", 0, 1, final: true)); #expect(h.text == "", "the same words once more are no new order"); h.add(P("Call Anna Stone.", 0, 1, final: true)); #expect(h.text == "", "nor is a better reading of the same sound"); h.add(P("Call Ana. And then", 0, 2.1, final: false)); #expect(h.text == "And then"); h.add(P("Stop", 3, 3.4, final: false)); #expect(h.text == "Stop")

@@ -10,6 +10,7 @@ public struct Hearing: Sendable {
     public mutating func add(_ p: Piece) {
         guard p.end > cut + 0.01 else { return } // it belongs to an order that is already being worked on
         var p = p; if p.start < cut - 0.01 { guard let rest = Self.rest(p.text, after: taken) else { return }; p = Piece(rest, cut, p.end, final: p.final) }
+        if p.final, let g = guess, g.start < p.end, p.start < g.end, !p.text.contains(where: \.isLetter), !p.text.contains(where: \.isNumber) { p = Piece(g.text, g.start, max(g.end, p.end), final: true) } // seen with a short word: “Stop.” was made final as “.”
         if p.final { sure.removeAll { $0.start >= p.start - 0.01 }; sure.append(p); guess = nil } else { guess = p }
     }
     public var text: String { (sure + (guess.map { [$0] } ?? [])).map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines) }
