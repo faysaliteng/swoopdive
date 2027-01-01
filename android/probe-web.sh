@@ -9,8 +9,12 @@ adb wait-for-device; for i in 1 2 3 4 5 6; do adb install -r -t app/build/output
 adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put secure show_ime_with_hard_keyboard 1; adb logcat -G 16M; adb logcat -c
 adb shell am start -W -n "$PKG/com.swoopdive.app.test.Probe" | tail -3
 log() { adb logcat -d -v raw -s SwoopDiveProbe:I | tr -d '\r'; }
-end=$((SECONDS + 240)); while [ $SECONDS -le $end ]; do log | grep -q '^the end$' && break; sleep 2; done
-log > "$OUT/probe.txt"; adb exec-out screencap -p > "$OUT/end.png"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; for f in picture picture-open drawn drawn-open; do adb exec-out run-as "$PKG" cat "files/$f.png" > "$OUT/$f.png"; done; adb shell input keyevent 4
+end=$((SECONDS + 240)); while [ $SECONDS -le $end ]; do log > "$OUT/now.txt"; grep -q '^the end$' "$OUT/now.txt" && break; [ -s "$OUT/screen.raw" ] || { grep -q '^the page stands at ' "$OUT/now.txt" && { adb exec-out screencap > "$OUT/screen.raw"; adb exec-out run-as "$PKG" cat files/picture.raw > "$OUT/picture.raw"; }; }; sleep 1; done
+log > "$OUT/probe.txt"
+# Does the picture of the page show what the phone itself shows at that place? Counted point by point.
+python3 tools/same-picture.py "$OUT" >> "$OUT/probe.txt" || echo "picture | like the screen | no | it could not be compared" >> "$OUT/probe.txt"
+rm -f "$OUT/now.txt" "$OUT/screen.raw" "$OUT/picture.raw"
+adb exec-out screencap -p > "$OUT/end.png"; adb logcat -d -v threadtime > "$OUT/logcat.txt"; for f in picture picture-open drawn drawn-open; do adb exec-out run-as "$PKG" cat "files/$f.png" > "$OUT/$f.png"; done; adb shell input keyevent 4
 grep -v ' | ' "$OUT/probe.txt"; grep -q '^the end$' "$OUT/probe.txt" || { echo "  FAILS it comes to its end"; bad=$((bad + 1)); }
 # Ways that are measured but not needed: a picture that the page draws itself, and the old kind of dragging.
 free='^(drawn \|.*|finger \| drag of the old kind) '
@@ -21,4 +25,4 @@ while IFS= read -r l; do case $l in
     *" | yes | "*) good=$((good + 1)); echo "  ok    $l" ;;
     *) if echo "$l" | grep -qE "$free"; then echo "  no    (not needed) $l"; else bad=$((bad + 1)); echo "  FAILS $l"; fi ;;
 esac; done < <(grep ' | ' "$OUT/probe.txt")
-n=$(grep -c ' | ' "$OUT/probe.txt"); echo; echo "$good good, $bad bad, $n measured"; [ $bad = 0 ] && [ "$n" -ge 51 ] # fewer: something was left out
+n=$(grep -c ' | ' "$OUT/probe.txt"); echo; echo "$good good, $bad bad, $n measured"; [ $bad = 0 ] && [ "$n" -ge 52 ] # fewer: something was left out

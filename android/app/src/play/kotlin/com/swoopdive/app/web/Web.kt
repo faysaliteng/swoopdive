@@ -44,7 +44,7 @@ class Web(private val a: Activity) : WebView(a) {
     /**
      * One finger on the page, in pixels of this view: it comes down, rests, runs along the line, rests, and goes up. [go] is asked before every move; false lifts the finger without a tap.
      * It is told as a phone tells it of a real finger: every point 125 times a second and every corner, each with the time at which it was. When the main thread hangs
-     * for a moment, the points come after it all at once with their own times; a tap does not become a long press by that, and a line does not lose its corners.
+     * for a moment, the points come after it all at once with their own times, and a line does not lose its corners. A tap comes as a whole, so that no hanging makes a long press of it.
      */
     fun finger(line: List<Pair<Float, Float>>, ms: Long, rest: Long = 0, end: Long = 0, go: () -> Boolean = { true }): Boolean {
         val all = length(line); val most = ms.coerceAtLeast(1); var from = 0L; var last = line.first(); var gone = 0f
@@ -62,6 +62,7 @@ class Web(private val a: Activity) : WebView(a) {
         /** Not to be taken back: a finger that is down goes up again in any case. */
         fun away() { main.post { event(MotionEvent.ACTION_CANCEL, since(), last) } }
         there { if (!isFocused) requestFocus() }
+        if (all <= 0 && rest + end < 200) return go() && there { from = SystemClock.uptimeMillis() - rest - end; event(MotionEvent.ACTION_DOWN, 0, last); event(MotionEvent.ACTION_UP, rest + end, last); true } == true
         if (there { from = SystemClock.uptimeMillis(); event(MotionEvent.ACTION_DOWN, 0, line.first()); true } != true) return false
         try {
             var i = 0

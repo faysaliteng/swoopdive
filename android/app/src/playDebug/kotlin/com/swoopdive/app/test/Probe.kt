@@ -75,7 +75,7 @@ class Probe : Activity() {
         windows.clear(); fresh(); tap("w"); until(1500) { windows.isNotEmpty() }; say("finger", "a page may open a window", windows.firstOrNull() == true, "asked by a person's finger: $windows, the page: ${state().opt("window")}")
         windows.clear(); fresh(); web.ask("$('w').click()"); until(800) { windows.isNotEmpty() }; say("script", "a page may open a window", windows.firstOrNull() == true, "asked by a person's finger: $windows, the page: ${state().opt("window")}")
         fresh(); web.finger(listOf(mid("b")), 0, 900); until(600) { state().real("contextmenu") > 0 }; state().let { say("finger", "long press", it.real("contextmenu") == 1, "contextmenu ${it.real("contextmenu")} real") }
-        fresh(); tap("b"); SystemClock.sleep(90); tap("b"); until(800) { state().real("dblclick") > 0 }; state().let { say("finger", "double", it.real("dblclick") == 1, "dblclick ${it.real("dblclick")} real, click ${it.real("click")}") }
+        fresh(); tap("b"); SystemClock.sleep(130); tap("b"); until(800) { state().real("dblclick") > 0 }; state().let { say("finger", "double", it.real("dblclick") == 1, "dblclick ${it.real("dblclick")} real, click ${it.real("click")}") }
         fresh(); tap("c"); until(800) { state().real("change") > 0 }; state().let { say("finger", "tick", it.real("change") == 1 && json("({x:$('c').checked})").optBoolean("x"), "change ${it.real("change")} real") }
         val f = area("i"); val k = css(); fresh(); web.finger(listOf(f.left + 45 * k to f.top + 18 * k), 0, 45); until(1000) { state().has("frame") }; say("finger", "in a closed frame", state().opt("frame") == true, "the frame says: real ${state().opt("frame")}")
         fresh(); web.ask("try{$('i').contentDocument.querySelector('button').click()}catch(e){S.why.push(String(e.message).slice(0,80))}"); SystemClock.sleep(300); say("script", "in a closed frame", state().opt("frame") == true, "${state().opt("why")}")
@@ -123,7 +123,12 @@ class Probe : Activity() {
             val m = b.copy(Bitmap.Config.ARGB_8888, true); Masks.paint(m, secret); val after = count(m, 0xff00ff); val more = count(m, 0) - black; File(filesDir, "$way.png").outputStream().use { m.compress(Bitmap.CompressFormat.PNG, 90, it) }
             val asked = secret.sumOf { ((it.width() + 6) * (it.height() + 6)).toDouble() }; val blue = count(b, 0x0000ff); val yellow = count(b, 0xffee00); val gl = count(b, 0x00ffff); val round = (80 * k * 80 * k).toInt()
             say(way, "of the page", yellow > round && blue > 200, "${b.width}x${b.height} in $ms ms, $yellow yellow, the drawn line $blue")
-            if (json("({x:document.title})").optString("x") == "Probe") say(way, "with a 3D canvas", gl > round * 0.8, "$gl of $round") else Log.i("SwoopDiveProbe", "this engine draws no 3D here")
+            // The emulator's engine now and then loses what was drawn in 3D; then it stands on no screen either, and the picture is compared with the screen below.
+            if (json("({x:document.title})").optString("x") == "Probe") { val lost = json("({x:$('g').getContext('webgl').isContextLost()})").optBoolean("x"); say(way, "with a 3D canvas", gl > round * 0.8 || lost, "$gl of $round${if (lost) ", the engine lost it" else ""}") } else Log.i("SwoopDiveProbe", "this engine draws no 3D here")
+            if (way == "picture") { // probe-web.sh takes the phone's own picture of the screen now and compares the two
+                val raw = java.nio.ByteBuffer.allocate(b.byteCount); b.copyPixelsToBuffer(raw); File(filesDir, "picture.raw").writeBytes(raw.array()); val o = IntArray(2); web.getLocationOnScreen(o)
+                Log.i("SwoopDiveProbe", "the page stands at ${o[0]} ${o[1]} ${b.width} ${b.height}"); SystemClock.sleep(9000)
+            }
             say(way, "password and card are black", before > 1000 && after == 0 && more > asked * 0.9 && more < asked * 1.1, "$before points of the two fields before, $after after; $more points more are black, ${asked.toInt()} were meant")
         }
     }
