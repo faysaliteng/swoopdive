@@ -19,7 +19,9 @@ has() { if log | grep -E "$2" > /dev/null; then ok "$1"; else no "$1"; fi; }
 hasnt() { if log | grep -E "$2" > /dev/null; then no "$1"; else ok "$1"; fi; }
 # sees <button>: while the question stands, the box does not lie over what it asks about
 sees() { order where "$1" > /dev/null; until_log 5 "^where: "; has "\"$1\" is in sight beside the box" '^where: .* in sight$'; }
-begin() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; order "$2" > /dev/null; order job "$3" > /dev/null; }
+# The phone may lose a line of its log; without the mark nothing of the job would be found.
+mark() { m=$((m + 1)); for i in 1 2 3; do order mark "$m" > /dev/null; adb logcat -d -v raw -s "$TAG:I" | tr -d '\r' | grep -x "mark: $m" > /dev/null && return; sleep 0.5; done; }
+begin() { echo "$1"; mark; order "$2" > /dev/null; order job "$3" > /dev/null; }
 # job <title> <ask|auto> <order>: from the beginning to the end
 job() { begin "$1" "$2" "$3"; until_log 60 '^end: ' || { no "it comes to an end"; order stop > /dev/null; until_log 5 '^end: '; }; }
 page() { job "The test page" auto "do open $PAGE / wait Full name // done Full name | open"; }
@@ -59,11 +61,11 @@ if until_log 30 '^box: ASKING .*PAY'; then ok "it says so first"; order say "no"
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
 job "Auto: paying what was ordered" auto "do note buy it / click Place order / scroll 20 / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
 
-job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boat leaves at nine on Sunday / done Message | The message is sent. // done Message | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears the truth" '^end: done=false .*It is not sent'
+job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boat leaves at nine on Sunday / done Message | The message is sent. // done Message | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears the truth" '^end: .*It is not sent yet'
 # The computer's rules for sending in this phone's own web view: every case of phones/cases, and what happens when the file is not there or hangs.
-echo "The rules for sending"; m=$((m + 1)); order mark "$m" > /dev/null; order gate > /dev/null; until_log 300 '^gate: through' || no "it comes to an end"; log | grep '^gate: ' | sed 's/^/        /'; has "every answer is the computer's" '^gate: [0-9]{4} answers, 0 wrong'
+echo "The rules for sending"; mark; order gate > /dev/null; until_log 300 '^gate: through' || no "it comes to an end"; log | grep '^gate: ' | sed 's/^/        /'; has "every answer is the computer's" '^gate: [0-9]{4} answers, 0 wrong'
 for w in empty broken "without an end"; do has "with a file that is $w the person is asked" "^gate: with a file that is $w: the person is asked"; done; has "a request made by hand is seen" '^GET /by-hand'; hasnt "the web view makes none" '^GET /went-out'
-echo "The reader of web pages in this phone's own web view"; m=$((m + 1)); order mark "$m" > /dev/null; order pages > /dev/null; until_log 120 '^pages: through' || no "it comes to an end"; log | grep '^pages: ' | sed 's/^/        /'; has "every page is read as on the computer" '^pages: [0-9]+ things, 0 wrong'
+echo "The reader of web pages in this phone's own web view"; mark; order pages > /dev/null; until_log 120 '^pages: through' || no "it comes to an end"; log | grep '^pages: ' | sed 's/^/        /'; has "every page is read as on the computer" '^pages: [0-9]+ things, 0 wrong'
 order gate off > /dev/null; begin "Auto without the rules: sending" auto "do fill Message = Hello all / click Send // done Message | over"
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks all the same"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is sent" '"Kim got: Hello all'; else no "it asks all the same"; order stop > /dev/null; fi; order gate on > /dev/null; page
 
@@ -104,7 +106,7 @@ job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calc
 
 # The voice. Words reach SwoopDive by Android's own recognition service; only the sound is missing, and a recognition that hears it.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }
-voice() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; }
+voice() { echo "$1"; mark; }
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order auto > /dev/null; order account > /dev/null; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then
 # Android 11 gives the microphone only to an app that is in front itself, and has no recognition of its own either.

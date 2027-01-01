@@ -10,7 +10,10 @@ import org.json.JSONTokener
  */
 class WebPage private constructor(private val j: JSONObject, val area: Area) {
     /** How the page finds this thing again, for [WebScript]. [at]: the place where a finger reaches it. */
-    class Ref(val ref: String, val kind: String, val name: String, val marks: Set<String>, val at: Pt)
+    class Ref(val ref: String, val kind: String, val name: String, val marks: Set<String>, val at: Pt, val form: String = "") {
+        /** A field for a day, a time or a colour: a tap opens a window of Android over it. It is only written by [WebScript.write], in the form that its line names. */
+        val formed get() = form.isNotEmpty()
+    }
 
     val host: String = j.optString("host"); val title: String = j.optString("title"); val url: String = j.optString("url"); val marks = set(j, "marks")
     /** Here one pays: no picture of it, and the press that pays is not SwoopDive's in a build for a store. */
@@ -29,7 +32,7 @@ class WebPage private constructor(private val j: JSONObject, val area: Area) {
         for (i in 0 until (nodes?.length() ?: 0)) {
             val n = nodes!!.getJSONObject(i); val id = n.optInt("id"); val kind = n.optString("kind"); val name = n.optString("name"); val m = set(n, "marks"); val a = box(n); up[id] = n.optInt("up", -1)
             n.optJSONObject("scroll")?.let { s -> val upright = s.optInt("mostY") > 0; val at = s.optInt(if (upright) "y" else "x"); val most = s.optInt(if (upright) "mostY" else "mostX"); if (most > 0) { rolls += id; scrollers += Scroller(a, at < most - 1, at > 0, id, 0) } }
-            val at = n.optJSONArray("at")?.let { Pt(x(it.optInt(0)), y(it.optInt(1))) } ?: Pt(a.cx, a.cy); refs[id] = Ref(n.optString("ref"), kind, name, m, at)
+            val at = n.optJSONArray("at")?.let { Pt(x(it.optInt(0)), y(it.optInt(1))) } ?: Pt(a.cx, a.cy); refs[id] = Ref(n.optString("ref"), kind, name, m, at, n.optString("form"))
             val k = when (kind) {
                 "button", "file" -> Kind.BUTTON; "link" -> Kind.LINK; "entry" -> Kind.ENTRY; "field" -> Kind.FIELD; "secret" -> Kind.PASSWORD; "check" -> Kind.CHECK; "radio" -> Kind.RADIO; "switch" -> Kind.SWITCH; "slider" -> Kind.SLIDER; "progress" -> Kind.PROGRESS; "tab" -> Kind.TAB; "pick" -> Kind.PICK
                 "image", "drawn", "frame", "closed", "robot" -> if (n.optBoolean("press")) Kind.BUTTON else Kind.IMAGE; "text", "heading", "part" -> if (n.optBoolean("press")) Kind.BUTTON else if (kind == "part") continue else Kind.TEXT; else -> continue
@@ -50,6 +53,12 @@ class WebPage private constructor(private val j: JSONObject, val area: Area) {
     fun screen(r: Reading) = Screen(r.w, r.h, r.app, host, "", title, things.take(MOST), scrollers, r.locked, Window(0, title, host, area, emptyList(), true), r.shut)
     /** Why this one is not pressed; null: nothing speaks against it. [named]: the person themself named it. */
     fun refuses(node: Int, named: Boolean = false): String? { val r = refs[node] ?: return "it is not there any more"; return when { r.kind == "robot" -> "only the person can do this one: say so and end the job"; r.kind == "frame" || r.kind == "closed" -> "this part of the page cannot be read, so it is the person's"; "covered" in r.marks -> "something lies over it; deal with that first"; "ad" in r.marks && !named -> "this is an advertisement, and the person has not asked for it"; else -> null } }
+
+    /** Where a finger reaches this thing now, in the units of the screen. [answer]: what evaluateJavascript gives for [WebScript.place], asked right before the tap. null: it is gone, out of sight or covered, or another thing stands there now. */
+    fun now(answer: String?, r: Ref): Pt? {
+        val o = WebScript.answer(answer) ?: return null; if (!o.optBoolean("ok") || o.optString("kind") != r.kind || o.optString("name") != r.name || "covered" in set(o, "marks")) return null
+        return o.optJSONArray("at")?.let { Pt(x(it.optInt(0)), y(it.optInt(1))) } ?: box(o).let { Pt(it.cx, it.cy) }
+    }
 
     companion object {
         private const val MOST = 300
@@ -74,8 +83,10 @@ class WebScript(private val page: String, private val act: String) {
     companion object {
         /** Android puts the answer into quotation marks once more. null: none, or not one of ours. */
         fun answer(given: String?): JSONObject? = try { (JSONTokener(given ?: "").nextValue() as? String)?.let { JSONObject(it) }?.takeIf { it.optInt("v") == 1 } } catch (_: JSONException) { null }
+        /** All that a list to pick from offers, up to 2000. [answer]: for [field]. */
+        fun options(answer: String?): List<String> = answer(answer)?.optJSONArray("options")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()
         /** In plain words why an action was not done; null: it was. */
         fun why(a: JSONObject?): String? = when { a == null -> "the page did not answer"; a.optBoolean("ok") -> null; else -> when (a.optString("why")) { "gone", "other" -> "it is not there any more, or another thing stands there now: look again"; "hidden" -> "it is not in the visible piece: scroll first"; "covered" -> "something lies over it"; "unsure" -> "this page interferes with what is asked of it, so nothing is done here"; "off" -> "it is greyed out, or can only be read"
-            "secret" -> "only the person fills this in"; "ad" -> "this is an advertisement, and the person has not asked for it"; "theirs" -> "only the person can do this one"; "wrong kind" -> "that does not work on a thing of this kind"; "no choice" -> "the list has no such entry, or several with these words"; "end" -> "it goes no further that way"; "kept" -> "the page did not take it; now it says \"${a.optString("value")}\""; else -> "the page did not do it" } }
+            "secret" -> "only the person fills this in"; "ad" -> "this is an advertisement, and the person has not asked for it"; "theirs" -> "only the person can do this one"; "wrong kind" -> "that does not work on a thing of this kind"; "no choice" -> "the list has no such entry, or several with these words"; "end" -> "it goes no further that way"; "form" -> "this field takes only the form that its line names; it still says \"${a.optString("value")}\""; "kept" -> "the page did not take it; now it says \"${a.optString("value")}\""; else -> "the page did not do it" } }
     }
 }

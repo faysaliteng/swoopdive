@@ -18,13 +18,14 @@ The file is one function in brackets. It takes one object and gives back one **s
 
 - **Android:** `webView.evaluateJavascript("(" + pageJs + ")(" + ask + ")")`. Android puts the answer into quotation marks once more, so it is unpacked twice: `JSONObject(JSONTokener(answer).nextValue() as String)`. `ask.world` is `"page"`.
 - **iPhone:** `webView.callAsyncJavaScript("return (" + pageJs + ")(ask)", arguments: ["ask": ask], in: frame, contentWorld: WKContentWorld.world(name: "swoopdive"))`. `ask.world` is `"own"`. Never `.page`.
+- **Android's own way with small letters:** its web view draws none smaller than 8, whatever the page asks for. So words that a page hides by size 1 can be seen there, and the reader tells them.
 
 `ask` is made by the app. Nothing that comes from a page is ever put into the script text, only into `ask` as JSON.
 
 | `ask` | Answer |
 |---|---|
 | `{"do":"read","world":"page"}` | the page, see below. Also possible: `"most"` nodes (900), `"ms"` for the walk (250) |
-| `{"do":"field","world":"page","ref":"…"}` | what stands in one field now: `{"v":1,"ok":true,"kind":"field","name":"…","focused":true,"value":"…"}`. Of a secret field `"secret":"password"` and `"filled"`, never the value |
+| `{"do":"field","world":"page","ref":"…"}` | what stands in one field now: `{"v":1,"ok":true,"kind":"field","name":"…","focused":true,"value":"…"}`. Of a secret field `"secret":"password"` and `"filled"`, never the value. Of a `pick` also `options`, here up to 2,000 |
 | `{"do":"place","world":"page","ref":"…"}` | where one thing is now: its node as in `read`, or `{"v":1,"ok":false,"why":"gone"}`, or `"hidden"`: it is there, and one cannot see it now |
 
 An answer that is no JSON, has no `"v":1` or does not come within two seconds: the page was not read. Say that; do not take the last reading for the new one.
@@ -61,14 +62,15 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
 | `hint` | the grey words in an empty field |
 | `value` | what stands in a field, what is picked in a list, where a slider stands. Line breaks stay, at most 20,000 signs |
 | `says` | what the page says of it to screen readers, where that is something else than `name` |
-| `state` | a few plain words of ours, never of the page: `open`, `folded`, `wrong`, `must be filled in`, `read only`, `busy`, joined with `, ` |
+| `state` | a few plain words of ours, never of the page: `open`, `folded`, `wrong`, `must be filled in`, `read only`, `busy`, and for a field with a `form` how to write it (`a day, written like 2027-01-31`), joined with `, ` |
+| `form` | of a `field` that takes one form only: `date`, `time`, `datetime-local`, `month`, `week` or `color`. **Never tap it**: a window of the phone opens, which is no part of the page. Use `write` of `act.js`. Its `value` is in this form too, while one sees it as the phone writes days |
 | `on` | true or false for `check`, `radio`, `switch` and pressed buttons; `"part"` for a half-ticked box |
 | `off` | true: greyed out |
 | `chosen` | true: the tab, entry or page that is chosen |
 | `focused` | true: the keyboard writes here |
 | `press` | true on a text, picture or part that can be pressed though it is no button |
 | `range` | `{"min":0,"max":100,"now":40}` |
-| `options` | what a `pick` offers, at most 60; `more` says how many there are besides |
+| `options` | what a `pick` offers, at most 60; `more` says how many there are besides. `{"do":"field"}` gives them, and `pick` finds every one |
 | `scroll` | of a part that scrolls: where it is and how far it goes. Further down while `y < mostY`, further up while `y > 0`; in the same way to the sides. In a page from right to left `x` counts from the right |
 | `at` | `[x, y]`: something lies over the middle; here it can be touched |
 | `secret`, `filled` | see below |
@@ -97,7 +99,8 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
 
 - `val js = WebScript(page, act)` with the texts of the two files; `WebPage.of(answer of js.read(), area of the web view on the screen)` is the page, or null when it was not read.
 - `Reading(w, h, app, emptyList(), web = page)` as the answer of `Hands.read()`: then `ScreenReader.read` gives the page as a `Screen`, and `Doer`, `Rules` and the gate work on it as on any app. `Screen.pkg` is the site.
-- `page.refs[thing.node]` is what the actions need: `js.press(ref)`, `js.write(ref, text)`, `js.pick(ref, value)`, `js.roll(ref or null, "down")`; their answers go through `WebScript.answer`, and `WebScript.why` says in plain words what was not done.
+- `page.refs[thing.node]` is what the actions need: `js.press(ref)`, `js.write(ref, text)`, `js.pick(ref, value)`, `js.roll(ref or null, "down")`; their answers go through `WebScript.answer`, and `WebScript.why` says in plain words what was not done. `WebScript.options(answer of js.field(ref))` is a whole long list.
+- Right before a tap: `page.now(answer of js.place(ref), ref)` is the place on the screen, or null: gone, covered, or another thing. A `ref` that is `formed` is never tapped, only written.
 - `page.refuses(thing.node)` before every tap: covered, an advertisement, another site's, a check that is the person's. `page.black` is painted black in every picture; null: no picture.
 
 ### What the app must keep to
@@ -173,6 +176,7 @@ Done: `{"v":1,"ok":true,…}`. Not done: `{"v":1,"ok":false,"why":"…"}`, and t
 | `wrong kind` | `write` on something that is no field, `pick` on something that is no list, and the like |
 | `no choice` | the list has no such entry, or several with the same words; then `n` is needed |
 | `end` | `roll`: it goes no further that way |
+| `form` | `write` into a field that takes one form only, and the text has another. The field keeps what it had, and `value` says it |
 | `kept` | it was done, and the page did not take it: `value` says what stands there now |
 
 `ok` after `press` says only that the click was given. A page can tell a click by script from a finger and may leave it alone. So read again, and when nothing is different: "Your turn: press this one." It is never pressed a second time by itself: the first one may still be on its way.

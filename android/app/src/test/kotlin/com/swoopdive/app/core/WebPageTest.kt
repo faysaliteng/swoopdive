@@ -26,6 +26,14 @@ class WebPageTest {
         assertNotNull(p.refuses(thing("Under").node)); assertNotNull(p.refuses(thing("Paid lamp").node)); assertNull(p.refuses(thing("Paid lamp").node, named = true)); assertNull(p.refuses(thing("Order").node)); assertEquals(Pt(40, 760), Pt(thing("Order").x, thing("Order").y))
         val f = s.things.single { "other.example" in it.name }; assertNotNull(p.refuses(f.node)); assertFalse("the words of the page are not ours", s.things.any { "says the page" in it.line })
     }
+    @Test fun `the place right before a tap is that of the screen, and another thing gets none`() {
+        val r = p.refs[6]!!; fun now(s: String) = p.now(given("{\"v\":1,$s}"), r); assertEquals(Pt(220, 800), now("\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"l\":10,\"t\":330,\"r\":210,\"b\":370")); assertEquals(Pt(40, 760), now("\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"at\":[20,330],\"l\":10,\"t\":330,\"r\":210,\"b\":370"))
+        for (s in listOf("\"ok\":false,\"why\":\"gone\"", "\"ok\":true,\"kind\":\"button\",\"name\":\"Pay\",\"l\":10,\"t\":330,\"r\":210,\"b\":370", "\"ok\":true,\"kind\":\"link\",\"name\":\"Order\",\"l\":1,\"t\":1,\"r\":2,\"b\":2", "\"ok\":true,\"kind\":\"button\",\"name\":\"Order\",\"marks\":[\"covered\"],\"l\":1,\"t\":1,\"r\":2,\"b\":2")) assertNull(s, now(s)); assertNull(p.now(null, r))
+    }
+    @Test fun `a field for a day is known by its form, and a long list gives all it has`() {
+        val d = WebPage.of(given(page.replace("\"name\":\"Town\",", "\"name\":\"Town\",\"form\":\"date\",\"state\":\"a day, written like 2027-01-31\",")), area)!!; assertTrue(d.refs[2]!!.formed); assertFalse(d.refs[6]!!.formed); assertTrue(d.things.single { it.name == "Town" }.line, "2027-01-31" in d.things.single { it.name == "Town" }.line)
+        assertEquals(listOf("Austria", "Italy"), WebScript.options(given("{\"v\":1,\"ok\":true,\"options\":[\"Austria\",\"Italy\"]}"))); assertEquals(emptyList<String>(), WebScript.options(null))
+    }
     @Test fun `what is no answer is no page`() { for (x in listOf(null, "null", "", "\"\"", "{}", given("{\"v\":2,\"ok\":true,\"nodes\":[]}"), given("{\"v\":1,\"ok\":false,\"why\":\"error\"}"), given("{\"v\":1,\"ok\":true}"))) assertNull("$x", WebPage.of(x, area)) }
     @Test fun `words go to the page only as words`() {
         val js = WebScript("PAGE", "ACT"); val q = js.write(p.refs[2]!!, "a\"); alert(1); (\"\u2028"); assertTrue(q, q.startsWith("(ACT)(PAGE,{")); val o = JSONObject(q.removePrefix("(ACT)(PAGE,").removeSuffix(")")); assertEquals("a\"); alert(1); (\"\u2028", o.getString("text")); assertEquals("1.1", o.getString("ref")); assertEquals("Town", o.getString("name")); assertFalse('\u2028' in q)
