@@ -46,6 +46,8 @@ test('stop on a slow computer: one short word that sounds like it ends the job b
   const named = await slow('Alex, stop.', { name: 'Alex', now: (at) => (at > ms(5000) ? { begin: ms(900), end: ms(500) } : null) }); await named.say(0.3, 950); const over = named.at; await named.say(0, 640); assert.ok(named.of('stop'), named.kinds().join()); assert.ok(named.of('stop').at - over <= ms(400));
   const two = async (second) => { const y = await slow('Alex, stop.', { name: 'Alex' }); await y.say(0.3, 420); await y.say(0, 160); await y.say(0.3, second); const at = y.at; await y.say(0, 640); return [y, at]; }; const [apart, over2] = await two(350); // nobody has recognised the name yet
   assert.ok(apart.of('stop'), `the name, a breath, and the word: ${apart.kinds().join()}`); assert.ok(apart.of('stop').at - over2 <= ms(450), `stopped after ${(apart.of('stop').at - over2) / 16} ms`);
+  const part = async () => { let now = 'So we went home and had tea.'; const y = ears({ name: 'Alex', text: async () => { await rest(900); return now; }, heard: (s, sure) => now === 'Alex, stop.' && sure === true && s.filter((v) => v > 0.2).length <= ms(480) }); await y.say(0.3, 1200); await y.say(0, 640); await rest(1000); await y.say(0, 2600); await rest(1000); await y.say(0, 640); now = 'Alex, stop.'; y.out.length = 0; return y; };
+  const last = await part(); await last.say(0.3, 640); await last.say(0, 160); await last.say(0.3, 350); const over3 = last.at; await last.say(0, 640); assert.ok(last.of('halt') && last.of('halt').at - over3 <= ms(200), `the hands rest although only the last word sounds like it: ${last.kinds().join()}`); assert.ok(last.of('stop') && last.of('stop').at - over3 <= ms(450), last.kinds().join());
   const [longer] = await two(650); assert.ok(!longer.of('stop'), 'behind the name stands more than that one word: it is read');
 }));
 
@@ -112,4 +114,10 @@ test('the name right after a job, when none is needed: heard by its sound and wr
   const late = await run('Hey Alec.', true, 40); assert.ok(!late.out.some((e) => e.kind === 'final' && e.text), 'its sound is known a moment after it was written down');
   const other = await run('Hey Alec.', false); assert.ok(other.out.some((e) => e.kind === 'final' && e.text === 'Hey Alec.'), 'where nothing sounded like the name it stays what was written');
   W.nameIs('Alex'); for (const [t, want] of [['Hey Alec.', ''], ['Elic, what time is it?', 'what time is it?'], ['Hey Olex, go back.', 'go back.'], ['Open the calendar.', null], ['Hey David, come here.', null], ['Count slowly.', null]]) assert.strictEqual(W.calledLike(t), want, t);
+}));
+
+test('its first sentence says its own name, and that is the moment it is called: what comes back of our voice does not wake it, they do', back(async () => {
+  const welcome = 'I am ready. Say “Hey Alex”, and tell me what to do.'; const x = ears({ name: 'Alex', job: false, text: (s) => (loud(s) ? 'Hey Alex.' : 'Ready. Say hey Alex and tell') }); x.ears.speaking(welcome); await x.say(0.02, 4000); assert.ok(!x.of('wake'), `not by our own voice: ${x.kinds().join()}`);
+  await x.say(0.4, 600); await x.say(0.002, 900); assert.ok(x.of('wake'), `called over it: ${x.kinds().join()}`);
+  const y = ears({ name: 'Alex', job: false, text: (s) => (loud(s) ? 'Hey Alex, and tell me what to do.' : 'Ready.') }); y.ears.speaking(welcome); await y.say(0.02, 2000); await y.say(0.4, 1200); await y.say(0.002, 900); assert.ok(!y.of('wake'), 'the words of our own sentence are ours, however loud they come back');
 }));

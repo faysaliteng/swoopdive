@@ -132,7 +132,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   const goOn = (t) => { t.halts = false; emit({ kind: 'halt', on: false }); };
   /** They have just fallen silent. A stop word and the name are heard by their sound, at once: the hands rest and the window looks up while the sentence is still being written down. */
   function fell(t) {
-    if (speaking != null || t.own != null || t.teach) return; if (job && !t.halts) halting(t, true);
+    if (speaking != null || t.own != null || t.teach) return; if (job && !t.halts) { halting(t, true); if (!t.halts && cost > SLOW && t.last - t.first <= ms(CALLED + 300) && lastly(t)) { t.halts = true; t.haltAt = at; emit({ kind: 'halt', on: true }); } } // "Alex, stop." as a whole does not sound like it, its last word does
     if (t.mode !== 'wake' || t.deaf || t.sure || t.both) return; const s = spot(); const call = s && s.now ? s.now() : null; if (call) noticed(t, call);
     if (t.halts && !t.sure && !running) ask(t);
   }
@@ -175,9 +175,9 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   /** The last word alone, by its sound, and strictly. For a computer that needs a second or more to write it down: the job would go on for so long after they said stop. */
   function plain(t, w = word(t)) { const s = w && w.alone && stopper(); if (!s) return false; const was = t.floor; t.floor = w.floor; const is = s.is(lately(t, Math.max(w.begin - ms(100), w.end - ms(WORD + 100)), true), true); t.floor = was; return is; }
   /** "Alex, stop.": behind the name one short word. "Start over" is longer. */
-  function lastly(t) { t.plain = t.last; const w = word(t); return !!w && w.short && w.end - w.begin <= ms(JUST) && plain(t, w); }
+  function lastly(t) { if (t.plain !== t.last) { t.plain = t.last; const w = word(t); t.plainly = !!w && w.short && w.end - w.begin <= ms(JUST) && plain(t, w); } return t.plainly; }
   /** One short word that sounds like "stop", alone or behind the name, and then silence. The hands rest already. A quick computer has written it down in a moment, and its words decide. A slow one needs two seconds for that, and the job would hang for so long: there the sound decides at once. */
-  const hurried = (t, quiet) => job && t.halts && !t.on && !t.teach && t.first != null && speaking == null && t.own == null && quiet >= (cost > SLOW ? HURRY : WRITTEN) && !covers(t) && (t.last - t.first <= ms(t.sure ? CALLED : WORD) || (cost > SLOW && t.plain !== t.last && t.last - t.first <= ms(CALLED + 300) && lastly(t)));
+  const hurried = (t, quiet) => job && t.halts && !t.on && !t.teach && t.first != null && speaking == null && t.own == null && quiet >= (cost > SLOW ? HURRY : WRITTEN) && !covers(t) && (t.last - t.first <= ms(t.sure ? CALLED : WORD) || (cost > SLOW && t.last - t.first <= ms(CALLED + 300) && lastly(t)));
   function settle() {
     const t = turn; if (!t) return;
     const quiet = t.last == null ? 0 : ((at - t.last) * 1000) / RATE;
@@ -202,7 +202,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (own != null) { // our own voice is in the room, and what comes back of it is no order. Theirs is: a stop word, the name with what follows it, and in the middle of a talk any words that are not ours. None of them has to wait for silence.
       if (t.upto > (t.peeked || 0) && t.text) {
         t.peeked = t.upto; const st = hasStop(own) || ourStop(t.text, own) ? '' : hasStop(t.text) ? t.text : t.cut && !t.on ? nearStop(t.text) : ''; if (st) { turn = null; emit({ kind: 'stop', text: st }); return; }
-        const so = called(t.text); if (so != null && !(called(own) != null && (!so || echoes(so, own))) && theirs(t, true)) { t.own = null; t.over = own; ours(t, so); return; }
+        const so = called(t.text); if (so != null && !(called(own) != null && (so ? echoes(so, own) : !t.cut)) && theirs(t, true)) { t.own = null; t.over = own; ours(t, so); return; }
         if (open && so == null && !calledOther(t.text) && (usual == null ? notOurs(t.text, own) >= (t.on ? 3 : 2) : t.cut && notOurs(t.text, own, 0.8) >= 1 && t.text.split(/\s+/).length >= (t.on ? 3 : 2)) && theirs(t)) { t.own = null; t.over = own; t.free = true; ours(t, without(t.text, own)); return; }
       }
       // "Stop" over our own voice: known by its sound, it is read at once and not at the next look. Not while we say the word ourselves.

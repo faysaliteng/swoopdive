@@ -435,6 +435,11 @@ test('standby: the part that listens says how much it really listened to, how lo
   lib.hangs = true; x.post(talk(16000)); await rest(5); x.post(still(8000)); await rest(30); a = x.alive(0); assert.ok(a.busy >= 20 && a.long >= 900, JSON.stringify(a));
 });
 
+test('the part that knows "stop" by its sound is there before the first job, and not loaded while somebody says it', async () => {
+  const x = listener({}); x.post({ op: 'load', model: {}, platform: 'win32' }); await rest(20); x.post({ op: 'spot', dir: '/not/there', name: 'Alex', tmp: '/not/there' }); const tried = () => x.said.filter((m) => m.kind === 'error' && /hears a stop/.test(m.text)).length; // the model is not there, so that it is tried can be seen
+  assert.strictEqual(tried(), 0); x.alive(0); assert.strictEqual(tried(), 1, JSON.stringify(x.said)); x.alive(0); assert.strictEqual(tried(), 1, 'once');
+});
+
 test('voice: a hearing that goes in circles is no order: the sound is heard once more, and what stays a circle is nothing', async () => {
   const { circles, outOf } = require('../app/lib/one-script'); const round = 'etu, "a" "a" "a" "a" "a" "a" "a" "a" "a';
   for (const t of [round, 'the the the the the', 'I go there I go there I go there I go there I go there', 'আমি আমি আমি আমি আমি আমি']) assert.ok(circles(t), t);
