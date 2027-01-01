@@ -32,8 +32,7 @@ struct TalkView: View {
     private func icon(_ n: String, _ l: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.body.weight(.medium)).foregroundStyle(Ink.soft).frame(width: 44, height: 44) }.accessibilityLabel(l) }
 
     private var talk: some View {
-        let begin: UnitPoint = model.chat.lines.isEmpty ? .top : .bottom
-        return ScrollViewReader { r in
+        ScrollViewReader { r in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if model.chat.lines.isEmpty { Empty(say: { t in Task { await model.order(t) } }, service: { page = .service }) }
@@ -44,8 +43,10 @@ struct TalkView: View {
                     Color.clear.frame(height: 1).id("end")
                 }.padding(16)
             }.scrollDismissesKeyboard(.interactively).onChange(of: model.chat.lines.last?.text) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.notice) { r.scrollTo("end", anchor: .bottom) }
-            // each talk has a page of its own that begins at its end (an empty one at its top) and stays there when the keyboard comes: without this the keyboard pushed the last 250 to 600 points out of sight
-            .defaultScrollAnchor(begin, for: .initialOffset).defaultScrollAnchor(begin, for: .sizeChanges).id(model.chat.id)
+            // Each talk has a page of its own that begins at its end, an empty one at its top. Who stands at the end stays there when the keyboard comes: without this it pushed the last 250 to 600 points out of sight, and with Apple's own anchor for it still up to 584.
+            .defaultScrollAnchor(model.chat.lines.isEmpty ? .top : .bottom, for: .initialOffset)
+            .onScrollGeometryChange(for: Room.self) { Room(high: $0.containerSize.height, left: $0.contentSize.height + $0.contentInsets.bottom - $0.contentOffset.y - $0.containerSize.height) } action: { old, new in if new.high != old.high, old.left < 60, !model.chat.lines.isEmpty { r.scrollTo("end", anchor: .bottom); Task { r.scrollTo("end", anchor: .bottom) } } } // once more, for the first time only guesses the height of answers that were never drawn
+            .id(model.chat.id)
         }
     }
 
@@ -59,8 +60,8 @@ struct TalkView: View {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
                 if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } }
-                if written { round("arrow.up", "Send", Ink.sea, send) } // also while it works or speaks: the new order takes the old one's place
-                if !(busy && written) { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.hears ? model.level : 0); if model.hears { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
+                if !written || model.talking { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.hears ? model.level : 0); if model.hears { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
+                if written { round("arrow.up", "Send", Ink.sea, send) } // also while it works or speaks: the new order takes the old one's place. It is always the last one: when it stopped speaking, the microphone once took its place under the finger
             }
         }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
     }
@@ -93,6 +94,8 @@ struct Bubble: View {
 }
 
 /** What can be said, before anything was; and plainly what an app cannot do on an iPhone. */
+/** How high the page of a talk is, and how far it is above its end. */
+private struct Room: Equatable { var high: CGFloat; var left: CGFloat }
 struct Empty: View {
     @Environment(Model.self) private var model; let say: (String) -> Void, service: () -> Void
     private let ideas = ["What is on today?", "Remind me at eight this evening to water the plants", "Write a message that I am ten minutes late", "Remember that I drink my coffee black"]
