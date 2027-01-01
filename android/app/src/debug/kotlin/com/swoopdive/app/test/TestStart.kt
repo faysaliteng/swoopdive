@@ -47,7 +47,7 @@ class TestStart : ContentProvider() {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }
                 "say" -> desk.said(words); "stop" -> desk.stop(); "pause" -> desk.pause(true); "resume" -> desk.pause(false); "yes" -> desk.answer(true); "no" -> desk.answer(false); "go" -> desk.goOn()
                 // Words as if they had been spoken: "hear" while they are being said, "heard" when the recognition is through with them.
-                "hear" -> { Log.i(FakeAi.TAG, "spoken: $words"); TestEars.hear(words, false) }; "heard" -> { Log.i(FakeAi.TAG, "spoken: $words"); TestEars.hear(words, true) }
+                "hear" -> { Log.i(FakeAi.TAG, "spoken: $words"); ears(words, false) }; "heard" -> { Log.i(FakeAi.TAG, "spoken: $words"); ears(words, true) }
                 "answers" -> { desk.prefs.answers = words == "on"; Log.i(FakeAi.TAG, "answers: $words") }
                 "nodes" -> Sight.nodes(); "where" -> Sight.where(words); "anew" -> Sight.anew()
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
@@ -55,6 +55,7 @@ class TestStart : ContentProvider() {
         }
         return out.apply { putString("says", if (desk.working) "working" else "ready") }
     }
+    private fun ears(words: String, whole: Boolean) { context!!.contentResolver.call(Uri.parse("content://${context!!.packageName}.ears"), if (whole) "heard" else "hear", words, null) }
     override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = null
     override fun getType(u: Uri): String? = null
     override fun insert(u: Uri, v: ContentValues?): Uri? = null

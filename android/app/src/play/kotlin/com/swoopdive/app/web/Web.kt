@@ -111,13 +111,13 @@ class Web(c: Context) : WebView(c) {
     override fun onCreateInputConnection(out: EditorInfo): InputConnection? { val c = super.onCreateInputConnection(out); pen = c; action = out.imeOptions and EditorInfo.IME_MASK_ACTION; return c }
     /** Is there a field that a keyboard would write into? Waits a moment: the engine needs one after the tap. */
     fun ready(mostMs: Long = 1500): Boolean { val end = SystemClock.uptimeMillis() + mostMs; while (pen == null) { if (SystemClock.uptimeMillis() > end) return false; SystemClock.sleep(15) }; return true }
-    private fun <T> write(f: (InputConnection) -> T): T? {
+    internal fun <T> write(f: (InputConnection) -> T): T? {
         val c = pen ?: return null; val h = c.handler ?: main
         if (h.looper == Looper.myLooper()) return f(c)
         val l = CountDownLatch(1); var r: T? = null; h.post { try { r = f(c) } finally { l.countDown() } }; return if (l.await(3000, TimeUnit.MILLISECONDS)) r else null
     }
-    /** Writes where the cursor stands. */
-    fun types(text: String): Boolean = write { it.commitText(text, 1) } == true
+    /** Writes where the cursor stands. The phone's keyboard may still hold a word as not finished; what is written would take the place of that word, so it is finished first. */
+    fun types(text: String): Boolean = write { it.finishComposingText(); it.commitText(text, 1) } == true
     /** In place of everything that stands in the field. */
     fun anew(text: String): Boolean = write { c -> c.beginBatchEdit(); c.performContextMenuAction(android.R.id.selectAll) && c.endBatchEdit().let { true } } == true && SystemClock.sleep(60).let { types(text) }
     fun key(code: Int): Boolean = write { c -> val t = SystemClock.uptimeMillis(); c.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0)) && c.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0)) } == true

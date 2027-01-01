@@ -103,6 +103,9 @@ class Probe : Activity() {
             }
             val one = web.types(" and"); val two = web.types(" more"); until(800) { value(id).endsWith("and more") }; say("keyboard", "goes on at the end of a $name", one && two && value(id) == texts.last().second + " and more", "\"${value(id)}\"")
             web.anew("Instead of it"); until(1000) { value(id) == "Instead of it" }; say("keyboard", "in place of what stood in a $name", value(id) == "Instead of it", "\"${value(id)}\"")
+            web.ask("put('$id','')"); SystemClock.sleep(80); web.types("one two"); until(800) { value(id) == "one two" }; val held = web.write { it.setComposingRegion(4, 7) } == true; SystemClock.sleep(80); web.types(" three"); until(800) { value(id) == "one two three" }
+            say("keyboard", "behind a word the phone's keyboard still holds, in a $name", held && value(id) == "one two three", "\"${value(id)}\"")
+            web.write { it.setComposingRegion(8, 13) }; SystemClock.sleep(80); web.anew("Instead of it"); until(1000) { value(id) == "Instead of it" }; say("keyboard", "in place of everything, with such a word, in a $name", value(id) == "Instead of it", "\"${value(id)}\"")
             fresh(); web.ask("put('$id','${texts[2].second}')"); SystemClock.sleep(60); state().let { say("script", "Bengali into a $name", value(id) == texts[2].second && it.fake("input") == 0, "stands there: ${value(id) == texts[2].second}, input ${it.real("input")} real, ${it.fake("input")} not") }
         }
         web.ask("put('t','')"); tap("t"); until(800) { json("({x:document.activeElement.id})").optString("x") == "t" }; web.ready(); web.types("one\ntwo"); until(800) { value("t") == "one\ntwo" }; say("keyboard", "two lines", value("t") == "one\ntwo", "\"${value("t").replace("\n", "⏎")}\"")

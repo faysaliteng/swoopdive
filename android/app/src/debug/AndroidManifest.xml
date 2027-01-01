@@ -4,6 +4,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <provider android:name=".test.TestStart" android:authorities="${applicationId}.test" android:exported="true" android:permission="android.permission.DUMP" />
-        <service android:name=".test.TestEars" android:exported="false"><intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter></service>
+        <!-- In a process of their own, as the recognition of a phone is: Android 11 refuses one that is in the app itself. -->
+        <provider android:name=".test.EarDoor" android:authorities="${applicationId}.ears" android:exported="false" android:process=":ears" />
+        <service android:name=".test.TestEars" android:exported="false" android:process=":ears"><intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter></service>
     </application>
 </manifest>

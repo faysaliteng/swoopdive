@@ -108,12 +108,12 @@ until_log 30 '^end: '; has "the browser comes and it is carried out" '^end: done
 
 # The voice, by Android's own recognition service; only the sound is missing.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }; voice() { echo "$1"; mark; }
-adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; for i in 0 1 2 3 4 5 6 7 8 9; do ear=$(adb shell appops get "$PKG" RECORD_AUDIO | tr -d '\r' | tr '\n' ' '); echo "        the microphone after $i s: $ear"; echo "$ear" | grep -qE "foreground|allow" && break; sleep 1; done; order account > /dev/null; order open > /dev/null; sleep 2; shot listens
+adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; order open > /dev/null; sleep 2; shot listens
 voice "An order with the name"; spoken "Hey SwoopDive, do done | It is four."; if until_log 15 '^end: '; then has "the AI gets it without the name" '^AI is told: The job: do done \| It is four'; until_log 5 '^says aloud'; has "and it answers aloud" '^says aloud: It is four'
 voice "Stop, spoken"; spoken "Hey SwoopDive, do wait 20000 / click Save form"; until_log 15 'Waiting'; part "stop"; until_log 3 '^end: .*stopped=true'; has "the job is over" '^end: .*stopped=true'
 voice "A yes, spoken"; spoken "Hey SwoopDive, do fill Message = By voice / click Send / scroll 30 / done Kim got: By voice | sent"; if until_log 30 '^box: ASKING .*SEND'; then until_log 5 '^says aloud'; spoken "yes"; until_log 30 '^end: '; has "it sends after the yes" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi
 adb shell input keyevent HOME; sleep 2; voice "Another app is in front"; spoken "Hey SwoopDive, do done | heard"; sleep 3; has "nobody listens" 'nobody listens'; hasnt "and nothing begins" '^AI is told'; browser; sleep 1
-else no "it is heard"; adb shell appops get "$PKG" RECORD_AUDIO; adb shell dumpsys activity processes | grep -A40 "ProcessRecord.*$PKG" | grep -iE "curProcState|capability|mState|hasForeground" | head -6; mark; order close > /dev/null; order open > /dev/null; sleep 3; spoken "Hey SwoopDive, do done | It is four."; sleep 4; log | grep -E "^(ear|heard|end)" | head; order stop > /dev/null; fi
+else no "it is heard"; fi
 
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"
 has "ten steps in a row" '^end: done=true'
