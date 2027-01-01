@@ -16,7 +16,7 @@ struct TalkView: View {
 
     private var head: some View {
         HStack(spacing: 10) {
-            Sign(size: 34); Text(model.settings.name).font(.headline).foregroundStyle(Ink.ink).lineLimit(1).accessibilityIdentifier("called"); Spacer()
+            Sign(size: 34); Text(model.settings.name).font(.headline).foregroundStyle(Ink.ink).lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("called"); Spacer()
             icon("square.and.pencil", "New talk") { model.new() }; icon("clock", "Talks") { page = .talks }; icon("gearshape", "Settings") { page = .settings }
         }.padding(.horizontal, 16).padding(.vertical, 8)
     }

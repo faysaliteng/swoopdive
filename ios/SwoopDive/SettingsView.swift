@@ -27,7 +27,7 @@ struct ServiceView: View {
     private var service: Service? { Services.named(id) }
     var body: some View {
         Form {
-            Section { Picker("AI", selection: $id) { Text("Apple, on this iPhone").tag("apple"); ForEach(Services.all) { Text($0.id == "other" ? $0.name : "\($0.name) (\($0.maker))").tag($0.id) } }.pickerStyle(.inline).labelsHidden() }.row()
+            Section { Picker("AI", selection: $id) { Text("Apple, on this iPhone").tag("apple"); ForEach(Services.all) { Text($0.maker.isEmpty || $0.maker == $0.name ? $0.name : "\($0.name) (\($0.maker))").tag($0.id) } }.pickerStyle(.inline).labelsHidden() }.row()
             if id == "apple" { Section { if let m = AppleBrain.missing { Text(m).foregroundStyle(Ink.ask).accessibilityIdentifier("apple-missing") } else { Text("Free, without a key, and it works without internet. It is small: good for the calendar, reminders, messages and short questions, not for long or difficult work.") ; Button("Use it") { model.change { $0.service = "apple" }; done?() } } }.row() }
             else if let s = service {
                 Section { if s.id == "other" { TextField("Address, like https://…/v1", text: $address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("address") }
