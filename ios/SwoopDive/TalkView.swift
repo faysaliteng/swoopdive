@@ -33,6 +33,8 @@ struct TalkView: View {
                     Color.clear.frame(height: 1).id("end")
                 }.padding(16)
             }.scrollDismissesKeyboard(.interactively).onChange(of: model.chat.lines.last?.text) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.notice) { r.scrollTo("end", anchor: .bottom) }
+            // each talk has a page of its own that begins at its end and stays there when the keyboard comes. scrollTo only guesses the height of answers that were never drawn, and an old talk opened in the middle
+            .defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(.bottom, for: .sizeChanges).id(model.chat.id)
         }
     }
 
