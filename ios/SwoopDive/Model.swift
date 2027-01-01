@@ -28,7 +28,7 @@ import UIKit
     @ObservationIgnored private let shelf: Shelf
     @ObservationIgnored private let mouth = Mouth()
     @ObservationIgnored private let mic: any Hearer
-    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self)), nap: { try await Task.sleep(for: .seconds($0 * Model.slower)) })
+    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self), web: WebHands.there ? Surfer(WebHands(), tests: Browser.tests, may: Rules.may { [weak self] q in await self?.confirm(q) ?? false }) : nil), nap: { try await Task.sleep(for: .seconds($0 * Model.slower)) })
     #if DEBUG
     /** The test machines are slow: between seeing the three seconds and pressing Stop more than three can pass there. */
     private nonisolated static let slower = Double(ProcessInfo.processInfo.environment["SWOOP_SLOWER"] ?? "") ?? 1
@@ -41,6 +41,9 @@ import UIKit
     private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, loudAt = 0.0, gap = false, aloud = true, away = false, talks = 0, watch: [any NSObjectProtocol] = [] }
     @ObservationIgnored private var my = Inner()
     private var busy: Bool { my.work != 0 }
+    /** Something runs that a stop ends. */
+    var works: Bool { switch state { case .thinking, .doing, .pausing, .asking, .speaking: true; default: false } }
+    @ObservationIgnored private var sure: CheckedContinuation<Bool, Never>?
 
     init(mic: (any Hearer)? = nil) {
         #if DEBUG
@@ -137,12 +140,14 @@ import UIKit
 
     /** Hard stop: the answer, the steps, the voice, what waits. Nothing goes on by itself. */
     func stop() {
-        mouth.stop(); my.work = 0; asksConsent = nil; my.ears.clear(); hearing = ""; Task { await desk.stop() }
+        mouth.stop(); my.work = 0; asksConsent = nil; if let s = sure { sure = nil; s.resume(returning: false) }; my.ears.clear(); hearing = ""; Task { await desk.stop() }
         switch state { case .pausing, .asking: notice = "Stopped before it was done."; default: break }; keep(); look()
     }
     func hurry() { Task { await desk.hurry() } }
     /** The yes or no to a question that stands there. */
-    func answer(_ yes: Bool) { mouth.stop(); state = .thinking; Task { await desk.answer(yes) } }
+    func answer(_ yes: Bool) { mouth.stop(); state = .thinking; if let s = sure { sure = nil; s.resume(returning: yes) } else { Task { await desk.answer(yes) } } }
+    /** The same question in the middle of a step, before something is sent, accepted or deleted on a web page. */
+    private func confirm(_ words: String) async -> Bool { guard busy, sure == nil else { return false }; return await withCheckedContinuation { c in sure = c; ask(words) } }
     /** A question that nobody can see gets no yes: the app comes to the front for it, or the answer is no. */
     private func ask(_ words: String) { state = .asking(words); say(words); if UIApplication.shared.applicationState == .background { Task { do { guard let f = Front.shared.forward else { throw CancellationError() }; try await f() } catch { answer(false) } } } }
 

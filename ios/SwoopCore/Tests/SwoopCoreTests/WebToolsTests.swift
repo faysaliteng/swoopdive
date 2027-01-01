@@ -11,7 +11,7 @@ actor MadeUpPage: Surface {
     func open(_ u: URL) async throws { opened.append(u) }; func back() async -> Bool { false }; func calm() async {}
     func read(_ ask: JSONValue) async -> String? { read += 1; return answers.count > 1 ? answers.removeFirst() : answers.first }
     func act(_ ask: JSONValue) async -> String? { acts.append(ask); return reply }
-    func picture(black: [Reading.Box]) async throws -> Picture { painted.append(black); return Picture(data: Data([1])) }
+    func picture(black: [Reading.Box], of width: Double) async throws -> Picture { painted.append(black); return Picture(data: Data([1])) }
     func yours(_ why: String) async -> Bool { asked = why; return await withCheckedContinuation { go = $0 } }
 }
 
@@ -52,6 +52,11 @@ actor MadeUpPage: Surface {
     @Test func picturesHideWhatIsSecret() async {
         let b = #"[{"l":1,"t":2,"r":3,"b":4,"why":"frame"}]"#; let p = MadeUpPage([Self.page(Self.node(1, "text", "a"), black: b)]), s = Self.surfer(p); #expect(await Self.trouble(s, "web_picture").hasPrefix("DONE")); #expect(await p.painted == [[.init(l: 1, t: 2, r: 3, b: 4)]])
         for x in [Self.page(Self.node(1, "text", "a"), black: #""all""#), Self.page(Self.node(1, "text", "a"), marks: #""pay""#), Self.page(Self.node(1, "text", "a"), black: #"[{"l":1}]"#), "null"] { let p = MadeUpPage([x]), s = Self.surfer(p); #expect(!(await Self.trouble(s, "web_picture")).hasPrefix("DONE")); #expect(await p.painted.isEmpty) }
+    }
+    /** The page moved between the reading and the picture: then the black boxes are not where the secret is. */
+    @Test func aPictureOfAPageThatMoved() async {
+        let a = Self.page(Self.node(1, "text", "a"), black: #"[{"l":1,"t":2,"r":3,"b":4,"why":"secret"}]"#), moved = a.replacingOccurrences(of: #""t":2"#, with: #""t":90"#), gone = Self.page(Self.node(1, "text", "a"), marks: #""pay""#, black: #"[{"l":1,"t":2,"r":3,"b":4,"why":"secret"}]"#), other = a.replacingOccurrences(of: "https://example.com/", with: "https://example.org/")
+        for x in [moved, gone, other, "null"] { let p = MadeUpPage([a, x]), s = Self.surfer(p), t = await Self.trouble(s, "web_picture"); #expect(!t.hasPrefix("DONE"), "\(t)"); #expect(await p.painted.count == 1) }; #expect(await Self.trouble(Self.surfer(MadeUpPage([a, a])), "web_picture").hasPrefix("DONE"))
     }
     /** From "your turn" to "go on" nothing of the page is read or told. */
     @Test func yourTurn() async throws {

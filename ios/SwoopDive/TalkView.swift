@@ -5,7 +5,7 @@ import SwoopCore
 struct TalkView: View {
     @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @State private var report: Line?; @State private var browser = Browser.shared; @FocusState private var typing: Bool
     enum Page: String, Identifiable { case settings, talks, service; var id: String { rawValue } }
-    private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .asking, .speaking: true; default: false } }
+    private var busy: Bool { model.works }
     private var writing: Bool { busy && model.state != .speaking }
 
     var body: some View {

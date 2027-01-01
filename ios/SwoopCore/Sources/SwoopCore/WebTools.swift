@@ -12,7 +12,7 @@ public struct Reading: Sendable, Equatable {
         /** Something that one can do something with; it gets a number. */
         public var usable: Bool { press || ["button", "link", "entry", "field", "check", "radio", "switch", "slider", "tab", "pick", "file"].contains(kind) }
     }
-    public var url, host, title: String; public var ready: Bool; public var h, y, pageH: Double; public var marks: Set<String>; public var unseen: Int; public var things: [Thing]
+    public var url, host, title: String; public var ready: Bool; public var w, h, x, y, pageH: Double; public var marks: Set<String>; public var unseen: Int; public var things: [Thing]
     /** What no picture may show. nil: nobody can say, so there is no picture. */
     public var black: [Box]?
 
@@ -20,7 +20,7 @@ public struct Reading: Sendable, Equatable {
     public init?(_ json: String) {
         guard let j = try? JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)), j["v"].int == 1, j["ok"].bool == true, case .array(let n) = j["nodes"] else { return nil }
         func t(_ v: JSONValue) -> String { v.string ?? v.double.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? "" }; func d(_ v: JSONValue) -> Double { v.double ?? 0 }; func set(_ v: JSONValue) -> Set<String> { Set(v.array.compactMap(\.string)) }
-        url = t(j["url"]); host = t(j["host"]); title = t(j["title"]); ready = j["ready"].string == "complete"; h = d(j["h"]); y = d(j["y"]); pageH = d(j["pageH"]); marks = set(j["marks"]); unseen = j["unseen"].int ?? 0
+        url = t(j["url"]); host = t(j["host"]); title = t(j["title"]); ready = j["ready"].string == "complete"; w = d(j["w"]); h = d(j["h"]); x = d(j["x"]); y = d(j["y"]); pageH = d(j["pageH"]); marks = set(j["marks"]); unseen = j["unseen"].int ?? 0
         if case .array(let a) = j["black"] { let b = a.compactMap { x -> Box? in guard let l = x["l"].double, let t = x["t"].double, let r = x["r"].double, let b = x["b"].double else { return nil }; return Box(l: l, t: t, r: r, b: b) }; black = b.count == a.count ? b : nil } else { black = nil }
         things = n.map { x in
             let r = x["scroll"], g = x["range"]
@@ -76,8 +76,8 @@ public protocol Surface: Sendable {
     func act(_ ask: JSONValue) async -> String?
     /** Waits until nothing has changed for a moment, but not for ever. */
     func calm() async
-    /** A picture of what is to be seen, with these places painted black, in the units of the page. */
-    func picture(black: [Reading.Box]) async throws -> Picture
+    /** A picture of what is to be seen, with these places painted black. They are in the units of the page, which is so many of them wide. */
+    func picture(black: [Reading.Box], of width: Double) async throws -> Picture
     /** The page belongs to the user until they say "go on". False: they did not want to. */
     func yours(_ why: String) async -> Bool
 }
@@ -118,7 +118,9 @@ public actor Surfer {
         case "web_back": last = nil; guard await page.back() else { throw No("There is no page before this one.") }; await page.calm(); return (try await look().words(), nil)
         case "web_picture":
             let r = try await look(); if r.marks.contains("pay") { throw No("Here one pays, so no picture of it is taken.") }; guard let b = r.black else { throw No("It is not certain what must be hidden on this page, so no picture of it is taken.") }
-            return ("This is what stands on \(r.place) now. What is black is not shown to you.", try await page.picture(black: b))
+            guard r.w > 0 else { throw No("The page could not be read, so no picture of it is taken.") }; let p = try await page.picture(black: b, of: r.w)
+            guard let n = try? await look(), n.black == b, n.url == r.url, !n.marks.contains("pay"), n.w == r.w, n.x == r.x, n.y == r.y else { throw No("The page moved while the picture was taken, so it was thrown away. Try it once more.") } // else a secret could stand beside its black place
+            return ("This is what stands on \(r.place) now. What is black is not shown to you.", p)
         case "web_yours": return (try await give(s("why")), nil)
         default: throw No("There is no step called \(name).")
         }

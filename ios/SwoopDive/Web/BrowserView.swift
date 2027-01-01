@@ -4,15 +4,25 @@ import WebKit
 
 /** The browser's page: a line for an address or words, the web page, and below it the way back. */
 struct BrowserView: View {
+    @Environment(Model.self) private var model
     @State private var browser = Browser.shared; @State private var text = ""; @State private var typed = ""; @FocusState private var typing: Bool
     var body: some View {
-        ZStack { Ground(); VStack(spacing: 0) { head; if let t = browser.tab, t.loading { ProgressView(value: t.done).tint(Ink.sea).accessibilityLabel("Loading") }; if let s = browser.said { HStack(alignment: .top) { Text(s).font(.subheadline).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-said"); Button { browser.said = nil } label: { Image(systemName: "xmark").foregroundStyle(Ink.soft).frame(width: 44, height: 30) }.accessibilityLabel("Close this line") }.padding(.leading, 16).padding(.vertical, 8).background(Ink.card) }; page; foot } }
+        ZStack { Ground(); VStack(spacing: 0) { head; if let t = browser.tab, t.loading { ProgressView(value: t.done).tint(Ink.sea).accessibilityLabel("Loading") }; if let s = browser.said { HStack(alignment: .top) { Text(s).font(.subheadline).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-said"); Button { browser.said = nil } label: { Image(systemName: "xmark").foregroundStyle(Ink.soft).frame(width: 44, height: 30) }.accessibilityLabel("Close this line") }.padding(.leading, 16).padding(.vertical, 8).background(Ink.card) }; page; if browser.turn != nil || model.works { work }; foot } }
             .alert(browser.question?.title ?? "", isPresented: .init(get: { browser.question != nil }, set: { if !$0, browser.question != nil { browser.answer(nil) } }), presenting: browser.question) { q in
                 if q.field != nil { TextField("", text: $typed) }; Button(q.yes) { browser.answer(q.field == nil ? "" : typed) }; if let n = q.no { Button(n, role: .cancel) { browser.answer(nil) } }
             } message: { Text($0.text) }
             .onChange(of: browser.question?.id) { typed = browser.question?.field ?? "" }.onChange(of: browser.tab?.address, initial: true) { if !typing { text = shown } }.onChange(of: typing) { text = typing ? browser.tab?.address ?? "" : shown }.onAppear { if browser.tab?.address.isEmpty != false { typing = true } }
     }
     private var shown: String { guard let t = browser.tab else { return "" }; return t.host.isEmpty ? t.address == "about:blank" ? "" : t.address : t.host.replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression) }
+    /** While an order is worked on here: what is being done or asked, and the stop. */
+    private var work: some View {
+        HStack(alignment: .center, spacing: 10) {
+            if let w = browser.turn { Text("Your turn: \(w)").font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-turn"); Button("Go on") { browser.giveBack(true) }.buttonStyle(Go()).accessibilityIdentifier("web-go-on") }
+            else if case .asking(let q) = model.state { Text(q).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question"); Button("No") { model.answer(false) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Button("Yes") { model.answer(true) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") }
+            else { Text("I am working on this page.").font(.subheadline).foregroundStyle(Ink.soft).frame(maxWidth: .infinity, alignment: .leading) }
+            Button { model.stop() } label: { Image(systemName: "stop.fill").foregroundStyle(Ink.onSea).frame(width: 44, height: 44).background(Ink.ask, in: .circle) }.accessibilityLabel("Stop").accessibilityIdentifier("web-halt")
+        }.padding(12).background(Ink.card)
+    }
     private var head: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {

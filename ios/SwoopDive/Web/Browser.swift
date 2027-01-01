@@ -29,6 +29,13 @@ import WebKit
     func ask(_ q: Question) async -> String? { await withCheckedContinuation { c in waiting.append((q, c)); if question == nil { question = q } } }
     func answer(_ t: String?) { guard !waiting.isEmpty else { question = nil; return }; let (_, c) = waiting.removeFirst(); question = nil; c.resume(returning: t); if let n = waiting.first { Task { question = n.0 } } } // the next one only when this one is off the screen
 
+    /** "Your turn": what the person should do on the page. Until they say so nothing of it is read. */
+    private(set) var turn: String?; @ObservationIgnored private var turned: CheckedContinuation<Bool, Never>?
+    func give(_ why: String) async -> Bool {
+        giveBack(false); open(); return await withTaskCancellationHandler { await withCheckedContinuation { c in if Task.isCancelled { c.resume(returning: false) } else { turned = c; turn = why } } } onCancel: { Task { @MainActor in self.giveBack(false) } }
+    }
+    func giveBack(_ done: Bool) { turn = nil; let t = turned; turned = nil; t?.resume(returning: done) }
+
     @discardableResult func new(_ u: URL? = nil, with c: WKWebViewConfiguration? = nil) -> Tab { let t = Tab(self, c); tabs.append(t); at = tabs.count - 1; if let u { t.go(u) }; return t }
     func show(_ t: Tab) { if let i = tabs.firstIndex(where: { $0 === t }) { at = i } }
     func close(_ t: Tab) { guard let i = tabs.firstIndex(where: { $0 === t }) else { return }; t.end(); tabs.remove(at: i); if at >= i { at = max(0, at - 1) }; if tabs.isEmpty { new() } }
