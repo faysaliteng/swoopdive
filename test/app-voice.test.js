@@ -167,7 +167,7 @@ function desk({ settings = {}, busy = false, ...parts } = {}) {
 
 test('voice: the microphone is open for a turn only, and the engine gives its memory back', async () => {
   const x = desk(); x.voice.apply(); assert.deepStrictEqual([x.mic, x.engines], [[], 0], 'nothing runs before it is asked for'); x.voice.hear(new Float32Array(512)); assert.strictEqual(x.posts.length, 0);
-  assert.ok(x.voice.begin({ from: 'win' }).ok); assert.deepStrictEqual(x.mic, [true]); assert.deepStrictEqual(x.ops(), ['load', 'begin']); assert.strictEqual(x.voice.status().hearing, false); x.voice.hear(new Float32Array(512)); assert.ok(x.posts[2] instanceof Float32Array); assert.strictEqual(x.voice.status().hearing, true);
+  assert.ok(x.voice.begin({ from: 'win' }).ok); assert.deepStrictEqual(x.mic, [true]); assert.deepStrictEqual(x.ops().filter((o) => o !== 'spot'), ['load', 'begin']); assert.strictEqual(x.voice.status().hearing, false); x.voice.hear(new Float32Array(512)); assert.ok(x.posts.pop() instanceof Float32Array); assert.strictEqual(x.voice.status().hearing, true);
   x.hears({ kind: 'partial', id: 1, text: 'open' }); assert.strictEqual(x.kinds('voice').pop().text, 'open'); x.hears({ kind: 'final', id: 99, text: 'other' }); assert.deepStrictEqual(x.said, []);
   x.hears({ kind: 'final', id: 1, text: 'open Notes' }); await rest(); assert.deepStrictEqual(x.said, ['open Notes']); assert.deepStrictEqual(x.mic, [true, false]); await rest(60); assert.strictEqual(x.killed, 1);
   const off = desk({ settings: { voice: false } }); assert.strictEqual(off.voice.begin().off, true); assert.strictEqual(off.engines, 0); off.store.set({ voice: true }); off.has.clear(); assert.strictEqual(off.voice.begin().ok, false);

@@ -89,13 +89,13 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   /** The name it answers to, and whose voice. */
   function known() {
     const { callName, nameSpelled, voiceOnly, voicePause } = s(); nameIs(callName, nameSpelled); if (!engine) return; if (voicePause && voicePause !== (engine.pause || PATIENCE)) { op('patience', voicePause); engine.pause = voicePause; } if (callName !== 'SwoopDive' || engine.named) { op('name', callName, nameSpelled); engine.named = true; } const v = voiceOnly && models.hasWho && models.hasWho() ? store.voice() : null;
-    const mine = callName !== 'SwoopDive' && models.has('spot'); if (mine || engine.spots) { post({ op: 'spot', ...(mine ? { dir: models.home('spot'), name: callName, tmp: require('os').tmpdir() } : {}) }); engine.spots = mine; }
+    const mine = models.has('spot'); if (mine || engine.spots) { post({ op: 'spot', ...(mine ? { dir: models.home('spot'), name: callName === 'SwoopDive' ? '' : callName, tmp: require('os').tmpdir() } : {}) }); engine.spots = mine; }
     if (v) post({ op: 'who', file: models.whoFile }); if (v || engine.owned) { op('owner', v || null, s().voiceUsual || 0); engine.owned = true; } working();
   }
-  /** A name of the user's own is heard by its sound; the small part for that is downloaded when there is such a name. Without it (no network), the name is only looked for in what was written down. */
+  /** "Stop" and a name of the user's own are heard by their sound, before anything is written down; the small part for that is downloaded once. Without it (no network), both are only looked for in what was written down. */
   let fetching = false; let refused = '';
   async function learnName() {
-    if (fetching || closed || !on() || s().callName === 'SwoopDive' || refused === s().callName || models.has('spot')) return; fetching = true; let told = 0;
+    if (fetching || closed || !on() || refused === s().callName || models.has('spot')) return; fetching = true; let told = 0;
     try { await models.get('spot', (part) => { if (now() - told > 250) { told = now(); emit({ kind: 'voice_get', id: 'spot', part }); } }); known(); emit({ kind: 'voice_get', id: 'spot', ended: true, ok: true }); } catch (e) { if (e.stopped) refused = s().callName; emit({ kind: 'voice_get', id: 'spot', ended: true, error: e.stopped ? '' : String((e && e.message) || e).slice(0, 200) }); } finally { fetching = false; }
   }
   function quit() { clearTimeout(idle); clearInterval(guard); const e = engine; engine = null; ready = false; if (e) e.kill(); }
@@ -123,7 +123,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
   const stays = () => talks() && s().voiceStay;
   /** A job runs: their own voice may add to it without the name, where it has learnt that voice, and not while they talk with somebody else or while a card asks. */
   const works = () => talks() && !!hands() && isBusy() && !cards && s().voiceOnly && !!(models.hasWho && models.hasWho()) && !!store.voice() && !(service.quiet && service.quiet());
-  function working() { if (closed || !engine) return; const w = works(); if (w !== !!engine.works) { engine.works = w; op('work', w); } const g = goesOn(); if (g !== (engine.onward || '')) { engine.onward = g; op('onward', g); } const k = service.short ? JSON.stringify(service.short()) : ''; if (k && k !== (engine.short || NONE)) { engine.short = k; op('words', JSON.parse(k)); } more(); }
+  function working() { if (closed || !engine) return; const w = works(); if (w !== !!engine.works) { engine.works = w; op('work', w); } const j = !!isBusy(); if (j !== !!engine.job) { engine.job = j; op('job', j); } const g = goesOn(); if (g !== (engine.onward || '')) { engine.onward = g; op('onward', g); } const k = service.short ? JSON.stringify(service.short()) : ''; if (k && k !== (engine.short || NONE)) { engine.short = k; op('words', JSON.parse(k)); } more(); }
   const NONE = '{"stop":[],"pace":[]}';
   /** The page scrolls by itself, or what is said is written down: 'roll', 'write' or ''. Until it is over no name is needed for that. */
   const goesOn = () => (talks() && isBusy() && !cards && !(service.quiet && service.quiet()) && service.onward ? service.onward() : '');
@@ -150,6 +150,8 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
     if (m.kind === 'stop') { if (isBusy() || nearlyStop(m.text)) quiet(); if (isBusy() && (aloneStop(m.text) || (service.means && isStop(service.means(m.text))))) stop(m.text); return; }
+    if (m.kind === 'halt') { if (isBusy() || !m.on) minds(!!m.on); return; } // it sounded like "stop": the hands rest until it has been read
+    if (m.kind === 'maybe') { emit({ kind: 'voice_maybe' }); return; } // it sounded like its name: the window looks up at once
     if (m.kind === 'onward') { if (goesOn()) service.say(m.text, { spoken: true }).then((r) => emit({ kind: 'voice_did', from: 'name', ...r, text: m.text })).catch(() => {}); return; }
     if (m.kind === 'over') { if (speaking) emit({ kind: 'duck', on: !!m.on }); return; } // somebody speaks over us: our voice steps back at once, before it is known what they say
     if (m.kind === 'passed') { emit({ kind: 'voice_passed' }); return; }
@@ -281,6 +283,8 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     /** A job begins in which a card may come: the engine is there in time. */
     near() { if (on() && !engine) { start(); sound(); } },
     speaking: () => !!speaking,
+    /** Somebody is to be heard now, whether a microphone can be opened or not. */
+    wants: () => !closed && !!(turn || hands()),
     /** The key or button is still down. */
     hold() { if (turn && turn.mode === 'tap') { turn.mode = 'hold'; op('hold', turn.id); } },
     /** Key up: a short press, or a slow one before a word was said, was a tap, and goes on by itself. */

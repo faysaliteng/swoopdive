@@ -49,7 +49,7 @@ function theTurn({ heard, last, config, person, bye, not = '' }) {
  */
 function createAbsent(o) {
   const { core, store, emit, run, busy, stop } = o; const now = o.now || Date.now; const keep = store.absent;
-  const hands = o.hands || createHands({ core, make: o.agent, open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
+  const hands = o.hands || createHands({ core, make: o.agent, launch: o.launch || (core.defaultOpenApp ? (n, native) => core.defaultOpenApp(process.platform, native)(n) : null), open: o.openUrl || null, makeWay: o.makeWay || null, host: process.pid }); const mouth = o.mouth ? o.mouth() : null; const tell = (e) => emit({ at: now(), ...e });
   const line = o.line || createCallLine({ native: () => (hands.native ? hands.native() : null), usb: () => set().callUsb === true }); let tape = null; let shut = null; const set = () => (store.settings ? store.settings() : {});
   const room = o.aloud || (process.platform === 'win32' ? createWindowAloud({ emit }) : null);
   const speaker = createSpeaker({ line, heard: (s) => { if (tape) tape.ours(s); }, aloud: room ? { play: (s) => { if (set().callAloud !== false) room.play(s); }, stop: () => room.stop() } : null, make: (x) => (mouth && mouth.make ? mouth.make(x) : Promise.resolve(null)), plain: o.plain || createPlainVoice(), emit, ...(o.sleep ? { sleep: o.sleep } : {}) });
@@ -73,7 +73,7 @@ function createAbsent(o) {
   async function inCall(who, place, f) {
     clearTimeout(shut); const opened = line.on() ? { ok: true } : await line.open(); const t = set().callTape !== false ? createTape({ dir: o.tapes || path.join(os.homedir(), 'SwoopDive Calls'), now }) : null; tape = t; if (t && ear.tape) ear.tape((x) => t.theirs(x)); let r = null;
     const ready = opened.ok && hands.pid ? async () => line.taken(await hands.pid(place)) : null; const care = opened.ok && line.keep ? setInterval(() => { line.keep(); }, 1500) : null; if (care && care.unref) care.unref();
-    try { r = await f({ ready, said: (x) => { if (t) t.line(x.me, x.text); } }); } finally { clearInterval(care); tape = null; if (ear.tape) ear.tape(null); if (r && r.open) { shut = setTimeout(() => { line.close(); }, 60000); if (shut.unref) shut.unref(); } else await line.close(); }
+    try { r = await f({ ready, said: (x) => { if (t) t.line(x.me, x.text); } }); } finally { clearInterval(care); tape = null; if (ear.tape) ear.tape(null); if (r && (r.open || r.undialled)) { shut = setTimeout(() => { line.close(); }, 60000); if (shut.unref) shut.unref(); } else await line.close(); }
     const kept1 = t ? t.end({ who, why: r && r.why }) : {}; if (kept1.sound || kept1.text) tell({ kind: 'call_kept', ...kept1 }); return { ...r, ...(r && r.open && hands.pid ? { older: await line.older(await hands.pid(place)) } : {}), ...(kept1.error ? { untaped: kept1.error } : {}), tape: kept1.sound || kept1.text || '', voice: opened.ok };
   }
   const out = createOutCall({ speaker, ear, hands, now, clear: () => line.on(), ...(o.sleep ? { sleep: o.sleep } : {}) }); // a call that the user asked for

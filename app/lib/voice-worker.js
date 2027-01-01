@@ -15,8 +15,9 @@ function tellApart(file) { if (extractor || !file) return; const engine = requir
 function who(samples) { if (!extractor) return null; const s = extractor.createStream(); s.acceptWaveform({ sampleRate: RATE, samples }); s.inputFinished(); const v = extractor.compute(s, false); const n = Math.hypot(...v) || 1; return v.map((x) => x / n); }
 
 /** Hears the user's own name by its sound. Loaded only when the app has such a name. */
-let spotter = null; let spotted = '';
-function hearName({ dir, name, tmp }) { if (spotted === (dir ? name : '')) return; spotted = ''; spotter = null; if (!dir) return; spotter = require('./spotter').createSpotter({ engine: require('sherpa-onnx-node'), dir, name, tmp }); spotted = name; }
+let spotter = null; let spotted = ''; let parts = null; let stopper = null; // the one that hears "stop" is made when the first job begins
+function hearStop() { if (!stopper && parts) { const p = parts; parts = null; try { stopper = require('./spotter').createStopper({ engine: require('sherpa-onnx-node'), ...p }); } catch (e) { say({ kind: 'error', text: `The part that hears a stop does not start: ${String((e && e.message) || e).split('\n')[0].slice(0, 160)}` }); } } return stopper; }
+function hearName({ dir, name, tmp }) { if (dir && !stopper) parts = { dir, tmp }; if (spotted === (dir ? name : '')) return; spotted = ''; spotter = null; if (!dir || !name) return; spotter = require('./spotter').createSpotter({ engine: require('sherpa-onnx-node'), dir, name, tmp }); spotted = name; }
 
 async function load({ model, precise, vad, platform, lang, pieces, quick, home: was = '' }) {
   const t0 = Date.now(); const engine = require('sherpa-onnx-node'); language = precise ? LANG[lang] || '' : ''; code = lang || ''; home = was;
@@ -25,7 +26,7 @@ async function load({ model, precise, vad, platform, lang, pieces, quick, home: 
   const v = new engine.Vad({ sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.06, windowSize: 512, maxSpeechDuration: 3600 }, sampleRate: RATE, numThreads: 1, provider: 'cpu', debug: 0 }, 5);
   // `pieces`: the sound of the computer, written down as it goes on (hear.js), and nobody is spoken to.
   ears = (pieces ? require('./hear').createPieces : createEars)({
-    platform, emit: say, who, spot: () => spotter, ...(pieces && quick ? { breath: 0.4, least: 0.2, soon: 100, notes: require('./sounds').createSounds({ emit: say }) } : {}),
+    platform, emit: say, who, spot: () => spotter, stopper: hearStop, ...(pieces && quick ? { breath: 0.4, least: 0.2, soon: 100, notes: require('./sounds').createSounds({ emit: say }) } : {}),
     vad: { accept: (s) => { v.acceptWaveform(s); while (!v.isEmpty()) v.pop(); return v.isDetected(); }, reset: () => v.reset() },
     write: async (samples) => { writing = Date.now(); long = Math.round((samples.length * 1000) / RATE); try {
       const once = async (l, x) => { const s = recogniser.createStream(); if (l) s.setOption('language', l); s.acceptWaveform({ sampleRate: RATE, samples: x }); const { text } = await recogniser.decodeAsync(s); const says = labelled(text); if (!says) return text;
