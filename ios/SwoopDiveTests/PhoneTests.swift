@@ -8,7 +8,7 @@ import Testing
 @testable import SwoopDive
 
 /** On a real iOS (the simulator), with its real calendar, reminders, contacts, keychain and voice. */
-@Suite(.serialized) struct PhoneTests {
+@Suite(.serialized, .timeLimit(.minutes(3))) struct PhoneTests {
     func day(_ n: Int, _ h: Int) -> Date { Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Calendar.current.date(byAdding: .day, value: n, to: Date())!)! }
 
     @Test func calendarThereAndBack() async throws {

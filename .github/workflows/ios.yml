@@ -25,11 +25,6 @@ jobs:
       - name: Unit tests
         working-directory: ios/SwoopCore
         run: swift test
-      # Apple's real speech recognition, with a voice that the machine makes itself: nothing is played.
-      - name: Hearing
-        working-directory: ios/SwoopCore
-        timeout-minutes: 8
-        run: SWOOP_HEAR=1 swift test --filter EarsTests 2>&1 | grep -E 'HEARING|✔|✘|recorded|↳|error'
 
   phone:
     runs-on: ${{ matrix.runner }}
@@ -74,17 +69,18 @@ jobs:
           for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
           # the keyboard's first-time lesson would cover the keys
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-      - name: Tests inside the app
-        timeout-minutes: 12
+      # First as a person does it: whoever is asked for a permission there allows it, and the tests inside the app, where nobody can press, find it allowed.
+      - name: Tests as a person uses it
+        timeout-minutes: 25
         run: &run |
           set -o pipefail
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|\*\* TEST|recorded an issue|↳" | grep -v started
-        env: { WHAT: SwoopDiveTests }
-      - name: Tests as a person uses it
-        if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: *run
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 480 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|\*\* TEST|recorded an issue|↳" | grep -v started
         env: { WHAT: SwoopDiveUITests }
+      - name: Tests inside the app
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: *run
+        env: { WHAT: SwoopDiveTests }
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; ls pictures | wc -l

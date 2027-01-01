@@ -51,6 +51,7 @@ enum Script {
         func has(_ w: String) -> Bool { order.contains(w) }
         if has("long story") { return .slowly(600) }
         if has("Wake me") { return steps == 0 ? .step("alarm_set", ["at": "tomorrow 7:00", "title": "Get up"]) : steps == 1 && result!.contains("is set") ? .step("alarms_look", [:]) : .say("Alarms: \(result!)") }
+        if has("Remind me") { return steps == 0 ? .step("reminder_add", ["title": "Water the plants", "due": day(1, 20)]) : .say(result!) }
         if has("Put lunch") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!) }
         if has("What is on tomorrow") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say("Tomorrow: \(result!)") }
         if has("Make room") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0), "words": "Lunch"]) : steps == 1 ? .step("calendar_delete", ["id": id(result!)]) : .say(result!) }
