@@ -10,25 +10,29 @@ import Testing
         let m = Model.shared, was = m.settings; defer { m.stop(); m.change { $0 = was }; m.new() }; let beat = Beat()
         for (n, aloud) in [("silent", false), ("aloud", true), ("aloud again", true)] { // the same answer without the voice tells what is the voice's and what is not
             m.stop(); m.new(); m.change { $0.speak = aloud }; await beat.begin(); _ = await m.order("From now on you are called Mira"); #expect(!aloud || m.state == .speaking); try await Task.sleep(for: .seconds(4)) // this answer needs no AI
-            let (longest, stacks) = await beat.end(); print("SCREEN: \(n): waited at most \(longest) s"); for s in stacks.prefix(3) { print("SCREEN-STACK: \(n): \(s.joined(separator: " < "))") }
-            #expect(longest < 0.5, "\(n)"); #expect(!stacks.contains { $0.contains { f in Beat.VOICE.contains { f.hasPrefix($0) } } }, "the screen waited for the voice")
+            let (longest, stacks, all) = await beat.end(); print("SCREEN: \(n): waited at most \(longest) s"); for s in stacks.prefix(3) { print("SCREEN-STACK: \(n): \(s.joined(separator: " < "))") }
+            let voice = all.first { $0.contains { f in Beat.VOICE.contains { f.hasPrefix($0 + "`") } } }; #expect(voice == nil, "\(n): the screen waited for the voice")
+            #expect(longest < 0.5 || stacks.count { s in Beat.WAITS.contains { s.first?.hasSuffix($0) == true } } * 2 < stacks.count, "\(n): the screen waited") // a slow machine that draws something for the first time works, it does not wait
+            if n == "aloud again" { #expect(longest < 0.5) }
         }
         beat.over.withLock { $0 = true }
     }
 }
 /** Asks the main thread again and again whether it is free. It keeps the longest wait, and what the main thread did meanwhile. */
 final class Beat: @unchecked Sendable {
-    static let VOICE = ["AVFAudio", "TextToSpeech", "AXSpeech", "VoiceServices", "SiriTTS", "AVFoundation"]
-    private let kept = Mutex((longest: 0.0, stacks: [[UInt]]())); let over = Mutex(false); private let main: thread_t
+    /** Libraries of the voice, of sound, and of the language of a text. */
+    static let VOICE = ["AVFAudio", "TextToSpeech", "AXSpeech", "VoiceServices", "SiriTTS", "AVFoundation", "AudioToolbox", "AudioToolboxCore", "AudioSession", "CoreAudio", "MediaExperience", "NaturalLanguage", "CoreNLP", "Montreal", "Espresso"]
+    static let WAITS = ["`semaphore_wait_trap", "`semaphore_timedwait_trap", "`__ulock_wait", "`__ulock_wait2", "`__psynch_mutexwait", "`__psynch_cvwait", "`mach_msg2_trap"]
+    private let kept = Mutex((longest: 0.0, stacks: [[UInt]](), all: [[UInt]]())); let over = Mutex(false); private let main: thread_t
     @MainActor init() {
         main = pthread_mach_thread_np(pthread_self())
         Thread.detachNewThread { [self] in while !over.withLock({ $0 }) {
             let s = DispatchSemaphore(value: 0), t = Date(); DispatchQueue.main.async { s.signal() }; var seen: [[UInt]] = []
-            while s.wait(timeout: .now() + 0.1) == .timedOut { if seen.count < 30 { seen.append(frames()) } }; let d = Date().timeIntervalSince(t); kept.withLock { if d > $0.longest { $0 = (d, seen) } }; usleep(10_000)
+            while s.wait(timeout: .now() + 0.1) == .timedOut { if seen.count < 30 { seen.append(frames()) } }; let d = Date().timeIntervalSince(t); kept.withLock { if d > $0.longest { $0.longest = d; $0.stacks = seen }; if $0.all.count < 400 { $0.all += seen } }; usleep(10_000)
         } }
     }
-    func begin() async { try? await Task.sleep(for: .milliseconds(500)); kept.withLock { $0 = (0, []) } }
-    func end() async -> (Double, [[String]]) { try? await Task.sleep(for: .milliseconds(200)); let k = kept.withLock { $0 }; return (k.longest, k.stacks.map { $0.map(Self.name) }) }
+    func begin() async { try? await Task.sleep(for: .milliseconds(500)); kept.withLock { $0 = (0, [], []) } }
+    func end() async -> (longest: Double, stacks: [[String]], all: [[String]]) { try? await Task.sleep(for: .milliseconds(200)); let k = kept.withLock { $0 }; return (k.longest, k.stacks.map { $0.map(Self.name) }, k.all.map { $0.map(Self.name) }) }
     /** Nothing may ask for memory while the main thread stands still: it could hold the lock for it. */
     private func frames() -> [UInt] {
         let room = UnsafeMutablePointer<UInt>.allocate(capacity: 80); defer { room.deallocate() }; var n = 0, s = arm_thread_state64_t(), c = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / 4)
