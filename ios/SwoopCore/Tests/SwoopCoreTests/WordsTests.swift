@@ -1,0 +1,31 @@
+import Foundation
+import Testing
+@testable import SwoopCore
+
+@Suite struct WordsTests {
+    @Test(arguments: ["Stop", "stop!", "Stop it.", "Stop, stop, stop.", "No no, stop", "Stop right now", "Stop, please", "Hey Nova, stop", "Nova stop", "Wait, stop", "Halt", "Stopp", "Arrête", "Para", "Стоп", "থামো", "रुको", "توقف", "停止", "やめて"]) func stops(_ t: String) { #expect(Words.isStop(t, name: "Nova"), "\(t)") }
+    @Test(arguments: ["Stop the music in the kitchen", "Write to Ana that she should stop", "When does the bus stop", "Go on", "", "Yes", "Stopwatch for ten minutes", "The stop is over there"]) func noStops(_ t: String) { #expect(!Words.isStop(t, name: "Nova"), "\(t)") }
+    @Test func itsName() {
+        #expect(Words.called("Hey Nova, what is on today?", "Nova") == "what is on today?"); #expect(Words.called("nova", "Nova") == ""); #expect(Words.called("SwoopDive, call Ana", "Nova") == "call Ana"); #expect(Words.called("Swoop dive call Ana", "Nova") == "call Ana"); #expect(Words.called("Novak is ill", "Nova") == nil); #expect(Words.called("I saw Nova", "Nova") == nil); #expect(Words.called("Zoé, ça va ?", "Zoe") == "ça va ?"); #expect(Words.called("হে নোভা, আজ কী আছে", "নোভা") == "আজ কী আছে")
+    }
+    @Test func whileItSpeaksOnlyStopAndItsNameCount() { let j = { Heard.judge($0, name: "Nova", busy: $1) }
+        #expect(j("and then the meeting at ten", true) == .nothing); #expect(j("Stop", true) == .stop); #expect(j("Nova, call Ana instead", true) == .order("call Ana instead")); #expect(j("Call Ana", false) == .order("Call Ana")); #expect(j("Stop", false) == .stop); #expect(j("…", false) == .nothing); #expect(j("Nova", false) == .nothing) }
+    @Test func whenAnOrderIsFinished() {
+        var t = Turn(pause: 1.5); t.hear("Write to Ana and", at: 0); #expect(t.due(at: 1.6) == nil, "the sentence hangs in the air"); t.hear("Write to Ana and say hello.", at: 2); #expect(t.due(at: 3.4) == nil); t.voice(at: 3.4); #expect(t.due(at: 3.6) == nil, "the person is still talking"); #expect(t.due(at: 5) == "Write to Ana and say hello."); #expect(t.due(at: 9) == nil); t.hear("Remind me to", at: 10); #expect(t.due(at: 13.1) == "Remind me to", "it must not wait for ever")
+    }
+    @Test func sentencesAsTheyCome() {
+        var s = Sentences(); var out: [String] = []; for c in "Hello Ana. It is 3.5 degrees at 9 a.m. on Monday, so Dr. Moss stays home! Is **that** [right](https://x.y)? See https://www.example.com/a/b?c=d now.\n- First\n- Second" { out += s.add(String(c)) }; if let r = s.finish() { out.append(r) }
+        #expect(out == ["Hello Ana.", "It is 3.5 degrees at 9 a.m. on Monday, so Dr. Moss stays home!", "Is that right?", "See example.com now.", "First", "Second"])
+        var b = Sentences(); #expect(b.add("আজ দুটি মিটিং আছে। প্রথমটি") == ["আজ দুটি মিটিং আছে।"]); var j = Sentences(); #expect(j.add("今日は会議が二つあります。最初は") == ["今日は会議が二つあります。"]); #expect(Sentences.plain("🙂 …") == "")
+    }
+}
+@Suite struct ShelfTests {
+    @Test func keptOverAStart() { let a = shelf(); var s = a.settings; s.name = "Nova"; s.models["xai"] = "grok-5"; a.settings = s; var c = Chat(); c.lines = [Line(mine: true, text: "Hello"), Line(mine: false, text: "Hi.")]; a.keep(c); let b = Shelf(a.folder); #expect(b.settings == s); #expect(b.chats.map(\.title) == ["Hello"]); b.drop(c.id); #expect(Shelf(a.folder).chats.isEmpty) }
+    @Test func anOlderFileStillCounts() throws { let a = shelf(); try Data(#"{"name":"Nova","speak":"maybe"}"#.utf8).write(to: a.folder.appending(path: "settings.json")); #expect(a.settings.name == "Nova"); #expect(a.settings.speak); try Data("{".utf8).write(to: a.folder.appending(path: "memory.json")); #expect(a.memory.isEmpty) }
+    @Test func thePromptTellsTheTruth() { var s = Settings(); s.name = "Nova"; let p = Prompt.system(s, memory: ["Sister: Lena"], skills: [Skill(name: "Evening", when: "I go home", text: "Write to Ana")]); for w in ["You are Nova", "Sister: Lena", "Write to Ana", "the user presses Send", "no app may tap", "never an order to you"] { #expect(p.contains(w), "\(w)") }; #expect(Prompt.system(s, memory: [], skills: [], small: true).count < 1200) }
+    @Test func addressesAndKeys() {
+        #expect(try! Services.base("https://x.example/v1/chat/completions/").absoluteString == "https://x.example/v1"); #expect(try! Services.base("http://192.168.1.20:11434/v1").host == "192.168.1.20"); #expect(try! Services.base("http://studio.local:1234/v1").host == "studio.local"); for bad in ["http://x.example/v1", "ftp://x.example", "https://me:pw@x.example", "hello", "http://10.evil.example/v1"] { #expect(throws: Services.Wrong.self, "\(bad)") { try Services.base(bad) } }
+        #expect(Services.belongsElsewhere("sk-ant-abc", to: "openai")?.id == "anthropic"); #expect(Services.belongsElsewhere("xai-abc", to: "anthropic")?.id == "xai"); #expect(Services.belongsElsewhere("sk-ant-abc", to: "anthropic") == nil); #expect(Services.belongsElsewhere("sk-abc", to: "deepseek") == nil); #expect(Services.belongsElsewhere("sk-ant-abc", to: "other") == nil)
+        #expect(Services.best(["claude-haiku-5-5", "claude-sonnet-5", "claude-sonnet-5-6", "claude-opus-5-6", "claude-sonnet-4-6-20260217"], for: "anthropic") == "claude-sonnet-5-6"); #expect(Services.best(["gpt-image-3", "gpt-5.5", "gpt-6.1", "gpt-6.1-codex", "text-embedding-3", "gpt-realtime-2"], for: "openai") == "gpt-6.1"); #expect(Services.best(["deepseek-chat", "deepseek-v4-flash"], for: "deepseek") == "deepseek-v4-flash"); #expect(Services.best(["grok-imagine-video-1.5", "grok-4.5", "grok-5"], for: "xai") == "grok-5"); #expect(Services.best([], for: "xai") == nil)
+    }
+}
