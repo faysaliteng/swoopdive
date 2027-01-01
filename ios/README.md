@@ -49,5 +49,5 @@ On simulators with iOS 26.5 and iOS 27.2, with a made-up AI service on the same 
 Known so far:
 
 - **Nobody has used it on a real iPhone yet.** The microphone, hearing you while it speaks, the camera, real messages and calls, your own shortcuts and Siri are not proven.
-- Alarms work on the simulator with iOS 26. The simulator with iOS 27.2 refuses them without asking the person. Others saw the same in Apple's simulator ([Apple's forum](https://developer.apple.com/forums/thread/849449)), and our call is the one Apple describes. Whether an iPhone with iOS 27.2 sets them is not known: nobody has tried it on one yet.
+- Alarms work on the simulator with iOS 26. The simulator with iOS 27.2 refuses them without asking the person. Another developer reports the same of the iOS 27 simulator, and that his alarms work on a real iPhone with iOS 27.0 ([Apple's forum](https://developer.apple.com/forums/thread/849449), no answer from Apple). SwoopDive itself was not tried on a real iPhone.
 - Claude, GPT, Grok and Perplexity have not been tried in this app with a real key.
