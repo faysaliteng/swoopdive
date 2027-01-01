@@ -23,7 +23,7 @@ class Address private constructor(val url: String?, val host: String, val why: S
             if (test(host)) return Address("http://$host$rest", host, "")
             if ('@' in host) return no("an address with a name before the @ is not opened")
             val name = host.substringBefore(':'); val end = NAME.matchEntire(name)?.groupValues?.get(1)
-            if (end == null || !end.any { it.isLetter() } || Regex("0x[0-9a-f]*").matches(end)) return no(if (scheme.isEmpty() && ':' !in where) PAGES else "only the address of a website is opened, no number and no device in this network")
+            if (end == null || !end.any { it.isLetter() } || Regex("0x[0-9a-f]*").matches(end)) return no(if (end == null && scheme.isEmpty() && ':' !in where) PAGES else "only the address of a website is opened, no number and no device in this network")
             if (HOME.containsMatchIn(name)) return no("$name is a place in the person's own network, and SwoopDive does not go there")
             return Address("https://$host$rest", host, "")
         }

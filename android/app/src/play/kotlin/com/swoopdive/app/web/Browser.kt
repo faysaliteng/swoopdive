@@ -167,7 +167,7 @@ class Room(a: Activity) : Sheets {
     // --- The job and the person
 
     /** A job begins, or is over. */
-    fun works(on: Boolean) { busy = on; fit() }
+    fun works(on: Boolean) { busy = on; fit(); if (on) main.post { if (!seen) away() } } // one that begins while nobody sees this window waits for them
     fun keyboard(away: Boolean) { hidden = away && !writes; if (hidden) web.keyboardAway(); fit() }
     private val writes: Boolean get() = bar.writes || address.hasFocus()
     private var touches = false
@@ -177,10 +177,10 @@ class Room(a: Activity) : Sheets {
     /** The hands rest while the person writes here or has their finger on the page. */
     fun rests(): Unit = desk.writing(writes || touches)
 
-    private var left = false
+    private var left = false; private var seen = false
     /** The person looks at something else: then nothing goes on here unseen, and nothing is heard. */
-    fun away() { if (desk.working && !desk.paused) { left = true; desk.pause(true); Notice.show(context, true) }; desk.screen(false); web.onPause() }
-    fun here() { web.onResume(); desk.screen(true); if (left) { left = false; if (desk.working) { Notice.show(context); desk.pause(false) } } }
+    fun away() { seen = false; if (desk.working && !desk.paused) { left = true; desk.pause(true); Notice.show(context, true) }; desk.screen(false); web.onPause() }
+    fun here() { seen = true; web.onResume(); desk.screen(true); if (left) { left = false; if (desk.working) { Notice.show(context); desk.pause(false) } } }
     fun close() { main.removeCallbacks(again); hold.removeView(web); web.destroy() }
 
     override fun put(v: View) { v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }

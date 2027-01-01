@@ -27,7 +27,7 @@ finger() { where "$1"; local p; p=$(log | grep "^where: $1 " | tail -1 | sed -nE
 # The app's own pages, as Android tells of them: does one of them say this, and the person's finger on what says it. Further down it is looked for too.
 texts() { adb shell uiautomator dump /sdcard/page.xml > /dev/null 2>&1; adb shell cat /sdcard/page.xml | tr -d '\r' | sed 's/<node /\n/g'; }
 reads() { texts | grep -q "$1"; }
-press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && break; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
+press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc|resource-id)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && break; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
   set -- $b; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) || echo "        (nothing here says that)"; }
 browser() { adb shell am start -W -n "$PKG/com.swoopdive.app.web.Browser" "$@" > /dev/null; }
 front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity:' | grep -q "$1"; }
@@ -97,21 +97,23 @@ begin "Something said in between" auto "do wait 4000 // done Full name | heard"
 until_log 10 'Waiting'; order say "in blue, please" > /dev/null; until_log 30 '^end: '; has "the AI hears it" 'The person says now: in blue, please'
 begin "The person leaves" auto "do wait 3000 / fill Full name = I am back / click Save form / done Saved for I am back | gone on"
 until_log 10 'Waiting'; adb shell input keyevent HOME; if until_log 5 '^box: PAUSED'; then ok "then it rests"; sleep 5; hasnt "and does nothing unseen" '^end: |^took: .*fill'; browser; until_log 30 '^end: '; has "when they are back it goes on" '^end: done=true'; else no "then it rests"; browser; order stop > /dev/null; fi
+adb shell input keyevent HOME; sleep 2; begin "A job begins while nobody sees the browser" auto "do fill Full name = Seen / click Save form / done Saved for Seen | seen"
+sleep 5; has "it waits for them" '^box: PAUSED'; hasnt "and does nothing unseen" '^end: |^took: '; browser; until_log 30 '^end: '; has "and then does it" '^end: done=true .* seen'
 begin "Android makes the window anew" auto "do wait 3000 / fill Full name = Still here / click Save form / done Saved for Still here | gone on"
 until_log 10 'Waiting'; order anew > /dev/null; until_log 30 '^end: '; has "the job and the page live on" '^end: done=true'; shot anew
 echo "An order from outside the browser"; order account > /dev/null; order auto > /dev/null; mark; browser --es order "'do click Save form / done Saved for | from outside'"; until_log 30 '^end: '; has "it is carried out" '^end: done=true'
 
-echo "An order from the app's own page"; order say "open your settings" > /dev/null; sleep 3; if front MainActivity; then ok "the page opens when it is asked for"; else no "the page opens when it is asked for"; fi; shot own-page; mark; press "For example"; adb shell input text "do%sclick%sSave%sform%s/%sdone%sSaved%sfor%s\\|%sordered"; adb shell input keyevent 111; sleep 1; press Start; sleep 2; press "Don.t allow\|Allow" quiet
+echo "An order from the app's own page"; order say "open your settings" > /dev/null; sleep 3; if front MainActivity; then ok "the page opens when it is asked for"; else no "the page opens when it is asked for"; fi; shot own-page; mark; press "For example"; adb shell input text "do%sclick%sSave%sform%s/%sdone%sSaved%sfor%s\\|%sordered"; adb shell input keyevent 111; sleep 1; press Start; sleep 2; press "[a-z.]*:id/permission_deny_button" quiet # the notice: with a no the job begins all the same
 until_log 30 '^end: '; has "the browser comes and it is carried out" '^end: done=true .* ordered'; if front web.Browser; then ok "the browser is in front"; else no "the browser is in front"; fi
 
 # The voice, by Android's own recognition service; only the sound is missing.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }; voice() { echo "$1"; mark; }
-adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; order open > /dev/null; sleep 2; shot listens
+adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; for i in 0 1 2 3 4 5 6 7 8 9; do ear=$(adb shell appops get "$PKG" RECORD_AUDIO | tr -d '\r' | tr '\n' ' '); echo "        the microphone after $i s: $ear"; echo "$ear" | grep -qE "foreground|allow" && break; sleep 1; done; order account > /dev/null; order open > /dev/null; sleep 2; shot listens
 voice "An order with the name"; spoken "Hey SwoopDive, do done | It is four."; if until_log 15 '^end: '; then has "the AI gets it without the name" '^AI is told: The job: do done \| It is four'; until_log 5 '^says aloud'; has "and it answers aloud" '^says aloud: It is four'
 voice "Stop, spoken"; spoken "Hey SwoopDive, do wait 20000 / click Save form"; until_log 15 'Waiting'; part "stop"; until_log 3 '^end: .*stopped=true'; has "the job is over" '^end: .*stopped=true'
 voice "A yes, spoken"; spoken "Hey SwoopDive, do fill Message = By voice / click Send / scroll 30 / done Kim got: By voice | sent"; if until_log 30 '^box: ASKING .*SEND'; then until_log 5 '^says aloud'; spoken "yes"; until_log 30 '^end: '; has "it sends after the yes" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi
 adb shell input keyevent HOME; sleep 2; voice "Another app is in front"; spoken "Hey SwoopDive, do done | heard"; sleep 3; has "nobody listens" 'nobody listens'; hasnt "and nothing begins" '^AI is told'; browser; sleep 1
-else no "it is heard"; fi
+else no "it is heard"; adb shell appops get "$PKG" RECORD_AUDIO; adb shell dumpsys activity processes | grep -A40 "ProcessRecord.*$PKG" | grep -iE "curProcState|capability|mState|hasForeground" | head -6; mark; order close > /dev/null; order open > /dev/null; sleep 3; spoken "Hey SwoopDive, do done | It is four."; sleep 4; log | grep -E "^(ear|heard|end)" | head; order stop > /dev/null; fi
 
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"
 has "ten steps in a row" '^end: done=true'

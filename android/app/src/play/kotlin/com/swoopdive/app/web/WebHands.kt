@@ -120,7 +120,7 @@ class WebHands(private val r: Room, private val pointer: Dot, private val rules:
             if (f.kind == "pick" && holdMs == 0) { val all = WebScript.options(ask(js.field(f))); if (all.isEmpty()) throw Fail("this list is empty"); list = Choice(f, all); return true }
         }
         pointer.press(true)
-        val ok = timed("press") { var good = true; for (i in 0 until times) { if (i > 0) control.nap(80); good = good && web.finger(listOf(at), 0, if (holdMs > 0) holdMs.toLong() else 45) { !control.isStopped } }; good }
+        val ok = timed("press") { web.finger(listOf(at), 0, if (holdMs > 0) holdMs.toLong() else 45, times = times) { !control.isStopped } }
         pointer.press(false); if (t?.field == true) web.keyboardAway(); control.check(); return ok
     }
     private fun choose(c: Choice, y: Int): Boolean {

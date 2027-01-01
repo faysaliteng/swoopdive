@@ -69,9 +69,10 @@ class Web(c: Context) : WebView(c) {
     /**
      * One finger on the page, in pixels of this view: it comes down, rests, runs along the line, rests, and goes up. [go] is asked before every move; false lifts the finger without a tap.
      * It is told as a phone tells it of a real finger: every point 125 times a second and every corner, each with the time at which it was. When the main thread hangs
-     * for a moment, the points come after it all at once with their own times, and a line does not lose its corners. A tap comes as a whole, so that no hanging makes a long press of it.
+     * for a moment, the points come after it all at once with their own times, and a line does not lose its corners. A tap comes as a whole, so that no hanging makes a long press of it,
+     * and so do [times] taps one after the other, so that none makes two single ones of a double one.
      */
-    fun finger(line: List<Pair<Float, Float>>, ms: Long, rest: Long = 0, end: Long = 0, go: () -> Boolean = { true }): Boolean {
+    fun finger(line: List<Pair<Float, Float>>, ms: Long, rest: Long = 0, end: Long = 0, times: Int = 1, go: () -> Boolean = { true }): Boolean {
         val all = length(line); val most = ms.coerceAtLeast(1); var from = 0L; var last = line.first(); var gone = 0f
         val corners = line.mapIndexed { i, p -> if (i > 0) gone += length(listOf(line[i - 1], p)); (if (all > 0) (gone / all * most).toLong() else 0L) to p }
         val way = (if (all > 0) (0L until most step 8).map { it to along(line, all * it / most) } + corners else emptyList()).sortedBy { it.first }.drop(1).map { (t, p) -> rest + t to p }
@@ -90,7 +91,7 @@ class Web(c: Context) : WebView(c) {
         fun away() { main.post { event(MotionEvent.ACTION_CANCEL, since(), last) } }
         while (theirs) { if (!go()) return false; SystemClock.sleep(20) } // where the person has their finger now, SwoopDive waits
         there { if (!isFocused) requestFocus() }
-        if (all <= 0 && rest + end < 200) return go() && there { from = SystemClock.uptimeMillis() - rest - end; event(MotionEvent.ACTION_DOWN, 0, last); event(MotionEvent.ACTION_UP, rest + end, last); true } == true
+        if (all <= 0 && rest + end < 200) return go() && there { val one = rest + end; val next = one + 80; val first = SystemClock.uptimeMillis() - next * times + 80; for (i in 0 until times) { from = first + next * i; event(MotionEvent.ACTION_DOWN, 0, last); event(MotionEvent.ACTION_UP, one, last) }; true } == true
         if (there { from = SystemClock.uptimeMillis(); event(MotionEvent.ACTION_DOWN, 0, line.first()); true } != true) return false
         try {
             var i = 0
