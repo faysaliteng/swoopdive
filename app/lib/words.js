@@ -201,6 +201,11 @@ function without(text, own) {
   const w = String(text || '').split(/\s+/).filter(Boolean); let cut = 0; for (let k = 3; k < w.length; k++) { const [n, ours] = shared(w.slice(0, k).join(' '), own); if (n > 2 && ours / n >= 0.7 && ours > 2 && shared(`${w[k - 1]} ${w[k - 1]}`, own)[1]) cut = k; else if (cut) break; }
   return cut ? w.slice(cut).join(' ') : String(text || '');
 }
+/** "Stop", said into our own sentence, and both were written down as one: what is left without our words. Nothing but the stop word: that is what they said. Anything else of theirs beside it ("the next bus stop") stays a sentence. */
+function stopAside(text, own) {
+  if (aloneStop(text) || !own) return text; const theirs = without(text, own); if (theirs !== text && aloneStop(theirs)) return theirs;
+  const all = flat(text).split(' ').filter(Boolean); const rest = all.filter((w) => !STOPS.has(w)); if (rest.length < 2 || rest.length === all.length) return text; const [n, ours] = shared(rest.join(' '), own); return ours / n >= 0.8 ? 'Stop.' : text;
+}
 function inRow(text, own) {
   const cut = (s) => flat(s).split(' ').filter(Boolean).map((w) => sound(w) || w); const a = cut(text); const b = cut(own); if (!a.length || !b.length) return [0, 0];
   const same = (x, y) => x === y || (Math.min(x.length, y.length) > 2 && apart(x, y) <= Math.max(0.5, Math.min(x.length, y.length) * 0.25)); const wide = Math.ceil(a.length * 1.4) + 1; let ours = 0;
@@ -222,4 +227,4 @@ function shared(text, own) { const [n, ours] = inRow(text, own); if (n < 6 || ou
 /** Said in the middle of a dictation, and meant for us: 'line', 'paragraph' or 'undo'; '' is a piece of the text. */
 const PIECES = { line: ['new line', 'next line', 'neue zeile', 'nouvelle ligne', 'nueva linea', 'nova linha', 'nuova riga', 'नई लाइन', 'নতুন লাইন'], paragraph: ['new paragraph', 'neuer absatz', 'nouveau paragraphe', 'nuevo parrafo', 'novo paragrafo', 'nuovo paragrafo', 'नया पैराग्राफ', 'নতুন প্যারাগ্রাফ'], undo: ['scratch that', 'delete that', 'undo that', 'streich das', 'losch das', 'efface ca', 'borra eso', 'apaga isso', 'cancella questo', 'यह हटा दो', 'ওটা মুছে দাও'] };
 const piece = (text) => { const t = flat(text); return Object.keys(PIECES).find((k) => PIECES[k].some((x) => flat(x) === t)) || ''; };
-module.exports = { turnsRound, piece, paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledLike, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, ourStop, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };
+module.exports = { turnsRound, piece, paceOf, echoes, notOurs, without, hangs, nearStop, nameIs, calledOther, calledLike, calledSomebody, spelling, sound, apart, isBye, nearlyStop, aloneStop, ourStop, stopAside, isStop, isPause, isGoOn, hasStop, called, calledBoth, flat, langOf, wantsShown, STOP };

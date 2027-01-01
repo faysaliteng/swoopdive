@@ -8,7 +8,7 @@
  * tap depends on what was said so far: a stop word or a whole simple command needs none to speak of, a sentence more.
  * A television or other people do not keep a turn open and are not written down: who of them is the speaker, near.js knows.
  */
-const { flat, piece, paceOf, isStop, aloneStop, hasStop, ourStop, called, calledOther, calledLike, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
+const { flat, piece, paceOf, isStop, aloneStop, hasStop, ourStop, stopAside, called, calledOther, calledLike, calledSomebody, calledBoth, nameIs, echoes, notOurs, without, nearStop, hangs } = require('./words');
 const { heard } = require('./quick'); const { createNear } = require('./near'); const { createOwnVoice } = require('./own-voice');
 const RATE = 16000; const ms = (n) => Math.round((n * RATE) / 1000);
 const LIMITS = { whole: 280, more: 1000, hangs: 1900 }; // ms of silence that end a stop word, a short answer or a piece of a dictation, and one that is not finished
@@ -109,7 +109,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     running = (async () => { try { return String((await write(x)) || '').trim(); } catch (_) { return ''; } })();
     const text = await running; running = null; t.harks = false; if (turn !== t) { if (turn && turn.again) ask(turn); return; }
     if (room) { const so = called(text); const what = so == null ? text : so; const s = stopper(); if (aloneStop(what) || nearStop(what) || (room.short && so == null && text.split(/\s+/).length === 1 && flat(text).length <= 6 && !calledSomebody(text) && (usual == null || room.top >= usual - 6) && s && s.is(l, true))) { stopped(t); return; } if (t.halts) goOn(t); settle(); return; } // "Alex, stop." is one as well
-    if ((hasStop(text) && !ourStop(text, t.own || speaking || '')) || nearStop(text) || (alone && !unsure && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { stopped(t, hasStop(text) ? text : 'Stop.'); return; } if (t.halts) goOn(t); settle();
+    if ((hasStop(text) && !ourStop(text, t.own || speaking || '')) || nearStop(text) || (alone && !unsure && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { stopped(t, hasStop(text) ? stopAside(text, t.own || speaking || '') : 'Stop.'); return; } if (t.halts) goOn(t); settle();
   }
   /**
    * Others talk on, so it never gets silent, and "stop" stands in there as one short word, louder than they are. Its loudness shows where it begins and ends. { floor, end, alone }.
@@ -201,7 +201,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (own != null && !t.cut && t.first != null) { const least = floor(); const o = least == null ? null : onset(t, least); if (o != null) { t.cut = true; t.floor = least; back.length = Math.max(0, back.length - Math.ceil((at - o + ms(100)) / 512)); /* from there on it was not only us */ if (o - ms(200) > t.first) { t.first = o - ms(200); t.asked = t.peeked = 0; } if (loudly !== own) { t.duck = true; emit({ kind: 'over', on: true }); } } } // somebody speaks over us: what was heard before them is ours
     if (own != null) { // our own voice is in the room, and what comes back of it is no order. Theirs is: a stop word, the name with what follows it, and in the middle of a talk any words that are not ours. None of them has to wait for silence.
       if (t.upto > (t.peeked || 0) && t.text) {
-        t.peeked = t.upto; const st = hasStop(own) || ourStop(t.text, own) ? '' : hasStop(t.text) ? t.text : t.cut && !t.on ? nearStop(t.text) : ''; if (st) { turn = null; emit({ kind: 'stop', text: st }); return; }
+        t.peeked = t.upto; const st = hasStop(own) || ourStop(t.text, own) ? '' : hasStop(t.text) ? stopAside(t.text, own) : t.cut && !t.on ? nearStop(t.text) : ''; if (st) { turn = null; emit({ kind: 'stop', text: st }); return; }
         const so = called(t.text); if (so != null && !(called(own) != null && (so ? echoes(so, own) : !t.cut)) && theirs(t, true)) { t.own = null; t.over = own; ours(t, so); return; }
         if (open && so == null && !calledOther(t.text) && (usual == null ? notOurs(t.text, own) >= (t.on ? 3 : 2) : t.cut && notOurs(t.text, own, 0.8) >= 1 && t.text.split(/\s+/).length >= (t.on ? 3 : 2)) && theirs(t)) { t.own = null; t.over = own; t.free = true; ours(t, without(t.text, own)); return; }
       }

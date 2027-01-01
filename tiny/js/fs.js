@@ -35,6 +35,7 @@ module.exports = ({ bridge, Buffer, path, Readable, setTimeout }) => {
     fs[name] = (...a) => { const f = a.pop(); promises[name](...a).then((r) => f(null, r), (e) => f(e)); };
   }
   fs.existsSync = (p) => { try { return bridge.now('fs.exists', { p: str(p) }).v; } catch (_) { return false; } }; fs.realpathSync.native = fs.realpathSync;
+  fs.sizesSync = (all) => bridge.now('fs.sizes', { all }).v; // src/first-file.js: how large each of these files is, with one question
   fs.firstFileSync = (all) => bridge.now('fs.first', { all }).v; // src/first-file.js: of many files the first that is there, with one question
   const place = (b, off, len, at) => { if (off && typeof off === 'object') ({ offset: off, length: len, position: at } = off); const o = off || 0; return [b, o, len == null ? b.byteLength - o : len, at]; };
   const put = (b, off, body) => { new Uint8Array(b.buffer, b.byteOffset, b.byteLength).set(body, off); return body.length; };
