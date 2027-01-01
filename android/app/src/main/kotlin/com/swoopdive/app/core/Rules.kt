@@ -36,7 +36,7 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
     /** The name of the password manager an app is, or null. */
     fun manager(pkg: String): String? = front.manager(pkg)
     /** Does this order to open an app mean a password manager? */
-    fun managerNamed(app: String): Boolean = front.managerNamed(app)
+    fun managerNamed(app: String): Boolean = MANAGER_NAMES.containsMatchIn(app.trim())
 
     /** [target]: what lies under the place, or bears the name. [said]: what the AI called it. [given]: everything the person said in this job; null: not known. */
     fun click(s: Screen, target: Thing?, said: String, mode: Mode, given: Given? = null): Verdict {
@@ -122,6 +122,8 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         private val YES = Regex("ok|okay|yes|ja|oui|sí|si|sim|sì|tak|да|так|evet|हाँ|ठीक है|হ্যাঁ|ঠিক আছে|نعم|حسن[اً]*|确定|確定|はい|확인", I)
         const val SECONDS = 3
         const val HELD = "the person's own words call this a draft or say that it is not to go out yet, so it was not pressed. Leave it open as it is, and say in your last sentence that it is not sent yet"
+        private val MANAGER_NAMES = Regex("^(?:1 ?password|bitwarden|keeper(?: password manager| security)?|lastpass|dashlane|nordpass|proton ?pass|enpass|roboform|keepass\\S*|samsung pass|zoho vault|(?:google )?password manager|passwords)$", I)
+
         private val SEND = Words.any("send|submit|post|publish|tweet", Words.SEND)
         private val BEGINS = Regex("^\\W*(?:new|create|write|compose|start|draft|neue[rsn]?|erstellen|nouve(?:au|lle)|nuev[oa]|nuov[oa]|nov[oa]|nowy|новое|новый)\\b", I)
         private val DELETE = Words.any("delete|remove|erase|uninstall|discard|clear all|empty (?:the )?(?:trash|(?:recycle )?bin)|(?:move|send) to (?:the )?(?:recycle )?(?:trash|bin)|trash|wipe|factory reset|deactivate|close account", Words.DELETE)

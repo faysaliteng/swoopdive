@@ -35,8 +35,6 @@ class Front(private val ownPackage: String, private val ownName: String, private
 
     /** The name of the password manager an app is, or null. */
     fun manager(pkg: String): String? = MANAGERS.entries.firstOrNull { (p, _) -> pkg == p || pkg.startsWith("$p.") }?.value ?: if (managers(pkg)) "This password manager" else null
-    /** Does this order to open an app mean a password manager? */
-    fun managerNamed(app: String): Boolean = MANAGER_NAMES.containsMatchIn(app.trim())
 
     private companion object {
         val I = RegexOption.IGNORE_CASE
@@ -54,6 +52,5 @@ class Front(private val ownPackage: String, private val ownName: String, private
             "keepass2android" to "Keepass2Android", "com.kunzisoft.keepass" to "KeePassDX", "com.samsung.android.samsungpass" to "Samsung Pass", "com.samsung.android.samsungpassautofill" to "Samsung Pass", "com.zoho.vault" to "Zoho Vault",
             "com.google.android.apps.passwordmanager" to "Google Password Manager",
         )
-        val MANAGER_NAMES = Regex("^(?:1 ?password|bitwarden|keeper(?: password manager| security)?|lastpass|dashlane|nordpass|proton ?pass|enpass|roboform|keepass\\S*|samsung pass|zoho vault|(?:google )?password manager|passwords)$", I)
     }
 }

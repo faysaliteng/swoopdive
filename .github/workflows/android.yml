@@ -12,6 +12,9 @@ on:
       images:
         description: 'For a short try: only these Androids, for example ["android-34;default"]. Empty: all.'
         default: ''
+      what:
+        description: 'For a short try: ["hands"] (the full version in all apps) or ["web"] (the one for Google Play in its own browser). Empty: both.'
+        default: ''
 permissions:
   contents: read
 # A newer push to the same branch takes the place of a run that is still going.
@@ -37,7 +40,11 @@ jobs:
             android/gradle/wrapper/gradle-wrapper.properties
       # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
       - name: Unit tests
-        run: ./gradlew --no-daemon --console=plain testFullDebugUnitTest testPlayDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain --continue testFullDebugUnitTest testPlayDebugUnitTest
+      - name: How many were run
+        if: always()
+        run: |
+          for v in Full Play; do cat app/build/test-results/test${v}DebugUnitTest/*.xml | grep -o '<testsuite [^>]*' | awk -v v=$v '{ for (i = 1; i <= NF; i++) { split($i, a, "\""); if (a[1] == "tests=") t += a[2]; if (a[1] == "skipped=") s += a[2]; if (a[1] == "failures=" || a[1] == "errors=") f += a[2] } } END { print v ": " t - s " run, " f " failed, " s " skipped" }'; done
       - name: Lint, the test builds, and whether the releases compile
         run: ./gradlew --no-daemon --console=plain lintFullDebug lintPlayDebug assembleDebug assembleRelease bundlePlayRelease
       - name: Nothing is in the version for Google Play that must not be there
@@ -72,7 +79,7 @@ jobs:
             android/gradle/wrapper/gradle-wrapper.properties
       - run: tools/check-play-proof.sh
 
-  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh). On the branches android and android-try, or when somebody starts it by hand.
+  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh), and the own browser of the version for Google Play (android/probe-web.sh). On the branches android and android-try, or when somebody starts it by hand.
   phone:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/android-try'
     runs-on: ubuntu-24.04
@@ -82,6 +89,7 @@ jobs:
       matrix:
         # Not Android 17: the emulator's screen service breaks down with it on these machines (surfaceflinger, hasReadColorBufferDma; seen on 1 January 2027).
         image: ${{ fromJSON(inputs.images || '["android-30;default", "android-31;default", "android-33;default", "android-34;default", "android-36;google_apis"]') }}
+        what: ${{ fromJSON(inputs.what || '["hands", "web"]') }}
     defaults:
       run:
         working-directory: android
@@ -96,7 +104,7 @@ jobs:
             android/**/*.kts
             android/gradle/wrapper/gradle-wrapper.properties
       - name: The test build
-        run: ./gradlew --no-daemon --console=plain assembleFullDebug
+        run: ./gradlew --no-daemon --console=plain ${{ matrix.what == 'web' && 'assemblePlayDebug' || 'assembleFullDebug' }}
       - name: Get the emulator and its Android
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "system-images;${{ matrix.image }};x86_64" < /dev/null | grep -v '%' || true
@@ -113,17 +121,22 @@ jobs:
           tail -40 emulator.log; adb devices; exit 1
       # Chrome greets a new phone with pages of its own; on this throw-away one it does not.
       - name: A browser without its first pages
-        if: contains(matrix.image, 'google_apis')
+        if: contains(matrix.image, 'google_apis') && matrix.what == 'hands'
         run: |
           adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
           adb shell am set-debug-app --persistent com.android.chrome
           adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
       - name: The hands
+        if: matrix.what == 'hands'
         run: ./device-test.sh build/device-test
+      - name: The finger and the keyboard of the own browser
+        if: matrix.what == 'web'
+        run: ./probe-web.sh build/probe-web
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: phone-${{ strategy.job-index }}
           path: |
             android/build/device-test
+            android/build/probe-web
             android/emulator.log

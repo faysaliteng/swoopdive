@@ -51,6 +51,7 @@ object FakeAi {
         if (first[0] == "GET") return when {
             first[1] == "/v1/models" -> { head("application/json"); send("{\"data\":[{\"id\":\"script\"}]}") }
             first[1] == "/picture" -> { head("image/jpeg"); send(picture ?: ByteArray(0)) }
+            first[1].startsWith("/probe") -> { val b = c.assets.open("probe.html").readBytes(); head("text/html; charset=utf-8"); send(b) } // only the version with its own browser has it
             first[1].startsWith("/test") -> { head("text/html; charset=utf-8"); send(c.assets.open("test.html").readBytes()) }
             else -> head("text/plain")
         }

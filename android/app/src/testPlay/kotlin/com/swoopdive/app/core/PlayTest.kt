@@ -13,6 +13,14 @@ class PlayTest {
             assertEquals(0, seen); assertEquals(yes, paid); assertEquals(yes, o.done)
         }
     }
+    @Test(timeout = 20000) fun `the page of a password manager stays unread`() {
+        val rules = Rules("com.swoopdive.app"); fun zone(host: String) = rules.zone(tree { button("Copy") }.screen("web:$host"))
+        for (h in listOf("vault.bitwarden.com", "my.1password.com", "passwords.google.com", "PASS.proton.me")) assertTrue(h, zone(h) is Zone.Passwords)
+        for (h in listOf("example.com", "google.com", "notbitwarden.com", "bitwarden.com.example.org")) assertEquals(h, Zone.Free, zone(h))
+        assertTrue(rules.managerNamed("Bitwarden")); assertFalse(rules.managerNamed("Clock"))
+        val phone = PaperPhone(mapOf("Vault" to ("web:vault.bitwarden.com" to { p: Page -> p.text("my secret note"); p.button("Copy password") {} }))); phone.go("Vault"); val ai = ScriptAi("click Copy password", "stop I cannot see it.")
+        Job("Copy my password", phone, ai, rules, Control(Mode.AUTO)).run(); assertTrue(ai.asked[0].contains("Bitwarden") && ai.asked[0].contains("hidden")); assertTrue(ai.asked.none { it.contains("my secret note") }); assertFalse(phone.did.any { it.startsWith("tap") })
+    }
     @Test fun `it has no setting that lets payments run or answers for the phone`() {
         for (t in listOf("Always ask before you pay", "answer the permission questions", "allow all permissions")) assertNull(t, OwnWords.read(t))
         for (m in Mode.entries) { val p = Prompt.system(m, true, false); assertFalse(p.contains("payments ask")); assertFalse(p.contains("moment to say no")); assertTrue(p.contains("the hands ask the person by themselves")) }

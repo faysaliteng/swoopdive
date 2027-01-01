@@ -20,7 +20,7 @@ def own(way):
         if p.endswith('.xml') and '/values' in p: say |= {re.sub(r"\\(['\"@?])", r'\1', html.unescape(x)) for x in re.findall(r'<string [^>]*>(.*?)</string>', read(p), re.S)}
         elif p.endswith('.txt'): say |= {x.strip() for x in read(p).splitlines()}
         elif p.endswith('.kt'):
-            s = re.sub(r'(?m)(^|\s)//.*$|/\*.*?\*/', ' ', read(p), flags=re.S); k = re.search(r'^package ([\w.]+)', s, re.M).group(1).replace('.', '/')
+            s = re.sub(r'(?m)(?:^|\s)//.*$', ' ', re.sub(r'(?s)/\*.*?\*/', ' ', read(p))); k = re.search(r'^package ([\w.]+)', s, re.M).group(1).replace('.', '/')
             names |= {f'L{k}/{n}' for n in re.findall(r'(?m)^(?:abstract |open |data |private |internal )*(?:class|object|interface) (\w+)', s)}
             for x in re.findall(r'"((?:[^"\\]|\\.)*)"', s): say |= {y.replace('\\\\', '\\').replace('\\"', '"') for y in re.split(r'\$\{[^}]*\}|\$\w+|\\n', x)}
     return say, names

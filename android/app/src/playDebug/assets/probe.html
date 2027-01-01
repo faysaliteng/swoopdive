@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Probe</title>
+<style>body{font:15px sans-serif;margin:8px;background:#fff;color:#123;height:2600px}button,input,textarea{font:inherit;padding:8px}div{margin:6px 0}#e{border:1px solid #789;min-height:34px}
+#p,#cc{background:#f0f;color:#f0f;width:140px;border:0}#milk{display:inline-block;padding:12px;background:#cfe8ff;touch-action:none}#box{display:inline-block;border:2px dashed #789;padding:12px 40px;margin-left:60px}
+#k,#g{border:0;touch-action:none}#h5{display:inline-block;padding:10px;background:#dfd}#h5b{display:inline-block;padding:10px 30px;background:#fdd;margin-left:60px}iframe{width:150px;height:56px;border:0;background:#eee}</style></head><body>
+<div><button id="b">Press</button> <button id="w">Window</button> <label><input type="checkbox" id="c">Tick</label> <select id="s"><option>S</option><option>M</option><option>L</option></select></div>
+<div><input id="n" size="26" aria-label="Name"></div><div><textarea id="t" rows="2" cols="30"></textarea></div><div id="e" contenteditable="true"></div>
+<div><form id="f"><input id="p" type="password"> <input id="cc" autocomplete="cc-number"> <input id="z" size="3"></form></div>
+<div><span id="milk">Milk</span><span id="box">Box</span></div><div><canvas id="k" width="220" height="80"></canvas> <canvas id="g" width="80" height="80"></canvas></div>
+<div><span id="h5" draggable="true">Old way</span><span id="h5b">Here</span> <iframe id="i" sandbox="allow-scripts" srcdoc="<button onclick='parent.postMessage(event.isTrusted,&quot;*&quot;)'>In a frame</button>"></iframe></div>
+<script>
+const $=i=>document.getElementById(i);let S={};const R=()=>{S={n:{},un:{},why:[]};return 1};R();
+for(const t of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchend','mousedown','click','dblclick','contextmenu','focusin','beforeinput','input','change','keydown','submit','dragstart','drop'])
+ document.addEventListener(t,e=>{const o=e.isTrusted?S.n:S.un;o[t]=(o[t]||0)+1;if(t=='click'||t=='pointerdown'){const r=e.target.getBoundingClientRect?e.target.getBoundingClientRect():{left:0,top:0,width:0,height:0};S[t]={id:e.target.id,type:e.pointerType||'',dx:Math.round(e.clientX-r.left-r.width/2),dy:Math.round(e.clientY-r.top-r.height/2),active:navigator.userActivation?navigator.userActivation.isActive:'unknown',screen:[Math.round(e.screenX),Math.round(e.screenY)]}}
+  if(t=='keydown')S.key=e.key;if(t=='input')S.kind=e.inputType;if(t=='submit'){e.preventDefault();S.sent=1}},true);
+addEventListener('error',e=>S.why.push(String(e.message)));addEventListener('message',e=>{S.frame=e.data});
+$('w').onclick=()=>{const w=open('about:blank');S.window=w?'opened':'blocked'};
+let a=null;const m=$('milk');m.onpointerdown=e=>{a=[e.clientX,e.clientY];m.setPointerCapture(e.pointerId)};m.onpointermove=e=>{if(a){S.trail=(S.trail||0)+1;m.style.transform=`translate(${e.clientX-a[0]}px,${e.clientY-a[1]}px)`}};
+m.onpointerup=e=>{if(!a)return;a=null;m.style.transform='';const r=$('box').getBoundingClientRect();S.dropped=e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom?'in the box':'beside it'};
+const k=$('k'),x=k.getContext('2d');x.fillStyle='#fe0';x.fillRect(0,0,220,80);let z=null;k.onpointerdown=e=>{z=[e.offsetX,e.offsetY];k.setPointerCapture(e.pointerId);S.line=0;x.beginPath();x.moveTo(...z)};
+k.onpointermove=e=>{if(!z)return;for(const q of e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e]){const r=k.getBoundingClientRect(),p=[q.clientX-r.left,q.clientY-r.top];S.line+=Math.hypot(p[0]-z[0],p[1]-z[1]);z=p;x.lineTo(...p)}x.lineWidth=5;x.strokeStyle='#00f';x.stroke()};k.onpointerup=()=>{z=null;S.line=Math.round(S.line)};
+try{const g=$('g').getContext('webgl',{preserveDrawingBuffer:true});g.clearColor(0,1,1,1);g.clear(g.COLOR_BUFFER_BIT);S.gl=1}catch(e){document.title='Probe without webgl'}
+$('h5').ondragstart=e=>e.dataTransfer.setData('text','x');$('h5b').ondragover=e=>e.preventDefault();$('h5b').ondrop=e=>{e.preventDefault();S.old='dropped'};
+const at=i=>{const r=$(i).getBoundingClientRect();return{w:innerWidth,l:r.left,t:r.top,r:r.right,b:r.bottom}};
+// The second way: everything by script. What a page cannot tell from a person it takes; what it can, it may refuse.
+const put=(i,v)=>{const o=$(i);o.focus();if(o.isContentEditable)o.textContent=v;else Object.getOwnPropertyDescriptor(Object.getPrototypeOf(o),'value').set.call(o,v);o.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:v}));o.dispatchEvent(new Event('change',{bubbles:true}));return 1};
+const pull=(i,l)=>{const o=$(i),f=(t,p)=>o.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:p[0],clientY:p[1]}));f('pointerdown',l[0]);for(const p of l)f('pointermove',p);f('pointerup',l[l.length-1]);return 1};
+</script></body></html>

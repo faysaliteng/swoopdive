@@ -111,6 +111,7 @@ class JobTest {
         val b = ScriptAi("open Chat\ndone Kim", "done Kim | Yes, she is there."); assertEquals("Yes, she is there.", run("Is Kim there?", b).say); assertTrue(b.asked[1].contains("in it the answer"))
     }
     @Test(timeout = 20000) fun `a password manager stays unread`() {
+        onlyFull()
         phone.go("Vault"); val ai = ScriptAi("click Copy password", "open Vault", "stop I cannot see it."); run("Copy my password", ai)
         assertTrue(ai.asked[0].contains("Bitwarden") && ai.asked[0].contains("hidden")); assertTrue(ai.asked.none { it.contains("my secret note") }); assertFalse(phone.did.any { it.startsWith("tap") })
     }
