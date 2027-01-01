@@ -186,7 +186,7 @@ class JobTest {
         assertFalse(sent); assertFalse(o.say, o.done); assertTrue(o.say, o.say.contains("not sent")); assertTrue(ai.asked[1], ai.asked[1].contains("Not the end yet"))
     }
     @Test(timeout = 20000) fun `a word that could hold it back goes to the AI once, and the same press then goes`() {
-        val ai = ScriptAi("open Chat\nfill Message = the boat leaves at nine\nclick Send", "click Send\ndone Sent at | Kim has it."); val o = run("Write Kim when the boat leaves, check the time before you send it", ai, control = Control(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase) })
+        val ai = ScriptAi("open Chat\nfill Message = I will post it myself\nclick Send", "click Send\ndone Sent at | Kim has it."); val o = run("Tell Kim I will post it myself", ai, control = Control(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase) })
         assertTrue(o.say, o.done); assertTrue(sent); assertTrue(ai.asked[1], ai.asked[1].contains("It is asked once"))
     }
     @Test(timeout = 20000) fun `a draft is known in the next job, and their yes lets it go`() {
