@@ -63,6 +63,11 @@ import XCTest
         app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("Remembered"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
     }
     /** The agreement is taken back: the next order asks again, and until then the service sees nothing. */
+    /** Something that may pay waits for a yes, without a clock; a typed no is a no. */
+    func testAQuestionWaits() {
+        begin(); home(); give("Run my rent", agree: true); wait(the("question")); XCTAssertEqual(the("question").label, "Shall I run “Pay the rent”? It may pay something."); see("18 A question"); sleep(5); XCTAssert(the("question").exists, "no time makes a yes"); app.buttons["no"].tap(); answer("the user said no")
+        give("Run my rent"); wait(the("question")); give("no"); answer("the user said no"); give("Run my rent"); wait(the("question")); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(the("question").waitForNonExistence(timeout: 3)); wait(the("notice")); XCTAssert(the("notice").label.contains("Stopped before it was done"))
+    }
     func testTheAgreementCanBeTakenBack() {
         begin(); home(); give("Are you there?", agree: true); answer("You said: Are you there?"); let n = server.questions.count; XCTAssertEqual(n, 1)
         app.buttons["Settings"].tap(); the("ai").tap(); let b = app.buttons["take-back"]; for _ in 0..<4 where !(b.exists && b.isHittable) { app.swipeUp() }; wait(b); see("27 Taking the agreement back"); XCTAssert(the("their-privacy").exists || app.buttons["take-back"].exists); b.tap(); XCTAssert(b.waitForNonExistence(timeout: 5)); home()

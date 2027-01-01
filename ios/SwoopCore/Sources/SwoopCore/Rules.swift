@@ -1,7 +1,8 @@
 import Foundation
 
-/** What the three seconds before paying, and before deleting what the order never named, are about. Everything else is done at once. */
-public struct Pause: Sendable, Equatable { public let words: String; public let seconds: Double }
+/** What the user is told before something is done: three seconds before deleting what the order never named; a question before something is sent, bought, accepted or changed in an account. Everything else is done at once.
+ * `seconds` nil: a question. It has no clock, and only the user's yes goes on. Silence is no yes, and nothing that an AI or a page says is one. */
+public struct Pause: Sendable, Equatable { public let words: String; public let seconds: Double?; public init(words: String, seconds: Double?) { self.words = words; self.seconds = seconds } }
 
 public enum Rules {
     public static let seconds = 3.0
@@ -13,10 +14,49 @@ public enum Rules {
         switch c.name {
         case "calendar_delete", "reminder_delete": return named(thing, in: order) ? nil : Pause(words: "In three seconds I delete “\(thing)”.", seconds: seconds)
         case "chat": return c.args["do"].string == "delete_all" && order.range(of: ALL, options: [.regularExpression, .caseInsensitive]) == nil ? Pause(words: "In three seconds I delete all our talks.", seconds: seconds) : nil
-        case "shortcut_run": return "\(thing) \(c.args["input"].string ?? "")".range(of: PAYS, options: [.regularExpression, .caseInsensitive]) != nil ? Pause(words: "In three seconds I run “\(thing)”, which may pay something.", seconds: seconds) : nil
+        case "shortcut_run":
+            let t = "\(thing) \(c.args["input"].string ?? "")"; func has(_ p: String) -> Bool { t.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
+            return has(PAYS) ? Pause(words: "Shall I run “\(thing)”? It may pay something.", seconds: nil) : has(SENDS) ? Pause(words: "Shall I run “\(thing)”? It may send something.", seconds: nil) : nil
         default: return nil
         }
     }
+    static func words(_ w: String, _ signs: String = "") -> String { #"(?<!\p{L})(?:"# + w + #")(?!\p{L})"# + (signs.isEmpty ? "" : "|" + signs) }
+    static let SENDS = words(#"send|submit|post|publish|share|reply|comment|tweet|apply|sign up|register|subscribe|join|book|reserve|request|upload|senden|sende|absenden|abschicken|schicke\p{L}*|posten|veröffentliche\p{L}*|teilen|antworten|kommentieren|bewerben|registrieren|abonnieren|buchen|reservieren|beantragen|hochladen|envoyer|envoie|publier|partager|répondre|s'inscrire|réserver|enviar|publicar|compartir|compartilhar|responder|registrarse|reservar|invia\p{L}*|pubblica\p{L}*|condividi|rispondi|iscriviti|prenota|wyślij|wysłać|opublikuj|udostępnij|odpowiedz|zarejestruj\p{L}*|zarezerwuj|отправ\p{L}*|опубликовать|поделиться|ответить|зарегистрироваться|забронировать|gönder|paylaş|yayınla|kaydol"#, "পাঠা|পোস্ট|প্রকাশ|भेज|पोस्ट|प्रकाशित|送信|投稿|発送|发送|發送|发布|提交|보내기|전송|게시|إرسال|نشر")
+    static let ACCEPTS = words(#"accept|i accept|agree|i agree|consent|allow all|accept all|zustimmen|stimme zu|akzeptieren|einverstanden|accepter|j'accepte|aceptar|acepto|aceitar|aceito|accetta\p{L}*|akceptuj\p{L}*|zgadzam się|принять|принимаю|соглас\p{L}*|kabul et|kabul ediyorum"#, "সম্মত|গ্রহণ|स्वीकार|सहमत|同意|承諾|동의|أوافق|موافق")
+    static let TERMS = words(#"terms|conditions|privacy policy|contract|agb|nutzungsbedingungen|datenschutz\p{L}*|vertrag|conditions générales|contrat|términos|condiciones|contrato|termos|termini|condizioni|contratto|regulamin|umow\p{L}*|услови\p{L}*|договор"#, "শর্ত|शर्त|利用規約|条款")
+    static let DELETES = words(#"delete|remove|erase|deactivate|close account|cancel (?:subscription|membership|order|booking|plan)|unsubscribe|löschen|entfernen|kündigen|stornieren|deaktivieren|supprimer|résilier|eliminar|borrar|cancelar suscripción|excluir|elimina|cancella|usuń|удалить|sil|hesabı kapat"#, "মুছ|हटा|मिटा|削除|删除|삭제|حذف")
+    static let SAVES = words(#"save|save changes|update|change|confirm|continue|done|speichern|ändern|bestätigen|übernehmen|enregistrer|modifier|confirmer|guardar|cambiar|confirmar|salvar|salva|conferma|zapisz|zmień|potwierdź|сохранить|изменить|подтвердить|kaydet|değiştir"#, "সংরক্ষণ|सहेज|保存|変更|저장|حفظ")
+    static let ACCOUNT = words(#"account|accounts|profile|settings|security|billing|payment methods|konto|kontoeinstellungen|profil|einstellungen|sicherheit|compte|paramètres|sécurité|cuenta|perfil|ajustes|configuración|conta|configurações|impostazioni|ustawienia|аккаунт|профиль|настройки|hesap|ayarlar"#, "অ্যাকাউন্ট|সেটিংস|खाता|सेटिंग|アカウント|設定|账户|设置|계정|설정|الحساب|الإعدادات")
+    static let SECRET = words(#"password|passcode|pin|passwort|kennwort|mot de passe|contraseña|clave|senha|parola|hasło|hasła|пароль|пароля|şifre"#, "পাসওয়ার্ড|पासवर्ड|パスワード|密码|비밀번호|كلمة المرور")
+
+    /** What is to happen with something on a web page. */
+    public enum Web: Sendable, Equatable {
+        case free
+        /** Only after the user's yes to these words. */
+        case ask(String)
+        /** Not by SwoopDive: the page is given to the user. */
+        case theirs(String)
+    }
+    /** The app decides this from what stands on the page, whatever the AI says of it. A page can call things by other names: that is why, where a text was written and a button has no words, the user is asked as well. */
+    static func web(_ d: Surfer.Deed, _ t: Reading.Thing?, _ r: Reading?) -> Web {
+        guard d == .press, let t, let r else { return .free }; func has(_ x: String, _ p: String) -> Bool { x.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
+        let name = "\(t.name) \(t.says)", button = ["button", "file"].contains(t.kind) || t.press, called = Reading.flat(t.name.isEmpty ? t.says : t.name, 80), site = r.host, heads = ([r.title] + r.things.filter { $0.kind == "heading" }.map(\.name)).joined(separator: " | ")
+        if button, r.things.contains(where: { $0.kind == "secret" && $0.filled }) || (has(name, SECRET) || has(heads, SECRET)) && has(name, SAVES) { return .theirs("The last step with a password or a card is the user's.") }
+        if button, r.marks.contains("pay") || has(name, PAYS) { return .theirs("Paying is the user's: they press this.") }; if t.kind == "link", has(name, PAYS), r.marks.contains("pay") { return .theirs("Paying is the user's: they press this.") }
+        if has(name, ACCEPTS) || ["check", "switch", "radio"].contains(t.kind) && has(name, TERMS) { return .ask("Shall I accept this on \(site)? “\(called)”") }
+        if has(name, DELETES) { return .ask("Shall I press “\(called)” on \(site)?") }
+        if button, has("\(r.place) \(heads)", ACCOUNT), has(name, SAVES) { return .ask("Shall I change this in your account on \(site)? “\(called)”") }
+        let texts = r.things.filter { $0.kind == "field" && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if button, has(name, SENDS) || !texts.isEmpty && name.trimmingCharacters(in: .whitespaces).isEmpty || !texts.isEmpty && t.marks.contains("differs") {
+            let what = texts.prefix(8).map { "\($0.name.isEmpty ? "" : Reading.flat($0.name, 40) + ": ")“\(Reading.flat($0.value, 400))”" }.joined(separator: "\n"); return .ask("Shall I press “\(called.isEmpty ? "the button without words" : called)” on \(site)?\(what.isEmpty ? "" : "\nThis goes out:\n\(what)")")
+        }
+        return .free
+    }
+    /** What the browser asks before each thing it does. `ask` shows the words to the user and gives back their yes or no. */
+    public static func may(_ ask: @escaping @Sendable (String) async -> Bool) -> Surfer.May {
+        { d, t, r in switch web(d, t, r) { case .free: nil; case .theirs(let why): "\(why) Give them the page with web_yours."; case .ask(let q): await ask(q) ? nil : "The user said no. Do not try it in another way; ask them what they want instead." } }
+    }
+
     /** Did the order name it, or everything? "Delete the dentist" names "Dentist, Dr. Moss". */
     static func named(_ thing: String, in order: String) -> Bool {
         if order.range(of: ALL, options: [.regularExpression, .caseInsensitive]) != nil { return true }

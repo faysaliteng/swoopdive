@@ -35,7 +35,7 @@ public enum Event: Sendable, Equatable {
     case step(String, String)   // a step begins: its name and what it is about
     case did(String, Bool)      // it is over: its name and whether it worked
     case pause(Pause)           // the three seconds begin
-    case go                     // and are over
+    case go                     // and are over, or the question is answered
 }
 /** A step was stopped: before it began, or in the middle. */
 struct Halted: Error { let begun: Bool }
@@ -45,7 +45,7 @@ public enum Outcome: Sendable, Equatable { case done(String), stopped(String), f
 public actor Desk {
     public private(set) var talk: Talk
     let doer: Doer; let nap: @Sendable (Double) async throws -> Void; let now: @Sendable () -> Date; let zone: TimeZone
-    private var running: Task<Outcome, Never>?; private var number = 0, stops = 0; private var early: (ticket: Int, go: CheckedContinuation<Void, Never>)?
+    private var running: Task<Outcome, Never>?; private var number = 0, stops = 0; private var early: (ticket: Int, go: CheckedContinuation<Bool, Never>)?
     public init(system: String, doer: Doer, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }, nap: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) { talk = Talk(system: system); self.doer = doer; self.zone = zone; self.now = now; self.nap = nap }
 
     public func begin(system: String, lines: [(mine: Bool, text: String)] = []) { stop(); talk = Talk(system: system); for l in lines { if l.mine { talk.hear(l.text) } else { var a = Answer(); a.text = l.text; talk.add(a) } } }
@@ -54,12 +54,14 @@ public actor Desk {
     public var busy: Bool { running != nil }
 
     /** Everything ends: the answer that is being written, the step that is being done, the three seconds. Nothing goes on by itself. */
-    public func stop() { stops += 1; running?.cancel(); hurry() }
-    /** “Do it now” instead of waiting. */
-    public func hurry() { let e = early; early = nil; e?.go.resume() }
+    public func stop() { stops += 1; running?.cancel(); answer(false) }
+    /** “Do it now” instead of waiting, and the yes to a question. */
+    public func hurry() { answer(true) }
+    /** The user's yes or no to what stands there now. */
+    public func answer(_ yes: Bool) { let e = early; early = nil; e?.go.resume(returning: yes) }
 
     public func order(_ text: String, pictures: [Picture] = [], brain: any Brain, tell: @escaping @Sendable (Event) async -> Void) async -> Outcome {
-        let asked = stops; if let r = running { r.cancel(); hurry(); _ = await r.value; if stops != asked { return .stopped("") } } // a stop meanwhile is meant for the waiting order as well
+        let asked = stops; if let r = running { r.cancel(); answer(false); _ = await r.value; if stops != asked { return .stopped("") } } // a stop meanwhile is meant for the waiting order as well
         number += 1; let mine = number
         let t = Task { await self.work(text, pictures, brain, tell) }; running = t
         let o = await t.value; if number == mine { running = nil }; return o
@@ -71,8 +73,11 @@ public actor Desk {
         do {
             try await brain.work(&talk, tools: Tool.all.filter { !brain.small || $0.small } + (doer.web == nil || brain.small ? [] : Tool.web), run: { c in
                 if Task.isCancelled { throw Halted(begun: false) }; await said.part(); let thing = await doer.thing(c); await tell(.step(c.name, thing.isEmpty ? Self.about(c) : thing))
-                if let p = Rules.pause(c, thing: thing, order: text) { await tell(.pause(p)); await self.wait(p.seconds) }
-                if Task.isCancelled { throw Halted(begun: false) }; if Rules.pause(c, thing: thing, order: text) != nil { await tell(.go) }
+                if let p = Rules.pause(c, thing: thing, order: text) {
+                    await tell(.pause(p)); let yes = await self.wait(p.seconds); if Task.isCancelled { throw Halted(begun: false) }; await tell(.go)
+                    if !yes { await tell(.did(c.name, false)); return Result1(id: c.id, name: c.name, text: "Not done: the user said no. Do not try it in another way; ask them what they want instead.", failed: true) }
+                }
+                if Task.isCancelled { throw Halted(begun: false) }
                 guard let r = await promptly({ await doer.run(c) }) else { throw Halted(begun: true) }; await tell(.did(c.name, !r.failed)); return r
             }, words: { w in if !Task.isCancelled { await said.add(w); await tell(.words(w)) } })
             if Task.isCancelled { throw CancellationError() }
@@ -84,15 +89,16 @@ public actor Desk {
         }
     }
 
-    private func wait(_ seconds: Double) async {
+    /** True: the time is over, or the user said yes. Without a time only a yes ends it well. */
+    private func wait(_ seconds: Double?) async -> Bool {
         let nap = self.nap; tickets += 1; let ticket = tickets
-        await withTaskCancellationHandler { await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            if Task.isCancelled { c.resume(); return }
-            early = (ticket, c); Task { try? await nap(seconds); self.over(ticket) }
-        } } onCancel: { Task { await self.over(ticket) } }
+        return await withTaskCancellationHandler { await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            if Task.isCancelled { c.resume(returning: false); return }
+            early = (ticket, c); if let seconds { Task { try? await nap(seconds); self.over(ticket, true) } }
+        } } onCancel: { Task { await self.over(ticket, false) } }
     }
     private var tickets = 0
-    private func over(_ ticket: Int) { if early?.ticket == ticket { hurry() } }
+    private func over(_ ticket: Int, _ yes: Bool) { if early?.ticket == ticket { answer(yes) } }
 
     /** What a step is about, in a word or two, for the line under the talk. */
     static func about(_ c: Call) -> String { if c.name == "calendar_look" { return c.args["words"].string ?? "" }; if c.name.hasPrefix("web_"), c.name != "web_read" { return c.args["where"].string ?? c.args["words"].string ?? c.args["choice"].string ?? "" }; for k in ["title", "name", "what", "to", "number", "url", "words"] { if let t = c.args[k].string, !t.isEmpty { return String(t.prefix(60)) } }; return "" }

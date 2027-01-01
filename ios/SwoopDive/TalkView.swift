@@ -5,7 +5,7 @@ import SwoopCore
 struct TalkView: View {
     @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @State private var report: Line?; @State private var browser = Browser.shared; @FocusState private var typing: Bool
     enum Page: String, Identifiable { case settings, talks, service; var id: String { rawValue } }
-    private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .speaking: true; default: false } }
+    private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .asking, .speaking: true; default: false } }
     private var writing: Bool { busy && model.state != .speaking }
 
     var body: some View {
@@ -49,7 +49,9 @@ struct TalkView: View {
     private var foot: some View {
         VStack(spacing: 12) {
             if case .pausing(let w) = model.state { HStack(spacing: 10) { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("pause"); Button("Do it now") { model.hurry() }.buttonStyle(Quiet()) }.padding(12).pane(18) }
-            else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }
+            else if case .asking(let w) = model.state {
+                VStack(alignment: .leading, spacing: 10) { ScrollView { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true); HStack { Button("No") { model.answer(false) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Spacer(); Button("Yes") { model.answer(true) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") } }.padding(12).pane(18)
+            } else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
                 if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } }
@@ -61,7 +63,7 @@ struct TalkView: View {
     private func round(_ n: String, _ l: String, _ c: Color, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.headline).foregroundStyle(Ink.onSea).frame(width: 50, height: 50).background(c, in: .circle) }.accessibilityLabel(l).accessibilityIdentifier("round-\(l.lowercased())").padding(.bottom, 3) }
     private var written: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private func send() { let t = text; text = ""; Task { await model.order(t) } }
-    private var status: String? { switch model.state { case .resting: nil; case .waking: "One moment."; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
+    private var status: String? { switch model.state { case .resting: nil; case .waking: "One moment."; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w), .asking(let w): w } }
 }
 
 /** It always stands above the talk, also for VoiceOver: who is speaking here, and that it can be wrong. */

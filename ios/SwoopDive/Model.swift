@@ -7,7 +7,7 @@ import UIKit
 /** The app's heart: one talk, one job at a time, and a stop that ends everything. */
 @MainActor @Observable final class Model {
     static let shared = Model()
-    enum State: Equatable { case resting, waking, listening, thinking, doing(String), speaking, pausing(String) }
+    enum State: Equatable { case resting, waking, listening, thinking, doing(String), speaking, pausing(String), asking(String) }
 
     private(set) var settings: Settings; private(set) var chat = Chat(); private(set) var chats: [Chat] = []; private(set) var memory: [String] = []; private(set) var skills: [Skill] = []
     private(set) var state = State.resting; private(set) var level = 0.0; private(set) var hearing = ""; var notice: String?
@@ -109,7 +109,7 @@ import UIKit
     /** One order from beginning to end → the answer. */
     @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
-        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil; unshared = nil
+        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; if case .asking = state, let yes = Words.answer(t, name: settings.name) { answer(yes); return "" }; notice = nil; unshared = nil
         if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); let r = set("own_name", n), a = r.hasPrefix("Not changed") ? r.replacingOccurrences(of: "Not changed: ", with: "") : "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         if let m = missing { notice = m; return m }
         let more = More(); defer { more.end() }
@@ -134,16 +134,20 @@ import UIKit
     /** Hard stop: the answer, the steps, the voice, what waits. Nothing goes on by itself. */
     func stop() {
         mouth.stop(); my.work = 0; asksConsent = nil; my.ears.clear(); hearing = ""; Task { await desk.stop() }
-        if case .pausing = state { notice = "Stopped before it was done." }; keep(); look()
+        switch state { case .pausing, .asking: notice = "Stopped before it was done."; default: break }; keep(); look()
     }
     func hurry() { Task { await desk.hurry() } }
+    /** The yes or no to a question that stands there. */
+    func answer(_ yes: Bool) { mouth.stop(); state = .thinking; Task { await desk.answer(yes) } }
+    /** A question that nobody can see gets no yes: the app comes to the front for it, or the answer is no. */
+    private func ask(_ words: String) { state = .asking(words); say(words); if UIApplication.shared.applicationState == .background { Task { do { guard let f = Front.shared.forward else { throw CancellationError() }; try await f() } catch { answer(false) } } } }
 
     private func happened(_ e: Event, _ mine: Int) {
         guard mine == my.work else { return }
         switch e {
         case .words(let w): write(w); for s in my.sentences.add(w) { say(s) }
         case .step(let n, let about): if let r = my.sentences.finish() { say(r) }; my.gap = true; state = .doing(Steps.words(n, about))
-        case .pause(let p): state = .pausing(p.words); say(p.words)
+        case .pause(let p): if p.seconds == nil { ask(p.words) } else { state = .pausing(p.words); say(p.words) }
         case .go, .did: state = .thinking
         }
     }
