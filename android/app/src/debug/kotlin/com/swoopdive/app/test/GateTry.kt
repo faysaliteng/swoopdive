@@ -11,7 +11,8 @@ object GateTry {
     fun run(c: Context) {
         val all = JSONObject(c.assets.open("cases.json").bufferedReader().use { it.readText() }); val answers = all.getJSONArray("answers"); var n = 0; var wrong = 0
         fun same(g: Gate, x: JSONObject) { n++; val a = g.ask(x.getJSONObject("ask").toString()); val right = answers.getString(x.getInt("gives")); if (a != right && wrong++ < 8) say("WRONG ${x.getJSONObject("ask").toString().take(160)} gives $a and not ${right.take(200)}") }
-        val from = System.nanoTime(); fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000; val g = WebGate(c, 30_000); g.ask("{}"); say("the file is there after ${ms(from)} ms")
+        val from = System.nanoTime(); fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000
+        val g = WebGate(c, 30_000); g.ask("{}"); say("the file is there after ${ms(from)} ms")
         val cases = all.getJSONArray("cases"); val t = System.nanoTime(); for (i in 0 until cases.length()) same(g, cases.getJSONObject(i)); say("${cases.length()} cases in ${ms(t)} ms"); g.close()
         val talks = all.getJSONArray("talks"); for (i in 0 until talks.length()) { val w = WebGate(c, 30_000); val steps = talks.getJSONObject(i).getJSONArray("steps"); for (k in 0 until steps.length()) same(w, steps.getJSONObject(k)); w.close() }
         say("$n answers, $wrong wrong")

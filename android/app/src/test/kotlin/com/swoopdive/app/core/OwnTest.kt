@@ -47,7 +47,8 @@ class OwnTest {
     }
     /** What stays a draft is not decided here: phones/cases has thousands of sentences for it. This looks whether the answers arrive. */
     @Test fun `what the person's words order is read from the shared rules`() {
-        fun given(vararg t: String) = Given(t.toList(), sending = Sending(NodeGate)); val form = tree { field("Message", "hello", focused = true); button("Send") }.screen()
+        fun given(vararg t: String) = Given(t.toList(), sending = Sending(NodeGate))
+        val form = tree { field("Message", "hello", focused = true); button("Send") }.screen()
         fun may(vararg t: String, before: List<String> = emptyList()): Verdict? { val s = Sending(NodeGate) { t.drop(1) }; s.begins(t[0], before); return s.may(form, "Send", true) }
         for (t in listOf("Draft a post about our summer party", "Write a mail to Kim but don't send it yet", "schreib Kim eine Nachricht, aber noch nicht senden", "Kim को मैसेज लिखो, अभी मत भेजना")) assertTrue(t, may(t) is Verdict.No)
         for (t in listOf("Write to Kim: don't send the parcel yet", "Tell Kim hello", "Post that we are open on Sunday", "Send the draft to Kim")) assertNull(t, may(t))
