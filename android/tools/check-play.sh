@@ -5,14 +5,28 @@
 # tools/check-play-proof.sh puts every forbidden thing into a build on purpose and looks whether this says no.
 cd "$(dirname "$0")/.." || exit 2
 exec python3 -I /dev/fd/3 "$@" 3<<'PY'
-import io, re, struct, sys, zipfile
+import glob, html, io, re, struct, sys, zipfile
 
 NAME = 'com.swoopdive.app'
 # What this version may ask Android for. Whoever adds one also adds what it is for to the page of permissions in the app and to the forms in Play Console.
 ALLOWED = {'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECORD_AUDIO'}
-full = open('app/src/full/kotlin/com/swoopdive/app/Way.kt', encoding='utf-8').read()
-PAGES = [re.sub(r'^https://', '', u) for u in re.findall(r'"\w+" to "(https://[^"]+)"', full)]
-if len(PAGES) < 10: sys.exit('The list of key pages in src/full was not found.')
+def read(p): return open(p, encoding='utf-8').read()
+PAGES = [re.sub(r'^https://', '', u) for u in re.findall(r'"\w+" to "(https://[^"]+)"', read('app/src/full/kotlin/com/swoopdive/app/Way.kt'))]
+
+def own(way):
+    """What a version has of its own in its folder: its sentences (from the texts and from the code) and the names of its classes."""
+    say = set(); names = set()
+    for p in glob.glob(f'app/src/{way}/**/*', recursive=True):
+        if p.endswith('.xml') and '/values' in p: say |= {re.sub(r"\\(['\"@?])", r'\1', html.unescape(x)) for x in re.findall(r'<string [^>]*>(.*?)</string>', read(p), re.S)}
+        elif p.endswith('.txt'): say |= {x.strip() for x in read(p).splitlines()}
+        elif p.endswith('.kt'):
+            s = re.sub(r'(?m)(^|\s)//.*$|/\*.*?\*/', ' ', read(p), flags=re.S); k = re.search(r'^package ([\w.]+)', s, re.M).group(1).replace('.', '/')
+            names |= {f'L{k}/{n}' for n in re.findall(r'(?m)^(?:abstract |open |data |private |internal )*(?:class|object|interface) (\w+)', s)}
+            for x in re.findall(r'"((?:[^"\\]|\\.)*)"', s): say |= {y.replace('\\\\', '\\').replace('\\"', '"') for y in re.split(r'\$\{[^}]*\}|\$\w+|\\n', x)}
+    return say, names
+full, mine, both = own('full'), own('play'), own('main')
+SAYS = sorted(x for x in full[0] - mine[0] - both[0] if len(x) >= 20 and ' ' in x); NAMES = sorted(full[1] - mine[1] - both[1])
+if len(PAGES) < 10 or len(SAYS) < 60 or 'Lcom/swoopdive/app/phone/HandsService' not in NAMES: sys.exit(f'What only the full version has was not found in src/full: {len(PAGES)} pages, {len(SAYS)} sentences, {len(NAMES)} classes.')
 FORBIDDEN = [
     ('an accessibility service', r'BIND_ACCESSIBILITY_SERVICE|android[./]accessibilityservice[./]|accessibility-service'),
     ('drawing over other apps', r'permission\.SYSTEM_ALERT_WINDOW\b'),
@@ -22,6 +36,7 @@ FORBIDDEN = [
     ('a bridge from web pages into the app', r'addJavascriptInterface|android/webkit/JavascriptInterface'),
     ('a page where AI keys are sold', '|'.join(re.escape(p) for p in PAGES) + r'|https?://(?:console|platform|aistudio|modelstudio)\.|https?://[^\s"\']*(?:api[-_]?keys?|/keys|/billing|/credits|/pricing)\b'),
     ('the test build', r'com/swoopdive/app/test/'),
+    ('words of the full version', r'(?i)accessibility[ -]?(?:service|settings|page)|ACTION_ACCESSIBILITY|ACCESSIBILITY_SETTINGS|permission questions|phone(?: itself)? asks|three seconds|\b(?:pay|paid|costs money|buy)\b.{0,60}\bseconds\b|\bseconds\b.{0,60}\b(?:pay|paid|costs money|buy)\b'),
 ]
 
 def dex(b):
@@ -105,6 +120,9 @@ def check(path):
         for what, r in FORBIDDEN:
             hit = next((x for x in w if re.search(r, x)), None)
             if hit: no.append((what, hit if len(hit) < 120 else re.search(r, hit).group(), f))
+        text = '\n'.join(w) if d[:4] == b'dex\n' or not f.endswith('.txt') else '\n'.join(d.decode('utf-8', 'replace').splitlines())
+        for x in [x for x in SAYS if x in text][:3]: no.append(('words of the full version', x[:120], f))
+        for x in [x for x in NAMES if re.search(re.escape(x) + r'\b', text)][:3]: no.append(('code of the full version', x, f))
         if f.endswith('AndroidManifest.xml'):
             # These are whole words of the manifest here, not pieces.
             whole = list(pool(d, 8)) if d[:4] == b'\x03\0\x08\0' else proto(d) or []

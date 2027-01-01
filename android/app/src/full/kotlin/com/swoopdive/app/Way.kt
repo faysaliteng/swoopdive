@@ -9,7 +9,12 @@ import com.swoopdive.app.phone.HandsService
 
 /** The full version: it works in every app, once the person has switched on its accessibility service. */
 object Way : Ways {
-    override val answers = Answers(R.string.answers, R.string.own_answers, R.string.own_leaves)
+    private val yes = setOf("on", "yes", "true")
+    override val switches = listOf(
+        Switch("payments", R.string.pay_always, R.string.own_pay_ask, R.string.own_pay_seconds, R.string.own_pay_seconds, { it.payAsk }, { p, x -> p.payAsk = x }, { !(it in yes || it.startsWith("sec") || it.startsWith("auto")) }, { p, v -> !v.startsWith("ask") && p.payAsk }),
+        Switch("questions", R.string.answers, R.string.own_answers, R.string.own_leaves, R.string.own_answers, { it.answers }, { p, x -> p.answers = x }, { it in yes }, { p, v -> v == "on" && !p.answers }),
+    )
+    override val soonPay = R.string.soon_pay
     override fun on(c: Context) = HandsService.live != null
     override val tells = listOf(R.string.tell_access_title to R.string.tell_access, R.string.tell_ai_title to R.string.tell_ai, R.string.tell_not_title to R.string.tell_not)
     override fun access(a: MainActivity, on: Boolean) = with(a) { if (!on) step(R.string.step_one); card {

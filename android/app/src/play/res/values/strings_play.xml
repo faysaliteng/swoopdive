@@ -12,6 +12,7 @@
     <string name="open_box_text">SwoopDive works in this browser. Talk to it or type to it below the page.</string>
     <string name="works_now">A job is running. You see it in the browser.</string>
     <string name="step_ai_text">Paste the key of the AI you use: OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others. You make a key on the website of that service. Android encrypts the key on this phone, and it goes to that service only.</string>
+    <string name="both_text">Anything that costs money waits for your yes.</string>
     <string name="pictures">Pictures of the page, when words are not enough</string>
     <string name="own_pictures">I may take pictures of the page when words are not enough.</string>
     <string name="own_no_pictures">I take no pictures of the page.</string>

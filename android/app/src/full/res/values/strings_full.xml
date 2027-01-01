@@ -40,4 +40,9 @@
     <string name="skill_steps_hint">Turn the sound off. Set an alarm for seven. Turn on Dark theme.</string>
     <string name="skill_name_hint">Good night</string>
     <string name="skill_when_hint">When I go to bed</string>
+    <string name="soon_pay">I press “%1$s” in %2$d seconds. It costs money. Say no to keep me from it.</string>
+    <string name="own_pay_ask">I wait for your yes before every payment.</string>
+    <string name="own_pay_seconds">What you tell me to buy is paid after three seconds in which you can say no.</string>
+    <string name="both_text">Before something is paid that you told me to buy, you have three seconds to say no. Anything else that costs money waits for your yes.</string>
+    <string name="pay_always">Wait for my yes before every payment</string>
 </resources>

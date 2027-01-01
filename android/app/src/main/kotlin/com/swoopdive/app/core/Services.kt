@@ -55,14 +55,14 @@ object Services {
     fun base(url: String): String {
         val u = try { URI(url.trim()) } catch (_: Exception) { throw Wrong("This is not a web address.") }
         val host = u.host ?: throw Wrong("This is not a web address.")
-        val near = HERE.matches(host) && (HOME || BuildConfig.DEBUG) || HOME && NEAR.matches(host)
-        if (!(u.scheme.equals("https", true) || u.scheme.equals("http", true) && near)) throw Wrong("The address must begin with https://." + if (HOME) " Only a computer in your own network may do without." else "")
+        val near = HERE.matches(host) && (Only.HOME || BuildConfig.DEBUG) || Only.HOME && NEAR.matches(host)
+        if (!(u.scheme.equals("https", true) || u.scheme.equals("http", true) && near)) throw Wrong("The address must begin with https://." + if (Only.HOME) " Only a computer in your own network may do without." else "")
         if (u.rawUserInfo != null) throw Wrong("Put the key into its own field, not into the address.")
         val port = if (u.port > 0) ":${u.port}" else ""
         return ("${u.scheme.lowercase()}://$host$port${u.rawPath ?: ""}").trimEnd('/').replace(Regex("/(?:chat/completions|messages|responses|models)$"), "").trimEnd('/')
     }
     /** Does this address go through the own network without encryption? */
-    fun open(url: String) = HOME && url.trim().startsWith("http://", true) && !HERE.matches(try { URI(url.trim()).host ?: "" } catch (_: Exception) { "" })
+    fun open(url: String) = Only.HOME && url.trim().startsWith("http://", true) && !HERE.matches(try { URI(url.trim()).host ?: "" } catch (_: Exception) { "" })
 
     fun nameOf(url: String): String { val b = try { base(url) } catch (_: Wrong) { return "" }; return all.firstOrNull { it.url == b }?.name ?: (URI(b).host ?: "") }
 

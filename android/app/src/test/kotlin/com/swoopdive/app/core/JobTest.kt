@@ -120,6 +120,7 @@ class JobTest {
         phone.texts.clear(); assertTrue("also from an earlier word", run("Once more", ScriptAi("open Login\nfill Password = letmein\ndone Name | x"), earlier = listOf("The person: kim, letmein")).done)
     }
     @Test(timeout = 20000) fun `it waits while the system asks the person something`() {
+        onlyFull()
         val asks = PaperPhone(mapOf("Camera" to ("com.example.camera" to { p: Page -> p.button("Record") { if (saved != "yes") system = true }; if (saved == "yes") p.text("Recording") })))
         val hands = object : Hands by asks { override fun read(): Reading { val r = asks.read(); return if (!system) r else Reading(630, 1400, "", listOf(Tree(630, 1400).apply { button("Allow") }.window("com.android.permissioncontroller", id = 9))) } }
         val c = person { if (it.phase == Phase.SYSTEM) { Thread.sleep(300); assertEquals(1, asks.did.count { d -> d.startsWith("tap") }); saved = "yes"; system = false } }
@@ -147,6 +148,7 @@ class JobTest {
     // What the owner ordered: no question for what the job itself asked for, only a moment to say no; drafts stay; "stop" ends everything, however it is said.
     private val buys = "open Shop\nclick Place order\ndone Order 77 | It is ordered."
     @Test(timeout = 20000) fun `what was ordered is paid after three seconds without an answer`() {
+        onlyFull()
         var at = 0L; val c = Control(Mode.AUTO) { s -> if (s.phase == Phase.ASKING && at == 0L) { at = System.nanoTime(); assertEquals(3, s.question!!.seconds); assertFalse(ordered) } }
         assertTrue(run("Order a pizza in the Shop", ScriptAi(buys), control = c).done); assertTrue(ordered); val ms = (System.nanoTime() - at) / 1_000_000; assertTrue("$ms", ms in 2900..6000)
     }

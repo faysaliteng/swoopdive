@@ -9,7 +9,7 @@ class ServicesTest {
     @Test fun `addresses are encrypted, or in the own network`() {
         assertEquals("https://api.openai.com/v1", Services.base("https://api.openai.com/v1/chat/completions")); assertEquals("http://127.0.0.1:8799/v1", Services.base("http://127.0.0.1:8799/v1")) // the test build reaches itself
         // The full version also reaches a computer in the next room, which has no certificate. What is for Google Play encrypts everything.
-        if (HOME) { assertEquals("http://192.168.1.20:11434", Services.base(" http://192.168.1.20:11434/ ")); assertEquals("http://desk.local:1234/v1", Services.base("http://desk.local:1234/v1")); assertTrue(Services.open("http://192.168.1.20:11434")) } else { wrong("http://192.168.1.20:11434"); wrong("http://desk.local:1234/v1") }
+        if (Only.HOME) { assertEquals("http://192.168.1.20:11434", Services.base(" http://192.168.1.20:11434/ ")); assertEquals("http://desk.local:1234/v1", Services.base("http://desk.local:1234/v1")); assertTrue(Services.open("http://192.168.1.20:11434")) } else { wrong("http://192.168.1.20:11434"); wrong("http://desk.local:1234/v1") }
         wrong("http://api.example.com/v1"); wrong("ftp://x.y"); wrong("hello"); wrong("https://me:key@example.com"); wrong("http://192.168.1.20.example.com")
     }
     @Test fun `the format is found by the address or by trying`() {

@@ -126,6 +126,6 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
         fold.rotation = if (small) 180f else 0f
     }
 
-    override fun question(q: Question): String = if (q.seconds > 0) c.getString(if (q.why == Verdict.Why.PAY) R.string.soon_pay else R.string.soon_delete, q.what, q.seconds)
+    override fun question(q: Question): String = if (q.seconds > 0) c.getString(if (q.why == Verdict.Why.PAY) com.swoopdive.app.Way.soonPay else R.string.soon_delete, q.what, q.seconds)
         else c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase; Verdict.Why.OWN -> R.string.ask_own }, q.what)
 }

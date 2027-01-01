@@ -30,7 +30,6 @@
     <string name="ask_send">Shall I press “%1$s”? Then it is sent.</string>
     <string name="ask_delete">Shall I press “%1$s”? Then it is deleted.</string>
     <string name="ask_own">Shall I change this? %1$s</string>
-    <string name="soon_pay">I press “%1$s” in %2$d seconds. It costs money. Say no to keep me from it.</string>
     <string name="soon_delete">I press “%1$s” in %2$d seconds. It deletes something. Say no to keep me from it.</string>
     <string name="yes_now">Yes, now</string>
     <string name="yes_pay">Yes, press it</string>
@@ -63,8 +62,6 @@
     <string name="own_silent">I only write from now on.</string>
     <string name="own_like_this">Is it better like this?</string>
     <string name="own_deaf">I no longer listen for my name. Press the microphone to talk to me.</string>
-    <string name="own_pay_ask">I wait for your yes before every payment.</string>
-    <string name="own_pay_seconds">What you tell me to buy is paid after three seconds in which you can say no.</string>
     <string name="own_name">Call me %1$s.</string>
 
     <!-- The notice -->
@@ -110,8 +107,6 @@
     <string name="step_mode">How it behaves</string>
     <string name="ask_first_text">Ask first: I stop before I send, post or delete something, and ask you.</string>
     <string name="auto_text">Auto: what you tell me to send, post or delete is done without another question. Drafts stay drafts.</string>
-    <string name="both_text">Before something is paid that you told me to buy, you have three seconds to say no. Anything else that costs money waits for your yes.</string>
-    <string name="pay_always">Wait for my yes before every payment</string>
     <string name="mic_title">Your voice</string>
     <string name="mic_none">This phone has no speech recognition. On many phones it comes with “Speech Services” in the app store. You can type everything as well.</string>
     <string name="mic_far">This phone cannot recognise speech by itself. It has a recognition that may send the sound over the internet to its maker, for example to Google. It is used only if you allow it here.</string>

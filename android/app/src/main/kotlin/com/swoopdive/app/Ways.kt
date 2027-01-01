@@ -3,6 +3,7 @@ package com.swoopdive.app
 import android.app.Activity
 import android.content.Context
 import android.view.View
+import com.swoopdive.app.phone.Prefs
 
 /**
  * What the two versions of the app do differently on their page. Each version has an object `Way` of this kind in its own folder: src/full works in every app
@@ -11,8 +12,10 @@ import android.view.View
 interface Ways {
     /** This version is not ready to do anything yet: then the page says only that. */
     val notYet: Int? get() = null
-    /** The words for answering what the phone itself asks during a job. null: this version never does, whatever the person says. */
-    val answers: Answers?
+    /** Switches about its manner that only this version has. The person also sets them by their key, in their own words. */
+    val switches: List<Switch>
+    /** "I press … in … seconds", before something is paid. */
+    val soonPay: Int
     /** Is there what the hands need? */
     fun on(c: Context): Boolean
     /** What the first page says before the yes: titles and texts. */
@@ -26,4 +29,5 @@ interface Ways {
     /** The person takes back their yes. */
     fun off()
 }
-class Answers(val ask: Int, val on: Int, val off: Int)
+/** [on], [off]: what SwoopDive says when it is set. [means]: does this value, told in words, switch it on? [wider]: would this value make SwoopDive ask less than now? [wide]: what the person is asked before that. */
+class Switch(val key: String, val label: Int, val on: Int, val off: Int, val wide: Int, val get: (Prefs) -> Boolean, val set: (Prefs, Boolean) -> Unit, val means: (String) -> Boolean, val wider: (Prefs, String) -> Boolean)

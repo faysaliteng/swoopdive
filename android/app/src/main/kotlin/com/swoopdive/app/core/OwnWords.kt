@@ -41,10 +41,7 @@ object OwnWords {
         ("listening" to "on") to all("(?:start|keep) listening(?: for (?:your|my) name| to me)?|listen (?:for (?:your|my) name|always|all the time)|always listen(?: for (?:your|my) name| to me)?|(?:turn|switch) (?:the |your )?(?:microphone|mic) on|(?:turn|switch) on (?:the |your )?(?:microphone|mic)", "hor (?:immer )?zu|mikrofon an", "ecoute(?:z)? toujours", "escucha siempre"),
         ("pictures" to "off") to all("(?:don't|do not|never) (?:take|send|use) (?:any )?(?:pictures|screenshots)(?: of (?:the|my) screen)?|no (?:pictures|screenshots)|(?:turn|switch) (?:pictures|screenshots) off|(?:turn|switch) off (?:pictures|screenshots)"),
         ("pictures" to "on") to all("(?:you may |you can )?(?:take|send|use) (?:pictures|screenshots)(?: of (?:the|my) screen)?|(?:turn|switch) (?:pictures|screenshots) on|(?:turn|switch) on (?:pictures|screenshots)"),
-        ("questions" to "off") to all("(?:leave|let me answer) (?:the )?(?:permissions|permission questions|questions of (?:the (?:phone|system)|android))(?: to me)?|(?:don't|do not) answer (?:the )?permission questions"),
-        ("questions" to "on") to all("(?:answer|allow|accept) (?:the |all )?(?:permissions|permission questions|questions of (?:the (?:phone|system)|android))(?: (?:yourself|for me))?"),
-        ("payments" to "ask") to all("(?:always )?ask(?: me)? before (?:you )?(?:pay|paying|buy|buying|ordering)(?: anything)?"),
-    )
+    ) + Only.WORDS.map { (w, t) -> w to all(t) }
     private val NAME = Regex("^(?:(?:your name is|your new name is|i(?:'ll| will)? call you|you are called|change your name to|rename yourself(?: to)?|from now on you are) |(?:du hei(?:ß|ss)t|ich nenne dich|dein name ist) |(?:tu t'appelles|ton nom est) |(?:te llamas|tu nombre es) |(?:seu nome [ée]|voc[êe] se chama) |(?:ti chiami|il tuo nome [èe]) |(?:तुम्हारा नाम|আমি তোমাকে|তোমার নাম) )(\\S[^.!?]{0,40}?)(?: (?:now|from now on|ab jetzt|है))?[.!?\\s]*$", I)
     /** "I will call you back" gives no name. */
     private val NO_NAME = Regex("^(?:back|later|tomorrow|tonight|today|when|if|at|in|on|after|before|soon|again|now|what|not|a|an|the|so|my|morgen|später|zurück|wenn|was|nicht)(?![\\p{L}])", I)

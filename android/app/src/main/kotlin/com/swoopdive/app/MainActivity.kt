@@ -195,8 +195,7 @@ class MainActivity : Activity() {
         fun one(m: Mode, id: Int) = button(id, if (prefs.mode == m) Glass.Look.CHOSEN else Glass.Look.PLAIN, true) { desk?.mode(m) ?: run { prefs.mode = m }; draw() }.apply { isSelected = prefs.mode == m }
         put(row(one(Mode.AUTO, R.string.auto), one(Mode.ASK, R.string.ask_first)), 10f)
         put(soft(if (prefs.mode == Mode.ASK) R.string.ask_first_text else R.string.auto_text), 10f); put(soft(R.string.both_text), 4f)
-        put(switch(R.string.pay_always, prefs.payAsk) { prefs.payAsk = it }, 12f)
-        Way.answers?.let { put(switch(it.ask, prefs.answers) { on -> prefs.answers = on }, 8f) }
+        Way.switches.forEachIndexed { i, w -> put(switch(w.label, w.get(prefs)) { w.set(prefs, it) }, if (i == 0) 12f else 8f) }
         put(switch(R.string.pictures, prefs.pictures) { prefs.pictures = it }, 8f)
     }
 

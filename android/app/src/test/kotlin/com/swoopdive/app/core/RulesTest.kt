@@ -33,6 +33,7 @@ class RulesTest {
         asks(rules.enter(tree { text("Order total $5.00"); field("Card number", focused = true) }.screen(), Mode.AUTO), Verdict.Why.PAY)
     }
     @Test fun `password managers are hidden`() {
+        onlyFull()
         for (p in listOf("com.x8bit.bitwarden", "com.lastpass.lpandroid", "com.onepassword.android", "com.example.vault")) assertTrue(p, rules.zone(tree { button("Copy") }.screen(p)) is Zone.Passwords)
         assertTrue(rules.managerNamed("Bitwarden")); assertTrue(rules.managerNamed("1Password")); assertFalse(rules.managerNamed("Clock")); assertTrue(rules.zone(chat) is Zone.Free)
     }
@@ -41,6 +42,7 @@ class RulesTest {
         goes(rules.type(chat.focus, "hello", emptyList()))
     }
     @Test fun `questions of the system are the person's`() {
+        onlyFull()
         for (p in listOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.google.android.packageinstaller", "com.android.credentialmanager")) assertEquals(p, Zone.System, rules.zone(tree { button("Allow") }.screen(p)))
         assertEquals(Zone.System, rules.zone(tree { button("Start") }.screen("com.android.systemui", activity = "com.android.systemui.mediaprojection.permission.MediaProjectionPermissionActivity")))
         assertEquals(Zone.System, rules.zone(tree { button("Activate") }.screen("com.android.settings", activity = "com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd")))
@@ -49,6 +51,7 @@ class RulesTest {
         assertEquals(Zone.Free, rules.zone(tree { switchRow("Bluetooth", "", true) }.screen("com.android.settings")))
     }
     @Test fun `with the person's leave it answers what the phone asks, and never about itself`() {
+        onlyFull()
         val may = Rules("com.swoopdive.app", answers = true); val camera = tree { text("Allow Camera to take pictures and record video?"); button("While using the app"); button("Don’t allow") }
         assertEquals(Zone.Free, may.zone(camera.screen("com.android.permissioncontroller", activity = "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"))); assertEquals(Zone.Free, may.zone(tree { button("Start now") }.screen("com.android.systemui")))
         assertEquals(Zone.System, may.zone(tree { text("Allow SwoopDive to record audio?"); button("While using the app") }.screen("com.android.permissioncontroller")))
@@ -58,6 +61,7 @@ class RulesTest {
         assertEquals(Verdict.Ask(Verdict.Why.DELETE, "OK", 3), may.click(gone, ok, "", Mode.AUTO, Given(listOf("make room on my phone")))); assertEquals(Verdict.Go, may.click(gone, ok, "", Mode.AUTO, Given(listOf("uninstall Chess")))); asks(may.click(gone, ok, "", Mode.ASK, Given(listOf("uninstall Chess"))), Verdict.Why.DELETE)
     }
     @Test fun `it changes nothing about itself`() {
+        onlyFull()
         assertEquals(Zone.Own, rules.zone(tree { text("SwoopDive"); switchRow("Use SwoopDive", "", true) }.screen("com.android.settings")))
         assertEquals(Zone.Own, rules.zone(tree { button("Start") }.screen("com.swoopdive.app")))
         val list = tree { text("Accessibility"); switchRow("SwoopDive", "On", true); switchRow("TalkBack", "", false) }.screen("com.android.settings", "Accessibility")

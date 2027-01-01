@@ -76,3 +76,6 @@ class ScriptAi(private vararg val answers: String, private val pause: Long = 0) 
         return out.toString()
     }
 }
+
+/** What only the version has that works in every app. The one for Google Play skips it; what holds there instead stands in src/testPlay. */
+fun onlyFull() = org.junit.Assume.assumeTrue("only in the full version", com.swoopdive.app.BuildConfig.FLAVOR == "full")

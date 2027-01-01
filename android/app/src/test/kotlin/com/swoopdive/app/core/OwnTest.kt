@@ -9,7 +9,7 @@ class OwnTest {
     private fun set(t: String) = (OwnWords.read(t) as? Own.Set)?.let { it.key to it.value }
     @Test fun `settings in plain words`() {
         for ((t, w) in listOf("Ask first" to ("mode" to "ask"), "Please always ask me first." to ("mode" to "ask"), "Don't ask me anymore" to null, "don't ask" to ("mode" to "auto"), "switch to auto" to ("mode" to "auto"), "Speak slower" to ("speech" to "slower"), "sprich langsamer" to ("speech" to "slower"), "parle plus vite" to ("speech" to "faster"),
-            "আস্তে বলো" to ("speech" to "slower"), "धीरे बोलो" to ("speech" to "slower"), "stop listening" to ("listening" to "off"), "Always ask before you pay" to ("payments" to "ask"), "Your name is Minu" to ("name" to "Minu"), "I will call you Max from now on" to ("name" to "Max"))) assertEquals(t, w, set(t))
+            "আস্তে বলো" to ("speech" to "slower"), "धीरे बोलो" to ("speech" to "slower"), "stop listening" to ("listening" to "off"), "Always ask before you pay" to (if (Only.PAY > 0) "payments" to "ask" else null), "Your name is Minu" to ("name" to "Minu"), "I will call you Max from now on" to ("name" to "Max"))) assertEquals(t, w, set(t))
         for (t in listOf("Ask Kim whether she comes", "speak to my boss slower next time", "I will call you back tomorrow", "send Kim: your name is great, and more", "turn the microphone of the meeting off", "open the settings")) assertNull(t, OwnWords.read(t))
         assertEquals(Own.Settings, OwnWords.read("Open your settings"))
     }
