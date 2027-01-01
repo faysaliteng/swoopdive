@@ -24,8 +24,9 @@ class Desk(private val s: HandsService) : BoxTalk {
     private var control: Control? = null
     private val hearing = Hearing({ SystemClock.elapsedRealtime() }, ::heard)
     private val voice = Voice(s, { hearing.part(it) }, { hearing.whole(it) }, ::deaf)
-    private val mouth: Mouth = Mouth(s, { hearing.speaks(it) }, { main.removeCallbacks(quiet); main.postDelayed(quiet, 350) })
+    private val mouth: Mouth = Mouth(s, { hearing.speaks(it) }, ::fellSilent)
     private val quiet = Runnable { if (!mouth.talking) { hearing.silent(); waits() } }
+    private fun fellSilent() { main.removeCallbacks(quiet); main.postDelayed(quiet, 350) }
     private val latin: Transliterator by lazy { Transliterator.getInstance("Any-Latin; Latin-ASCII") }
     val working get() = control != null
     /** The job, or the last words, came by voice: then it answers by voice as well. */
@@ -96,7 +97,7 @@ class Desk(private val s: HandsService) : BoxTalk {
 
     // --- What the person says or types
 
-    override fun said(text: String) = said(text, false)
+    override fun said(text: String) { said(text, false) }
     fun said(text: String, spoken: Boolean) {
         val t = text.trim(); if (t.isEmpty()) return; val c = control; aloud = spoken
         if (Spoken.isQuiet(t)) return mouth.hush()
@@ -112,7 +113,8 @@ class Desk(private val s: HandsService) : BoxTalk {
     private fun say(t: String) { if (prefs.speech == "on" || prefs.speech == "auto" && aloud) mouth.say(t) }
 
     private fun own(o: Own): String {
-        fun t(id: Int, vararg a: Any) = s.getString(id, *a); val m = store.memory; val k = store.skills; val n = store.sessions
+        fun t(id: Int, vararg a: Any): String { return s.getString(id, *a) }
+        val m = store.memory; val k = store.skills; val n = store.sessions
         return when (o) {
             is Own.Set -> set(o.key, o.value) ?: t(R.string.own_unknown)
             is Own.Remember -> m.add(o.text)?.let { t(R.string.own_kept, it) } ?: t(R.string.own_nothing)
@@ -130,7 +132,8 @@ class Desk(private val s: HandsService) : BoxTalk {
     }
     /** One of its settings. What to say, or null: there is no such one. */
     private fun set(key: String, value: String): String? {
-        val v = value.trim().lowercase(); fun t(id: Int, vararg a: Any) = s.getString(id, *a); val on = v in setOf("on", "yes", "true")
+        fun t(id: Int, vararg a: Any): String { return s.getString(id, *a) }
+        val v = value.trim().lowercase(); val on = v in setOf("on", "yes", "true")
         val say = when (key) {
             "mode" -> { val m = when { v.startsWith("auto") -> Mode.AUTO; v.startsWith("ask") -> Mode.ASK; else -> return null }; mode(m); t(if (m == Mode.AUTO) R.string.auto_text else R.string.ask_first_text) }
             "speech" -> when (v) {

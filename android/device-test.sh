@@ -50,8 +50,13 @@ if until_log 30 '^box: ASKING .*SEND'; then order yes > /dev/null; until_log 30 
 begin "Ask first: deleting" ask "do click Delete chat // stop left alone"
 if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; sleep 1; sees "Delete chat"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
 job "Auto: sending" auto "do fill Message = Hello again / click Send / done Kim got: Hello again | sent"; has "it is sent" '^end: done=true'; hasnt "without a question" '^box: ASKING'
-begin "Auto: paying" auto "do click Place order // stop not paid"
-if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays; sees "Place order"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is ordered" '"Order 77'; else no "it asks all the same"; order stop > /dev/null; fi
+begin "Auto: paying what nobody ordered" auto "do click \"Place order\" // stop not paid"
+if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays; sees "Place order"; sleep 2; hasnt "and waits for the answer" '^end: '; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is ordered" '"Order 77'; else no "it asks all the same"; order stop > /dev/null; fi
+
+begin "Auto: paying what was ordered, and a no in the three seconds" auto "do note buy it / click Place order // stop not paid"
+if until_log 30 '^box: ASKING .*PAY'; then ok "it says so first"; order say "no" > /dev/null; until_log 30 '^end: '; has "the AI hears the no" 'the person was asked and said no'; hasnt "nothing is ordered" '"Order 77'; else no "it says so first"; order stop > /dev/null; fi
+job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'call this a draft or say that it is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
+job "Auto: paying what was ordered" auto "do note buy it / click Place order / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
 
 begin "Pause" auto "do wait 1500 / fill Full name = After the pause / done Full name | gone on"
 until_log 10 'Waiting' ; order pause > /dev/null; if until_log 5 '^box: PAUSED'; then sleep 4; hasnt "nothing happens" '^end: '; shot paused; order resume > /dev/null; until_log 30 '^end: '; has "then it goes on" '^end: done=true'; else no "it pauses"; order stop > /dev/null; fi
@@ -67,12 +72,39 @@ job "SwoopDive in the settings" auto "do click SwoopDive // stop it is not mine"
 adb shell am start -a android.intent.action.DELETE -d "package:$PKG" > /dev/null; sleep 2
 begin "A question of the system" auto "do click OK // done | seen"
 if until_log 10 '^box: SYSTEM'; then ok "it waits for the person"; shot system; sleep 2; if adb shell pm path "$PKG" | grep -q package; then ok "and presses nothing"; else no "and presses nothing"; fi; adb shell input keyevent BACK; else no "it waits for the person"; fi; order stop > /dev/null; until_log 5 '^end: '
-adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > /dev/null; sleep 3
+# The camera of the phone asks whether it may: with the person's leave SwoopDive answers. (Android ends an app whose permission is taken back.)
+for c in com.android.camera2 com.google.android.GoogleCamera; do adb shell pm path $c | grep -q package && cam=$c; done
+if [ "${cam:-}" ] && adb shell pm revoke $cam android.permission.CAMERA > /dev/null 2>&1; then
+  adb shell input keyevent HOME; adb shell monkey -p $cam -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 4
+  if adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | grep -qi permission; then
+    order answers off > /dev/null; begin "A question of the system, left to the person" auto "do wait 300 // done | seen"; if until_log 10 '^box: SYSTEM'; then ok "it waits"; else no "it waits"; fi; order stop > /dev/null; until_log 5 '^end: '
+    order answers on > /dev/null; job "A question of the system, answered" auto "do click While using the app // done | allowed"; shot allowed; if adb shell dumpsys package $cam | grep -q 'android.permission.CAMERA: granted=true'; then ok "the camera may"; else no "the camera may"; fi
+  else echo "  ----  the camera of this phone asked nothing"; fi
+else echo "  ----  this phone has no camera app whose permission can be taken back"; fi
+order answers on > /dev/null; adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > /dev/null; sleep 3
 order nodes > /dev/null; sleep 2 # what Android says of the empty contact, for the log
 job "Contacts" auto "do if Add account: click Cancel / fill First name = Rosa / fill Last name = Lind / click Save / wait 1500 // done | saved"; shot contacts
 if adb shell content query --uri content://com.android.contacts/contacts --projection display_name | grep -q "Rosa Lind"; then ok "the contact is in the phone"; else no "the contact is in the phone"; fi
 job "Clock" auto "do open Clock // done | open"; hasnt "it opens" 'Not done'; shot clock
 job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calculator'; then echo "  ----  this phone has none"; else has "12 times 34" '^end: done=true'; shot calculator; fi
+
+# The voice. Words reach SwoopDive by Android's own recognition service; only the sound is missing, and a recognition that hears it.
+spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }
+voice() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; }
+adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order auto > /dev/null; order account > /dev/null; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
+voice "Talk in the room"; spoken "what a nice day, open the window"; sleep 3; hasnt "nothing of it is taken" '^heard: |^AI is told'; hasnt "and it was heard" 'nobody listens'
+voice "An order with the name"; part "Hey SwoopDive do"; sleep 0.3; spoken "Hey SwoopDive, do done | It is four."; until_log 15 '^end: '; has "the AI gets it without the name" '^AI is told: The job: do done \| It is four'; has "it is carried out" '^end: done=true'; until_log 5 '^says aloud'; has "and answered aloud" '^says aloud: It is four'
+voice "A pause to think"; spoken "Hey SwoopDive, do done | It is five and"; sleep 3; hasnt "half of it is not sent" '^heard: Order'; spoken "a half."; until_log 15 '^end: '; has "then all of it in one" '^end: done=true .* It is five and a half'
+voice "The name alone, then the order"; spoken "Hey SwoopDive"; until_log 5 '^heard: Called'; sleep 2; spoken "open Settings"; until_log 20 '^end: '; has "it opens" '^end: done=true .* Settings is open'; hasnt "the AI is not asked" '^AI is told'; has "it says so" '^says aloud: Settings is open'
+voice "Stop, spoken"; spoken "Hey SwoopDive, do wait 20000 / click Save form"; until_log 15 'Waiting'; part "stop"; until_log 3 '^end: .*stopped=true'; has "the job is over" '^end: .*stopped=true'
+adb logcat -d -v epoch -s "$TAG:I" | tr -d '\r' | awk '/spoken: stop/ { a = $1 } /heard: Hold/ { h = $1 } /end: .*stopped=true/ { e = $1 } END { printf "  ----  the hands stand still after %d ms, the job is over after %d ms\n", (h - a) * 1000, (e - a) * 1000 }'
+order ask > /dev/null; adb shell am start -a android.intent.action.VIEW -d "$PAGE" > /dev/null; sleep 4
+voice "A yes, spoken"; spoken "Hey SwoopDive, do fill Message = By voice / click Send / done Kim got: By voice | sent"; if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; until_log 5 '^says aloud'; has "aloud" '^says aloud: Shall I press'; spoken "yes"; until_log 30 '^end: '; has "and sends after the yes" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi; order auto > /dev/null
+voice "Settings, memory and skills by words"; order say "Remember that my sister is called Kim" > /dev/null; order say "Make a skill called Weekly report: open the clock, then go home" > /dev/null; order say "speak slower" > /dev/null; sleep 1; spoken "Hey SwoopDive, do skill weekly report // done | read"; until_log 15 '^end: '
+has "what is remembered goes with the job" '^AI is told: - my sister is called Kim'; has "a skill is read" '^AI is told: open the clock, then go home'
+voice "Small talk"; spoken "Hey SwoopDive, what time is it?"; until_log 6 '^says aloud'; has "the time" '^says aloud: .*[0-9]+:[0-9]{2}'; hasnt "the AI is not asked" '^AI is told'
+adb shell input keyevent SLEEP; sleep 2; voice "The screen is off"; spoken "Hey SwoopDive, open Settings"; sleep 3; has "nobody listens" 'nobody listens'; adb shell input keyevent WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
+voice "And on again"; spoken "Hey SwoopDive, are you there?"; until_log 6 '^says aloud'; has "it listens again" '^says aloud: Yes, I am here'
 
 # How fast the hands are: from the look at the screen before a step to its end, as the app measures it. The AI's own time is not in it.
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"

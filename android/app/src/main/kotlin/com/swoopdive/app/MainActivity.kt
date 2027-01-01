@@ -82,9 +82,9 @@ class MainActivity : Activity() {
         page.removeAllViews()
         if (!prefs.named) return name()
         if (!prefs.agreed) return first()
-        val on = HandsService.live != null; val voice = Voice.there(this) && !Voice.allowed(this) && !prefs.askedMic
+        val on = HandsService.live != null; val askMic = Voice.there(this) && !Voice.allowed(this) && !prefs.askedMic
         page.put(head())
-        if (!on || !prefs.ready || voice) {
+        if (!on || !prefs.ready || askMic) {
             page.put(text(getString(if (!on) R.string.step_one else if (!prefs.ready) R.string.step_two else R.string.step_three), 23f, Glass.INK, true), 14f)
             if (!on) access(false) else if (!prefs.ready) ai() else microphone(); return foot()
         }
@@ -236,12 +236,12 @@ class MainActivity : Activity() {
         addView(button(gone, Glass.Look.QUIET, true) { drop(); draw() }.apply { text = "✕"; contentDescription = "${getString(gone)}: $t" })
     }
     private fun memory() = card {
-        put(title(R.string.memory_title)); put(soft(R.string.memory_text), 6f); store.memory.facts.takeLast(30).reversed().forEach { f -> put(entry(f, R.string.forget, null) { store.memory.forget(f) }, 6f) }
+        put(title(R.string.memory_title)); put(soft(R.string.memory_text), 6f); store.memory.facts.takeLast(30).asReversed().forEach { f -> put(entry(f, R.string.forget, null) { store.memory.forget(f) }, 6f) }
         val f = field(R.string.memory_hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE).draft(R.string.memory_hint); put(f, 10f)
         put(button(R.string.keep, Glass.Look.PLAIN, true) { if (store.memory.add(f.text.toString()) != null) { drafts.remove(R.string.memory_hint); hideKeyboard(f); draw() } }, 8f, false)
     }
     private fun skills() = card {
-        put(title(R.string.skills_title)); put(soft(R.string.skills_text), 6f); store.skills.all.reversed().forEach { s -> put(entry(s.name, R.string.delete, { skill(s) }) { store.skills.remove(s.name) }, 4f) }
+        put(title(R.string.skills_title)); put(soft(R.string.skills_text), 6f); store.skills.all.asReversed().forEach { s -> put(entry(s.name, R.string.delete, { skill(s) }) { store.skills.remove(s.name) }, 4f) }
         put(row(button(R.string.skill_new, Glass.Look.PLAIN, true) { skill(null) }, button(R.string.skill_how, Glass.Look.QUIET, true) { read(R.string.skill_how, R.raw.skills) }), 10f)
     }
     /** Write one, or change one. A whole skill file can be pasted into the steps. */

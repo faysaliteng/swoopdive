@@ -198,9 +198,10 @@ class PhoneTest {
     }
     @Test(timeout = 60000) fun `the page asks for the name, then for a yes, then one thing at a time`() {
         val a = Robolectric.buildActivity(com.swoopdive.app.MainActivity::class.java).setup(); val root = a.get().window.decorView
-        fun has(t: String) = find(root) { it is TextView && it.text.toString().contains(t) } != null; fun tap(t: String) { val v = find(root) { it is TextView && it.text.toString() == t && it.isClickable }; assertNotNull("no $t", v); v!!.performClick(); shadowOf(Looper.getMainLooper()).idle() }
+        fun has(t: String): Boolean { return find(root) { it is TextView && it.text.toString().contains(t) } != null }
+        fun tap(t: String) { val v = find(root) { it is TextView && it.text.toString() == t && it.isClickable }; assertNotNull("no $t", v); v!!.performClick(); shadowOf(Looper.getMainLooper()).idle() }
         assertTrue(has("What do you want to call me?")); assertFalse("nothing else is asked for", has("I agree") || has("Your AI")); (find(root) { it is android.widget.EditText } as TextView).text = "Minu"; tap("Go on"); assertEquals("Minu", s.desk.prefs.name)
-        assertTrue(has("Android's accessibility service")); tap("I agree"); assertTrue(has("Now the AI that thinks for me")); assertFalse(has("Skills")); account(); s.desk.prefs.askedMic = true; a.pause().resume(); assertTrue(has("Ready. What shall I do?") && has("Skills") && has("What I remember") && has("Sessions")); picture("box-idle"); a.pause().stop()
+        assertTrue(has("Android's accessibility service")); tap("I agree"); assertTrue(has("Now the AI that thinks for me")); assertFalse(has("Skills")); account(); s.desk.prefs.askedMic = true; a.pause().resume(); assertTrue(has("Ready. What shall I do?") && has("Skills") && has("What I remember") && has("Sessions")); a.pause().stop(); assertTrue("who leaves finds the box", words().contains("Ask first"))
     }
     @Test(timeout = 60000) fun `the box makes room for the pointer`() {
         s.desk.open(); turn(); val p = box().layoutParams as WindowManager.LayoutParams; val b = s.desk.javaClass.getDeclaredField("box").apply { isAccessible = true }.get(s.desk) as Box; repeat(5) { turn() }
