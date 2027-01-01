@@ -1,7 +1,7 @@
 'use strict';
 /**
  * The room in which app/lib/voice-worker.js and app/lib/talk-worker.js run here, unchanged: what they ask of Node and of the package sherpa-onnx-node, and no more.
- * `native` is Rust (src/worker.rs). Of each engine there is one at a time, so nothing has to be collected: a new one takes the place of the old.
+ * `native` is Rust (src/worker.rs). Of each engine there is one at a time, of those that wait for a word one for each word, so nothing has to be collected: a new one takes the place of the old.
  */
 (function host(native, files, compile) {
   const waits = new Map(); let hears = null; const kept = new Map(); // jobs that run; who gets the messages; what would have been written to a file
@@ -22,11 +22,12 @@
     reset() { native.vadReset(); }
   }
   class KeywordSpotter {
-    constructor(config) { native.spotter(JSON.stringify(config), kept.get(config.keywordsFile) || ''); }
-    createStream() { native.spotterStream(); return { acceptWaveform(o) { native.spotterAccept(o.samples); } }; }
-    isReady() { return native.spotterReady(); }
-    decode() { native.spotterDecode(); }
-    getResult() { return JSON.parse(native.spotterResult()); }
+    /** Its kind stands in the name of its list: "name-123.txt", "stop-123.txt". */
+    constructor(config) { this.of = ((/([a-z]+)-[^/\\]*$/.exec(config.keywordsFile) || [])[1]) || 'name'; native.spotter(this.of, JSON.stringify(config), kept.get(config.keywordsFile) || ''); }
+    createStream() { const { of } = this; native.spotterStream(of); return { acceptWaveform(o) { native.spotterAccept(of, o.samples); } }; }
+    isReady() { return native.spotterReady(this.of); }
+    decode() { native.spotterDecode(this.of); }
+    getResult() { return JSON.parse(native.spotterResult(this.of)); }
   }
   class SpeakerEmbeddingExtractor {
     constructor(config) { native.voices(JSON.stringify(config)); }
@@ -58,7 +59,7 @@
   }
   return {
     load,
-    message(json, samples) { let m = JSON.parse(json); if (m && m.$bin) m = samples || new Float32Array(0); hears({ data: m }); if (m && m.op === 'spot' && !m.dir) native.spotterDrop(); },
+    message(json, samples) { let m = JSON.parse(json); if (m && m.$bin) m = samples || new Float32Array(0); hears({ data: m }); if (m && m.op === 'spot' && !m.dir) native.spotterDrop('name'); },
     done(id, error, json, samples) { const w = waits.get(id); waits.delete(id); if (!w) return; if (error) w.no(new Error(error)); else w.ok({ ...JSON.parse(json), samples }); },
   };
 })

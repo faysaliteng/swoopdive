@@ -1,8 +1,9 @@
 'use strict';
 /**
  * Looks after the microphone. Without one SwoopDive is deaf, and nobody can tell it so by voice: so it finds out by itself what is wrong, says it in one sentence that stays until it is over, puts
- * right what it can, and notices within two seconds when somebody else has. What a person has switched off on purpose, a mute or the switch for privacy, is only turned on again when the user wants
- * that: with one press, or one sentence.
+ * right what it can, and notices within two seconds when somebody else has. A microphone that is found muted or switched off is switched on by itself, once, and said. What a person switches off
+ * while SwoopDive hears them is meant so: it stays off until the user wants it back, with one press or one sentence. So does the switch for privacy, which goes for all programs: there the first press is
+ * the user's word for later times.
  *
  * @param {object} o
  * @param {Function} o.native   (what) → what the computer knows about its microphones ({ do: 'mics' | 'mend' | 'flip' }), or null where there is nobody to ask
@@ -14,11 +15,13 @@
  * @param {Function} o.emit     ({ kind: 'mic_trouble', on, text, button })
  * @param {Function} o.settings () → opens the page of the system for it
  * @param {Function} o.hushed   (why) → what the user did not want to read any more; with a value: that is so from now on, also after the next start
+ * @param {Function} o.self     () → the user lets it put the microphone right by itself
+ * @param {Function} o.agreed   (yes) → the user has turned on the switch for privacy here once; with a value: that is so from now on
  * @param {Function} o.choose   (name) → this one is the user's choice from now on; '': the computer's own
  */
 const QUIET = 5; const RATE = 16000;
-function createMicCare({ platform = process.platform, native = async () => null, allowed = () => 'granted', ask = null, page = () => {}, reopen = () => {}, wanted = () => true, emit = () => {}, settings = () => {}, choose = async () => ({ ok: true }), hushed = () => '', run = null, clock = Date.now, log = () => {}, every = 2000 }) {
-  const mac = platform === 'darwin'; const win = platform === 'win32'; const OS = mac ? 'macOS' : win ? 'Windows' : 'This computer'; let trouble = null; let timer = null; let was = ''; let looks = 0; let fixing = null; let closed = false; let hidden = false; // the user does not want to read it any more; it is looked after all the same
+function createMicCare({ platform = process.platform, native = async () => null, allowed = () => 'granted', ask = null, page = () => {}, reopen = () => {}, wanted = () => true, emit = () => {}, settings = () => {}, choose = async () => ({ ok: true }), hushed = () => '', self = () => false, agreed = () => false, run = null, clock = Date.now, log = () => {}, every = 2000 }) {
+  const mac = platform === 'darwin'; const win = platform === 'win32'; const OS = mac ? 'macOS' : win ? 'Windows' : 'This computer'; const tried = new Set(); let trouble = null; let timer = null; let was = ''; let looks = 0; let fixing = null; let closed = false; let hidden = false; // the user does not want to read it any more; it is looked after all the same
   let now = { name: '', names: [], other: false }; let still = 0; const sounded = new Set(); const gates = new Map(); /* between two sentences the computer itself makes this one exactly still: looked at again only after so many seconds */ let told = ''; const quoted = (n) => `“${n}”`;
   const exec = run || ((file, args) => new Promise((yes) => require('child_process').execFile(file, args, { timeout: 8000 }, (e, out) => yes(e ? null : String(out).trim()))));
   const mics = async () => { if (!win) return null; try { const r = await native({ do: 'mics' }); return r && r.ok && Array.isArray(r.mics) ? { mics: r.mics, off: Array.isArray(r.off) ? r.off : [] } : null; } catch (_) { return null; } };
@@ -47,7 +50,10 @@ function createMicCare({ platform = process.platform, native = async () => null,
   }
   const shown = () => (trouble && !hidden ? { on: true, why: trouble.why, text: trouble.text, button: trouble.button || '', busy: !!fixing } : { on: false });
   const show = () => emit({ kind: 'mic_trouble', ...shown() });
-  let turn = 0; async function wrong(x) { const mine = ++turn; const t = await explain(x); if (closed || mine !== turn) return; if (trouble && trouble.text === t.text) { if (x.asked && hidden) { hidden = false; show(); } return; } trouble = t; hidden = !x.asked && hushed() === t.why; log(t.text, t.why); show(); was = await mark(); watch(true); }
+  let turn = 0; async function wrong(x) { const mine = ++turn; const t = await explain(x); if (closed || mine !== turn) return; if (trouble && trouble.text === t.text) { if (x.asked && hidden) { hidden = false; show(); } return; } trouble = t; hidden = !x.asked && hushed() === t.why; log(t.text, t.why); if (!x.asked && alone(t)) { const r = await this0.fix(true); if (closed || trouble !== t) return; if (r.ok) { const late = setTimeout(() => { if (trouble === t) show(); }, 3000); if (late.unref) late.unref(); } /* the sound is there in a moment */ else show(); } else show(); was = await mark(); watch(true); }
+  /** May it be put right without asking? Only what was so when it was found: what somebody switched off while they were heard is meant so, and what came back after that too. */
+  function alone(t) { const k = `${t.why} ${t.mic || ''}`; if (hidden || !self() || tried.has(k) || (t.why === 'muted' ? sounded.has(now.name) : t.why === 'disabled' ? sounded.size : t.why === 'off' ? !win || !agreed() || sounded.size : true)) return false; tried.add(k); return true; }
+  const DID = { muted: 'was muted or turned down. I have turned it up', disabled: 'was switched off. I have switched it on' };
   function fine() { turn++; if (!trouble) return; trouble = null; watch(false); if (hushed()) hushed(''); log('the microphone works again'); show(); }
   /** What the system says about it, as one text: when that changes, somebody has done something. */
   const mark = async () => { const m = await mics(); return JSON.stringify([allowed(), m && m.mics.map((d) => [d.id, d.state, d.muted, d.loud < 3]), m && m.off, platform === 'linux' ? String((await exec('pactl', ['list', 'short', 'sources'])) || '').split('\n').map((x) => x.split('\t')[1]) : '']); };
@@ -74,11 +80,11 @@ function createMicCare({ platform = process.platform, native = async () => null,
     },
     hide() { if (!trouble) return; hidden = true; hushed(trouble.why); show(); },
     /** The user wants it put right. → { ok, why, error } */
-    fix() {
+    fix(byItself = false) {
       if (fixing) return fixing; const t = trouble;
       fixing = (async () => {
-        hidden = false; show(); if (!t) { if (wanted()) reopen(); const l = await level(now.name); if (l && l.loud < 3) return mend({ why: 'muted', mic: l.id }); return { ok: true, why: now.name ? `I listen through ${quoted(now.name)}. It works.` : 'I have opened the microphone anew.' }; } return mend(t);
-      })().catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 200) })).then(async (r) => { fixing = null; if (r.ok && !r.waits) { reopen(); was = await mark(); } show(); return r; });
+        if (!byItself) { hidden = false; show(); } if (!t) { if (wanted()) reopen(); const l = await level(now.name); if (l && l.loud < 3) return mend({ why: 'muted', mic: l.id }); return { ok: true, why: now.name ? `I listen through ${quoted(now.name)}. It works.` : 'I have opened the microphone anew.' }; } const r = await mend(t); if (r.ok && !r.waits) { if (t.why === 'off' && win && !byItself) agreed(true); if (byItself) emit({ kind: 'mic_other', text: t.why === 'off' ? 'Windows did not let me use the microphone. I have turned that on again.' : `The microphone${now.name && t.why === 'muted' ? ` ${quoted(now.name)}` : ''} ${DID[t.why]}.` }); } return r;
+      })().catch((e) => ({ ok: false, error: String((e && e.message) || e).slice(0, 200) })).then(async (r) => { fixing = null; if (r.ok && !r.waits) { reopen(); was = await mark(); } if (!byItself || !r.ok) show(); return r; });
       return fixing;
     },
     state: () => ({ ...shown(), ...(trouble ? { why: trouble.why } : {}), name: now.name, names: now.names }), names: (l) => { now = { ...now, names: l.map(String) }; }, close() { closed = true; watch(false); },
