@@ -30,6 +30,12 @@ function room({ slow = 0, words = [], platform = 'darwin', wrong = (t) => t, who
   return x;
 }
 
+test('voice: when a voice goes on without a word for us, in a loud carriage or beside a machine, the order does not stay open', async () => {
+  const hum = (t) => t.replace(/ ?zzz/g, ''); const many = (n) => Array(n).fill('zzz');
+  const x = room({ wrong: hum }); x.ears.wake(true); await x.play(500, 'Hey', 'SwoopDive', 'call', 'my', 'mother', ...many(30)); const e = x.of('final')[0]; assert.ok(e, 'it ends'); assert.strictEqual(e.text, 'call my mother'); assert.ok(e.t > 2000 + 1500 && e.t < 2000 + 3600, `${e.t - 2000} ms after the last word`);
+  const y = room({ wrong: hum }); y.ears.wake(true); await y.play(500, 'Hey', 'SwoopDive', 'call', 'my', 'mother', ...many(4), 'and', 'say', 'hello', 3000); assert.strictEqual(y.of('final')[0].text, 'call my mother and say hello', 'a moment of it in the middle cuts nobody off');
+});
+
 test('voice: a tap ends soon after a whole command, later after a sentence, and a pause inside a sentence does not end it', async () => {
   const a = room(); a.ears.begin('tap', 1); await a.play(500, 'new', 'tab', 2000);
   let f = a.of('final')[0]; assert.strictEqual(f.text, 'new tab'); assert.strictEqual(f.why, 'silence'); assert.ok(f.quiet >= 700 && f.quiet <= 780, `${f.quiet} ms`);

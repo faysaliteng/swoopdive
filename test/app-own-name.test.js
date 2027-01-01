@@ -60,6 +60,16 @@ test('own name: "Hey David" is somebody else, and a name deep inside a sentence 
   } finally { W.nameIs('SwoopDive'); }
 });
 
+test('own name: called while others talk without a break, in a train or beside a television, it still hears you', async () => {
+  try {
+    const x = ears({ text: (s, n) => (n === 1 ? 'and then she said that' : s.length < ms(1600) ? 'Hey Diva' : 'Open Calculator.') }); x.hit = { when: ms(5000), begin: ms(4100), end: ms(4800) };
+    await x.say(0.5, 5000); await rest(); assert.ok(x.wrote.length >= 1); await x.say(0.5, 1500); await x.say(0, 3000);
+    assert.strictEqual(x.kinds().filter((k) => k === 'wake').length, 1, x.kinds().join()); const end = x.out.find((e) => e.kind === 'final'); assert.strictEqual(end && end.text, 'Open Calculator.');
+    const y = ears({ text: () => 'they were all diving' }); y.hit = { when: ms(5000), begin: ms(4100), end: ms(4800) }; await y.say(0.5, 6500); await y.say(0, 3000); assert.ok(!y.kinds().includes('wake') && !y.kinds().includes('final'), 'only the sound is like it: nothing happens');
+    const z = ears({ text: () => 'Hey David' }); z.hit = { when: ms(5000), begin: ms(4100), end: ms(4800) }; await z.say(0.5, 6500); await z.say(0, 3000); assert.ok(!z.kinds().includes('wake'), 'somebody else was called');
+  } finally { W.nameIs('SwoopDive'); }
+});
+
 test('own name: when the moment of the call was misread, the whole sentence shows that somebody else was meant, and no job begins', async () => {
   try {
     const x = ears({ text: (s, n) => (n === 1 ? 'Hey Digley' : 'Hey David, how are you today?') }); x.hit = { when: ms(800), begin: ms(50), end: ms(700) }; await x.say(0.5, 2400); await x.say(0, 1500);

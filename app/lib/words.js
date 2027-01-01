@@ -100,19 +100,23 @@ function apart(a, b) {
 let own = null; // { sound, words, most, spelled }
 /** From now on it answers to this name as well as to "SwoopDive". `spelled`: how the speech model wrote it when the user said it. */
 function nameIs(name, spelled = []) { const n = String(name || '').trim(); const s = sound(n); own = !s || /^swoop ?dive$/i.test(n) ? null : { sound: s, words: n.split(/[\s-]+/).length, most: s.length < 3 ? 0 : Math.max(0.5, s.length * 0.2), spelled: new Set(spelled.map(sound)) }; }
+/** Japanese and Korean put a vowel behind every consonant, and have one letter for L and R: アレックス, 알렉스. There the consonants count, and how it begins. */
+const bones = (s) => s.replace(/r/g, 'l').replace(/(?<=.)[aeiou]/g, '').replace(/(.)\1+/g, '$1'); const skeleton = (said) => /^[\u3040-\u30ff\uac00-\ud7af]+$/.test(said) && bones(own.sound).length > 2 && bones(sound(said)) === bones(own.sound);
 const WORD = /^[\s,.!-]*([\p{L}\p{M}\p{N}'’]+)/u;
 /** Does a text begin with the name? { d: how far it is off, rest, halt: a pause was heard after it }, the closest reading of its first words. Written as more words than it has ("my new") it is off by a little. */
 function begins(t) {
   let end = 0; let said = ''; let best = null;
-  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, like: d < 0.3 || s.slice(-1) === own.sound.slice(-1), halt: /^\s*[,.!?…:;।、。，！？،؟-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”।、。，！？،؟-]+/, '') }; }
+  for (let i = 0; i < own.words + 2; i++) { const m = WORD.exec(t.slice(end)); if (!m || (i && /[,.!?]/.test(m[0].slice(0, -m[1].length)) && best)) break; end += m[0].length; said += m[1]; const s = sound(said); const d = Math.min(own.spelled.has(s) || skeleton(said) ? 0.2 : 9, apart(s, own.sound) + (i >= own.words ? 0.2 : 0)); if (d <= own.most && (!best || d < best.d)) best = { d, like: d < 0.3 || s.slice(-1) === own.sound.slice(-1), halt: /^\s*[,.!?…:;।、。，！？،؟-]/.test(t.slice(end)), rest: t.slice(end).replace(/^[\s,.!?…:;"”।、。，！？،؟-]+/, '') }; }
   return best;
 }
 const GREETS = new RegExp(`(?:^|[\\s,.!?…"“¡¿-])(${HEY}|hej|ei)(?=[\\s,.!-])`, 'giu');
+/** What "Hey" and "OK" become with an accent, and what people say instead in other languages: "Rei Alex", "Heer Alex", "Okej Alex", "Привет, Алекс". It counts for nothing by itself; the name behind it has to be clear. */
+const LIKE_HEY = /^[\s.…"“¿¡-]*(?:(?:a|ah|ay|e|é|è|ê|eh|ei|et|hej|haj|hai|hé|hê|hề|rei|rey|fé|fe|fei|lei|lay|ley|gee|heer|herr|her|here|hier|hair|yeah|o|oh|oi|hoi|oye|o\.k|okej|oki|oke|oké|ook|oko|oks|oka|ork|hola|salut|ciao|olá|salve|cześć|ahoj|эй|ей|фе|фей|сей|хэй|оке|окей|привет|هيا|هاي|هي|أوكي|اوكي|أو كـ|مرحبا|היא|היי|エイ|ヘイ|ねえ|नमस्ते|নমস্কার|你好|嗨|喂)(?:[\s,.!،、。，]+|(?<=[\u3040-\u30ff\u4e00-\u9fff])))?/iu;
 /** What follows the user's own name, or null. The further off it sounds, the more has to speak for it. */
 function calledOwn(t) {
-  for (const g of t.matchAll(GREETS)) { const m = begins(t.slice(g.index + g[0].length)); if (m && (!m.rest ? m.d <= 0.5 || own.sound.length > 5 : NEXT.test(m.rest) || ((!m.d || (m.d <= 0.5 && m.halt)) && !/^(?:hi|he|hello|hallo|ok|okay)$/i.test(g[1])))) return m.rest; }
+  for (const g of t.matchAll(GREETS)) { const m = begins(t.slice(g.index + g[0].length)); if (m && (!m.rest ? m.d <= 0.5 || own.sound.length > 5 : NEXT.test(m.rest) || ((!m.d || (m.d <= 0.5 && m.halt)) && !/^(?:hi|he|hello|hallo|ok|okay)$/i.test(g[1])) || spokenTo(m))) return m.rest; }
   for (const run of [/^[\s.…"“¿¡-]*(?:hey|hei|hej|hay|hé|he|hi|ey|ei)(?=\p{L}{2})/iu, /^[\s.…"“¿¡-]*(?:helly|hele|heli|hel|hen|ha|h)(?=\p{L}{2})/iu]) { const at = run.exec(t); const m = at && begins(t.slice(at[0].length)); if (m && (m.rest ? m.d <= 0.5 && NEXT.test(m.rest) : m.d <= (own.sound.length > 3 && /^\W*he[yi]/i.test(t) ? 0.5 : 0))) return m.rest; } // "Heymenu, open …"
-  const bare = begins(t.replace(/^[\s.…"“-]*(?:(?:a|e|ei|et|hej)[\s,.]+)?/i, '')); if (!bare || bare.d > 0.5) return null; if (COMMAND.test(bare.rest)) return bare.rest; // the name alone, right before a plain command
+  const bare = begins(t.replace(LIKE_HEY, ''));  if (!bare || bare.d > 0.5) return null; if (COMMAND.test(bare.rest)) return bare.rest; // the name alone, right before a plain command
   if (!bare.like || /^\W*(?:siri|alexa|cortana|google|bixby)\b/i.test(t)) return null; return spokenTo(bare) ? bare.rest : null;
 }
 /** Somebody else is called: "Hey David, …". The part that listens for the own name by its sound is generous; what the speech model wrote settles it. */
