@@ -182,8 +182,15 @@ function createEars({ vad, write, emit, who = null, spot = () => null, platform 
     const mine = called(text) != null; if (!mine && calledOther(text)) t.deaf = true; else named(t, end, mine);
     settle();
   }
+  /** The call comes in the middle of what is heard: others have been talking all the time, in a train, or on television. There the sound alone does not count. Only that moment is written down, and the name has to stand in it. */
+  async function amid(t, begin, end) {
+    t.sure = true; while (running) await running; if (turn !== t) return;
+    running = (async () => { try { return String((await write(sound({ ...t, first: Math.max(t.from, begin) }, Math.min(at, end + ms(120))))) || '').trim(); } catch (_) { return ''; } })();
+    const text = await running; running = null; t.sure = false; if (turn !== t || t.mode !== 'wake') { if (turn && turn.again) ask(turn); return; }
+    if (called(text) != null && !calledOther(text)) { near.begin(); named(t, end, true); } settle();
+  }
   /** Is that the user's own name? Only while nobody has called yet and the app itself is silent. */
-  function listen(t, frames) { const s = !t.deaf && !t.sure && t.own == null && speaking == null && spot(); if (!s) return; for (const f of frames) { const call = s.hear(f); if (call && at - call.begin - (t.first == null ? at : t.first) < ms(SOON)) { sure(t, Math.min(at, at - call.end + ms(60))); return; } } }
+  function listen(t, frames) { const s = !t.deaf && !t.sure && t.own == null && speaking == null && spot(); if (!s) return; for (const f of frames) { const call = s.hear(f); if (!call) continue; const end = Math.min(at, at - call.end + ms(60)); if (at - call.begin - (t.first == null ? at : t.first) < ms(SOON)) sure(t, end); else amid(t, at - call.begin, end); return; } }
 
   function frame(samples) {
     at += samples.length; if (said && at > said.till) said = null; let on = vad.accept(samples); near.hear(samples, on); let t = turn;
