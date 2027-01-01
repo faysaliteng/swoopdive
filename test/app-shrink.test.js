@@ -89,7 +89,7 @@ test('small button: SwoopDive clicks beneath it, and “Are you OK?” comes out
 
 test('bar: a right click shrinks it, or opens the setting that says when', async () => {
   const x = start(); x.showBar(true); x.barMenu(); assert.deepStrictEqual(x.menu.filter((m) => m.label).map((m) => m.label), ['Shrink to the small button', 'When it shrinks…', 'Settings and history…']); x.menu[0].click(); x.closed(); await x.go(200); assert.strictEqual(x.shape(), 'small'); x.barMenu(); assert.strictEqual(x.menu[0].label, 'Open the bar'); x.menu[1].click(); assert.ok(x.open); assert.deepStrictEqual(x.window[x.window.length - 1], { kind: 'goto', page: 'look-bar', set: 'shrinkAfter' });
-  assert.match(app('ui/app.js'), /if \(e\.set\) return find\.go\(\{ e: \$\(e\.set\) \}\);/); assert.match(app('ui/box.js'), /addEventListener\('contextmenu', [^\n]*api\.call\('menu'\)/); assert.match(app('main.js'), /'unnote', 'ai', 'menu'\]\.includes\(op\)/);
+  assert.match(app('ui/app.js'), /if \(e\.set\) return find\.go\(\{ e: \$\(e\.set\) \}\);/); assert.match(app('ui/box.js'), /addEventListener\('contextmenu', [^\n]*api\.call\('menu'\)/); assert.match(app('main.js'), /'micHide', 'ai', 'menu'\]\.includes\(op\)/);
 });
 
 test('small button: one setting, on top of its group; the tick for invisible is gone, and an old file is carried over', () => {

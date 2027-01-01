@@ -19,7 +19,7 @@ function whole(e) {
   if (e.kind === 'ended' && e.tells) return e.tells === 'stays' ? 'end' : 'read'; // a job tells the user something: one that began by itself leaves it there until they have seen it
   if (e.kind === 'ended') return e.waits || e.question ? 'end' : ['done', 'stopped'].includes(e.status) ? '' : 'read';
   if (e.kind === 'schedule') return e.show ? 'end' : ''; if (e.kind === 'watch') return e.on && ['calls', 'over'].includes(e.phase) ? 'end' : ''; if (e.kind === 'standby') return e.on || e.report ? 'end' : '';
-  return (e.kind === 'voice' || e.kind === 'voice_did') && e.error ? 'read' : '';
+  return ((e.kind === 'voice' || e.kind === 'voice_did') && e.error) || (e.kind === 'mic_trouble' && e.on) ? 'read' : ''; // without a microphone it is deaf, and the button against that stands in the bar
 }
 /** The work goes on, so the question in the middle of it was answered. */
 const goesOn = (e) => e.kind === 'resumed' || (e.kind === 'step' && !!(e.now || e.did));

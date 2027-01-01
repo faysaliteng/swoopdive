@@ -607,7 +607,7 @@ function createService(o) {
     if (era !== stops) return NOT; const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) };
   }
   /** Its own settings, changed by what the user says or types (own-settings.js). */
-  const itself = createOwnSettings({ settings: () => store.settings(), set: (patch) => call('set', patch), hears: o.hears || null, brings: o.brings || null, signIn: (id) => {
+  const itself = createOwnSettings({ settings: () => store.settings(), set: (patch) => call('set', patch), hears: o.hears || null, brings: o.brings || null, mic: o.mic || null, signIn: (id) => {
     const name = { claude: 'Claude Code', ...core.AGENTS }[id]; const here = id === 'claude' ? theClaude() : agents()[id]; if (!here) return { ok: false, error: `${name} is not on this computer yet. The page AI shows how to get it.` };
     ops.signIn({ id }).then((r) => { if (!r.over) emit({ at: Date.now(), kind: 'voice_did', from: 'win', ok: !!r.ok, did: 'setting', ...(r.ok ? { why: `You are signed in. ${name} is in use.` } : { error: r.error }) }); }).catch(() => {}); return { ok: true, why: `A window of ${name} opens. Sign in there with your account; I do not see what you type.` };
   }, natural: o.natural || (() => false), think: () => (agreed() ? thinks() : null) });

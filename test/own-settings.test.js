@@ -38,7 +38,7 @@ test('own settings: the natural voices are downloaded and used because somebody 
   answer = '{"set": {"naturalVoices": false}}'; await s.wished('use the plain voice'); assert.strictEqual(now.talkVoice, 'system');
 });
 test('own settings: every setting that the window has is known here, or it is known why not', () => {
-  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'heard', 'welcomed', 'nameFirst', 'voiceAll', 'agreed', 'voiceAt', 'smallAt', 'ownWords', 'voicePicked', 'voiceUsual']; // voiceUsual: measured while it learns the voice; which AI: ai-switch.js; their own commands: own-words.js; keys, the tick for robot checks and what no person sets stay in the window
+  const { DEFAULTS } = require('../app/lib/store'); const not = ['backend', 'models', 'services', 'service', 'plan', 'planModels', 'shortcut', 'pauseKey', 'windowKey', 'captcha', 'nameSpelled', 'heard', 'welcomed', 'nameFirst', 'voiceAll', 'agreed', 'voiceAt', 'smallAt', 'ownWords', 'voicePicked', 'voiceUsual', 'micName', 'micHushed']; // micName: in words of its own (test/app-mic-care.test.js), because only this computer knows the names; micHushed: what they do not want to read again; voiceUsual: measured while it learns the voice; which AI: ai-switch.js; their own commands: own-words.js; keys, the tick for robot checks and what no person sets stay in the window
   assert.deepStrictEqual(Object.keys(DEFAULTS).filter((k) => !ALL[k] && !not.includes(k)), []);
 });
 

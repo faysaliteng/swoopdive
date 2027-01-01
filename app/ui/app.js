@@ -267,7 +267,7 @@ function event(e) {
   if (e.kind === 'updates') return updates.event(e);
   if (e.kind === 'note') return note(e.text, true);
   if (e.kind === 'goto') { if (e.at) return putRight(e.at); if (e.set) return find.go({ e: $(e.set) }); page(e.page); if (e.record) own.record(); return refresh(); } if (e.kind === 'ai') return 'trying' in e || e.open ? undefined : refresh();
-  if (e.kind === 'mic') return mic(e.on, e.bare);
+  if (e.kind === 'mic') return mic(e.on, e.bare, e.wish); if (e.kind === 'mic_look') return theMic.look({ name: e.name, stay: e.stay }).then((r) => api.call('micLooked', r), () => api.call('micLooked', { name: e.name, sound: true })); if (e.kind === 'mic_forget') { theMic.forget(); return undefined; } if (e.kind === 'mic_trouble') return deaf(e); if (e.kind === 'mic_other') { note(e.text); return undefined; }
   if (['speak', 'sound'].includes(e.kind)) { aloud = true; glow(); } if (e.kind === 'speak') return speak(e); if (e.kind === 'sound') return play(e); if (e.kind === 'duck') return softer(e.on); if (e.kind === 'hush') { speechSynthesis.cancel(); return silence(); }
   if (e.kind === 'files') return gifts.show(e); if (e.kind === 'sends' || e.kind === 'settings') return refresh();
   if (e.kind === 'voice') return heard(e);
@@ -286,24 +286,31 @@ function event(e) {
   return undefined;
 }
 
-// The microphone lives in this window, also for the floating bar. It is open only when the app asks for it.
-let sound = null; let stream = null; let wanted = 0;
-async function mic(on, bare = false) {
+// The microphone lives in this window, also for the floating bar. It is open only when the app asks for it. Which one, and what happens when it does not work: mic.js and app/lib/mic-care.js.
+let sound = null; let stream = null; let micNow = ''; let wanted = 0; const context = async () => { if (sound) return sound; const ctx = new AudioContext({ sampleRate: 16000 }); await ctx.audioWorklet.addModule('mic-worklet.js'); const node = new AudioWorkletNode(ctx, 'samples', { numberOfOutputs: 0 }); node.port.onmessage = (e) => api.sound(e.data); sound = { ctx, node }; return sound; };
+/** Does any sound at all come out of it? Even a silent room is never exactly still. */
+async function gives(s, ms) { const { ctx } = await context(); await ctx.resume(); const from = ctx.createMediaStreamSource(s); const ear = ctx.createAnalyser(); ear.fftSize = 2048; from.connect(ear); const x = new Float32Array(2048); try { for (const t0 = Date.now(); Date.now() - t0 < ms;) { await new Promise((r) => setTimeout(r, 60)); ear.getFloatTimeDomainData(x); if (x.some((v) => v !== 0)) return true; } return false; } finally { from.disconnect(); } }
+const theMic = createMic({ media: navigator.mediaDevices, listen: gives });
+async function mic(on, bare = false, wish = '') {
   const mine = ++wanted; if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } if (sound && sound.from) { sound.from.disconnect(); sound.from = null; }
   if (!on) { if (sound) sound.ctx.suspend(); api.call('micClosed'); return; }
   try {
-    const got = await myMic({ echoCancellation: !bare, noiseSuppression: !bare, autoGainControl: !bare, channelCount: 1 });
-    if (mine !== wanted) { got.getTracks().forEach((t) => t.stop()); return; }
-    stream = got; if (!sound) { const ctx = new AudioContext({ sampleRate: 16000 }); await ctx.audioWorklet.addModule('mic-worklet.js'); const node = new AudioWorkletNode(ctx, 'samples', { numberOfOutputs: 0 }); node.port.onmessage = (e) => api.sound(e.data); sound = { ctx, node }; }
-    if (mine !== wanted) return;
-    await sound.ctx.resume(); sound.from = sound.ctx.createMediaStreamSource(got); sound.from.connect(sound.node);
-    got.getAudioTracks()[0].addEventListener('ended', () => { if (mine === wanted) api.call('micFailed', { error: 'The microphone was unplugged.' }); });
+    const got = await theMic.open({ audio: { echoCancellation: !bare, noiseSuppression: !bare, autoGainControl: !bare, channelCount: 1 }, wish });
+    if (mine !== wanted) { got.stream.getTracks().forEach((t) => t.stop()); return; }
+    stream = got.stream; micNow = got.name; await context(); if (mine !== wanted) return;
+    await sound.ctx.resume(); sound.from = sound.ctx.createMediaStreamSource(stream); sound.from.connect(sound.node);
+    stream.getAudioTracks()[0].addEventListener('ended', () => { if (mine === wanted) api.call('micFailed', { error: 'The microphone was unplugged.', why: 'none' }); }); const names = await theMic.names(); api.call('micOpen', { name: got.name, other: got.other, names }); micList(names, got.name);
   } catch (e) {
-    if (mine !== wanted) return;
-    const why = e.name === 'NotAllowedError' ? 'SwoopDive may not use the microphone. Turn it on under Permissions.' : e.name === 'NotFoundError' ? 'This computer has no microphone.' : 'The microphone cannot be opened.';
-    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } api.call('micFailed', { error: why });
+    if (mine !== wanted) return; const why = e.why || 'busy';
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } api.call('micFailed', { error: why === 'off' ? 'SwoopDive may not use the microphone. Turn it on under Permissions.' : why === 'none' ? 'This computer has no microphone.' : 'The microphone cannot be opened.', why, names: e.names || [], phone: e.phone || '' });
   }
 }
+/** The list on the page of the voice: the computer's own first, then each that is there. */
+function micList(names, now) { const pick = $('micName'); const chosen = (S && S.settings && S.settings.micName) || ''; const all = [...new Set([...names, ...(chosen ? [chosen] : [])])]; pick.replaceChildren(el('option', { value: '', textContent: now && !chosen ? `The one of this computer (${now})` : 'The one of this computer' }), ...all.map((n) => el('option', { value: n, textContent: names.includes(n) ? n : `${n} (not here now)` }))); pick.value = chosen; }
+$('micName').addEventListener('change', async () => { const r = await api.call('micUse', { name: $('micName').value }); if (r) note(r.why || r.error, r.ok === false); });
+/** It is deaf: that stands at the top of the window until it is over, with the one thing that helps. */
+function deaf(e) { $('deaf').hidden = !e.on; if (!e.on) return; $('deaf-text').textContent = e.text; $('deaf-fix').textContent = e.busy ? 'One moment…' : e.button || 'Try again'; $('deaf-fix').disabled = !!e.busy; }
+$('deaf-fix').addEventListener('click', async () => { const r = await api.call('micFix'); if (r) note(r.why || r.error, r.ok === false); }); $('deaf-hide').addEventListener('click', () => api.call('micHide')); api.call('micState').then((e) => { if (e && e.on !== undefined) deaf(e); }).catch(() => {});
 /** The system's own voices only: nothing that is read aloud leaves the computer. */
 function speak({ text, lang, loud: l = 1 }) {
   const all = speechSynthesis.getVoices(); const kin = lang === 'no' ? ['no', 'nb', 'nn'] : [lang]; const own = all.filter((v) => v.localService && kin.includes(v.lang.toLowerCase().split(/[-_]/)[0]));
@@ -339,7 +346,7 @@ function talkButton(b) {
 }
 talkButton($('talk')); speechSynthesis.getVoices();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && talking) api.call('unlisten'); });
-navigator.mediaDevices.addEventListener('devicechange', () => api.call('micChanged'));
+let plugged = 0; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(plugged); plugged = setTimeout(async () => { const wish = (S && S.settings && S.settings.micName) || ''; const better = !!stream && await theMic.better(wish); const names = await theMic.names(); if (names.length) { micList(names, stream ? micNow : ''); api.call('micNames', { names }); } api.call('micChanged', { better }); }, 400); }); // one plug says it several times
 $('mic-off').addEventListener('click', () => act('set', { voiceWake: false }, 'The microphone is off.'));
 $('voice-get-stop').addEventListener('click', () => api.call('stopGet'));
 $('callName').addEventListener('change', async () => { const typed = $('callName').value.trim(); const r = await act('set', { callName: typed }); const now = S.settings.callName; $('callName').value = now; if (r && r.ok === false) return; if (typed && now === 'SwoopDive' && !/swoop\s?dive/i.test(typed)) note(`“${typed.slice(0, 40)}” cannot be a name: it needs at least two letters. It is called SwoopDive.`, true); else note(`Saved. It is called ${now}.`); }); $('teach').addEventListener('click', teach); $('teach-stop').addEventListener('click', () => api.call('stopTeach')); $('forget-voice').addEventListener('click', () => act('forgetVoice', {}, 'Your voice is forgotten. It answers to everybody again.'));
@@ -417,12 +424,6 @@ $('known-on').addEventListener('change', () => act('set', { knownStart: $('known
 $('seek-on').addEventListener('change', () => act('set', { findSkills: $('seek-on').checked }));
 $('hide-managers').addEventListener('change', () => act('set', { hideManagers: $('hide-managers').checked }));
 for (const k of ['callTape', 'callTapeSay', 'callUsb', 'callAloud']) $(k).addEventListener('change', () => act('set', { [k]: $(k).checked })); $('calls-open').addEventListener('click', () => act('callsFolder', {}));
-/** While SwoopDive speaks in a call, its own voice is the microphone of the computer. The user is heard through the one from before all the same, and never through a phone. */
-let lastMic = '';
-async function myMic(audio) {
-  const md = navigator.mediaDevices; const got = await md.getUserMedia({ audio, video: false }); const t = got.getAudioTracks()[0]; const label = (t && t.label) || ''; if (!/SwoopDive Voice|VB-Audio (?:Virtual )?Cable/i.test(label)) { lastMic = label; return got; }
-  const all = (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.label && !/SwoopDive Voice|VB-Audio (?:Virtual )?Cable|iphone|ipad/i.test(d.label)); const d = all.find((x) => x.label === lastMic) || all[0]; if (!d) return got; got.getTracks().forEach((x) => x.stop()); return md.getUserMedia({ audio: { ...audio, deviceId: { exact: d.deviceId } }, video: false });
-}
 /** The microphone for calls (the Mac): is it there, and the button that puts it there. */
 const callMic = (s) => { $('call-mic').hidden = !s || !(s.can || s.cable); $('call-mic-own').hidden = !(s && s.cable && s.deaf); if (s && s.cable) { $('call-usb-set').hidden = $('call-mic-add').hidden = true; $('call-mic-text').textContent = s.deaf ? 'Windows has made the sound cable VB-CABLE your loudspeaker, so you may hear nothing.' : s.there ? 'VB-CABLE is on this PC: in a call the other side hears SwoopDive directly. Your own microphone is back after the call.' : 'In a call SwoopDive speaks through your loudspeaker, so take your headphones off. That works for calls in a browser. Some other programs take out what comes from the loudspeaker. When the sound cable VB-CABLE by VB-Audio is on this PC, SwoopDive uses it by itself, and its voice goes straight into every call.'; return; } $('call-mic').hidden = !s || !s.can; $('call-usb-set').hidden = !s || !(s.can || s.there); if (!s || !s.can) return; $('call-mic-add').hidden = !!s.there; $('call-mic-text').textContent = s.there ? 'SwoopDive Voice is installed: in a call the other side hears SwoopDive directly.' : s.old ? 'SwoopDive Voice is here in an older version. Install the new one, so that people hear SwoopDive in calls.' : 'Programs for calls take out what comes from the loudspeaker, so nobody would hear SwoopDive. SwoopDive Voice is a microphone of its own that brings its voice straight into the call. The Mac asks for your password once, and its sound stops for a second.'; };
 $('call-mic-add').addEventListener('click', async () => { $('call-mic-add').disabled = true; const r = await api.call('callMic', { action: 'install' }).catch((e) => ({ ok: false, error: e.message })); $('call-mic-add').disabled = false; if (r && r.ok) { callMic(r); note(r.text); } else note((r && r.error) || 'It could not be installed.', true); });

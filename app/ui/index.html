@@ -40,6 +40,7 @@
   <p id="version"></p>
 </nav>
 <main>
+  <div id="deaf" role="alert" hidden><span id="deaf-text" dir="auto"></span><button id="deaf-fix" class="main">Turn it on</button><button id="deaf-hide">Not now</button></div>
   <section id="job">
     <h1>What should SwoopDive do?</h1>
     <div id="yes" class="card" hidden>
@@ -239,6 +240,7 @@
       <div class="card sets" id="voice-options" hidden>
         <div class="set" data-words="microphone, talk, speak, dictate, speech"><label class="tick"><input type="checkbox" id="voice"> Voice is on</label><p class="more" id="voice-how" hidden></p></div>
         <div class="set" data-words="send, dictation"><label><span>When you stop talking</span><select id="voiceAuto"><option value="yes">Send at once</option><option value="no">Show the text first</option></select></label></div>
+        <div class="set" id="mic-row" data-words="microphone, mic, input, headset, device"><label><span>Microphone</span><select id="micName"></select></label><p class="more" id="mic-how">When one does not work, SwoopDive tries the others by itself and tells you.</p></div>
         <div class="set" id="voice-language" data-words="hindi, bengali, german, arabic, speech"><label><span>Language you speak</span><select id="voiceLanguage"></select></label></div>
         <div class="set" id="answer-language" data-words="hindi, bengali, german, arabic, speak, talk, answer"><label><span>Language it answers in</span><select id="answerLanguage"></select></label></div>
         <div class="set" data-words="pause, wait, silence, cut off, seconds"><label><span>Wait after I pause, before it starts</span><select id="voicePause"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label><p class="more" hidden>So long it is silent before what you said counts as finished. A sentence that is clearly not over yet gets almost twice as long. “Stop” always counts at once.</p></div>
@@ -592,6 +594,7 @@
 <script src="files.js"></script>
 <script src="picker.js"></script>
 <script src="brands.js"></script>
+<script src="mic.js"></script>
 <script src="app.js"></script>
 <script src="camera.js"></script>
 <script src="absent.js"></script>

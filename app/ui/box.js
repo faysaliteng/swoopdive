@@ -28,6 +28,8 @@ const mood = (cls = '') => { $('box').classList.remove('good', 'bad', 'ask', 'ca
 const sending = (how) => { auto = how === 'auto'; $('ask').setAttribute('aria-pressed', String(!auto)); $('auto').setAttribute('aria-pressed', String(auto)); };
 let asks = false; /* a question of the job stands there: the next step says that it was answered */ const state = (text, cls = '') => { asks = false; $('state').textContent = text; mood(cls); };
 /** It sounded like its name: the sign looks up at once, before it is known for certain. When it was not, the light goes out again and nothing else has happened. */
+/** It hears nothing, and why: that stays until it is over, in the bar with a button against it, and beside the round button as words. */
+let dumb = ''; function deaf(e) { const was = dumb; dumb = e.on ? e.text : ''; $('deaf').hidden = !e.on; $('box').classList.toggle('deaf', !!e.on); if (e.on) { $('deaf-text').textContent = e.text; $('deaf-fix').textContent = e.busy ? 'One moment…' : e.button || 'Try again'; $('deaf-fix').disabled = !!e.busy; told(''); air.say(e.text, { ms: 0 }); } else if (was) told('I hear you again.'); }
 let glance = null; const looksUp = () => { clearTimeout(glance); $('box').classList.add('maybe'); glance = setTimeout(() => $('box').classList.remove('maybe'), 900); };
 /** The ring around the sign: works, talks, listens, hears you, or is only waiting for its name. */
 const ring = () => { const c = $('box').classList; const on = { talks: aloud, hears: !aloud && talking && !!mic.hearing, listens: !aloud && talking && !mic.hearing, busy: (working || checking) && !rests && !aloud && !talking, ears: ears && !calm }; for (const k of Object.keys(on)) c.toggle(k, on[k]); if (!talking) air.rest(); air.buttons(); };
@@ -125,6 +127,7 @@ for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) $('box').a
 $('t').addEventListener('keyup', () => api.call('near', { typed: !!$('t').value.trim() })); $('t').addEventListener('input', () => { typed = true; grow(); slim(); if (talking) api.call('unlisten'); write(true); }); // typing is an answer too
 $('f').addEventListener('submit', (e) => { e.preventDefault(); if (talking) api.call('done'); else send(); });
 for (const how of ['ask', 'auto']) $(how).addEventListener('click', async () => { if (auto === (how === 'auto')) return; const r = await api.call('sends', { how }); if (r && r.ok) { sending(how); told(auto ? 'Auto: one command does everything, sending and buying included.' : 'I ask before I send, post, order or pay for anything.'); } });
+$('deaf-fix').addEventListener('click', async () => { const r = await api.call('micFix'); if (r && r.ok === false) told(r.error, true, 15000); else if (r && r.why && dumb) told(r.why, false, 15000); }); api.call('micState').then((e) => { if (e && e.on) deaf(e); }).catch(() => {});
 $('unnote').addEventListener('click', async () => { noted(''); const r = await api.call('unnote'); told(r && r.ok ? 'Forgotten.' : (r && r.error) || 'That did not work.', !(r && r.ok)); });
 $('yes').addEventListener('click', async () => { $('answer').hidden = true; const r = await api.call('yes'); if (!r || !r.ok) told((r && (r.error || r.why)) || 'That did not work.', true, 15000); else if (r.did === 'plan') { agreed(); told(r.why, false, 20000); } });
 /** The yes to a plan needs no job, so nothing else ends the question. */
@@ -191,7 +194,7 @@ api.on((e) => {
   if (e.kind === 'schedule') { planned(e.show); if (e.text && !e.show) told(e.text, false, 20000); return; }
   if (e.kind === 'watch') { watching(e); return; } if (e.kind === 'standby') { standing(e); return; }
   if (e.kind === 'bar') { if (e.wrote) { writing = false; clearTimeout(rest); $('t').blur(); } else if (e.write) { writing = true; slim(); if (!talking) $('t').focus(); } slim(); look(); return; }
-  if (e.kind === 'maybe') { looksUp(); return; }
+  if (e.kind === 'maybe') { looksUp(); return; } if (e.kind === 'mic_trouble') { deaf(e); return; } if (e.kind === 'mic_other') { told(e.text, false, 9000); return; }
   if (e.kind === 'voice') { voice(e); return; }
   if (e.kind === 'voice_get' && e.ended) { look(); return; }
   if (e.kind === 'voice_text' && e.from !== 'win') { setText(e.text); told('Enter starts it.'); slim(); write(true); return; }

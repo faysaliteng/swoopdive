@@ -283,6 +283,8 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     /** A job begins in which a card may come: the engine is there in time. */
     near() { if (on() && !engine) { start(); sound(); } },
     speaking: () => !!speaking,
+    /** Somebody is to be heard now, whether a microphone can be opened or not. */
+    wants: () => !closed && !!(turn || hands()),
     /** The key or button is still down. */
     hold() { if (turn && turn.mode === 'tap') { turn.mode = 'hold'; op('hold', turn.id); } },
     /** Key up: a short press, or a slow one before a word was said, was a tap, and goes on by itself. */
