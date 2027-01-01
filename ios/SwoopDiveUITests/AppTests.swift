@@ -11,13 +11,15 @@ import XCTest
     private func wait(_ e: XCUIElement, _ s: Double = 10, _ why: String = "", line: UInt = #line) { XCTAssert(e.waitForExistence(timeout: s), "\(why) \(e) is not there", line: line) }
     /** The phone's own question about a permission, if the test device still asks. */
     private func allow() { let b = XCUIApplication(bundleIdentifier: springboard).buttons; for t in ["Allow Full Access", "Allow", "OK", "Continue"] where b[t].exists { b[t].tap(); return } }
+    /** A slow machine sometimes loses a tap: the field must really have the keyboard before something is typed. */
+    private func type(_ t: String, _ e: XCUIElement) { for _ in 0..<5 { e.tap(); if (e.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }; usleep(700_000) }; e.typeText(t) }
     private func begin(name: String = "Nova", key: String = "good-key") {
-        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; n.tap(); n.typeText(name); app.buttons["start"].tap(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name)
+        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name)
         if !app.buttons["choose"].waitForExistence(timeout: 3) { app.buttons["Settings"].tap(); the("ai").tap() } else { app.buttons["choose"].tap() } // where Apple's own model is there, it is already chosen
-        let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; a.tap(); a.typeText("http://127.0.0.1:\(server.port)/v1"); let k = app.secureTextFields["key"]; k.tap(); k.typeText(key); app.buttons["use"].tap()
+        let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; type("http://127.0.0.1:\(server.port)/v1", a); let k = app.secureTextFields["key"]; type(key, k); app.buttons["use"].tap()
     }
     private func home() { let d = app.buttons["Done"]; if d.waitForExistence(timeout: 2) { d.tap() } else if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap(); if d.waitForExistence(timeout: 2) { d.tap() } } }
-    private func give(_ order: String, agree: Bool = false) { let f = the("order"); wait(f); f.tap(); f.typeText(order); app.buttons["round-send"].tap(); if agree { let b = app.alerts.buttons["Agree"]; wait(b); see("3 Agree"); b.tap() } }
+    private func give(_ order: String, agree: Bool = false) { let f = the("order"); wait(f); type(order, f); app.buttons["round-send"].tap(); if agree { let b = app.alerts.buttons["Agree"]; wait(b); see("3 Agree"); b.tap() } }
     private func answer(_ part: String, _ s: Double = 15, line: UInt = #line) { let e = app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label CONTAINS %@", part)).firstMatch; let end = Date().addingTimeInterval(s); while !e.exists, Date() < end { allow(); _ = e.waitForExistence(timeout: 1) }; if !e.exists { see("missing answer") }; XCTAssert(e.exists, "no answer with “\(part)”; there is: \(app.staticTexts.matching(identifier: "answer").allElementsBoundByIndex.map(\.label)) \(the("notice").exists ? the("notice").label : "")", line: line) }
 
     /** The hardest first: stop, in the middle of a long answer that is also read aloud. */
