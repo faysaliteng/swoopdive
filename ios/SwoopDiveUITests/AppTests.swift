@@ -86,6 +86,13 @@ import XCTest
         forgetAnswers(); app.launchEnvironment["SWOOP_DOORS"] = "microphone"; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("23 Only the microphone"); let asked = doors(); XCTAssertEqual(asked.count, 1, "\(asked)"); wait(app.staticTexts["called"])
         service(); home(); give("What is on tomorrow?", agree: true); answer("Tomorrow: ")
     }
+    /** With a made-up microphone: the files are loaded only after a yes, the ring is green while it hears, and it goes off after a long silence and when the app leaves the screen. */
+    func testMicrophoneManners() {
+        app.terminate(); app.launchEnvironment["SWOOP_MIC"] = "files"; app.launchEnvironment["SWOOP_REST"] = "8"; app.launch(); begin(); home(); let talk = app.buttons["round-talk"]; XCTAssertEqual(talk.label, "Talk"); talk.tap()
+        let a = app.alerts.firstMatch; wait(a); XCTAssert(a.label.contains("files for hearing English"), a.label); see("24 Files for hearing"); a.buttons["Load"].tap(); wait(app.staticTexts["I am listening."]); XCTAssertEqual(talk.label, "Stop listening"); see("25 Listening")
+        wait(the("notice"), 20); XCTAssert(the("notice").label.contains("heard nothing"), the("notice").label); XCTAssertEqual(talk.label, "Talk")
+        talk.tap(); wait(app.staticTexts["I am listening."]); XCUIDevice.shared.press(.home); sleep(2); app.activate(); wait(the("notice")); XCTAssert(the("notice").label.contains("left SwoopDive"), the("notice").label); XCTAssertEqual(talk.label, "Talk"); see("26 Off after leaving")
+    }
     /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
         app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("13 Big letters, questions"); doors(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)

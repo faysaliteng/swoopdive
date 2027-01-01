@@ -11,6 +11,7 @@ struct TalkView: View {
         ZStack { Ground(); VStack(spacing: 0) { head; talk; foot } }
             .alert("To talk with me I need the microphone", isPresented: $model.needsMicrophone) { Button("Open Settings", action: openSettings); Button("Type instead", role: .cancel) { typing = true } } message: { Text("The iPhone does not let me hear you yet. You can change that in its settings. Everything else works by typing, too.") }
             .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
+            .alert("Load Apple's files for hearing \(model.needsFiles ?? "")?", isPresented: .init(get: { model.needsFiles != nil }, set: { if !$0 { model.needsFiles = nil } })) { Button("Load") { Task { await model.talk(load: true) } }; Button("Not now", role: .cancel) {} } message: { Text("They turn your voice into words on this iPhone. They are loaded from Apple once. Until then you can type.") }
             .alert("May your words go to \(model.asksConsent?.who ?? "")?", isPresented: .init(get: { model.asksConsent != nil }, set: { if !$0, model.asksConsent != nil { model.agree(false) } })) {
                 Button("Agree") { model.agree(true) }; Button("Not now", role: .cancel) { model.agree(false) }
             } message: { Text("To answer, SwoopDive sends \(model.asksConsent?.who ?? "") what you say or type, and what an order needs: for example the calendar entries, contacts or pictures you ask about, and what it remembers of you. It goes there directly with your own key. Your voice itself stays on this iPhone.") }
@@ -48,14 +49,14 @@ struct TalkView: View {
                 TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
                 if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } }
                 if written { round("arrow.up", "Send", Ink.sea, send) } // also while it works or speaks: the new order takes the old one's place
-                if !(busy && written) { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.talking ? model.level : 0); if model.talking { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
+                if !(busy && written) { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.hears ? model.level : 0); if model.hears { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
             }
         }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
     }
     private func round(_ n: String, _ l: String, _ c: Color, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.headline).foregroundStyle(Ink.onSea).frame(width: 50, height: 50).background(c, in: .circle) }.accessibilityLabel(l).accessibilityIdentifier("round-\(l.lowercased())").padding(.bottom, 3) }
     private var written: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private func send() { let t = text; text = ""; Task { await model.order(t) } }
-    private var status: String? { switch model.state { case .resting: nil; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
+    private var status: String? { switch model.state { case .resting: nil; case .waking: "One moment."; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
 }
 
 struct Bubble: View {

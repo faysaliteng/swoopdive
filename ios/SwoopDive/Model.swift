@@ -7,40 +7,53 @@ import UIKit
 /** The app's heart: one talk, one job at a time, and a stop that ends everything. */
 @MainActor @Observable final class Model {
     static let shared = Model()
-    enum State: Equatable { case resting, listening, thinking, doing(String), speaking, pausing(String) }
+    enum State: Equatable { case resting, waking, listening, thinking, doing(String), speaking, pausing(String) }
 
     private(set) var settings: Settings; private(set) var chat = Chat(); private(set) var chats: [Chat] = []; private(set) var memory: [String] = []; private(set) var skills: [Skill] = []
     private(set) var state = State.resting; private(set) var level = 0.0; private(set) var hearing = ""; var notice: String?
     /** An order that waits until the person has agreed that their words go to this service. */
     private(set) var asksConsent: Consent?
     struct Consent: Equatable { let key, who, order: String; let spoken: Bool }
-    /** The microphone is on, and the conversation goes on by itself. */
+    /** The conversation goes on by itself: the microphone is on, or is being switched on. */
     private(set) var talking = false
+    /** The microphone really hears: only then the ring is green. */
+    private(set) var hears = false
     /** The round button was pressed, but the microphone was refused: the page says what is missing and shows the way. */
     var needsMicrophone = false
+    /** Apple's files for hearing this language are missing: the person is asked before they are loaded. */
+    var needsFiles: String?
 
     @ObservationIgnored private let shelf: Shelf
     @ObservationIgnored private let mouth = Mouth()
-    @ObservationIgnored private let mic = Mic()
+    @ObservationIgnored private let mic: any Hearer
     @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self)), nap: { try await Task.sleep(for: .seconds($0 * Model.slower)) })
     #if DEBUG
     /** The test machines are slow: between seeing the three seconds and pressing Stop more than three can pass there. */
     private nonisolated static let slower = Double(ProcessInfo.processInfo.environment["SWOOP_SLOWER"] ?? "") ?? 1
+    static var rest = Double(ProcessInfo.processInfo.environment["SWOOP_REST"] ?? "") ?? Listening.REST
     #else
     private nonisolated static let slower = 1.0
+    private static let rest = Listening.REST
     #endif
     /** What a job needs while it runs, and nobody has to see. */
-    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, loudAt = 0.0, gap = false, aloud = true }
+    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, loudAt = 0.0, gap = false, aloud = true, away = false, talks = 0, watch: [any NSObjectProtocol] = [] }
     @ObservationIgnored private var my = Inner()
     private var busy: Bool { my.work != 0 }
 
-    init() {
+    init(mic: (any Hearer)? = nil) {
+        #if DEBUG
+        self.mic = mic ?? (MadeUpMic.wanted ? MadeUpMic() : Mic())
+        #else
+        self.mic = mic ?? Mic()
+        #endif
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "SwoopDive")
         #if DEBUG
         if ProcessInfo.processInfo.environment["SWOOP_FRESH"] == "1" { try? FileManager.default.removeItem(at: base); for s in Services.all { try? Keys.write(s.id, "") } } // the tests begin like a first start
         #endif
         shelf = Shelf(base); settings = shelf.settings; memory = shelf.memory; skills = shelf.skills; chats = shelf.chats
-        mouth.changed = { [weak self] in self?.look() }; mic.heard = { [weak self] in self?.heard($0) }; mic.loud = { [weak self] in self?.loud($0) }; mic.broken = { [weak self] why in self?.hush(); if let why { self?.notice = why } }
+        mouth.changed = { [weak self] in self?.look() }; self.mic.heard = { [weak self] in self?.heard($0) }; self.mic.loud = { [weak self] in self?.loud($0) }; self.mic.broken = { [weak self] why in self?.hush(); if let why { self?.notice = why } }
+        let c = NotificationCenter.default
+        my.watch = [c.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.left() } }, c.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.my.away = false } }]
     }
 
     // MARK: Settings
@@ -85,6 +98,7 @@ import UIKit
         if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil
         if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); _ = set("own_name", n); let a = "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         if let m = missing { notice = m; return m }
+        let more = More(); defer { more.end() }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
         if settings.service != "apple", !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
 
@@ -121,9 +135,9 @@ import UIKit
     }
     private func write(_ w: String) { if chat.lines.last?.mine != false { chat.lines.append(Line(mine: false, text: "")) }; let i = chat.lines.count - 1; if my.gap, !chat.lines[i].text.isEmpty { chat.lines[i].text += "\n\n" }; my.gap = false; chat.lines[i].text += w }
     private func tell(_ a: String) { if chat.lines.last?.mine == false { chat.lines[chat.lines.count - 1].text = a } else if !a.isEmpty { chat.lines.append(Line(mine: false, text: a)) } }
-    private func say(_ s: String) { guard settings.speak, my.aloud else { return }; mouth.say(s, or: listens, chosen: settings.voice, speed: settings.speed) }
+    private func say(_ s: String) { guard settings.speak, my.aloud, !my.away else { return }; mouth.say(s, or: listens, chosen: settings.voice, speed: settings.speed) }
     /** What is to be seen now. */
-    private func look() { if busy { return }; state = mouth.speaking ? .speaking : talking ? .listening : .resting }
+    private func look() { if busy { return }; state = mouth.speaking ? .speaking : talking ? hears ? .listening : .waking : .resting }
 
     // MARK: Talks
     private func keep() { guard !chat.lines.isEmpty else { return }; chat.at = Date(); shelf.keep(chat); chats = shelf.chats }
@@ -136,15 +150,23 @@ import UIKit
     func voices() async -> [Voices.Voice] { await mouth.voices() }
     var listens: String { settings.language.isEmpty ? Locale.preferredLanguages.first ?? "en-US" : settings.language }
     func toggle() { if talking { hush() } else { Task { await talk() } } }
-    func talk() async {
-        guard !talking else { return }; notice = nil; if AVAudioApplication.shared.recordPermission == .denied { needsMicrophone = true; return }; talking = true; my.ears = Listening(pause: settings.pause); hearing = ""; look(); UIApplication.shared.isIdleTimerDisabled = true
-        do { try await mic.start(language: listens, words: [settings.name, "SwoopDive", "stop"], loading: { [weak self] in await self?.loading() }); if !talking { mic.stop(); return }; if notice == Self.LOADING { notice = nil } } catch { guard talking else { return }; hush(); if AVAudioApplication.shared.recordPermission == .denied { needsMicrophone = true; return }; notice = (error as? LocalizedError)?.errorDescription ?? "The microphone could not be used."; return }
+    /** `load`: the person has agreed that Apple's files for hearing are loaded. */
+    func talk(load: Bool = false) async {
+        guard !talking else { return }; notice = nil; if AVAudioApplication.shared.recordPermission == .denied { needsMicrophone = true; return }
+        talking = true; hears = false; my.talks += 1; let mine = my.talks; my.ears = Listening(pause: settings.pause); hearing = ""; look(); UIApplication.shared.isIdleTimerDisabled = true
+        do { try await mic.start(language: listens, words: [settings.name, "SwoopDive", "stop"], load: load, loading: { [weak self] p in await self?.loading(p, mine) }) } catch {
+            guard mine == my.talks, talking else { return }; hush()
+            if let m = error as? Ears.Missing { needsFiles = m.language } else if AVAudioApplication.shared.recordPermission == .denied { needsMicrophone = true } else { notice = (error as? LocalizedError)?.errorDescription ?? "The microphone could not be used." }; return
+        }
+        guard mine == my.talks, talking else { return }; hears = true; if notice?.hasPrefix(Self.LOADING) == true { notice = nil }; look()
         my.ticks = Task { [weak self] in while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)); self?.tick() } }
     }
-    static let LOADING = "The iPhone is loading its speech recognition for this language, once."
-    private func loading() { notice = Self.LOADING }
+    static let LOADING = "Loading Apple's files for hearing you, once"
+    private func loading(_ p: Progress, _ mine: Int) { Task { [weak self] in while let self, self.talking, !self.hears, mine == self.my.talks { let n = Int(p.fractionCompleted * 100); self.notice = Self.LOADING + (n > 0 && n < 100 ? ": \(n) %." : "."); try? await Task.sleep(for: .milliseconds(500)) } } }
     /** The microphone goes off; an answer that is being given goes on. */
-    func hush() { talking = false; my.ticks?.cancel(); my.ticks = nil; mic.stop(); level = 0; hearing = ""; my.ears.clear(); UIApplication.shared.isIdleTimerDisabled = false; look() }
+    func hush() { talking = false; hears = false; my.talks += 1; my.ticks?.cancel(); my.ticks = nil; mic.stop(); level = 0; hearing = ""; my.ears.clear(); UIApplication.shared.isIdleTimerDisabled = false; if notice?.hasPrefix(Self.LOADING) == true { notice = nil }; look() }
+    /** SwoopDive is no longer on the screen: it does not listen and does not speak there. Work that was begun may still finish, as long as iOS lets it. */
+    func left() { my.away = true; mouth.stop(); if talking { hush(); notice = "The microphone went off when you left SwoopDive." } }
     private var clock: Double { ProcessInfo.processInfo.systemUptime }
     private func loud(_ l: Float) { level = Double(l); if l > 0.55 { my.loudAt = clock } }
     private func heard(_ p: Hearing.Piece) {
@@ -153,8 +175,16 @@ import UIKit
     }
     private func tick() {
         my.ears.pause = settings.pause; if my.loudAt > 0, clock - my.loudAt < 0.15, !mouth.speaking { my.ears.voice(at: my.loudAt) }
+        if my.ears.tired(at: clock, busy: busy || mouth.speaking, after: Self.rest) { hush(); notice = "I heard nothing for three minutes, so the microphone is off."; return }
         guard let o = my.ears.due(at: clock, busy: busy || mouth.speaking) else { return }; mic.settle(); hearing = ""; Task { await order(o, spoken: true) }
     }
+}
+
+/** An order often opens another app. Then iOS gives the work that was begun a little time to finish, about half a minute. */
+@MainActor private final class More {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    init() { id = UIApplication.shared.beginBackgroundTask(withName: "order") { [weak self] in MainActor.assumeIsolated { self?.end() } } }
+    func end() { guard id != .invalid else { return }; UIApplication.shared.endBackgroundTask(id); id = .invalid }
 }
 
 /** What is being done, in words for people. */

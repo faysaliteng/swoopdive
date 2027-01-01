@@ -30,9 +30,11 @@ public final class Ears: Sendable {
     private let analyzer: SpeechAnalyzer; private let input: AsyncStream<AnalyzerInput>; private let feed: AsyncStream<AnalyzerInput>.Continuation; private let results: @Sendable () -> AsyncThrowingStream<Hearing.Piece, any Error>
 
     public struct Deaf: LocalizedError { public let words: String; public var errorDescription: String? { words } }
+    /** Apple's files for hearing this language are not on the iPhone yet, and nobody has agreed to load them. */
+    public struct Missing: Error, Equatable { public let language: String; public init(language: String) { self.language = language } }
 
-    /** Gets ready for a language: the newer way where the phone has it, otherwise the one of the keyboard's dictation. What is missing is loaded from Apple, once. */
-    public init(_ wanted: Locale, words: [String] = [], loading: @Sendable () async -> Void = {}) async throws {
+    /** Gets ready for a language: the newer way where the phone has it, otherwise the one of the keyboard's dictation. What is missing is loaded from Apple, once, if `load` says so. */
+    public init(_ wanted: Locale, words: [String] = [], load: Bool = true, loading: @Sendable (Progress) async -> Void = { _ in }) async throws {
         let module: any SpeechModule
         if SpeechTranscriber.isAvailable, let l = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) {
             let t = SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: []); module = t; locale = l; kind = "transcriber"
@@ -41,7 +43,7 @@ public final class Ears: Sendable {
             let t = DictationTranscriber(locale: l, contentHints: [], transcriptionOptions: [.punctuation], reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: []); module = t; locale = l; kind = "dictation"
             results = { Self.pieces(t.results) { (String($0.text.characters), $0.range, $0.isFinal) } }
         } else { throw Deaf(words: "This iPhone cannot turn \(Locale.current.localizedString(forIdentifier: wanted.identifier) ?? wanted.identifier) into words yet. You can type.") }
-        if let r = try await AssetInventory.assetInstallationRequest(supporting: [module]) { await loading(); try await r.downloadAndInstall() }
+        if let r = try await AssetInventory.assetInstallationRequest(supporting: [module]) { guard load else { throw Missing(language: Locale.current.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "") ?? locale.identifier) }; await loading(r.progress); try await r.downloadAndInstall() }
         guard let f = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { throw Deaf(words: "The iPhone's speech recognition is not ready. Try again in a moment, or type.") }
         format = f; analyzer = SpeechAnalyzer(modules: [module]); (input, feed) = AsyncStream.makeStream()
         let c = AnalysisContext(); c.contextualStrings[.general] = words; try? await analyzer.setContext(c)

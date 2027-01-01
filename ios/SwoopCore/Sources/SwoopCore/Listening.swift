@@ -6,13 +6,16 @@ public struct Listening: Sendable {
         /** Its name was called while it speaks: it is quiet at once and listens; the work goes on. */
         case quiet }
     public private(set) var shown = ""
-    private var hearing = Hearing(), turn: Turn, wasBusy = false
+    private var hearing = Hearing(), turn: Turn, wasBusy = false, lively: Double?
+    /** After so many seconds without a word the microphone goes off: it costs battery, and nobody should forget that it is on. */
+    public static let REST = 180.0
+    public mutating func tired(at: Double, busy: Bool, after: Double = REST) -> Bool { if busy || lively == nil { lively = at }; return at - lively! >= after }
     public init(pause: Double = 1.5) { turn = Turn(pause: pause) }
     public var pause: Double { get { turn.pause } set { turn.pause = newValue } }
 
     /** `busy`: it works or speaks. `saying`: what its own voice says right now or said a moment ago. */
     public mutating func hear(_ p: Hearing.Piece, at: Double, name: String, busy: Bool, saying: String = "") -> Act {
-        settle(busy); hearing.add(p); let all = hearing.text, last = hearing.latest(); guard !all.isEmpty else { return .nothing }
+        settle(busy); if p.text.contains(where: \.isLetter) { lively = at }; hearing.add(p); let all = hearing.text, last = hearing.latest(); guard !all.isEmpty else { return .nothing }
         if Words.isStop(all, name: name) || Words.isStop(last, name: name), !Self.own(last, saying) { clear(); return .stop }
         if Self.own(all, saying) || Self.own(last, saying) { return .nothing }
         for t in [all, last] where busy || t == all {

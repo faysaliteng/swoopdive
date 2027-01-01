@@ -76,6 +76,7 @@ struct TalksView: View { @Environment(Model.self) private var model; @Environmen
 /** The privacy policy, in the app itself (App Review 5.1.1). */
 struct PrivacyView: View {
     static let parts: [(String, String)] = [
+        ("The microphone", "It is on only after you switched it on, and then the ring around the round button is green. It goes off when you press the button again, when you leave SwoopDive, and after three minutes without a word."),
         ("What stays on this iPhone", "Your voice: it is turned into words on the iPhone and not kept. Your talks, what SwoopDive remembers, your skills and settings: files of this app, which you can delete here. Your keys: in the iPhone's Keychain, only on this iPhone."),
         ("What goes to an AI service", "With Apple's model on the iPhone: nothing. With a service that you choose: what you say or type, the talk so far, what SwoopDive remembers, and what an order needs, for example calendar entries, contacts, pages or pictures. It goes directly from the iPhone to that service with your own key, after you have agreed. What the service does with it stands in its own terms."),
         ("What Akron Logic gets", "Nothing. There is no account, no advertising, no counting of what you do, and no server of ours in between."),
