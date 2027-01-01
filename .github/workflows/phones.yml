@@ -40,6 +40,9 @@ jobs:
       - run: mkdir -p /tmp/web && cd /tmp/web && npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.66.1 && npx playwright install --with-deps ${{ matrix.engine }} > /dev/null
       - name: The reader and the actions in ${{ matrix.engine }}
         run: node --test --test-reporter=spec phones/test/web.test.js
+      - name: Can the checks fail? Copies that are broken on purpose
+        if: matrix.engine == 'chromium' && !cancelled()
+        run: node phones/test/web-mutants.js
 
   android:
     if: contains(github.event.head_commit.message, '[emulator]') || contains(github.event.head_commit.message, '[android]')
