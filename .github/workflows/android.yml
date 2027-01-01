@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['android-30;default', 'android-34;default', 'android-36;google_apis']
+        image: ['android-30;default', 'android-34;default', 'android-36;google_apis', 'android-37.2;google_apis']
     defaults:
       run:
         working-directory: android

@@ -15,8 +15,8 @@ android {
         applicationId = "com.swoopdive.app"
         minSdk = 30 // AccessibilityService.takeScreenshot and "Enter" as an action of a field came with Android 11
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     if (signing != null) signingConfigs.create("owner") {
         storeFile = rootProject.file(signing.getProperty("storeFile")); storePassword = signing.getProperty("storePassword"); keyAlias = signing.getProperty("keyAlias"); keyPassword = signing.getProperty("keyPassword")

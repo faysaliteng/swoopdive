@@ -67,7 +67,8 @@ data class Window(
 )
 
 /** What the service read: windows from the top one down. The app's own windows and the keyboard are not among them. */
-data class Reading(val w: Int, val h: Int, val app: String, val windows: List<Window>, val locked: Boolean = false)
+/** [shut]: the phone is unlocked, and Android shows nothing of what is in front to an app like this one. From Android 14 on its own questions are like that. */
+data class Reading(val w: Int, val h: Int, val app: String, val windows: List<Window>, val locked: Boolean = false, val shut: Boolean = false)
 
 enum class Kind(val word: String) {
     BUTTON("button"), LINK("link"), ENTRY("entry"), FIELD("text field"), PASSWORD("password field"), SWITCH("switch"), CHECK("check box"), RADIO("radio button"),
@@ -120,7 +121,7 @@ data class Thing(
 
 data class Scroller(val area: Area, val forward: Boolean, val backward: Boolean, val node: Int, val window: Int) { val upright get() = area.h >= area.w / 3 }
 
-class Screen(val w: Int, val h: Int, val app: String, val pkg: String, val activity: String, val title: String, val things: List<Thing>, val scrollers: List<Scroller>, val locked: Boolean, val front: Window?) {
+class Screen(val w: Int, val h: Int, val app: String, val pkg: String, val activity: String, val title: String, val things: List<Thing>, val scrollers: List<Scroller>, val locked: Boolean, val front: Window?, val shut: Boolean = false) {
     /** Do these words stand on the screen? */
     fun shows(words: String): Boolean { val n = Names.norm(words); return n.isNotEmpty() && (all.contains(n) || loose.contains(Names.loose(words)) && Names.loose(words).length > 2) }
     private val all by lazy { things.joinToString(" \u0001 ") { Names.norm(listOf(it.name, it.value, it.more, if (it.on == true) "on" else if (it.on == false) "off" else "").joinToString(" ")) + " \u0001 " + Names.norm(it.said).replace("\"", "") } + " \u0001 " + Names.norm(title) + " \u0001 " + Names.norm(app) }
@@ -145,7 +146,7 @@ object ScreenReader {
             val from = things.size; of(w, r, things, scrollers); val at = w.nodes.associateBy { it.id }
             for (i in from until things.size) { var n = at[at[things[i].node]?.parent]; while (n != null && !(n.scrollable && (n.forward || n.backward))) n = at[n.parent]; if (n != null) things[i] = things[i].copy(holder = n.id) }
         }
-        return Screen(r.w, r.h, r.app, front?.pkg ?: "", front?.activity ?: "", front?.title ?: "", things.take(MOST), scrollers, r.locked, front)
+        return Screen(r.w, r.h, r.app, front?.pkg ?: "", front?.activity ?: "", front?.title ?: "", things.take(MOST), scrollers, r.locked, front, r.shut)
     }
 
     /**

@@ -45,6 +45,14 @@ class OwnTest {
         for ((t, l) in listOf("Open Calculator." to listOf("open Calculator"), "please open the Clock app" to listOf("open Clock"), "go home" to listOf("home"), "go back" to listOf("back"), "scroll down" to listOf("scroll 20"), "open Clock and scroll down" to listOf("open Clock", "scroll 20"), "show my notifications" to listOf("key notifications"), "ক্যালকুলেটর খোলো" to listOf("open ক্যালকুলেটর"))) assertEquals(t, l, Quick.read(t)?.lines)
         for (t in listOf("open the message from Kim", "open example.com", "open Clock and set an alarm", "open the door", "is it open?", "start a timer for ten minutes", "buy milk")) assertNull(t, Quick.read(t))
     }
+    /** The same cases as the computer version's (test/swoopdive-drafts.test.js). */
+    @Test fun `a draft stays one, in the words of a hundred orders`() {
+        val o = org.json.JSONObject(javaClass.getResource("/drafts.json")!!.readText()); val wrong = ArrayList<String>()
+        for ((k, v) in listOf("kept" to true, "wanted" to false)) { val a = o.getJSONArray(k); assertTrue(a.length() > 40); for (i in 0 until a.length()) if (Drafts.stays(listOf(a.getString(i))) != v) wrong += "$k: ${a.getString(i)}" }
+        assertEquals("", wrong.joinToString("\n"))
+        for ((t, v) in listOf(listOf("Draft a post about the lake", "post it") to false, listOf("Draft a post about the lake", "yes") to false, listOf("Draft a post about the lake", "Add that I’ll post the photos tomorrow.") to true, listOf("Write Ana that I come", "wait, don’t send it yet") to true, listOf("Write Ana that I come", "wait, don’t send it yet", "ok now send it") to false, listOf("Entwirf eine Mail", "ja, schick es ab") to false)) assertEquals("$t", v, Drafts.stays(t))
+        assertTrue(Drafts.stays(listOf("make it shorter"), listOf("Draft a post about the lake", "add a line on the boat"))); assertFalse("another job came in between", Drafts.stays(listOf("make it louder"), listOf("Draft a post about the lake", "Play some music")))
+    }
     @Test fun `what stays a draft`() {
         for (t in listOf("Draft a post about our summer party", "Write a mail to Kim but don't send it yet", "Write to Kim that I come and let me see it first", "schreib Kim eine Nachricht, aber noch nicht senden", "Save it as a draft", "Kim को मैसेज लिखो, अभी मत भेजना")) assertTrue(t, Drafts.stays(listOf(t)))
         for (t in listOf("Write to Kim: don't send the parcel yet", "Tell Kim hello", "Post that we are open on Sunday", "Tell Kim not to send the draft today", "Send the draft to Kim")) assertFalse(t, Drafts.stays(listOf(t)))

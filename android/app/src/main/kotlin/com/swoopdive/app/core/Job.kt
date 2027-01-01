@@ -59,6 +59,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     /** The screen as the AI may know it. Waits while the system asks the person something. */
     fun free(): Screen {
         val s = screen()
+        if (s.shut) { shut(); return free() }
         if (rules.zone(s) is Zone.System) { systemFirst(); return free() }
         if (s.locked) throw Fail(LOCKED)
         return s
@@ -67,7 +68,13 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         control.systemAsks("Android asks you something. Please answer it yourself. I go on when it is gone.") { rules.zone(screen()) !is Zone.System }
         remarks += "The system asked the person something, and they have answered it."; hands.calm(800)
     }
-    private fun guarded(s: Screen): Screen = when (val z = rules.zone(s)) {
+    /** While an app starts, nothing can be read for a moment either. What stays like that is the person's. */
+    private fun shut() {
+        for (i in 1..12) { control.nap(200); if (!screen().shut) return }
+        control.systemAsks("Android lets only you see and press what is in front now. Please do it yourself. I go on when it is gone.") { !screen().shut }
+        remarks += "Something was in front that Android shows only to the person. They have dealt with it."; hands.calm(800)
+    }
+    private fun guarded(s: Screen): Screen = if (s.shut) { shut(); guarded(screen()) } else when (val z = rules.zone(s)) {
         Zone.Free -> s
         Zone.System -> { systemFirst(); guarded(screen()) }
         Zone.Locked -> throw Fail(LOCKED)
@@ -128,7 +135,9 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             val mine = calm + minOf(ms(b), LOOK_MS) + 120; waited += mine
             if (s.print != last) { last = s.print; still = 0 } else still += mine
             // A page may still be on its way. One that stands still and goes on further down is looked through sooner.
-            if (waited > WAIT_MS || s.main != null && still > CALM_MS || ms(from) > MOST_MS) break
+            // What was only just opened and is still nearly empty is on its way: a page that comes over the network.
+            val comes = openedAt != 0L && ms(openedAt) < COMES_MS && s.main == null && s.things.size < 12
+            if (waited > WAIT_MS && !comes || s.main != null && still > CALM_MS || ms(from) > MOST_MS) break
             control.nap(120)
         }
         for (down in listOf(true, false)) for (i in 1..12) {
@@ -263,11 +272,13 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         hands.calm(400)
     }
 
+    private var openedAt = 0L
     private fun open(c: Step.Open) {
         if (rules.managerNamed(c.app)) throw Fail("this is a password manager, and those are hidden from you")
         val s = screen(); if (rules.zone(s) is Zone.System) systemFirst()
         if (s.locked) throw Fail(LOCKED)
         hands.open(c.app)?.let { throw Fail(it) }
+        openedAt = System.nanoTime()
         control.nap(250); hands.calm(1500)
         for (i in 1..20) { val n = screen(); if (n.pkg != s.pkg || n.print != s.print) break; if (i > 3 && n.pkg == s.pkg && i > 6) break; control.nap(150) }
         hands.calm(700)
@@ -336,6 +347,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
 
     companion object {
         const val WAIT_MS = 2500L
+        const val COMES_MS = 9000L
         const val CALM_MS = 600L
         /** So much of one look counts as waiting. */
         const val LOOK_MS = 250L

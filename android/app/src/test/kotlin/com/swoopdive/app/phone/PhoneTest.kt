@@ -67,11 +67,18 @@ class PhoneTest {
     private var besides: () -> List<AccessibilityWindowInfo> = { emptyList() }
     private fun window(n: Int, at: Rect, root: AccessibilityNodeInfo?) = AccessibilityWindowInfo().also { w -> shadowOf(w).apply { root?.let { setRoot(it) }; setId(n); setLayer(1); setType(AccessibilityWindowInfo.TYPE_APPLICATION); setBoundsInScreen(at) } }
     private var done = 0
+    /** So many gestures come down on the box, as on a phone that is too busy to move it away in time. */
+    private var inWay = 0
+    private fun touch(v: View, rawX: Float, rawY: Float) {
+        val b = box(); val at = IntArray(2).also { a -> var x: View? = v; while (x != null && x !== b) { a[0] += x.left; a[1] += x.top; x = x.parent as? View } }; val t = SystemClock.uptimeMillis()
+        for (a in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) { val e = android.view.MotionEvent.obtain(t, t, a, rawX, rawY, 0); e.offsetLocation(at[0] + v.width / 2f - rawX, at[1] + v.height / 2f - rawY); b.dispatchTouchEvent(e); e.recycle() }
+    }
     /** What a phone does with a gesture: whatever lies under it is pressed. The box is no part of the app. */
     private fun world() {
         val sh = shadowOf(s as AccessibilityService); val g = sh.gesturesDispatched
         while (done < g.size) {
             val d = g[done++]; val at = FloatArray(2); PathMeasure(android.graphics.Path(d.description().getStroke(0).path).apply { lineTo(-1f, -1f) }, false).getPosTan(0f, at, null); val x = at[0].toInt(); val y = at[1].toInt(); taps += x to y
+            if (inWay > 0) { inWay--; touch(find(box()) { it is android.widget.EditText }!!, at[0], at[1]); d.callback()?.onCompleted(d.description()); continue }
             if (fieldAt.contains(x, y)) focused = true else if (sendAt.contains(x, y)) sent = true else if (wifiAt.contains(x, y)) wifi = !wifi
             d.callback()?.onCompleted(d.description())
         }
@@ -124,6 +131,12 @@ class PhoneTest {
         assertTrue(asked[0], asked[0].contains("\"Message\" text field") && asked[0].contains("\"Wi-Fi\" switch off") && asked[0].contains("The job: Tell Kim hello"))
         // The places the AI is told are those of the smaller picture; the finger goes to those of the screen.
         assertTrue("$taps", taps.any { sendAt.contains(it.first, it.second) && Math.abs(it.first - sendAt.centerX()) < 3 })
+    }
+    @Test(timeout = 60000) fun `its own finger that lands on the box comes again, the person's does what it does`() {
+        fun keyboard() = (box().layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+        s.desk.mode(Mode.AUTO); inWay = 3; job("Tell Kim hello", "fill Message = Hello Kim\nclick Send\ndone Sent at | Kim has your message."); until("the end") { assertFalse("the box took the keyboard", keyboard()); end != null }
+        assertTrue(end!!.say, end!!.done); assertEquals("Hello Kim", text); assertTrue(sent); assertEquals(0, inWay)
+        val p = box().layoutParams as WindowManager.LayoutParams; touch(find(box()) { it is android.widget.EditText }!!, p.x + 200f, p.y + 300f); assertTrue("the person may write", keyboard())
     }
     @Test(timeout = 60000) fun `the box does not grow over what it asks about`() {
         // Just below the box while it works; the box with its question is taller.

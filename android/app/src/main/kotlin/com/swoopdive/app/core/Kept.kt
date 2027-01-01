@@ -93,7 +93,7 @@ class Sessions(private val kept: Kept, private val now: () -> Long = System::cur
     /** What was said so far in the session that is open. */
     fun talk(): List<String> = synchronized(kept) { last()?.lines?.takeLast(24).orEmpty() }
     fun add(lines: List<String>) = synchronized(kept) {
-        val old = last(); fresh = false; val s = Session(old?.id ?: now(), now(), (old?.lines.orEmpty() + lines.map { cut(it, 600) }).takeLast(80))
+        val old = last(); fresh = false; val s = Session(old?.id ?: maxOf(now(), (if (keeps) list().maxOfOrNull { it.id } ?: 0 else 0) + 1), now(), (old?.lines.orEmpty() + lines.map { cut(it, 600) }).takeLast(80))
         if (!keeps) { loose = s; return@synchronized }
         val l = list(); l.removeAll { it.id == s.id }; l.add(s); while (l.size > MOST) l.removeAt(0); save(l)
     }

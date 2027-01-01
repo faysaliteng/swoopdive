@@ -50,7 +50,15 @@ class Box(private val c: Context, private val talk: BoxTalk) {
     private var on = false; private var small = false; private var working = false; private var phase = Phase.OVER; private var began = 0L
     @Volatile private var area = intArrayOf(0, 0, 0, 0)
 
-    private val root = object : FrameLayout(c) { override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP) { focus(false); return true }; return super.dispatchKeyEvent(e) } }
+    /** Where SwoopDive's own finger has just come down, and until when a touch at this very place is taken for it. */
+    @Volatile private var finger: Pair<Float, Float>? = null; @Volatile private var fingerTill = 0L; @Volatile private var caught = false; private var taking = false
+    private val root = object : FrameLayout(c) {
+        /** On a busy phone the box may still lie in the way when the finger comes. That touch is not the person's: the box takes it and does nothing, and it is done again. */
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) { val f = finger; taking = f != null && SystemClock.uptimeMillis() < fingerTill && Math.abs(e.rawX - f.first) < 2.5f && Math.abs(e.rawY - f.second) < 2.5f; if (taking) caught = true }
+            return taking || super.dispatchTouchEvent(e)
+        }
+        override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP) { focus(false); return true }; return super.dispatchKeyEvent(e) } }
     private fun text(size: Float, color: Int, lines: Int = 0) = TextView(c).apply { textSize = size; setTextColor(color); if (lines > 0) { maxLines = lines; ellipsize = TextUtils.TruncateAt.END }; textDirection = View.TEXT_DIRECTION_FIRST_STRONG }
     private fun button(id: Int, look: Glass.Look, f: () -> Unit) = TextView(c).apply { setText(id); isClickable = true; Glass.dress(this, look, true); setOnClickListener { f() }; accessibilityDelegate = asButton }
     private val asButton = object : View.AccessibilityDelegate() { override fun onInitializeAccessibilityNodeInfo(h: View, i: android.view.accessibility.AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(h, i); i.className = "android.widget.Button" } }
@@ -191,7 +199,17 @@ class Box(private val c: Context, private val talk: BoxTalk) {
     }
     /** Does something with the finger. Where it has to go through under the box, the box takes no touch for that moment. */
     fun <T> through(line: List<Pair<Float, Float>>, f: () -> T): T {
-        val hits = line.any { over(it.first, it.second) } || line.zipWithNext().any { (a, b) -> (1..23).any { over(a.first + (b.first - a.first) * it / 24, a.second + (b.second - a.second) * it / 24) } }
+        for (i in 1..4) {
+            finger = line.first(); fingerTill = Long.MAX_VALUE; caught = false
+            val r = try { passing(line, i > 1, f) } finally { fingerTill = SystemClock.uptimeMillis() + 700 }
+            if (on) wait { } // a touch that came to the box has been looked at by then
+            if (!caught) return r
+            SystemClock.sleep(150L * i)
+        }
+        return passing(line, true, f)
+    }
+    private fun <T> passing(line: List<Pair<Float, Float>>, sure: Boolean, f: () -> T): T {
+        val hits = sure || line.any { over(it.first, it.second) } || line.zipWithNext().any { (a, b) -> (1..23).any { over(a.first + (b.first - a.first) * it / 24, a.second + (b.second - a.second) * it / 24) } }
         if (!hits) return f()
         wait { p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; place() }; SystemClock.sleep(60)
         try { return f() } finally { wait { p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv(); place() } }

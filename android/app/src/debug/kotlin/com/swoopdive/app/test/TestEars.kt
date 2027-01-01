@@ -17,6 +17,8 @@ class TestEars : RecognitionService() {
     override fun onStopListening(c: Callback) {}
     override fun onCancel(c: Callback) { if (now === c) now = null; Log.i(FakeAi.TAG, "ear: off") }
 
+    override fun onDestroy() { if (now != null) Log.i(FakeAi.TAG, "ear: off"); now = null; super.onDestroy() }
+
     companion object {
         private var now: Callback? = null; private var segments = false
         fun hear(words: String, whole: Boolean) {

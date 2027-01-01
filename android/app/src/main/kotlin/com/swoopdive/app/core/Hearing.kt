@@ -44,13 +44,14 @@ class Hearing(private val now: () -> Long, private val out: (Heard) -> Unit) {
     /** What is being said, as far as it is understood; it may still change. */
     fun part(text: String) { if (text.isBlank()) return; piece = fresh(text); step(false) }
     /** What was said, for good. More may follow. */
-    fun whole(text: String) { piece = ""; val t = fresh(text); if (t.isNotBlank()) kept = "$kept $t".trim(); step(true) }
+    fun whole(text: String) { piece = ""; val t = fresh(text); spent = ""; if (t.isNotBlank()) kept = "$kept $t".trim(); step(true) }
 
     /** What was carried out already may come once more when the recognition has finished with it. */
     private fun fresh(text: String): String {
         if (spent.isEmpty()) return text
         if (now() - spentAt > AGAIN_MS) { spent = ""; return text }
-        val f = Spoken.flat(text); if (f == spent || spent.endsWith(f) || spent.startsWith(f)) return ""
+        // Its name alone is never an echo: somebody calls it again.
+        val f = Spoken.flat(text); if (f == spent || spent.endsWith(f) || spent.startsWith(f) && ear.called(text) != "") return ""
         return if (f.startsWith("$spent ")) text.trim().split(Regex("\\s+")).drop(spent.split(' ').size).joinToString(" ") else text
     }
 
@@ -59,7 +60,9 @@ class Hearing(private val now: () -> Long, private val out: (Heard) -> Unit) {
 
     private fun step(whole: Boolean) {
         val all = all(); if (all.isEmpty()) return
-        if (saying.isNotEmpty()) { if (!over(all, whole)) return } else if (all == last) return
+        if (saying.isNotEmpty()) { if (!over(all, whole)) return }
+        // The same words once more, now for good and with their full stop: nobody has said anything new, so the waiting does not begin again.
+        else if (Spoken.flat(all) == Spoken.flat(last)) { if (whole && !mine) clear(); return }
         at = now(); last = all
         val rest = ear.called(all)
         if (rest != null || working || isOpen) mine = true
@@ -89,7 +92,8 @@ class Hearing(private val now: () -> Long, private val out: (Heard) -> Unit) {
         if (text.isEmpty()) { if (now() - at >= ALONE_MS) { spend(); open = now() + NAME_MS; out(Heard.Called) }; return }
         if (now() - at >= pause(text)) { spend(); open = 0; out(Heard.Order(text)) }
     }
-    private fun spend() { spent = Spoken.flat(all()); spentAt = now(); clear() }
+    /** Only what was not yet said for good can come again. A second "yes" to a second question is a new one. */
+    private fun spend() { spent = if (piece.isEmpty()) "" else Spoken.flat(all()); spentAt = now(); clear() }
 
     /** So long nobody says anything more before it counts as said. */
     private fun pause(text: String): Long = when {
@@ -112,6 +116,6 @@ class Hearing(private val now: () -> Long, private val out: (Heard) -> Unit) {
         const val NAME_MS = 10_000L
         /** After a question of its own. */
         const val ANSWER_MS = 20_000L
-        private const val AGAIN_MS = 4000L
+        private const val AGAIN_MS = 1500L
     }
 }

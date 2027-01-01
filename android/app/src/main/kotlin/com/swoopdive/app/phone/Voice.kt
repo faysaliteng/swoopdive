@@ -36,7 +36,7 @@ class Voice(private val c: Context, private val part: (String) -> Unit, private 
     var far = false
 
     fun start() { if (wanted) return; wanted = true; fails = 0; go() }
-    fun stop() { wanted = false; main.removeCallbacks(again); r?.destroy(); r = null; heard = false }
+    fun stop() { wanted = false; main.removeCallbacks(again); r?.cancel(); r?.destroy(); r = null; heard = false }
     /** What was heard has been used. The next words begin with a clean ear. */
     fun fresh() { if (!wanted || !heard) return; r?.cancel(); later(0) }
     /** Other languages or names: from the next stretch on. */

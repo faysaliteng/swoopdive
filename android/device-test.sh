@@ -29,7 +29,8 @@ echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb 
 adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent HOME
 adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null
 adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
-for _ in $(seq 30); do order open | grep -q ready && on=1 && break; sleep 1; done
+# A phone that has only just started may overlook the switch: then it is switched off and on once more.
+for i in $(seq 60); do order open | grep -q ready && on=1 && break; [ $((i % 12)) = 0 ] && { adb shell settings delete secure enabled_accessibility_services > /dev/null; sleep 1; adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; }; sleep 1; done
 [ "${on:-}" ] || { echo "Android does not run the service. Is another tool driving this phone?"; kill $logs; exit 1; }
 sleep 1; shot box
 
@@ -45,18 +46,18 @@ adb forward tcp:8799 tcp:8799 > /dev/null; curl -s http://127.0.0.1:8799/picture
 
 begin "Ask first: sending" ask "do fill Message = Hello Kim / click Send // stop not sent"
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; sees Send; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
-begin "Ask first: sending, with a yes" ask "do click Send / done Kim got: Hello Kim | sent"
+begin "Ask first: sending, with a yes" ask "do click Send / scroll 30 / done Kim got: Hello Kim | sent"
 if until_log 30 '^box: ASKING .*SEND'; then order yes > /dev/null; until_log 30 '^end: '; has "it is sent" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi
 begin "Ask first: deleting" ask "do click Delete chat // stop left alone"
 if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; sleep 1; sees "Delete chat"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
-job "Auto: sending" auto "do fill Message = Hello again / click Send / done Kim got: Hello again | sent"; has "it is sent" '^end: done=true'; hasnt "without a question" '^box: ASKING'
+job "Auto: sending" auto "do fill Message = Hello again / click Send / scroll 30 / done Kim got: Hello again | sent"; has "it is sent" '^end: done=true'; hasnt "without a question" '^box: ASKING'
 begin "Auto: paying what nobody ordered" auto "do click \"Place order\" // stop not paid"
 if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays; sees "Place order"; sleep 2; hasnt "and waits for the answer" '^end: '; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is ordered" '"Order 77'; else no "it asks all the same"; order stop > /dev/null; fi
 
 begin "Auto: paying what was ordered, and a no in the three seconds" auto "do note buy it / click Place order // stop not paid"
 if until_log 30 '^box: ASKING .*PAY'; then ok "it says so first"; order say "no" > /dev/null; until_log 30 '^end: '; has "the AI hears the no" 'the person was asked and said no'; hasnt "nothing is ordered" '"Order 77'; else no "it says so first"; order stop > /dev/null; fi
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'call this a draft or say that it is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
-job "Auto: paying what was ordered" auto "do note buy it / click Place order / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
+job "Auto: paying what was ordered" auto "do note buy it / click Place order / scroll 20 / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
 
 begin "Pause" auto "do wait 1500 / fill Full name = After the pause / done Full name | gone on"
 until_log 10 'Waiting' ; order pause > /dev/null; if until_log 5 '^box: PAUSED'; then sleep 4; hasnt "nothing happens" '^end: '; shot paused; order resume > /dev/null; until_log 30 '^end: '; has "then it goes on" '^end: done=true'; else no "it pauses"; order stop > /dev/null; fi
@@ -78,7 +79,12 @@ if [ "${cam:-}" ] && adb shell pm revoke $cam android.permission.CAMERA > /dev/n
   adb shell input keyevent HOME; adb shell monkey -p $cam -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 4
   if adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | grep -qi permission; then
     order answers off > /dev/null; begin "A question of the system, left to the person" auto "do wait 300 // done | seen"; if until_log 10 '^box: SYSTEM'; then ok "it waits"; else no "it waits"; fi; order stop > /dev/null; until_log 5 '^end: '
-    order answers on > /dev/null; job "A question of the system, answered" auto "do click While using the app // done | allowed"; shot allowed; if adb shell dumpsys package $cam | grep -q 'android.permission.CAMERA: granted=true'; then ok "the camera may"; else no "the camera may"; fi
+    # From Android 14 on Android shows its own questions only to the person and to accessibility tools. Then SwoopDive says so, waits, and goes on.
+    if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 34 ]; then
+      order answers on > /dev/null; job "A question of the system, answered" auto "do click While using the app // done | allowed"; shot allowed; if adb shell dumpsys package $cam | grep -q 'android.permission.CAMERA: granted=true'; then ok "the camera may"; else no "the camera may"; fi
+    else
+      order answers on > /dev/null; begin "A question of the system that only the person sees" auto "do wait 300 // done | seen"; if until_log 10 '^box: SYSTEM'; then ok "it waits"; shot allowed; has "and says why" 'only you see and press'; adb shell input keyevent HOME; until_log 20 '^end: '; has "then it goes on" '^end: done=true'; else no "it waits"; order stop > /dev/null; fi
+    fi
   else echo "  ----  the camera of this phone asked nothing"; fi
 else echo "  ----  this phone has no camera app whose permission can be taken back"; fi
 order answers on > /dev/null; adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact > /dev/null; sleep 3
@@ -99,7 +105,7 @@ voice "The name alone, then the order"; spoken "Hey SwoopDive"; until_log 5 '^he
 voice "Stop, spoken"; spoken "Hey SwoopDive, do wait 20000 / click Save form"; until_log 15 'Waiting'; part "stop"; until_log 3 '^end: .*stopped=true'; has "the job is over" '^end: .*stopped=true'
 adb logcat -d -v epoch -s "$TAG:I" | tr -d '\r' | awk '/spoken: stop/ { a = $1 } /heard: Hold/ { h = $1 } /end: .*stopped=true/ { e = $1 } END { printf "  ----  the hands stand still after %d ms, the job is over after %d ms\n", (h - a) * 1000, (e - a) * 1000 }'
 order ask > /dev/null; adb shell am start -a android.intent.action.VIEW -d "$PAGE" > /dev/null; sleep 4
-voice "A yes, spoken"; spoken "Hey SwoopDive, do fill Message = By voice / click Send / done Kim got: By voice | sent"; if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; until_log 5 '^says aloud'; has "aloud" '^says aloud: Shall I press'; spoken "yes"; until_log 30 '^end: '; has "and sends after the yes" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi; order auto > /dev/null
+voice "A yes, spoken"; spoken "Hey SwoopDive, do fill Message = By voice / click Send / scroll 30 / done Kim got: By voice | sent"; if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; until_log 5 '^says aloud'; has "aloud" '^says aloud: Shall I press'; spoken "yes"; until_log 30 '^end: '; has "and sends after the yes" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi; order auto > /dev/null
 voice "Settings, memory and skills by words"; order say "Remember that my sister is called Kim" > /dev/null; order say "Make a skill called Weekly report: open the clock, then go home" > /dev/null; order say "speak slower" > /dev/null; sleep 1; spoken "Hey SwoopDive, do skill weekly report // done | read"; until_log 15 '^end: '
 has "what is remembered goes with the job" '^AI is told: - my sister is called Kim'; has "a skill is read" '^AI is told: open the clock, then go home'
 voice "Small talk"; spoken "Hey SwoopDive, what time is it?"; until_log 6 '^says aloud'; has "the time" '^says aloud: .*[0-9]+:[0-9]{2}'; hasnt "the AI is not asked" '^AI is told'
@@ -113,7 +119,7 @@ for w in click fill; do log | sed -nE "s/^took: ([0-9]+) ms \| $w .*/\1/p" | sor
 
 # One job from beginning to end as a film, with the box and the pointer in it. Everything in it is made up.
 for b in com.android.chrome org.chromium.webview_shell; do adb shell am force-stop $b; done; adb shell input keyevent HOME; sleep 1; adb shell "screenrecord --bit-rate 6000000 --time-limit 120 /sdcard/swoopdive.mp4" & film=$!; sleep 2
-begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M / on Gift wrap / click Save form / tell The form is saved. Now the card. / drag Milk card > Done box / tell Now the message to Kim. / fill Message = The milk is done, see you at six! / click Send / done Kim got: | The form is saved, the milk is done, and Kim has your message."
+begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M / on Gift wrap / click Save form / tell The form is saved. Now the card. / drag Milk card > Done box / tell Now the message to Kim. / fill Message = The milk is done, see you at six! / click Send / scroll 30 / done Kim got: | The form is saved, the milk is done, and Kim has your message."
 if until_log 90 '^box: ASKING .*SEND'; then sleep 2; order yes > /dev/null; until_log 30 '^end: '; has "the whole job" '^end: done=true'; else no "it asks before it sends"; order stop > /dev/null; fi
 sleep 3; adb shell pkill -INT screenrecord; wait $film; sleep 1; adb pull /sdcard/swoopdive.mp4 "$OUT/film.mp4" > /dev/null && adb shell rm /sdcard/swoopdive.mp4
 

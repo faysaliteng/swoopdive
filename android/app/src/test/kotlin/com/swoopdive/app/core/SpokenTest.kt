@@ -34,6 +34,8 @@ class HearingTest {
 
     @Test fun `without the name nothing is taken and nothing is kept`() { says("what a nice day, open the window"); h.whole("what a nice day, open the window"); pass(8000); assertTrue("$out", out.isEmpty()) }
     @Test fun `the name and the order in one breath`() { says("Hey SwoopDive open the clock"); h.whole("Hey SwoopDive, open the clock."); val from = now; while (orders.isEmpty() && now < from + 9000) pass(50); assertEquals(listOf("open the clock."), orders); assertTrue("${now - from}", now - from in 1500..2200) }
+    @Test fun `talk in the room does not pile up in front of the name`() { repeat(6) { h.part("it was raining the whole day"); pass(300); h.whole("it was raining the whole day"); pass(300) }; says("Hey SwoopDive open the clock"); h.whole("Hey SwoopDive open the clock"); pass(2200); assertEquals(listOf("open the clock"), orders) }
+    @Test fun `the full stop that comes late costs no time`() { says("Hey SwoopDive open the clock"); pass(900); h.whole("Hey SwoopDive, open the clock."); pass(900); assertEquals(listOf("open the clock."), orders) }
     @Test fun `first the name, then the order`() { says("Hey SwoopDive"); h.whole("Hey SwoopDive."); pass(900); assertTrue("$out", Heard.Called in out); pass(3000); says("call Kim"); h.whole("Call Kim."); pass(2200); assertEquals(listOf("Call Kim."), orders) }
     @Test fun `a pause to think does not send half of it`() {
         says("Hey SwoopDive write to Kim"); h.whole("Hey SwoopDive, write to Kim"); pass(1500); says("that I come at six"); h.whole("that I come at six."); pass(2200); assertEquals(listOf("write to Kim that I come at six."), orders)
@@ -53,6 +55,11 @@ class HearingTest {
         h.part("stop"); assertEquals(listOf(Heard.Hush, Heard.Stop), out); out.clear(); pass(6000)
         h.speaks("It is nine o'clock and the sun is shining."); h.part("Hey SwoopDive open Maps"); assertEquals(Heard.Hush, out.first()); h.whole("Hey SwoopDive, open Maps"); pass(2200); assertEquals(listOf("open Maps"), orders)
         out.clear(); pass(6000); h.asks = true; h.speaks("Shall I send it?"); h.part("yes"); assertEquals(Heard.Hush, out.first()); pass(400); assertEquals(listOf("yes"), orders)
+    }
+    @Test fun `its name right after an order is heard, and so is a second yes`() {
+        says("Hey SwoopDive open the clock"); h.whole("Hey SwoopDive, open the clock."); pass(2100); assertEquals(1, orders.size); h.whole("Hey SwoopDive"); pass(700); assertTrue("$out", Heard.Called in out)
+        h.close(); out.clear(); says("Hey SwoopDive open the clock"); pass(2100); out.clear(); h.part("Hey SwoopDive"); pass(700); assertTrue("also while it is being said: $out", Heard.Called in out)
+        h.close(); out.clear(); h.asks = true; h.open(20_000); h.part("yes"); pass(350); h.whole("Yes."); h.open(20_000); h.part("yes"); pass(350); assertEquals(listOf("yes", "yes"), orders)
     }
     @Test fun `words that were used do not come again`() { says("Hey SwoopDive call Kim"); pass(2100); assertEquals(listOf("call Kim"), orders); h.working = true; h.whole("Hey SwoopDive, call Kim."); pass(3000); assertEquals(1, orders.size) }
 }
