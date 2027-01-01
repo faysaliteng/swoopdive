@@ -10,7 +10,7 @@ You say or type what you want; it answers aloud, in your language, and does what
 |---|---|
 | Calendar | read, add, move, delete |
 | Reminders, alarms, timers | read, add, tick off, delete |
-| People | find a number or address in your contacts |
+| People | find somebody in your contacts; the AI gets the name and a mark, the number stays on the iPhone |
 | Messages, mail | written for you in Apple's own window; you press Send. WhatsApp and Telegram open with the text in it |
 | Calls | the iPhone asks you once more before it rings |
 | Apps, pages, maps | opened by name or address, the way to a place |

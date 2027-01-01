@@ -24,7 +24,7 @@ enum Door: String, CaseIterable, Identifiable {
         case .microphone: "To hear you. Your voice becomes words on this iPhone and is not kept."
         case .calendar: "To read, add and change events when you ask."
         case .reminders: "To read, add and tick off reminders when you ask."
-        case .contacts: "To find the number or address of a person you name."
+        case .contacts: "To find the number or address of a person you name. An AI gets only the name."
         case .alarms: "To set an alarm or a timer when you ask."
         }
     }

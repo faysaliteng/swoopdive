@@ -93,7 +93,7 @@ struct Empty: View {
 
 /** What is asked before the first word goes to an AI service of somebody else (App Review 5.1.2), the same on every page. */
 enum Agreement {
-    static func question(_ who: String) -> String { "To answer, SwoopDive sends \(who) what you say or type, this talk so far, what it remembers of you, your skills, and what an order needs: calendar entries, reminders, contacts, web pages or pictures. It goes straight to \(who) with your own key. \(who)'s own terms say what happens to it there. Your voice itself stays on this iPhone. You can take this back in Settings, under AI." }
+    static func question(_ who: String) -> String { "To answer, SwoopDive sends \(who) what you say or type, this talk so far, what it remembers of you, your skills, and what an order needs: calendar entries, reminders, the names of contacts, web pages or pictures. Numbers and addresses from your contacts are not sent. It goes straight to \(who) with your own key. \(who)'s own terms say what happens to it there. Your voice itself stays on this iPhone. You can take this back in Settings, under AI." }
 }
 
 enum Limits {

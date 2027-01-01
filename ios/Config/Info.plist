@@ -15,7 +15,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>SwoopDive takes one photo when you ask it to look at something, for example a menu, and gives it only to the AI you chose.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>SwoopDive looks up the number or mail address of a person you name, for example in "Write to Ana", and gives the match only to the AI you chose.</string>
+	<string>SwoopDive looks up the number or mail address of a person you name, for example in "Write to Ana". The AI you chose gets only the name; the number and the address stay on this iPhone.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SwoopDive connects to an AI on a computer in your own network if you enter its address in the settings.</string>
 	<key>NSMicrophoneUsageDescription</key>
