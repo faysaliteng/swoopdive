@@ -24,6 +24,11 @@ where() { order where "$1" > /dev/null; until_log 5 "^where: $1 "; }
 sees() { where "$1"; has "\"$1\" is in sight beside the bar" "^where: $1 .* in sight$"; }
 # The person's own finger.
 finger() { where "$1"; local p; p=$(log | grep "^where: $1 " | tail -1 | sed -nE 's/^where: .* Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\), the box.*/\1 \2 \3 \4/p'); set -- $p; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+# The app's own pages, as Android tells of them: does one of them say this, and the person's finger on what says it. Further down it is looked for too.
+texts() { adb shell uiautomator dump /sdcard/page.xml > /dev/null 2>&1; adb shell cat /sdcard/page.xml | tr -d '\r' | sed 's/<node /\n/g'; }
+reads() { texts | grep -q "$1"; }
+press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && break; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
+  set -- $b; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) || echo "        (nothing here says that)"; }
 browser() { adb shell am start -W -n "$PKG/com.swoopdive.app.web.Browser" "$@" > /dev/null; }
 front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity:' | grep -q "$1"; }
 colours() { adb forward tcp:8799 tcp:8799 > /dev/null; curl -s -m 20 $HERE/colours; adb forward --remove tcp:8799; }
@@ -37,9 +42,11 @@ echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb 
 adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put secure show_ime_with_hard_keyboard 1; adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
 
 # The app's own page comes first, as when a person opens it; the browser then stands above it.
-echo "Before the person's yes"; order agree off > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null; browser; sleep 3
+echo "Before the person's yes"; order agree new > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null; browser; sleep 3
 if front MainActivity; then ok "the browser does not open, the first page does"; else no "the browser does not open, the first page does"; adb shell dumpsys activity activities | grep -i resumed; fi; shot first
-order agree > /dev/null; adb shell input keyevent HOME; sleep 1; browser; for i in $(seq 40); do order open | grep -q ready && on=1 && break; sleep 1; done
+echo "The app's own pages"; press "Go on"; sleep 1; if reads "Its own browser"; then ok "it says what it does before it may"; else no "it says what it does before it may"; fi; shot agreement
+press "I agree"; sleep 1; if reads "Now the AI that thinks for me"; then ok "only the yes leads on, to the key"; else no "only the yes leads on, to the key"; fi; shot key
+adb shell input keyevent HOME; sleep 1; browser; for i in $(seq 40); do order open | grep -q ready && on=1 && break; sleep 1; done
 [ "${on:-}" ] || { echo "The browser does not open."; shot none; adb logcat -d -s AndroidRuntime:E | tail -40; kill $logs; exit 1; }
 sleep 1; shot empty
 
@@ -93,6 +100,9 @@ until_log 10 'Waiting'; adb shell input keyevent HOME; if until_log 5 '^box: PAU
 begin "Android makes the window anew" auto "do wait 3000 / fill Full name = Still here / click Save form / done Saved for Still here | gone on"
 until_log 10 'Waiting'; order anew > /dev/null; until_log 30 '^end: '; has "the job and the page live on" '^end: done=true'; shot anew
 echo "An order from outside the browser"; order account > /dev/null; order auto > /dev/null; mark; browser --es order "'do click Save form / done Saved for | from outside'"; until_log 30 '^end: '; has "it is carried out" '^end: done=true'
+
+echo "An order from the app's own page"; order say "open your settings" > /dev/null; sleep 3; if front MainActivity; then ok "the page opens when it is asked for"; else no "the page opens when it is asked for"; fi; shot own-page; mark; press "For example"; adb shell input text "do%sclick%sSave%sform%s/%sdone%sSaved%sfor%s\\|%sordered"; adb shell input keyevent 111; sleep 1; press Start; sleep 2; press "Don.t allow\|Allow" quiet
+until_log 30 '^end: '; has "the browser comes and it is carried out" '^end: done=true .* ordered'; if front web.Browser; then ok "the browser is in front"; else no "the browser is in front"; fi
 
 # The voice, by Android's own recognition service; only the sound is missing.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }; voice() { echo "$1"; mark; }

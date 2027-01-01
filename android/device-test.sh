@@ -28,9 +28,11 @@ page() { job "The test page" auto "do open $PAGE / wait Full name // done Full n
 
 adb wait-for-device; put() { adb install -r -t app/build/outputs/apk/full/debug/app-full-debug.apk > /dev/null; }; for i in 1 2 3 4 5 6; do put && break; [ $i = 6 ] && exit 1; sleep 15; done # a phone that has only just started may not take it yet
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
-adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent HOME
-adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null
 adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
+# Once a phone that had only just started never came back from one of these, and the whole test stood still.
+soon() { adb shell timeout 40 "$@" > /dev/null || echo "  (no good answer within 40 s: $1 $2)"; }
+soon settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; soon settings put secure accessibility_enabled 1; soon svc power stayon true; soon wm dismiss-keyguard; soon input keyevent HOME
+soon am start -W -n "$PKG/com.swoopdive.app.MainActivity"
 # A phone that has only just started may overlook the switch: then it is switched off and on once more.
 for i in $(seq 60); do order open | grep -q ready && on=1 && break; [ $((i % 12)) = 0 ] && { adb shell settings delete secure enabled_accessibility_services > /dev/null; sleep 1; adb shell settings put secure enabled_accessibility_services "$PKG/com.swoopdive.app.phone.HandsService"; adb shell settings put secure accessibility_enabled 1; }; sleep 1; done
 [ "${on:-}" ] || { echo "Android does not run the service. Is another tool driving this phone?"; kill $logs; exit 1; }

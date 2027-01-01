@@ -8,7 +8,6 @@ import com.swoopdive.app.web.Browser
 
 /** The version for Google Play: no accessibility service, not even one that is switched off. It works in its own browser. */
 object Way : Ways {
-    override val notYet = R.string.not_yet
     override val switches = emptyList<Switch>()
     override val soonPay = R.string.ask_pay // no payment runs off by itself here
     override fun on(c: Context) = true

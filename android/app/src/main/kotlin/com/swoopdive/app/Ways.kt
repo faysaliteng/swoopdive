@@ -11,8 +11,6 @@ import com.swoopdive.app.phone.Prefs
  * through Android's accessibility service, src/play has no such service and works in its own browser.
  */
 interface Ways {
-    /** This version is not ready to do anything yet: then the page says only that. */
-    val notYet: Int? get() = null
     /** Switches about its manner that only this version has. The person also sets them by their key, in their own words. */
     val switches: List<Switch>
     /** "I press … in … seconds", before something is paid. */

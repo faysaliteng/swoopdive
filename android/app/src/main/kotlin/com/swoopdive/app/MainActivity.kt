@@ -79,7 +79,7 @@ class MainActivity : Activity() {
     private val store get() = Store.of(this)
     /** One thing at a time: the name, what SwoopDive needs and a yes to it, the service, the AI, the microphone. Then the page with everything. */
     private fun draw() {
-        page.removeAllViews(); Way.notYet?.let { page.put(head()); page.put(text(getString(it), 17f), 18f); return }
+        page.removeAllViews()
         if (!prefs.named) return name()
         if (!prefs.agreed) return first()
         val on = Way.on(this); val askMic = Voice.there(this) && !Voice.allowed(this) && !prefs.askedMic

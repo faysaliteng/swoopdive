@@ -90,6 +90,7 @@ jobs:
           tail -40 emulator.log; adb devices; exit 1
       - name: The hands and the rules
         if: contains(github.event.head_commit.message, '[emulator]')
+        timeout-minutes: 30
         run: ./device-test.sh build/device-test
       - if: always()
         uses: actions/upload-artifact@v4

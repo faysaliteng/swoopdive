@@ -38,7 +38,9 @@ class TestStart : ContentProvider() {
         val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }
         if (method == "gate") { when (words) { "off" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) { "" } }; "on" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) }; else -> Thread { GateTry.run(context!!) }.start() }; return out }
         if (method == "pages") { Thread { PageTry.run(context!!) }.start(); return out }
-        if (method == "agree") { com.swoopdive.app.phone.Prefs(context!!).apply { named = true; agreed = words != "off" }; return out }
+        if (method == "agree") { com.swoopdive.app.phone.Prefs(context!!).apply { named = words != "new"; agreed = words.isEmpty() }; return out }
+        // Everything is set up, with the AI that reads from a script. The version for Google Play has a desk only while its browser is open.
+        if (method == "account") { com.swoopdive.app.phone.Prefs(context!!).apply { named = true; agreed = true; askedMic = true; service = "other"; url = FakeAi.URL; model = "script"; vault.put("not-a-key"); standby = true; speech = "auto" }; Handler(Looper.getMainLooper()).post { Desk.live?.settle() }; return out }
         val desk = Desk.live ?: return out.apply { putString("says", "there is no desk") }
         Handler(Looper.getMainLooper()).post {
             when (method) {
@@ -46,8 +48,6 @@ class TestStart : ContentProvider() {
                 "say" -> desk.said(words); "stop" -> desk.stop(); "pause" -> desk.pause(true); "resume" -> desk.pause(false); "yes" -> desk.answer(true); "no" -> desk.answer(false); "go" -> desk.goOn()
                 // Words as if they had been spoken: "hear" while they are being said, "heard" when the recognition is through with them.
                 "hear" -> { Log.i(FakeAi.TAG, "spoken: $words"); TestEars.hear(words, false) }; "heard" -> { Log.i(FakeAi.TAG, "spoken: $words"); TestEars.hear(words, true) }
-                // Everything is set up, with the AI that reads from a script.
-                "account" -> desk.prefs.apply { named = true; agreed = true; askedMic = true; service = "other"; url = FakeAi.URL; model = "script"; vault.put("not-a-key"); standby = true; speech = "auto" }.also { desk.settle() }
                 "answers" -> { desk.prefs.answers = words == "on"; Log.i(FakeAi.TAG, "answers: $words") }
                 "nodes" -> Sight.nodes(); "where" -> Sight.where(words); "anew" -> Sight.anew()
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()

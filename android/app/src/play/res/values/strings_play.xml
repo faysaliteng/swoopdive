@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The words of the version for Google Play, where they differ from those of the full one: it has no accessibility service and works in its own browser. -->
 <resources>
-    <string name="not_yet">This is the beginning of SwoopDive for Google Play. It will work in a browser of its own. That browser is not in this build yet, so it cannot do anything for you.</string>
-
     <string name="hello_text">Tell SwoopDive what to do on the web, by voice or in writing. It does it in its own browser with its own pointer, while you watch.</string>
     <string name="tell_web_title">Its own browser</string>
     <string name="tell_web">SwoopDive opens web pages here, reads them, taps, scrolls and types in them for you. It does this only while a job of yours runs. It neither sees nor uses your other apps.</string>

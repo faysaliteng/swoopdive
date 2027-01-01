@@ -49,18 +49,20 @@ class Browser : Activity() {
     private var room: Room? = null
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); window.setDecorFitsSystemWindows(false)
-        if (!Prefs(this).agreed) { startActivity(Intent(this, MainActivity::class.java)); return finish() } // nothing works before the person has said yes
+        if (!Prefs(this).agreed) return first() // nothing works before the person has said yes
         @Suppress("DEPRECATION") val old = lastNonConfigurationInstance as? Room
         val r = (old ?: Room(this)).also { it.context.baseContext = this; room = it }
         setContentView(r.root); if (old == null) { Desk.come(r.desk); r.desk.open() }
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         if (b == null) order(intent)
     }
+    /** This window goes, and the app's own page is there. */
+    private fun first() { finish(); startActivity(Intent(this, MainActivity::class.java)) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); order(i) }
     private fun order(i: Intent) { val t = i.getStringExtra(ORDER) ?: return; i.removeExtra(ORDER); room?.desk?.start(t) }
     @Deprecated("For Android 11 and 12") @SuppressLint("GestureBackNavigation") override fun onBackPressed() = back()
     private fun back() { val r = room ?: return finish(); if (!r.back()) { if (r.desk.working) moveTaskToBack(true) else finish() } }
-    override fun onStart() { super.onStart(); if (room != null && !Prefs(this).agreed) { startActivity(Intent(this, MainActivity::class.java)); return finish() }; room?.here() } // the yes may have been taken back meanwhile
+    override fun onStart() { super.onStart(); if (room != null && !Prefs(this).agreed) return first(); room?.here() } // the yes may have been taken back meanwhile
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) room?.away() }
     @Deprecated("It does what is needed here, and nothing else does") override fun onRetainNonConfigurationInstance(): Any? = room?.also { (it.root.parent as? ViewGroup)?.removeView(it.root) }
     override fun onDestroy() { super.onDestroy(); if (!isChangingConfigurations) room?.let { Desk.gone(it.desk); it.close() } }
@@ -71,7 +73,9 @@ class Browser : Activity() {
 /** The address above, the page, SwoopDive's bar over its lower edge, and the pointer over everything. Used on the main thread, but for what is marked. */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility", "ViewConstructor")
 class Room(a: Activity) : Sheets {
-    val context = MutableContextWrapper(a); private val main = Handler(Looper.getMainLooper())
+    /** The window it is in now. What is opened out of it comes into the same pile of windows: else Android may only bring that pile to the front, and nothing would open. */
+    val context: MutableContextWrapper = object : MutableContextWrapper(a) { override fun startActivity(i: Intent) { if (baseContext is Activity) i.removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK); super.startActivity(i) } }
+    private val main = Handler(Looper.getMainLooper())
     private fun dp(v: Float) = Glass.dp(context, v)
     /** The shared reader of pages and the actions on them, as they stand in the folder phones. */
     val js: WebScript by lazy { WebScript(file("page.js"), file("act.js")) }
