@@ -57,14 +57,14 @@ jobs:
           PY
       - name: Build
         run: |
-          echo "$PHONE"; xcrun simctl boot "$UDID"
-          set -o pipefail
-          xcodebuild build-for-testing -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build | grep -E 'error|warning: .*SwoopDive|BUILD|TEST' || { xcodebuild build-for-testing -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build | tail -60; exit 1; }
+          echo "$PHONE"
+          xcodebuild build-for-testing -project SwoopDive.xcodeproj -scheme SwoopDive -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          grep -E 'warning: ' build.log | grep -F SwoopDive | sort -u | head -20 || true
       - name: The app as it would be given out also compiles (not signed)
-        run: xcodebuild build -quiet -project SwoopDive.xcodeproj -scheme SwoopDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build-release CODE_SIGNING_ALLOWED=NO
+        run: xcodebuild build -quiet -project SwoopDive.xcodeproj -scheme SwoopDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build-release CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
       - name: Permissions of the test phone
         run: |
-          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          time xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SwoopDive.app
           for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
           # the keyboard's first-time lesson would cover the keys
@@ -72,7 +72,7 @@ jobs:
       - name: Tests on the phone
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath result.xcresult -parallel-testing-enabled NO | grep -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|\*\* TEST|recorded an issue|↳" | grep -v started
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath result.xcresult -parallel-testing-enabled NO 2>&1 | tee test.log | grep -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|\*\* TEST|recorded an issue|↳" | grep -v started
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures && ls pictures | wc -l
