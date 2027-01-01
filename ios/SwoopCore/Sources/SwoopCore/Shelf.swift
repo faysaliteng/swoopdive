@@ -14,11 +14,13 @@ public struct Settings: Codable, Sendable, Equatable {
         let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
         name = g(.name, name); user = g(.user, user); service = g(.service, service); models = g(.models, models); address = g(.address, address); speak = g(.speak, speak); speed = g(.speed, speed); pause = g(.pause, pause); language = g(.language, language); voice = g(.voice, voice); started = g(.started, started); asked = g(.asked, asked); agreed = g(.agreed, agreed)
     }
+    /** It is not Siri and not Apple, and must not be taken for them. */
+    public static func mayBeCalled(_ n: String) -> Bool { !Words.flat(n).split(separator: " ").contains { $0 == "siri" || $0 == "apple" } }
     /** A change by voice or typing → what is said about it. */
     public mutating func set(_ what: String, _ value: String) -> String {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines); let n = Double(v.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." })
         switch what {
-        case "own_name": guard !v.isEmpty, v.count <= 24 else { return "A name has 1 to 24 letters." }; name = v; return "From now on you are called \(v)."
+        case "own_name": guard !v.isEmpty, v.count <= 24 else { return "A name has 1 to 24 letters." }; guard Self.mayBeCalled(v) else { return "Not changed: I cannot be called “\(v)”. That is the name of somebody else. Choose another one." }; name = v; return "From now on you are called \(v)."
         case "user_name": user = String(v.prefix(40)); return "The user is called \(user)."
         case "speak": let on = ["on", "true", "yes", "1"].contains(v.lowercased()); guard on || ["off", "false", "no", "0"].contains(v.lowercased()) else { return "Not changed: say on or off." }; speak = on; return on ? "Answers are read aloud." : "Answers are only written."
         case "speed": guard let n, (0.5...1.5).contains(n) else { return "Not changed: the speed goes from 0.5 to 1.5." }; speed = n; return "The voice speaks at \(n)."

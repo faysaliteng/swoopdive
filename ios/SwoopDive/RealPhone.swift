@@ -59,11 +59,13 @@ actor RealPhone: Hands {
     private func keep(_ b: [Bell]) { try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true); try? JSONEncoder().encode(b).write(to: Self.file, options: .atomic) }
     func ring(_ b: Bell) async throws -> Bell {
         let m = AlarmManager.shared, may: AlarmManager.AuthorizationState
-        do { may = try await m.requestAuthorization() } catch { throw No("The iPhone did not let SwoopDive set an alarm: \(error.localizedDescription) (\(error))") }
+        do { may = try await m.requestAuthorization() } catch { throw Self.noAlarm(error) }
         guard may == .authorized else { throw No("SwoopDive may not set alarms. The user can allow it in the iPhone's settings under SwoopDive.") }
         let title = LocalizedStringResource(stringLiteral: b.title.isEmpty ? "Alarm" : b.title); let alert: AlarmPresentation.Alert = if #available(iOS 26.1, *) { .init(title: title) } else { .init(title: title, stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill")) }
-        let key = UUID(); _ = try await m.schedule(id: key, configuration: AlarmManager.AlarmConfiguration<Plain>.alarm(schedule: .fixed(b.at), attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: Ink.sea))); var b = b; b.id = key.uuidString; keep(kept().filter { $0.at > Date() } + [b]); b.id = id("A", b.id); return b
+        let key = UUID(); do { _ = try await m.schedule(id: key, configuration: AlarmManager.AlarmConfiguration<Plain>.alarm(schedule: .fixed(b.at), attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: Ink.sea))) } catch { throw Self.noAlarm(error) }; var b = b; b.id = key.uuidString; keep(kept().filter { $0.at > Date() } + [b]); b.id = id("A", b.id); return b
     }
+    /** What the iPhone says about it is for programmers; people get one plain sentence, and what works instead. */
+    static func noAlarm(_ e: any Error) -> No { if case AlarmManager.AlarmError.maximumLimitReached = e { return No("The iPhone holds no more alarms of SwoopDive. One of them has to go first.") }; return No("The iPhone did not let SwoopDive set an alarm. A reminder with a time works instead.") }
     func bells() async throws -> [Bell] { let there = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id.uuidString)); return kept().filter { there.contains($0.id) }.map { Bell(id: id("A", $0.id), title: $0.title, at: $0.at) } }
     func silence(_ id: String) async throws { guard let k = short[id], let u = UUID(uuidString: k) else { throw No("The alarm is not there any more.") }; try AlarmManager.shared.cancel(id: u); keep(kept().filter { $0.id != k }) }
 
@@ -72,11 +74,15 @@ actor RealPhone: Hands {
         let s = CNContactStore(); guard (try? await s.requestAccess(for: .contacts)) == true else { throw No("SwoopDive may not use the contacts. The user can allow it in the iPhone's settings under SwoopDive, or say the number.") }
         let keys = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName), CNContactPhoneNumbersKey as any CNKeyDescriptor, CNContactEmailAddressesKey as any CNKeyDescriptor, CNContactNicknameKey as any CNKeyDescriptor]
         var found = try s.unifiedContacts(matching: CNContact.predicateForContacts(matchingName: name), keysToFetch: keys)
-        if found.isEmpty { let n = Words.flat(name); let q = CNContactFetchRequest(keysToFetch: keys); try s.enumerateContacts(with: q) { c, stop in if Words.flat("\(CNContactFormatter.string(from: c, style: .fullName) ?? "") \(c.nickname)").contains(n) { found.append(c); if found.count > 20 { stop.pointee = true } } } } // without accents, a part of the name, a nickname
-        return found.prefix(20).map { c in Person(name: CNContactFormatter.string(from: c, style: .fullName) ?? c.nickname, numbers: c.phoneNumbers.map { v in let l = v.label.map { CNLabeledValue<NSString>.localizedString(forLabel: $0) } ?? ""; return v.value.stringValue + (l.isEmpty ? "" : " (\(l))") }, mails: c.emailAddresses.map { $0.value as String }) }
+        if found.isEmpty { let n = Words.flat(name); let q = CNContactFetchRequest(keysToFetch: keys); try s.enumerateContacts(with: q) { c, stop in if Words.flat("\(CNContactFormatter.string(from: c, style: .fullName) ?? "") \(c.nickname)").contains(n) { found.append(c); if found.count > 5 { stop.pointee = true } } } } // without accents, a part of the name, a nickname
+        if found.isEmpty, CNContactStore.authorizationStatus(for: .contacts) == .limited { await MainActor.run { Model.shared.unshared = name }; throw No("Among the contacts that the user shares with SwoopDive nobody is called so. There may be others: a button to share one more is on the screen now. Then the user says the order again, or says the number.") }
+        return found.prefix(6).map { c in Person(name: CNContactFormatter.string(from: c, style: .fullName) ?? c.nickname, numbers: c.phoneNumbers.map { Way($0.value.stringValue, Self.label($0.label)) }, mails: c.emailAddresses.map { Way($0.value as String, Self.label($0.label)) }) }
     }
 
+    private static func label(_ l: String?) -> String { l.map { CNLabeledValue<NSString>.localizedString(forLabel: $0) } ?? "" }
+
     // MARK: Apple's own sheets, and other apps
+    func show(_ text: String) async { await MainActor.run { Model.shared.notice = text } }
     func message(to: String, text: String) async throws -> Sheet { try await Front.shared.message(to, text) }
     func mail(to: String, subject: String, text: String) async throws -> Sheet { try await Front.shared.mail(to, subject, text) }
     func open(_ url: URL) async -> Bool { await Front.shared.open(url) }

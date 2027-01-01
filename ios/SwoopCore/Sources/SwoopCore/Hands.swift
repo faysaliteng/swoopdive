@@ -2,7 +2,18 @@ import Foundation
 
 public struct Happening: Sendable, Equatable { public var id, title: String; public var start, end: Date; public var allDay: Bool; public var place, notes: String; public init(id: String, title: String, start: Date, end: Date, allDay: Bool = false, place: String = "", notes: String = "") { self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.place = place; self.notes = notes } }
 public struct Note: Sendable, Equatable { public var id, title: String; public var due: Date?; public var notes: String; public init(id: String, title: String, due: Date? = nil, notes: String = "") { self.id = id; self.title = title; self.due = due; self.notes = notes } }
-public struct Person: Sendable, Equatable { public var name: String; public var numbers, mails: [String]; public init(name: String, numbers: [String], mails: [String] = []) { self.name = name; self.numbers = numbers; self.mails = mails } }
+/** A number or a mail address, and what the contacts call it: "mobile", "work". */
+public struct Way: Sendable, Equatable, ExpressibleByStringInterpolation { public var value, label: String; public init(_ value: String, _ label: String = "") { self.value = value; self.label = label }; public init(stringLiteral v: String) { self.init(v) }; var isMail: Bool { value.contains("@") } }
+public struct Person: Sendable, Equatable { public var name: String; public var numbers, mails: [Way]; public init(name: String, numbers: [Way], mails: [Way] = []) { self.name = name; self.numbers = numbers; self.mails = mails } }
+
+/** The numbers and addresses of people stay on the phone. The AI gets a short mark for each, like "P3", and the phone puts in what belongs to it. */
+actor Book {
+    private var all: [(who: String, way: Way)] = []
+    func mark(_ w: Way, of who: String) -> String { if let i = all.firstIndex(where: { $0.who == who && $0.way.value == w.value }) { return "P\(i + 1)" }; all.append((who, w)); return "P\(all.count)" }
+    /** nil: this is no mark, but something that the user said. */
+    static func number(_ t: String) -> Int? { guard let r = t.range(of: #"^\W*[Pp]\d{1,5}\W*$"#, options: .regularExpression) else { return nil }; return Int(t[r].filter(\.isNumber)) }
+    func find(_ t: String) throws -> (who: String, way: Way)? { guard let n = Self.number(t) else { return nil }; guard all.indices.contains(n - 1) else { throw Doer.No("Nobody has the mark \(t). Look for the person again with contacts_look.") }; return all[n - 1] }
+}
 public struct Bell: Sendable, Equatable, Codable { public var id, title: String; public var at: Date; public init(id: String, title: String, at: Date) { self.id = id; self.title = title; self.at = at } }
 public enum Sheet: Sendable, Equatable { case sent, closed, saved, failed, opened, missing }
 public struct Change: Sendable, Equatable { public var title, place, notes: String?; public var start, end: Date?; public init() {} }
@@ -23,6 +34,8 @@ public protocol Hands: Sendable {
     func bells() async throws -> [Bell]
     func silence(_ id: String) async throws
     func people(_ name: String) async throws -> [Person]
+    /** Shows the user something that the AI does not get to see. */
+    func show(_ text: String) async
     func message(to: String, text: String) async throws -> Sheet
     func mail(to: String, subject: String, text: String) async throws -> Sheet
     /** Opens an address; false when nothing on the phone can. */
@@ -45,7 +58,7 @@ public protocol Own: Sendable {
 
 /** Carries out one step and tells in words what became of it: only what is true. */
 public struct Doer: Sendable {
-    let hands: any Hands; let own: any Own; let zone: TimeZone; let now: @Sendable () -> Date
+    let hands: any Hands; let own: any Own; let zone: TimeZone; let now: @Sendable () -> Date; private let book = Book()
     public init(hands: any Hands, own: any Own, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }) { self.hands = hands; self.own = own; self.zone = zone; self.now = now }
     struct No: LocalizedError { let words: String; init(_ w: String) { words = w }; var errorDescription: String? { words } }
 
@@ -55,6 +68,7 @@ public struct Doer: Sendable {
         case "calendar_delete", "calendar_change": return (try? await hands.happening(c.args["id"].string ?? ""))?.title ?? ""
         case "reminder_delete", "reminder_done": return (try? await hands.note(c.args["id"].string ?? ""))?.title ?? ""
         case "shortcut_run": return c.args["name"].string ?? ""
+        case "message_write", "mail_write", "call", "contact_show": return (try? await book.find(c.args["to"].string ?? c.args["number"].string ?? c.args["mark"].string ?? ""))??.who ?? ""
         default: return ""
         }
     }
@@ -78,6 +92,8 @@ public struct Doer: Sendable {
     private func fits(_ t: String, _ words: String) -> Bool { let a = Words.flat(t); return Words.flat(words).split(separator: " ").allSatisfy { a.contains($0) } }
     private func list(_ l: [String], none: String) -> String { l.isEmpty ? none : l.prefix(60).joined(separator: "\n") + (l.count > 60 ? "\n… and \(l.count - 60) more" : "") }
     private func opened(_ address: String) async -> Bool { guard let u = URL(string: address) else { return false }; return await hands.open(u) }
+    /** So many people are named to the AI at once. */
+    static let PEOPLE = 5
     static func digits(_ n: String) -> String { let d = n.filter { $0.isNumber && $0.isASCII }; return n.trimmingCharacters(in: .whitespaces).hasPrefix("+") ? "+" + d : d }
     static func quoted(_ t: String) -> String { t.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")) ?? "" }
     private func became(_ s: Sheet, _ what: String) throws -> String {
@@ -116,18 +132,22 @@ public struct Doer: Sendable {
             let b = try await hands.ring(Bell(id: "", title: s("title"), at: when)); return ("The alarm is set: \(When.day(b.at, zone: zone))\(b.title.isEmpty ? "" : ", \(b.title)") [id \(b.id)]", nil)
         case "alarms_look": return (list(try await hands.bells().sorted { $0.at < $1.at }.map { "\(When.day($0.at, zone: zone))\($0.title.isEmpty ? "" : ", \($0.title)") [id \($0.id)]" }, none: "You have set none."), nil)
         case "alarm_delete": guard let b = try await hands.bells().first(where: { $0.id == s("id") }) else { throw No("There is no alarm with this id. Look for it again.") }; try await hands.silence(b.id); return ("The alarm of \(When.day(b.at, zone: zone)) is gone.", nil)
-        case "contacts_look": return (list(try await hands.people(s("name")).map { p in ([p.name] + p.numbers + p.mails).joined(separator: ", ") }, none: "Nobody in the contacts is called so."), nil)
+        case "contacts_look":
+            let found = try await hands.people(s("name")); var l: [String] = []
+            for p in found.prefix(Self.PEOPLE) { var w: [String] = []; for x in p.numbers + p.mails { w.append("\(await book.mark(x, of: p.name)) (\([x.isMail ? "mail address" : "number", x.label].filter { !$0.isEmpty }.joined(separator: ", ")))") }; l.append("\(p.name): \(w.isEmpty ? "no number and no mail address" : w.joined(separator: ", "))") }
+            if found.count > Self.PEOPLE { l.append("There are more. Ask the user for the whole name.") }; return (list(l, none: "Nobody in the contacts is called so."), nil)
+        case "contact_show": guard let p = try await book.find(s("mark")) else { throw No("“\(s("mark"))” is no mark. Find the person with contacts_look.") }; await hands.show("\(p.who): \(p.way.value)"); return ("It stands on the screen now, for the user only.", nil)
         case "message_write":
-            let to = s("to"), text = s("text")
+            let p = try await book.find(s("to")), to = p?.way.value ?? s("to"), text = s("text"); if let p, p.way.isMail, ["whatsapp", "telegram"].contains(s("with")) { throw No("This mark of \(p.who) is a mail address. Take one that is a number.") }
             switch s("with") {
             case "whatsapp": let n = Self.digits(to).filter(\.isNumber); guard n.count > 6 else { throw No("WhatsApp needs the whole number with its country code.") }; guard await opened("https://wa.me/\(n)?text=\(Self.quoted(text))") else { throw No("WhatsApp could not be opened.") }; return (try became(.opened, "message"), nil)
             case "telegram": guard await opened("https://t.me/\(Self.quoted(to.hasPrefix("@") ? String(to.dropFirst()) : Self.digits(to)))?text=\(Self.quoted(text))") else { throw No("Telegram could not be opened.") }; return (try became(.opened, "message"), nil)
             default: guard to.contains("@") || Self.digits(to).count > 2 else { throw No("“\(to)” is no number. Find it with contacts_look.") }; return (try became(try await hands.message(to: to, text: text), "message"), nil)
             }
-        case "mail_write": guard s("to").contains("@") else { throw No("“\(s("to"))” is no mail address. Find it with contacts_look.") }; return (try became(try await hands.mail(to: s("to"), subject: s("subject"), text: s("text")), "mail"), nil)
+        case "mail_write": let p = try await book.find(s("to")), to = p?.way.value ?? s("to"); guard to.contains("@") else { throw No(p == nil ? "“\(s("to"))” is no mail address. Find it with contacts_look." : "This mark is a number, no mail address.") }; return (try became(try await hands.mail(to: to, subject: s("subject"), text: s("text")), "mail"), nil)
         case "call":
-            let n = Self.digits(s("number")); guard n.count > 2 || (s("with") == "facetime" && s("number").contains("@")) else { throw No("“\(s("number"))” is no number. Find it with contacts_look.") }
-            guard await opened(s("with") == "facetime" ? "facetime:\(s("number").contains("@") ? Self.quoted(s("number")) : n)" : "tel:\(n)") else { throw No("This iPhone cannot call.") }; return ("The iPhone asks the user whether to call \(n). You cannot see whether they did.", nil)
+            let p = try await book.find(s("number")), to = p?.way.value ?? s("number"), mail = to.contains("@"), n = mail ? "" : Self.digits(to); guard n.count > 2 || (s("with") == "facetime" && mail) else { throw No(p == nil ? "“\(to)” is no number. Find it with contacts_look." : "This mark is a mail address, no number.") }
+            guard await opened(s("with") == "facetime" ? "facetime:\(mail ? Self.quoted(to) : n)" : "tel:\(n)") else { throw No("This iPhone cannot call.") }; return ("The iPhone asks the user whether to call \(p?.who ?? to). You cannot see whether they did.", nil)
         case "open":
             let what = s("what").trimmingCharacters(in: .whitespaces)
             if let address = Apps.address(what) { guard await opened(address) else { throw No("“\(what)” could not be opened: it is not on this iPhone, or it cannot be opened by others.") }; return ("“\(what)” is open. What happens there, you do not see.", nil) }
@@ -148,9 +168,9 @@ public struct Doer: Sendable {
     }
 }
 
-/** Apps that can be opened by an address of their own. iOS does not tell which are installed. Apple's apps without a known address (Notes, Photos, Wallet, Reminders) need a shortcut of the user. */
+/** Apps that can be opened by an address of their own. iOS does not tell which are installed. Apple's apps without an address that Apple has written down (Calendar, Mail, Music, Notes, Photos) need a shortcut of the user. */
 public enum Apps {
-    static let known: [String: String] = ["settings": "app-settings:", "calendar": "calshow:", "music": "music:", "podcasts": "podcasts:", "maps": "maps:", "mail": "message:", "messages": "sms:", "shortcuts": "shortcuts:", "facetime": "facetime:", "app store": "itms-apps:",
+    static let known: [String: String] = ["settings": "app-settings:", "maps": "https://maps.apple.com/", "messages": "sms:", "shortcuts": "shortcuts:", "facetime": "facetime:", "app store": "itms-apps:",
         "whatsapp": "whatsapp:", "telegram": "tg:", "instagram": "instagram:", "facebook": "fb:", "messenger": "fb-messenger:", "x": "twitter:", "twitter": "twitter:", "youtube": "youtube:", "spotify": "spotify:", "tiktok": "snssdk1233:", "google maps": "comgooglemaps:", "gmail": "googlegmail:", "chrome": "googlechrome:", "slack": "slack:", "discord": "discord:", "linkedin": "linkedin:", "zoom": "zoomus:", "signal": "sgnl:", "netflix": "nflx:", "uber": "uber:"]
     public static func address(_ what: String) -> String? {
         let n = Words.flat(what).replacingOccurrences(of: #"^(?:the |app )+| app$"#, with: "", options: .regularExpression); if let a = known[n] { return a }

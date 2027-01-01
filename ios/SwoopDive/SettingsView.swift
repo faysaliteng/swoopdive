@@ -10,7 +10,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section { NavigationLink { ServiceView() } label: { LabeledContent("AI", value: model.service.id == "apple" || model.settings.service == "apple" ? "Apple, on this iPhone" : model.service.name) }.accessibilityIdentifier("ai"); if let m = model.missing { Text(m).font(.footnote).foregroundStyle(Ink.ask) } }.row()
-                Section("Names") { TextField("My name", text: bind(\.name)).accessibilityLabel("My name"); TextField("Your name", text: bind(\.user)).accessibilityLabel("Your name") }.row()
+                Section("Names") { NameRow(); TextField("Your name", text: bind(\.user)).accessibilityLabel("Your name") }.row()
                 Section { Toggle("Read answers aloud", isOn: bind(\.speak)); VStack(alignment: .leading) { Text("Speed"); Slider(value: bind(\.speed), in: 0.5...1.5, step: 0.05) { Text("Speed") } }; NavigationLink("Voice") { VoiceView() }
                     LanguageRow(language: bind(\.language)); VStack(alignment: .leading) { Text("An order is finished after \(model.settings.pause.formatted(.number.precision(.fractionLength(0...1)))) seconds of silence"); Slider(value: bind(\.pause), in: 0.5...10, step: 0.5) { Text("Pause") } } } header: { Text("Voice") } footer: { Text("Your voice is turned into words on this iPhone. You can change all of this by saying it, too.").foregroundStyle(Ink.soft) }.row()
                 Section { NavigationLink { MemoryView() } label: { LabeledContent("What I remember", value: "\(model.memory.count)") }; NavigationLink { SkillsView() } label: { LabeledContent("Skills", value: "\(model.skills.count)") } }.row()
@@ -43,6 +43,12 @@ struct ServiceView: View {
             .onAppear { id = model.settings.service; address = model.settings.address }.onChange(of: id) { wrong = nil; key = "" }.task { await model.loadModels() }
     }
     private func go(_ s: Service) { trying = true; wrong = nil; Task { let k = key.isEmpty ? Keys.read(s.id) ?? "" : key; wrong = await model.connect(s, key: k, address: address); trying = false; if wrong == nil { key = ""; done?() } } }
+}
+
+/** What is typed here is taken as long as it is a name that SwoopDive may have. */
+struct NameRow: View {
+    @Environment(Model.self) private var model; @State private var name = ""
+    var body: some View { TextField("My name", text: $name).accessibilityLabel("My name").onAppear { name = model.settings.name }.onChange(of: name) { let n = name.trimmingCharacters(in: .whitespacesAndNewlines); if !n.isEmpty, n.count <= 24, Settings.mayBeCalled(n) { model.change { $0.name = n } } }; if !Settings.mayBeCalled(name) { Text("I cannot be called so: that is the name of somebody else.").font(.footnote).foregroundStyle(Ink.ask) } }
 }
 
 struct LanguageRow: View {

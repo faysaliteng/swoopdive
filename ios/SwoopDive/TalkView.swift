@@ -1,3 +1,4 @@
+import ContactsUI
 import SwiftUI
 import SwoopCore
 
@@ -36,6 +37,7 @@ struct TalkView: View {
                     if model.chat.lines.isEmpty { Empty(say: { t in Task { await model.order(t) } }, service: { page = .service }) }
                     ForEach(model.chat.lines) { l in Bubble(line: l, report: l.mine || l.text.isEmpty || writing && l.id == model.chat.lines.last?.id ? nil : { report = l }) }
                     if let n = model.notice { Text(n).font(.subheadline).foregroundStyle(Ink.ask).padding(14).frame(maxWidth: .infinity, alignment: .leading).pane(16).accessibilityIdentifier("notice") }
+                    if let n = model.unshared { VStack(alignment: .leading, spacing: 8) { Text("Share one more contact with SwoopDive, and say it again:").font(.subheadline).foregroundStyle(Ink.soft); ContactAccessButton(queryString: n) { _ in model.unshared = nil } }.padding(14).frame(maxWidth: .infinity, alignment: .leading).pane(16).accessibilityIdentifier("share-contact") }
                     if model.missing != nil, !model.chat.lines.isEmpty || model.notice != nil { Button("Choose an AI") { page = .service }.buttonStyle(Quiet()) }
                     Color.clear.frame(height: 1).id("end")
                 }.padding(16)

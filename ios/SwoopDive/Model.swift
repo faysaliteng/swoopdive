@@ -20,6 +20,8 @@ import UIKit
     private(set) var hears = false
     /** The round button was pressed, but the microphone was refused: the page says what is missing and shows the way. */
     var needsMicrophone = false
+    /** A name that was not among the contacts which the person shares: the page offers to share one more. */
+    var unshared: String?
     /** Apple's files for hearing this language are missing: the person is asked before they are loaded. */
     var needsFiles: String?
 
@@ -58,7 +60,8 @@ import UIKit
 
     // MARK: Settings
     func change(_ f: (inout Settings) -> Void) { var s = settings; f(&s); if s != settings { let l = s.language != settings.language; settings = s; shelf.settings = s; if l, talking { hush(); Task { await self.talk() } } } }
-    func start(name: String) { change { $0.name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "SwoopDive" : String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)); $0.started = true } }
+    /** nil: done. Otherwise why it cannot be called so. */
+    func start(name: String) -> String? { guard Settings.mayBeCalled(name) else { return "I cannot be called so: that is the name of somebody else. Choose another one." }; change { $0.name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "SwoopDive" : String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)); $0.started = true }; return nil }
     /** All questions of the first start were asked, and the app opens, whatever was answered. */
     func asked() { change { $0.asked = true } }
     func set(_ what: String, _ value: String) -> String { var s = settings; let t = s.set(what, value); change { $0 = s }; return t }
@@ -97,8 +100,8 @@ import UIKit
     /** One order from beginning to end → the answer. */
     @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
-        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil
-        if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); _ = set("own_name", n); let a = "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
+        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil; unshared = nil
+        if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); let r = set("own_name", n), a = r.hasPrefix("Not changed") ? r.replacingOccurrences(of: "Not changed: ", with: "") : "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         if let m = missing { notice = m; return m }
         let more = More(); defer { more.end() }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
@@ -192,7 +195,7 @@ import UIKit
 /** What is being done, in words for people. */
 enum Steps {
     static func words(_ n: String, _ about: String) -> String {
-        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "alarm_set": "Setting an alarm", "alarms_look": "Looking at the alarms", "alarm_delete": "Taking an alarm away", "contacts_look": "Looking in the contacts", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
+        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "alarm_set": "Setting an alarm", "alarms_look": "Looking at the alarms", "alarm_delete": "Taking an alarm away", "contacts_look": "Looking in the contacts", "contact_show": "Showing it to you", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
         return about.isEmpty || ["remember", "setting", "chat"].contains(n) ? w : "\(w): \(about)"
     }
 }

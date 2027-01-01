@@ -33,7 +33,7 @@ import Testing
     @Test func peopleByApartOfTheNameWithoutAccents() async throws {
         let s = CNContactStore(); _ = try await s.requestAccess(for: .contacts); let c = CNMutableContact(); c.givenName = "Zoé"; c.familyName = "Fieldington"; c.phoneNumbers = [CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: "+1 555 0163"))]; let q = CNSaveRequest(); q.add(c, toContainerWithIdentifier: nil); try s.execute(q)
         defer { let d = CNSaveRequest(); d.delete(c); try? s.execute(d) }
-        for name in ["Zoe Field", "zoé", "Fieldington"] { let l = try await RealPhone().people(name); #expect(l.contains { $0.name.contains("Fieldington") && $0.numbers.first?.contains("0163") == true }, "\(name): \(l)") }
+        for name in ["Zoe Field", "zoé", "Fieldington"] { let l = try await RealPhone().people(name); #expect(l.contains { $0.name.contains("Fieldington") && $0.numbers.first?.value.contains("0163") == true }, "\(name): \(l)") }
     }
     @Test func aKeyOnlyInTheKeychain() throws {
         try Keys.write("test", "made-up-key-1"); #expect(Keys.read("test") == "made-up-key-1"); try Keys.write("test", "made-up-key-2"); #expect(Keys.read("test") == "made-up-key-2")

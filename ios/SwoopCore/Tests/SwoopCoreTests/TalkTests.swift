@@ -6,12 +6,12 @@ import Testing
     /** The whole way in both formats: look up, write, tell the truth about it. */
     @Test(arguments: ["anthropic", "openai", "xai", "deepseek", "perplexity", "other"]) func anOrderWithTwoSteps(_ service: String) async {
         let phone = MadeUpPhone(contacts: [Person(name: "Ana Field", numbers: ["+1 555 0100"])]); let claudes = service == "anthropic"
-        let wire = Script(claudes ? [.init(lines: claude("I look.", thought: "hm", step: ("t1", "contacts_look", ["name": "ana"]))), .init(lines: claude(step: ("t2", "message_write", ["to": "+15550100", "text": "I am “late”, 10 min 🙂"]))), .init(lines: claude("It is on its way."))]
-            : [.init(lines: chat("I look.", thought: "hm", steps: [("t1", "contacts_look", #"{"name":"ana"}"#)])), .init(lines: chat(steps: [("t2", "message_write", #"{"to":"+15550100","text":"I am “late”, 10 min 🙂"}"#)])), .init(lines: chat("It is on its way."))])
+        let wire = Script(claudes ? [.init(lines: claude("I look.", thought: "hm", step: ("t1", "contacts_look", ["name": "ana"]))), .init(lines: claude(step: ("t2", "message_write", ["to": "P1", "text": "I am “late”, 10 min 🙂"]))), .init(lines: claude("It is on its way."))]
+            : [.init(lines: chat("I look.", thought: "hm", steps: [("t1", "contacts_look", #"{"name":"ana"}"#)])), .init(lines: chat(steps: [("t2", "message_write", #"{"to":"P1","text":"I am “late”, 10 min 🙂"}"#)])), .init(lines: chat("It is on its way."))])
         let log = Log(); let o = await desk(phone).order("Tell Ana I am late", brain: client(service, wire)) { await log.add($0) }
-        #expect(o == .done("I look.\n\nIt is on its way.")); #expect(await phone.sheets == ["message +15550100: I am “late”, 10 min 🙂"])
+        #expect(o == .done("I look.\n\nIt is on its way.")); #expect(await phone.sheets == ["message +1 555 0100: I am “late”, 10 min 🙂"])
         #expect(await log.events.contains(.step("contacts_look", "ana"))); #expect(await log.events.contains(.did("message_write", true)))
-        let last = wire.bodies[2].text; #expect(last.contains("Ana Field, +1 555 0100")); #expect(last.contains("The user pressed Send"))
+        let last = wire.bodies[2].text; #expect(last.contains("Ana Field: P1")); #expect(!wire.bodies.contains { $0.text.contains("555") }, "the number went to the service"); #expect(await log.events.contains(.step("message_write", "Ana Field"))); #expect(last.contains("The user pressed Send"))
         let r = wire.requests[0]; #expect(r.url?.path().hasSuffix(claudes ? "/v1/messages" : "/chat/completions") == true)
         #expect(r.value(forHTTPHeaderField: claudes ? "x-api-key" : "authorization") == (claudes ? "test-key-123" : "Bearer test-key-123")); #expect(!String(decoding: r.httpBody!, as: UTF8.self).contains("test-key"))
         #expect(wire.bodies[0].text.contains("[Friday 2027-01-01T09:00, GMT]")); if service == "deepseek" { #expect(wire.bodies[1].text.contains(#""reasoning_content":"hm""#)) }

@@ -84,6 +84,14 @@ jobs:
         timeout-minutes: 12
         run: *run
         env: { WHAT: SwoopDiveTests }
+      # A person may share only some contacts. A change of this permission ends the app, so these tests get a run of their own; without their words in the log they did not run.
+      - name: With only some contacts shared
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: |
+          xcrun simctl privacy "$UDID" revoke contacts com.swoopdive.app; xcrun simctl privacy "$UDID" grant contacts-limited com.swoopdive.app; r=0
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath limited.xcresult -parallel-testing-enabled NO -only-testing:SwoopDiveTests/LimitedTests > Limited.log 2>&1 || r=$?
+          grep -E "✔|✘|error|LIMITED:|\*\* TEST" Limited.log || true; test "$(grep -c 'LIMITED:' Limited.log || true)" -ge 2 || { echo "These tests did not run."; exit 1; }; exit $r
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; ls pictures | wc -l
