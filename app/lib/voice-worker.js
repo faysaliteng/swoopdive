@@ -54,7 +54,7 @@ port.on('message', ({ data: m }) => {
   if (m && m.op === 'spot') { try { hearName(m); } catch (e) { say({ kind: 'error', text: `The part that hears the name does not start: ${String((e && e.message) || e).split('\n')[0].slice(0, 160)}` }); } return; }
   if (m && m.op === 'language') { language = m.precise ? LANG[m.lang] || '' : ''; code = m.lang || ''; return; }
   if (m && m.op === 'speaking') elsewhere = !!(m.args[0] != null && m.args[2] && m.args[2] !== code); // while it speaks another language than theirs, the model finds out by itself which one it hears: else it writes our English in Bengali words, and those look like theirs
-  if (m && m.op === 'alive') { say({ kind: 'alive', busy: writing ? Date.now() - writing : 0, long: writing ? long : 0, failed, sent: m.sent, took }); return; }
+  if (m && m.op === 'alive') { say({ kind: 'alive', busy: writing ? Date.now() - writing : 0, long: writing ? long : 0, failed, sent: m.sent, took }); if (ears) hearStop(); return; } // the part that knows a stop by its sound is there before the first job: loading it while somebody says "stop" took a second on a slow computer
   // What is said while the model still loads is kept, a minute of it at most.
   if (!ears) { if (m instanceof Float32Array) { early += m.length; if (early > 60 * RATE) return; } waiting.push(m); return; }
   try { on(m); } catch (e) { say({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); }
