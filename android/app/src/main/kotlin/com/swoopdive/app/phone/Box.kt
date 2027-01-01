@@ -24,6 +24,7 @@ import android.widget.TextView
 import com.swoopdive.app.R
 import com.swoopdive.app.core.Mode
 import com.swoopdive.app.core.Phase
+import com.swoopdive.app.core.Question
 import com.swoopdive.app.core.Shown
 import com.swoopdive.app.core.Verdict
 import java.util.concurrent.CountDownLatch
@@ -101,6 +102,7 @@ class Box(private val c: Context, private val talk: BoxTalk) {
     fun show() { if (on) return; p.width = minOf(dp(336f), screen().first - dp(20f)); home(); wm.addView(root, p); on = true; draw() }
     fun remove() { focus(false); if (on) try { wm.removeViewImmediate(root) } catch (_: IllegalArgumentException) {}; on = false; area = intArrayOf(0, 0, 0, 0) }
     val shown get() = on
+    enum class Ear { OFF, NAME, OPEN }
 
     /** At the right side, a little above the lower edge. Every job begins there, wherever it was pulled to before. */
     private fun home() { val (w, h) = screen(); p.x = w - p.width - dp(10f); p.y = h - dp(290f); measured() }
@@ -132,14 +134,17 @@ class Box(private val c: Context, private val talk: BoxTalk) {
         else { ime.hideSoftInputFromWindow(root.windowToken, 0); field.clearFocus(); p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE; place(); talk.writing(false) }
     }
     private fun send() { val t = field.text.toString().trim(); field.setText(""); focus(false); if (t.isNotEmpty()) talk.said(t) }
-    /** Words that are being heard. */
-    fun heard(t: String) { field.setText(t); field.setSelection(field.length()) }
-    fun listening(yes: Boolean) { mic.setColorFilter(if (yes) Glass.BAD else Glass.SEA); field.setHint(if (yes) R.string.listening else if (working) R.string.hint_word else R.string.hint_order) }
+    /** Words that are being heard. What the person types at the same time stays. */
+    fun heard(t: String) { if (p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0) return; field.setText(t); field.setSelection(field.length()) }
+    private var ear = Ear.OFF; private var name = ""
+    fun named(n: String) { name = n; hint() }
+    fun listening(e: Ear) { ear = e; mic.setColorFilter(when (e) { Ear.OPEN -> Glass.BAD; Ear.NAME -> Glass.GOOD; Ear.OFF -> Glass.SEA }); hint() }
+    private fun hint() { field.hint = if (ear == Ear.OPEN && !working) c.getString(R.string.listening) else if (working) c.getString(R.string.hint_word) else if (ear == Ear.NAME) c.getString(R.string.hint_name, name.ifEmpty { c.getString(R.string.app_name) }) else c.getString(R.string.hint_order) }
 
     fun mode(m: Mode) { Glass.dress(first, if (m == Mode.ASK) Glass.Look.CHOSEN else Glass.Look.QUIET, true); Glass.dress(auto, if (m == Mode.AUTO) Glass.Look.CHOSEN else Glass.Look.QUIET, true); first.isSelected = m == Mode.ASK; auto.isSelected = m == Mode.AUTO }
-    fun begins() { working = true; small = false; spot = null; began = SystemClock.elapsedRealtime(); root.keepScreenOn = true; if (on) { home(); place() }; main.removeCallbacks(ticks); ticks.run(); field.setHint(R.string.hint_word) }
+    fun begins() { working = true; small = false; spot = null; began = SystemClock.elapsedRealtime(); root.keepScreenOn = true; if (on) { home(); place() }; main.removeCallbacks(ticks); ticks.run(); hint() }
     /** The job is over: what came out stays to be read, and the field waits for the next words. */
-    fun ends(say: String, done: Boolean) { working = false; root.keepScreenOn = false; last = say; good = done; phase = Phase.OVER; field.setHint(R.string.hint_order); draw() }
+    fun ends(say: String, done: Boolean) { working = false; root.keepScreenOn = false; last = say; good = done; phase = Phase.OVER; hint(); draw() }
     private var last = ""; private var good = true
     fun note(t: String) { last = t; good = true; phase = Phase.OVER; draw() }
 
@@ -157,12 +162,17 @@ class Box(private val c: Context, private val talk: BoxTalk) {
         val q = if (phase == Phase.ASKING && !over) s.question else null
         Glass.gone(ask, q == null); Glass.gone(asks, q == null); Glass.gone(go, over || phase != Phase.THEIRS)
         if (q != null) {
-            ask.text = c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase }, q.what) + if (q.detail.isEmpty()) "" else "\n" + q.detail
-            yes.setText(when (q.why) { Verdict.Why.PAY -> R.string.yes_pay; Verdict.Why.SEND -> R.string.yes_send; else -> R.string.yes_delete })
+            ask.text = question(q) + if (q.detail.isEmpty()) "" else "\n" + q.detail
+            yes.setText(if (q.seconds > 0) R.string.yes_now else when (q.why) { Verdict.Why.PAY -> R.string.yes_pay; Verdict.Why.SEND -> R.string.yes_send; Verdict.Why.OWN -> R.string.yes; else -> R.string.yes_delete })
+            Glass.gone(pause, q.seconds == 0) // who needs longer than these seconds to think presses Pause
         }
         Glass.gone(says, small); Glass.gone(modes, small)
         fold.rotation = if (small) 180f else 0f
     }
+
+    /** What is asked, in words: for the box, and to be said aloud. */
+    fun question(q: Question): String = if (q.seconds > 0) c.getString(if (q.why == Verdict.Why.PAY) R.string.soon_pay else R.string.soon_delete, q.what, q.seconds)
+        else c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase; Verdict.Why.OWN -> R.string.ask_own }, q.what)
 
     // From the job's thread.
     private fun wait(f: () -> Unit) { val l = CountDownLatch(1); main.post { try { f() } finally { l.countDown() } }; l.await(1500, TimeUnit.MILLISECONDS) }

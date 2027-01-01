@@ -25,9 +25,12 @@ import com.swoopdive.app.phone.HandsService
 class TestStart : ContentProvider() {
     override fun onCreate(): Boolean {
         FakeAi.start(context!!.applicationContext)
+        com.swoopdive.app.phone.Voice.own = android.content.ComponentName(context!!, TestEars::class.java)
+        com.swoopdive.app.phone.Mouth.watch = { Log.i(FakeAi.TAG, "says aloud: $it") }
         Desk.watch = object : Desk.Watch {
             private var last = ""
             override fun shown(s: Shown) { val t = "${s.phase} | ${s.now} | ${s.next} | ${s.told} | ${s.question?.let { "${it.why} ${it.what} [${it.detail}]" } ?: ""}"; if (t != last) { last = t; Log.i(FakeAi.TAG, "box: $t") } }
+            override fun heard(h: com.swoopdive.app.core.Heard) { Log.i(FakeAi.TAG, "heard: $h") }
             override fun ended(o: Outcome) { Log.i(FakeAi.TAG, "end: done=${o.done} stopped=${o.stopped} | ${o.say}") }
             override fun did(line: String, ms: Long) { Log.i(FakeAi.TAG, "took: $ms ms | $line") }
             override fun part(what: String, ms: Long) { Log.i("SwoopDiveTime", "$what $ms") }
@@ -41,6 +44,11 @@ class TestStart : ContentProvider() {
             when (method) {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }
                 "say" -> desk.said(words); "stop" -> desk.stop(); "pause" -> desk.pause(true); "resume" -> desk.pause(false); "yes" -> desk.answer(true); "no" -> desk.answer(false); "go" -> desk.goOn()
+                // Words as if they had been spoken: "hear" while they are being said, "heard" when the recognition is through with them.
+                "hear" -> { Log.i(FakeAi.TAG, "spoken: $words"); TestEars.hear(words, false) }; "heard" -> { Log.i(FakeAi.TAG, "spoken: $words"); TestEars.hear(words, true) }
+                // Everything is set up, with the AI that reads from a script.
+                "account" -> desk.prefs.apply { named = true; agreed = true; askedMic = true; service = "other"; url = FakeAi.URL; model = "script"; vault.put("not-a-key"); standby = true; speech = "auto" }.also { desk.settle() }
+                "answers" -> { desk.prefs.answers = words == "on"; Log.i(FakeAi.TAG, "answers: $words") }
                 "nodes" -> HandsService.live?.windows?.forEach { w -> w.root?.let { nodes(it, 0) } }
                 "where" -> where(words)
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()

@@ -130,6 +130,61 @@ class JobTest {
     @Test(timeout = 20000) fun `it gives up when nothing changes`() { val same = Array(9) { "click Nowhere" }; val o = run("x", ScriptAi(*same)); assertFalse(o.done); assertTrue(o.say.contains("not getting any further")) }
     @Test(timeout = 20000) fun `a picture only when it is asked for, or when words tell nothing`() { phone.go("Chat"); run("x", ScriptAi("click Kim", "look", "stop ok")); assertEquals(1, phone.pictures); phone.go("nothing with a name"); run("x", ScriptAi("stop ok")); assertEquals(2, phone.pictures) }
     @Test(timeout = 20000) fun `a question that needs no phone`() { val o = run("What is 2 + 2?", ScriptAi("done | 4")); assertTrue(o.done); assertEquals("4", o.say) }
+    // What the owner ordered: no question for what the job itself asked for, only a moment to say no; drafts stay; "stop" ends everything, however it is said.
+    private val buys = "open Shop\nclick Place order\ndone Order 77 | It is ordered."
+    @Test(timeout = 20000) fun `what was ordered is paid after three seconds without an answer`() {
+        var at = 0L; val c = Control(Mode.AUTO) { s -> if (s.phase == Phase.ASKING && at == 0L) { at = System.nanoTime(); assertEquals(3, s.question!!.seconds); assertFalse(ordered) } }
+        assertTrue(run("Order a pizza in the Shop", ScriptAi(buys), control = c).done); assertTrue(ordered); val ms = (System.nanoTime() - at) / 1_000_000; assertTrue("$ms", ms in 2900..6000)
+    }
+    @Test(timeout = 20000) fun `a no in the three seconds keeps the money`() {
+        val c = person(Mode.AUTO) { if (it.phase == Phase.ASKING) say("no") }; assertFalse(run("Order a pizza in the Shop", ScriptAi(buys, "stop You did not want it."), control = c).done); assertFalse(ordered)
+    }
+    @Test(timeout = 20000) fun `pause in the three seconds gives time to think`() {
+        val c = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { say("wait"); Thread.sleep(4000); assertFalse("it went on by itself", ordered); say("yes") } }
+        assertTrue(run("Order a pizza in the Shop", ScriptAi(buys), control = c).done); assertTrue(ordered)
+    }
+    @Test(timeout = 20000) fun `what nobody ordered is not paid without a yes`() {
+        var seen = -1; val c = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { seen = it.question!!.seconds; Thread.sleep(3600); assertFalse(ordered); say("no") } }
+        run("Look what is in the Shop", ScriptAi(buys, "stop Left alone."), control = c); assertEquals(0, seen); assertFalse(ordered)
+    }
+    @Test(timeout = 20000) fun `with the tick every payment waits`() {
+        var seen = -1; val c = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { seen = it.question!!.seconds; answer(false) } }
+        Job("Order a pizza", phone, ScriptAi(buys, "stop no"), Rules("com.swoopdive.app", payAsk = true), c).run(); assertEquals(0, seen); assertFalse(ordered)
+    }
+    @Test(timeout = 20000) fun `a draft is not sent, in both modes`() {
+        for (m in Mode.entries) { sent = false; val ai = ScriptAi("open Chat\nfill Message = hello\nclick Send", "done | The draft is open. It is not sent yet.")
+            val o = run("Write a draft to Kim that says hello", ai, m, control = Control(m) { assertNotEquals(Phase.ASKING, it.phase) }); assertTrue(o.say, o.done); assertFalse(sent); assertEquals("hello", phone.texts["msg"]); assertTrue(ai.asked[1], ai.asked[1].contains("call this a draft")) }
+    }
+    @Test(timeout = 20000) fun `what is added to a draft leaves it one, and send it lets it go`() {
+        val before = listOf("The person: Write a draft to Kim that says hello", "SwoopDive: The draft is open."); val send = "open Chat\nclick Send\ndone Sent at | Sent."
+        run("Add that I come at six", ScriptAi(send, "stop open"), Mode.AUTO, before); assertFalse(sent)
+        assertTrue(run("Now send it", ScriptAi(send), Mode.AUTO, before).done); assertTrue(sent)
+        sent = false; assertTrue("another job is no draft", run("Tell Kim hello", ScriptAi(send), Mode.AUTO, before).done); assertTrue(sent)
+    }
+    @Test(timeout = 20000) fun `deleting that nobody spoke of gives a moment to say no`() {
+        val steps = "open Chat\nclick Delete chat\ndone Kim | Done."; val c = Control(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase) }; assertTrue(run("Delete the chat with Kim", ScriptAi(steps), control = c).done); assertTrue(deleted)
+        deleted = false; var seen = -1; val d = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { seen = it.question!!.seconds; say("no") } }; run("Tidy the chats", ScriptAi(steps, "stop left"), control = d); assertEquals(3, seen); assertFalse(deleted)
+    }
+    @Test(timeout = 20000) fun `stop in words ends the whole job, also as the answer to a question`() {
+        for (w in listOf("stop", "no no, stop!", "stopp", "থামো", "रुको", "arrête", "停")) { sent = false; val c = person { if (it.phase == Phase.ASKING) say(w) }; val o = run("Tell Kim hello", ScriptAi("open Chat\nclick Send\ndone Sent at | Sent."), control = c); assertTrue("$w: $o", o.stopped); assertFalse(sent) }
+        val c = Control(Mode.AUTO); val t = Thread { Thread.sleep(300); c.say("stop") }; t.start(); val from = System.nanoTime(); assertTrue(run("x", ScriptAi("wait 15000\nopen Chat"), control = c).stopped); assertTrue((System.nanoTime() - from) / 1_000_000 < 900); assertNotEquals("Chat", phone.app)
+    }
+    @Test(timeout = 20000) fun `wait and go on in words`() {
+        val c = Control(Mode.AUTO); val t = Thread { Thread.sleep(250); c.say("wait"); Thread.sleep(1200); assertNotEquals("Chat", phone.app); c.say("go on") }; t.start()
+        val ai = ScriptAi("wait 600\nopen Chat\ndone Kim | Done."); assertTrue(run("x", ai, control = c).done); t.join(); assertEquals("the AI is not asked about them", 1, ai.asked.size)
+    }
+    private class Me(val allow: Boolean = false) : Self { val did = ArrayList<String>(); override fun wider(key: String, value: String) = key == "mode" && value == "auto"; override fun says(key: String, value: String) = "Auto"; override fun own(key: String, value: String): String { did += "$key=$value"; return "Done: $key" } }
+    @Test(timeout = 20000) fun `settings and memory in any words, and more freedom only with a yes`() {
+        val me = Me(); val ai = ScriptAi("own speech = slower\nremember Kim is my sister\nown mode = auto", "done | All right."); val c = person { if (it.phase == Phase.ASKING) { assertEquals(Verdict.Why.OWN, it.question!!.why); say("no") } }
+        assertTrue(Job("parle plus lentement", phone, ai, rules, c, self = me).run().done); assertEquals(listOf("speech=slower", "remember=Kim is my sister"), me.did); assertTrue(ai.asked[1], ai.asked[1].contains("does not want that changed"))
+    }
+    @Test(timeout = 20000) fun `what is remembered stands before the job`() { val ai = ScriptAi("done | ok"); Job("Call my sister", phone, ai, rules, Control(Mode.AUTO), about = "What the person wants you to remember:\n- Kim is my sister").run(); assertTrue(ai.asked[0], ai.asked[0].contains("- Kim is my sister\n\n") && ai.asked[0].contains("The job: Call my sister")) }
+    @Test(timeout = 20000) fun `a plain command needs no AI, and what does not go is given to one`() {
+        fun quick(t: String, next: Ai?) = Quick.read(t)!!.let { QuickAi(it.lines, Quick.says(it, "en"), next) }
+        val none = ScriptAi(); val o = run("Open Chat", quick("Open Chat", none), Mode.AUTO); assertTrue(o.done); assertEquals("Chat is open.", o.say); assertEquals("Chat", phone.app); assertEquals(0, none.asked.size)
+        val other = ScriptAi("open Chat\ndone Kim | The chats are open."); val p = run("Open Messenger", quick("Open Messenger", other), Mode.AUTO); assertEquals("The chats are open.", p.say); assertTrue(other.asked[0], other.asked[0].contains("no app here is called"))
+        val q = run("Open Messenger", quick("Open Messenger", null), Mode.AUTO); assertFalse(q.done); assertTrue(q.say, q.say.contains("no app here is called"))
+    }
     @Test fun `what counts as a yes`() {
         for (t in listOf("yes", "Yes!", "ok", "ja", "yes please", "send it", "go ahead", "হ্যাঁ", "sí", "yes, do it")) assertTrue(t, Control.YES.matches(t)); for (t in listOf("yes but change the date", "yesterday", "no", "okay not yet", "send it to Tom")) assertFalse(t, Control.YES.matches(t)); assertTrue(Control.NO.matches("no")); assertFalse(Control.NO.matches("no idea, ask Tom"))
     }

@@ -5,26 +5,44 @@ import java.net.URI
 enum class Format { OPENAI, ANTHROPIC }
 
 /** An AI service known by name. Every other address works too; its format is found by trying. */
-data class Service(val id: String, val name: String, val url: String, val get: String, val format: Format = Format.OPENAI)
+/** [key]: how its keys begin. [model]: the one to begin with, where the list of the service does not say which is meant for this. */
+data class Service(val id: String, val name: String, val url: String, val get: String, val format: Format = Format.OPENAI, val key: Regex? = null, val model: String = "", val effort: Boolean = false)
 
 /** A place where an address may answer. */
 data class Door(val format: Format, val base: String) { val path get() = base + if (format == Format.OPENAI) "/chat/completions" else "/messages" }
 
 object Services {
     val all = listOf(
-        Service("openai", "OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
-        Service("anthropic", "Anthropic", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys", Format.ANTHROPIC),
-        Service("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey"),
-        Service("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys"),
-        Service("xai", "xAI", "https://api.x.ai/v1", "https://console.x.ai"),
+        Service("openai", "OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys", key = Regex("^sk-(?:proj|svcacct|admin)-")),
+        Service("anthropic", "Anthropic", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys", Format.ANTHROPIC, Regex("^sk-ant-"), "claude-sonnet-5-6"),
+        Service("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey", key = Regex("^(?:AIza|AQ\\.)")),
+        Service("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys", key = Regex("^sk-or-")),
+        Service("perplexity", "Perplexity", "https://api.perplexity.ai/orchestrator/v1", "https://console.perplexity.ai", key = Regex("^pplx-"), effort = true),
+        Service("xai", "xAI", "https://api.x.ai/v1", "https://console.x.ai", key = Regex("^xai-")),
         Service("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys"),
         Service("mistral", "Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys"),
-        Service("groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys"),
+        Service("groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys", key = Regex("^gsk_")),
         Service("qwen", "Alibaba (Qwen)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "https://modelstudio.console.alibabacloud.com"),
         Service("moonshot", "Moonshot (Kimi)", "https://api.moonshot.ai/v1", "https://platform.moonshot.ai/console/api-keys"),
-        Service("zai", "Z.ai (GLM)", "https://api.z.ai/api/paas/v4", "https://z.ai/manage-apikey/apikey-list"),
+        Service("zai", "Z.ai (GLM)", "https://api.z.ai/api/paas/v4", "https://z.ai/manage-apikey/apikey-list", key = Regex("^[0-9a-f]{32}\\.\\w{16}$")),
         Service("other", "Another service, or my own computer", "", ""),
     )
+
+    /** Whose key is this? Only when its form says so for certain. */
+    fun whose(key: String): Service? = key.trim().let { k -> all.firstOrNull { it.key?.containsMatchIn(k) == true } }
+
+    private val NO_CHAT = Regex("embed|whisper|tts|audio|realtime|image|dall|moderation|transcri|search|guard|rerank|ocr|video|veo|imagen|sora|speech|vision-preview|instruct|base|robotics|live|deep-research|codex|aqa|gemma", RegexOption.IGNORE_CASE)
+    private val QUICK = Regex("mini|flash|fast|haiku|sonnet|small|turbo|chat|air|lite", RegexOption.IGNORE_CASE); private val LEAST = Regex("nano|tiny|lite|[._-][1-4]b|preview|exp|beta|\\d{4}-?\\d{2}-?\\d{2}|-\\d{4}$", RegexOption.IGNORE_CASE)
+    /**
+     * Which model to begin with: a quick one of the newest kind, because a phone is worked with step by step. The person can choose another at any time.
+     * The names in a list differ with each service, so this is only a first guess; "Save and try" shows whether it answers.
+     */
+    fun begin(list: List<String>, s: Service? = null): String {
+        if (s != null && s.model in list) return s.model
+        val can = list.filter { !NO_CHAT.containsMatchIn(it) }.ifEmpty { list }
+        fun number(m: String) = Regex("\\d+(?:\\.\\d+)?").find(m)?.value?.toDoubleOrNull()?.takeIf { it < 100 } ?: 0.0
+        return can.maxWithOrNull(compareBy<String>({ if (LEAST.containsMatchIn(it)) 0 else 1 }, { if (QUICK.containsMatchIn(it)) 1 else 0 }, { number(it) }, { -it.length })) ?: ""
+    }
 
     private val HERE = Regex("^(?:localhost|127\\.0\\.0\\.1|\\[::1])$")
     /** The person's own network, by its number or its .local name: a computer in the next room has no certificate. */

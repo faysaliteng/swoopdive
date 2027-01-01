@@ -55,13 +55,14 @@ object Formats {
     }
 
     /** A step on a screen needs a quick look, not a long thought. */
-    private fun wish(o: JSONObject, format: Format, model: String) {
+    private fun wish(o: JSONObject, format: Format, model: String, effort: Boolean) {
         if (format == Format.ANTHROPIC && (model.contains("claude", true) || EFFORT.containsMatchIn(model))) o.put("output_config", JSONObject().put("effort", "low"))
         else if (EFFORT.containsMatchIn(model)) o.put("reasoning_effort", "low")
+        else if (effort) { if (SWITCHED.containsMatchIn(model)) o.put("reasoning_effort", "none") } // one word for all makers; any other field is refused there
         else if (SWITCHED.containsMatchIn(model)) o.put("thinking", JSONObject().put("type", "disabled"))
     }
 
-    fun body(format: Format, model: String, talk: Talk, bend: Bend = Bend()): JSONObject {
+    fun body(format: Format, model: String, talk: Talk, bend: Bend = Bend(), effort: Boolean = false): JSONObject {
         val o = JSONObject().put("model", model).put("stream", true); val m = JSONArray()
         fun picture(t: Talk.Turn) = if (bend.blind) null else t.picture
         if (format == Format.OPENAI) {
@@ -82,7 +83,7 @@ object Formats {
             }
         }
         o.put("messages", m)
-        if (!bend.plain) wish(o, format, model)
+        if (!bend.plain) wish(o, format, model, effort)
         return o
     }
 

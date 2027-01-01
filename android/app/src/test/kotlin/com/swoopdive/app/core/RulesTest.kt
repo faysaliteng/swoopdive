@@ -48,6 +48,15 @@ class RulesTest {
         assertEquals(Zone.Free, rules.zone(ScreenReader.read(Reading(400, 800, "", listOf(tree { button("Clear all") }.window("com.android.systemui", system = true))))))
         assertEquals(Zone.Free, rules.zone(tree { switchRow("Bluetooth", "", true) }.screen("com.android.settings")))
     }
+    @Test fun `with the person's leave it answers what the phone asks, and never about itself`() {
+        val may = Rules("com.swoopdive.app", answers = true); val camera = tree { text("Allow Camera to take pictures and record video?"); button("While using the app"); button("Don’t allow") }
+        assertEquals(Zone.Free, may.zone(camera.screen("com.android.permissioncontroller", activity = "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"))); assertEquals(Zone.Free, may.zone(tree { button("Start now") }.screen("com.android.systemui")))
+        assertEquals(Zone.System, may.zone(tree { text("Allow SwoopDive to record audio?"); button("While using the app") }.screen("com.android.permissioncontroller")))
+        for (a in listOf("com.android.settings.password.ConfirmLockPassword", "com.android.settings.DeviceAdminAdd", "com.android.systemui.usb.UsbDebuggingActivity", "x.AccessibilityServiceWarning")) assertEquals(a, Zone.System, may.zone(tree { button("OK") }.screen("com.android.settings", activity = a)))
+        assertEquals(Zone.System, may.zone(tree { button("Continue") }.screen("com.android.credentialmanager")))
+        val gone = tree { text("Do you want to uninstall this app?"); button("Cancel"); button("OK") }.screen("com.google.android.packageinstaller"); val ok = gone.things.first { it.name == "OK" }
+        assertEquals(Verdict.Ask(Verdict.Why.DELETE, "OK", 3), may.click(gone, ok, "", Mode.AUTO, Given(listOf("make room on my phone")))); assertEquals(Verdict.Go, may.click(gone, ok, "", Mode.AUTO, Given(listOf("uninstall Chess")))); asks(may.click(gone, ok, "", Mode.ASK, Given(listOf("uninstall Chess"))), Verdict.Why.DELETE)
+    }
     @Test fun `it changes nothing about itself`() {
         assertEquals(Zone.Own, rules.zone(tree { text("SwoopDive"); switchRow("Use SwoopDive", "", true) }.screen("com.android.settings")))
         assertEquals(Zone.Own, rules.zone(tree { button("Start") }.screen("com.swoopdive.app")))

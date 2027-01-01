@@ -86,12 +86,19 @@ class PhoneTest {
             x.responseHeaders.add("content-type", "text/event-stream"); x.sendResponseHeaders(200, 0)
             try { for (l in answers.getOrElse(asked.size - 1) { "stop The script is at its end." }.split("\n")) { x.responseBody.write(("data: " + JSONObject().put("choices", JSONArray().put(JSONObject().put("delta", JSONObject().put("content", l + "\n")))) + "\n\n").toByteArray()); x.responseBody.flush(); Thread.sleep(gap) } } catch (_: java.io.IOException) {}; x.close()
         }; server.executor = java.util.concurrent.Executors.newCachedThreadPool(); server.start()
+        Store.anew(); aloud.clear(); Mouth.watch = { aloud += it }
         s = Robolectric.buildService(HandsService::class.java).create().get(); shadowOf(s as AccessibilityService).setCanDispatchGestures(true)
         HandsService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(s)
         Desk.watch = object : Desk.Watch { override fun shown(s: Shown) { shown += s }; override fun ended(o: Outcome) { end = o }; override fun picture(jpeg: ByteArray) {} }
         s.desk.mode(Mode.ASK)
     }
-    @After fun stop() { s.desk.close(); server.stop(0); Desk.watch = null }
+    @After fun stop() { s.desk.close(); server.stop(0); Desk.watch = null; Mouth.watch = null }
+
+    private val aloud = ArrayList<String>()
+    /** The ear of the desk, which the test speaks to in place of a recognition. */
+    private val ear: Hearing get() = s.desk.javaClass.getDeclaredField("hearing").apply { isAccessible = true }.get(s.desk) as Hearing
+    private fun account() = s.desk.prefs.apply { agreed = true; named = true; service = "other"; url = "http://127.0.0.1:${server.address.port}/v1"; model = "script" }
+    private fun pass(ms: Long) { var n = 0L; while (n < ms) { turn(50); ear.tick(); n += 50 } }
 
     private fun job(order: String, vararg a: String) { answers = a.toList(); world(); s.desk.start(order, AiAccount("http://127.0.0.1:${server.address.port}/v1", "script", "x")) }
     private fun views(): List<View> = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(s.getSystemService(WindowManager::class.java)).views
@@ -167,7 +174,33 @@ class PhoneTest {
     }
     @Test(timeout = 60000) fun `there is no picture of a screen nobody can read`() { s.camera = { fail("a picture was taken"); null }; answers = listOf("stop Nothing here."); Phone.now = emptyList(); s.desk.start("x", AiAccount("http://127.0.0.1:${server.address.port}/v1", "script", "x")); val e = System.currentTimeMillis() + 20000; while (end == null && System.currentTimeMillis() < e) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10)); Thread.sleep(3) }; assertNotNull(end); assertFalse(asked[0].contains("image_url")) }
     @Test(timeout = 60000) fun `a question of the system is left to the person`() {
-        pkg = "com.google.android.permissioncontroller"; job("x", "done Kim | Done."); until("the wait") { shown.lastOrNull()?.phase == Phase.SYSTEM }; repeat(60) { turn() }; assertTrue(taps.isEmpty()); assertTrue(asked.isEmpty()); picture("box-system"); pkg = "com.example.chat"; until("the end") { end != null }; assertTrue(end!!.done)
+        s.desk.prefs.answers = false; pkg = "com.google.android.permissioncontroller"; job("x", "done Kim | Done."); until("the wait") { shown.lastOrNull()?.phase == Phase.SYSTEM }; repeat(60) { turn() }; assertTrue(taps.isEmpty()); assertTrue(asked.isEmpty()); picture("box-system"); pkg = "com.example.chat"; until("the end") { end != null }; assertTrue(end!!.done)
+    }
+    @Test(timeout = 60000) fun `a question of the system is answered when the person lets it`() {
+        assertTrue("on from the start", s.desk.prefs.answers); s.desk.mode(Mode.AUTO); pkg = "com.google.android.permissioncontroller"; job("x", "on Wi-Fi\ndone Kim | Done."); until("the end") { end != null }; assertTrue(end!!.say, end!!.done); assertTrue(wifi); assertTrue(shown.none { it.phase == Phase.SYSTEM })
+    }
+    @Test(timeout = 60000) fun `auto is how it begins`() { s.getSharedPreferences("settings", 0).edit().clear().commit(); assertEquals(Mode.AUTO, Prefs(s).mode); assertFalse(Prefs(s).payAsk); assertTrue(Prefs(s).standby) }
+    @Test(timeout = 60000) fun `a spoken order is carried out and answered aloud, a typed one in writing`() {
+        account(); answers = listOf("done Kim | A chat with Kim.", "done Kim | The same."); s.desk.open(); world()
+        ear.part("it is raining today"); ear.whole("it is raining today"); pass(3000); assertTrue("$asked", asked.isEmpty()); assertNull(end)
+        ear.part("Hey SwoopDive what is"); pass(200); ear.whole("Hey SwoopDive, what is on my screen here?"); pass(2100); until("the end") { end != null }; repeat(3) { turn() }
+        assertTrue(asked[0], asked[0].contains("The job: what is on my screen here?")); assertEquals(listOf("A chat with Kim."), aloud); end = null; s.desk.said("And now?"); until("the end") { end != null }; repeat(3) { turn() }; assertEquals("nothing more aloud", 1, aloud.size); assertTrue(asked[1], asked[1].contains("The person: what is on my screen here?"))
+    }
+    @Test(timeout = 60000) fun `a spoken stop ends the job at once and freezes the hands before that`() {
+        s.desk.mode(Mode.AUTO); job("x", "wait 400\nwait 20000\non Wi-Fi"); until("work") { shown.any { it.now == "Waiting" } }; val n = taps.size
+        ear.part("stop"); val t = System.currentTimeMillis(); pass(400); until("the end", 2000) { end != null }; assertTrue(end!!.stopped); assertTrue(System.currentTimeMillis() - t < 1500); assertEquals(n, taps.size); assertFalse(wifi)
+    }
+    @Test(timeout = 60000) fun `settings, memory and skills by words, without the AI`() {
+        account(); s.desk.open(); s.desk.said("Speak slower"); assertTrue(s.desk.prefs.rate < 1f); s.desk.said("Your name is Minu"); assertEquals("Minu", s.desk.prefs.name); s.desk.said("ask first"); assertEquals(Mode.ASK, s.desk.prefs.mode)
+        s.desk.said("Remember that my sister is called Kim"); turn(); assertTrue(words(), words().contains("I will remember: my sister is called Kim")); s.desk.said("Make a skill called Weekly report: open Sheets, copy the numbers"); s.desk.said("What time is it?"); turn(); assertTrue(words(), words().contains(":")); assertTrue(asked.isEmpty()); picture("box-answers")
+        answers = listOf("skill Weekly report\nremember I eat at six\nown speech = off", "done | ok"); world(); s.desk.said("Call my sister"); until("the end") { end != null }
+        assertTrue(asked[0], asked[0].contains("- my sister is called Kim") && asked[0].contains("Weekly report")); assertTrue(asked[1], asked[1].contains("copy the numbers") && asked[1].contains("Done: speech is off")); assertEquals("off", s.desk.prefs.speech); assertEquals(2, Store.of(s).memory.facts.size)
+    }
+    @Test(timeout = 60000) fun `the page asks for the name, then for a yes, then one thing at a time`() {
+        val a = Robolectric.buildActivity(com.swoopdive.app.MainActivity::class.java).setup(); val root = a.get().window.decorView
+        fun has(t: String) = find(root) { it is TextView && it.text.toString().contains(t) } != null; fun tap(t: String) { val v = find(root) { it is TextView && it.text.toString() == t && it.isClickable }; assertNotNull("no $t", v); v!!.performClick(); shadowOf(Looper.getMainLooper()).idle() }
+        assertTrue(has("What do you want to call me?")); assertFalse("nothing else is asked for", has("I agree") || has("Your AI")); (find(root) { it is android.widget.EditText } as TextView).text = "Minu"; tap("Go on"); assertEquals("Minu", s.desk.prefs.name)
+        assertTrue(has("Android's accessibility service")); tap("I agree"); assertTrue(has("Now the AI that thinks for me")); assertFalse(has("Skills")); account(); s.desk.prefs.askedMic = true; a.pause().resume(); assertTrue(has("Ready. What shall I do?") && has("Skills") && has("What I remember") && has("Sessions")); picture("box-idle"); a.pause().stop()
     }
     @Test(timeout = 60000) fun `the box makes room for the pointer`() {
         s.desk.open(); turn(); val p = box().layoutParams as WindowManager.LayoutParams; val b = s.desk.javaClass.getDeclaredField("box").apply { isAccessible = true }.get(s.desk) as Box; repeat(5) { turn() }

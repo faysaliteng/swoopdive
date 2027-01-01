@@ -1,0 +1,18 @@
+A skill is a short text in your own words that says how you want something done. SwoopDive reads it before a job that it belongs to, and does it that way.
+
+How to make one
+• Say or type: "Make a skill called Good night: turn the sound off, then set an alarm for seven."
+• Or: "When I say movie time, turn the brightness to 20% and open the video app."
+• Or do a job once and then say: "Save this as a skill called Weekly report."
+• Or press "New skill" here. It needs a name and what to do. "When to use it" helps SwoopDive to think of it by itself.
+
+How to use one
+Say its name: "Good night." Or say what you want; when that fits "When to use it", the skill is used as well.
+
+How to change or delete one
+Press its name here, or the cross beside it. Or say: "Delete the skill Good night."
+
+Skills from others
+Many people write skills as a file called SKILL.md: a name and a description between two lines of ---, and the steps below. Paste the whole file into "What to do". Read it first: SwoopDive does what it says. Parts of such a file that are meant for a computer, such as programs, do nothing on a phone.
+
+Your skills stay on this phone. During a job their names, and the steps of those that fit, go to the AI you have chosen.
