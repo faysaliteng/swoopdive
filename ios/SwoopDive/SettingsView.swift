@@ -50,10 +50,10 @@ struct LanguageRow: View {
     var body: some View { Picker("I listen in", selection: $language) { Text("The iPhone's language").tag(""); ForEach(Self.all + (language.isEmpty || Self.all.contains(language) ? [] : [language]), id: \.self) { Text(Locale.current.localizedString(forIdentifier: $0) ?? $0).tag($0) } }.pickerStyle(.navigationLink) }
 }
 struct VoiceView: View {
-    @Environment(Model.self) private var model
-    private var list: [Voices.Voice] { let b = model.listens.prefix { $0 != "-" }; return Mouth.all.filter { !$0.odd && $0.language.prefix { $0 != "-" } == b }.sorted { ($1.quality, $0.name) < ($0.quality, $1.name) } }
+    @Environment(Model.self) private var model; @State private var all: [Voices.Voice] = []
+    private var list: [Voices.Voice] { let b = model.listens.prefix { $0 != "-" }; return all.filter { !$0.odd && $0.language.prefix { $0 != "-" } == b }.sorted { ($1.quality, $0.name) < ($0.quality, $1.name) } }
     var body: some View {
-        Form { Section { row("", "The best one on this iPhone", ""); ForEach(list, id: \.id) { v in row(v.id, v.name, [Locale.current.localizedString(forIdentifier: v.language) ?? v.language, v.quality == 3 ? "premium" : v.quality == 2 ? "enhanced" : ""].filter { !$0.isEmpty }.joined(separator: ", ")) } } footer: { Text("Better voices can be loaded in the iPhone's settings under Accessibility, Spoken Content, Voices. They are free.").foregroundStyle(Ink.soft) }.row() }.glassy().navigationTitle("Voice")
+        Form { Section { row("", "The best one on this iPhone", ""); ForEach(list, id: \.id) { v in row(v.id, v.name, [Locale.current.localizedString(forIdentifier: v.language) ?? v.language, v.quality == 3 ? "premium" : v.quality == 2 ? "enhanced" : ""].filter { !$0.isEmpty }.joined(separator: ", ")) } } footer: { Text("Better voices can be loaded in the iPhone's settings under Accessibility, Spoken Content, Voices. They are free.").foregroundStyle(Ink.soft) }.row() }.glassy().navigationTitle("Voice").task { all = await model.voices() }
     }
     private func row(_ id: String, _ n: String, _ about: String) -> some View { Button { model.change { $0.voice = id } } label: { HStack { VStack(alignment: .leading) { Text(n); if !about.isEmpty { Text(about).font(.footnote).foregroundStyle(Ink.soft) } }; Spacer(); if model.settings.voice == id { Image(systemName: "checkmark").foregroundStyle(Ink.sea) } } } }
 }

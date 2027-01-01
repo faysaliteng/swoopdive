@@ -27,7 +27,7 @@ import UIKit
     private nonisolated static let slower = 1.0
     #endif
     /** What a job needs while it runs, and nobody has to see. */
-    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, language = "", loudAt = 0.0, gap = false, aloud = true }
+    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, loudAt = 0.0, gap = false, aloud = true }
     @ObservationIgnored private var my = Inner()
     private var busy: Bool { my.work != 0 }
 
@@ -78,12 +78,12 @@ import UIKit
     @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
         if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil
-        if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); _ = set("own_name", n); let a = "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.language = ""; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
+        if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); _ = set("own_name", n); let a = "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         if let m = missing { notice = m; return m }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
         if settings.service != "apple", !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
 
-        mouth.stop(); my.work += 1; let mine = my.work; my.aloud = aloud; my.sentences = Sentences(); my.language = ""; my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
+        mouth.stop(); my.work += 1; let mine = my.work; my.aloud = aloud; my.sentences = Sentences(); my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
         do { brain = try self.brain() } catch { my.work = 0; look(); notice = error.localizedDescription; return error.localizedDescription }
         await desk.change(system: Prompt.system(settings, memory: memory, skills: skills, small: brain.small))
         let o = await desk.order(t, brain: brain) { [weak self] e in await self?.happened(e, mine) }
@@ -116,7 +116,7 @@ import UIKit
     }
     private func write(_ w: String) { if chat.lines.last?.mine != false { chat.lines.append(Line(mine: false, text: "")) }; let i = chat.lines.count - 1; if my.gap, !chat.lines[i].text.isEmpty { chat.lines[i].text += "\n\n" }; my.gap = false; chat.lines[i].text += w }
     private func tell(_ a: String) { if chat.lines.last?.mine == false { chat.lines[chat.lines.count - 1].text = a } else if !a.isEmpty { chat.lines.append(Line(mine: false, text: a)) } }
-    private func say(_ s: String) { guard settings.speak, my.aloud else { return }; if my.language.isEmpty { my.language = Mouth.language(of: s, or: settings.language.isEmpty ? Locale.preferredLanguages.first ?? "en-US" : settings.language) }; mouth.say(s, language: my.language, chosen: settings.voice, speed: settings.speed) }
+    private func say(_ s: String) { guard settings.speak, my.aloud else { return }; mouth.say(s, or: listens, chosen: settings.voice, speed: settings.speed) }
     /** What is to be seen now. */
     private func look() { if busy { return }; state = mouth.speaking ? .speaking : talking ? .listening : .resting }
 
@@ -128,6 +128,7 @@ import UIKit
     func later(_ what: String) -> String { my.after = what; return what == "new" ? "A new talk begins after this answer." : what == "delete_this" ? "This talk is deleted after this answer." : "All talks are deleted after this answer." }
 
     // MARK: Voice
+    func voices() async -> [Voices.Voice] { await mouth.voices() }
     var listens: String { settings.language.isEmpty ? Locale.preferredLanguages.first ?? "en-US" : settings.language }
     func toggle() { if talking { hush() } else { Task { await talk() } } }
     func talk() async {
