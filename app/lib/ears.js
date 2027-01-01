@@ -110,7 +110,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     const from = room ? room.begin - ms(100) : Math.max(t.first - ms(BEFORE), at - ms(MOMENT)); const alone = t.cut; const l = lately(t, from, alone || !!room); const x = new Float32Array(l.length + ms(AFTER)); x.set(l); t.harks = true; if (job && !unsure && !t.halts) { t.halts = true; emit({ kind: 'halt', on: true }); } while (running) await running; if (turn !== t) return;
     running = (async () => { try { return String((await write(x)) || '').trim(); } catch (_) { return ''; } })();
     const text = await running; running = null; t.harks = false; if (turn !== t) { if (turn && turn.again) ask(turn); return; }
-    if (room) { const so = called(text); const what = so == null ? text : so; const s = stopper(); if (aloneStop(what) || nearStop(what) || (room.short && so == null && text.split(/\s+/).length === 1 && flat(text).length <= 6 && !calledSomebody(text) && (usual == null || room.top >= usual - 6) && s && s.is(l, true))) { stopped(t); return; } if (so === '' && t.halts && t.on) { t.haltAt = at; t.read = room.end; return; } if (t.halts) goOn(t); settle(); return; } // "Alex, stop." is one as well; and after "Alex." comes what they want: the hands go on resting for a moment
+    if (room) { const so = called(text); const what = so == null ? text : so; const s = stopper(); if (aloneStop(what) || nearStop(what) || (room.short && so == null && text.split(/\s+/).length === 1 && flat(text).length <= 6 && !calledSomebody(text) && (usual == null || asLoud(room)) && s && s.is(l, true))) { stopped(t); return; } if (so === '' && t.halts && t.on) { t.haltAt = at; t.read = room.end; return; } if (t.halts) goOn(t); settle(); return; } // "Alex, stop." is one as well; and after "Alex." comes what they want: the hands go on resting for a moment
     if ((hasStop(text) && !ourStop(text, t.own || speaking || '')) || nearStop(text) || (alone && !unsure && text && text.split(/\s+/).length === 1 && !calledSomebody(text))) { stopped(t, hasStop(text) ? stopAside(text, t.own || speaking || '') : 'Stop.'); return; } if (t.halts) goOn(t); settle();
   }
   /**
@@ -118,11 +118,11 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
    * `near`: somebody about as loud as who gave the orders. The hands do not rest at every word of a television that sounds like it.
    */
   function word(t) {
-    const l = []; let i = t.from; for (const f of t.frames) { i += f.length; if (i > Math.max(t.first, at - ms(CALLED + 500))) l.push([i, size(f), f.length]); } const top = l.filter((x) => x[0] > at - ms(MOMENT)).map((x) => x[1]).sort((a, b) => b - a)[3]; if (top === undefined) return null;
+    const l = []; let i = t.from; for (const f of t.frames) { i += f.length; if (i > Math.max(t.first, at - ms(CALLED + 500))) l.push([i, size(f), f.length]); } const loud = l.filter((x) => x[0] > at - ms(MOMENT)).map((x) => x[1]).sort((a, b) => b - a); if (loud.length < 4) return null; const top = Math.max(loud[3], loud[1] - 6); // a word as short as "stop" has only two or three loud moments, and measured by its soft end it would never be over while others talk
     let first = null;
     for (const [under, still] of [[STANDS, 4], [CLOSER, 8]]) { // the others may run into it, or say something softer right behind it: then only what is nearly as loud as they are counts, and the pause before it has to be longer
       const floor = top - under; let z = l.length - 1; while (z > 0 && l[z][1] <= floor) z--; let a = z; let gap = 0; let most = -Infinity; for (let k = z; k >= 0 && gap < still; k--) if (l[k][1] > floor) { a = k; gap = 0; most = Math.max(most, l[k][1]); } else gap++;
-      const long = l[z][0] - l[a][0] + l[a][2]; const whole = a > 0 || l[0][0] - l[0][2] <= t.first; const w = { top, floor, begin: l[a][0] - l[a][2], end: l[z][0], alone: whole && long <= ms(CALLED), short: whole && long <= ms(WORD) }; // whole: its beginning is in what was looked at
+      const long = l[z][0] - l[a][0] + l[a][2]; const whole = a > 0 || l[0][0] - l[0][2] <= t.first; const w = { top, floor, begin: l[a][0] - l[a][2], end: l[z][0], alone: whole && long <= ms(CALLED), short: whole && long <= ms(WORD), most }; // whole: its beginning is in what was looked at
       if (w.alone && most >= top - AS_LOUD) return w; first = first || w;
     }
     return first;
@@ -133,6 +133,10 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
    */
   function awaits(n, loud) { if (loud == null || n.teach) return; const o = near.others(loud); n.others = o; near.know(o); if (o == null) return; const now = near.others(loud, 250); n.least = now == null ? loud - AWAY : Math.min(loud - 5, Math.max(loud - AWAY, now + 3)); n.mine = false; } // whoever talked just now is measured more exactly
   const called1 = (frames) => { const l = frames.map(size).sort((a, b) => b - a); return l.length > 4 ? l[4] : null; };
+  /** As loud as who gave the orders. A word is too short for many loud moments, so its loudest counts. */
+  const asLoud = (w) => usual != null && w.most >= usual - 6;
+  /** How long before the end of what was written down were they heard last, as loud as the orders are? 0 when nobody knows. */
+  const since = (t) => { if (usual == null) return 0; let i = t.from; let z = 0; for (const f of t.frames) { i += f.length; if (i > t.upto) break; if (size(f) >= usual - AWAY) z = i; } return z ? t.upto - z : 0; };
   const near1 = (t) => { if (usual == null) return true; const w = word(t); return !!w && w.top >= usual - AWAY; };
   /** That was a stop, and this turn is over with it. Whoever had called before it has a turn of their own, and it is told which. */
   const stopped = (t, text = 'Stop.') => { turn = null; emit({ kind: 'stop', text, ...(t.mode === 'wake' ? {} : { id: t.id }) }); };
@@ -225,7 +229,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (t.harks) return;
     if (t.on) {
       if (t.upto > (t.peeked || 0)) { // the look from a moment ago is there: called by name? Then the sentence goes on as a turn of ours, from what follows the name.
-        t.peeked = t.upto; const so = called(t.text);
+        t.peeked = t.upto; const so = called(t.text); if (job && so && aloneStop(so) && theirs(t, true) && since(t) >= ms(2 * PAUSED)) { stopped(t, t.text); return; } // "Alex, stop.", and nothing more came from them: it does not wait until the others are silent
         if (so != null && theirs(t, true)) { t.id = `w${++made}`; t.mode = 'tap'; t.called = true; t.start = at; t.text = so; grown(t); emit({ kind: 'wake', id: t.id }); emit({ kind: 'speech', id: t.id }); if (so) emit({ kind: 'partial', id: t.id, text: so }); return; }
       }
       if (!running && t.before && !t.half && at - t.first > ms(1200)) { together(t); return; }
@@ -236,7 +240,7 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (t.halts && t.alone !== t.haltAt && t.last - t.first > ms(CALLED) && quiet < 2 * PAUSED) return; // others have said something right before: the last word is read by itself first
     if (!covers(t)) { if (!running) ask(t); return; }
     const { text } = t; const rest = called(text);
-    if (aloneStop(text) || mine.stop.has(flat(text)) || bare(t)) { const by = bare(t) && !aloneStop(text); turn = null; emit({ kind: 'stop', text: by ? 'Stop.' : text }); return; } // "Stock it": while a job runs it can mean nothing else
+    if (aloneStop(text) || (job && rest && aloneStop(rest) && theirs(t, true)) || mine.stop.has(flat(text)) || bare(t)) { const by = bare(t) && !aloneStop(text); turn = null; emit({ kind: 'stop', text: by ? 'Stop.' : text }); return; } // "Stock it": while a job runs it can mean nothing else
     if (t.halts) goOn(t); // "Stop at the third picture", said to somebody else
     // The page scrolls by itself, and one word changes that; or everything that is said is written down. Neither needs the name. Where their voice is known, only theirs counts for the writing.
     if (rest == null && onward === 'roll' && (paceOf(text) || mine.pace.has(flat(text)))) { turn = null; emit({ kind: 'onward', text }); return; }
@@ -298,7 +302,10 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (on) t.voice = at; const faint = on && t.least != null && !t.mine && near.now() < t.least; if (on && t.least != null && !t.mine && !faint) { t.mine = true; near.begin(); near.know(t.others); if (t.first == null) { t.first = Math.max(t.from, at - 8 * samples.length); emit({ kind: 'speech', id: t.id }); } } /* the first loud sound is the middle of their first word */ const room = faint || (on && (t.mode !== 'wake' || t.rose) && !t.teach && near.only()); if (room) { on = false; t.room = true; } // somebody speaks there, but not the one who spoke to us
     if (on) { t.room = false; if (t.first == null) { t.first = at - samples.length; if (job) t.among = usual != null && near.others(usual) != null; /* they were talking before this began */ if (t.mode !== 'wake') emit({ kind: 'speech', id: t.id }); } t.last = at; t.on = true; if (!t.near && t.mode !== 'wake' && !t.teach && (t.called || t.mode === 'hold' || near.clear())) { t.near = true; emit({ kind: 'near', id: t.id }); } } // that is meant for us: they called the name, hold the button, or spoke up in a room that was stiller; a television that was there already is not
     else if (t.on) { t.on = false; t.last = Math.max(t.first, at - (room ? near.silent() : ms(HANG))); if (t.name && t.last - t.name < ms(TAIL)) { t.first = t.last = null; return; } fell(t); if (turn !== t) return; if (t.mode !== 'wake' && !covers(t) && !(running && t.asked >= t.last)) ask(t); }
-    if (job && t.first != null && !t.teach && speaking == null && t.own == null) { if (t.halts) { const w = t.harks || t.alone === t.haltAt ? null : word(t); if (w && w.end > (t.read || 0) + ms(WORD / 4) && at - w.end >= ms(PAUSED) && (t.on || w.begin - t.first > ms(SHORT / 2))) { t.alone = t.haltAt; if (w.alone) { t.floor = w.floor; hark(t, false, w); } } if (t.on && !t.harks && at - t.haltAt > ms(GOES_ON)) goOn(t); } else if (t.on && at - Math.max(t.first, t.looked || 0) > ms(Math.max(STOPPER, dear * 6)) && near1(t)) halting(t); }
+    if (job && t.first != null && !t.teach && speaking == null && t.own == null) { if (t.halts) { const w = t.harks || t.alone === t.haltAt ? null : word(t); if (w && w.end > (t.read || 0) + ms(WORD / 4) && at - w.end >= ms(PAUSED) && (t.on || w.begin - t.first > ms(SHORT / 2))) { t.alone = t.haltAt; if (w.alone) { t.floor = w.floor; hark(t, false, w); } } if (t.on && !t.harks && at - t.haltAt > ms(GOES_ON)) goOn(t); } else if (t.on) {
+      // "Stop" in the middle of their talk, as loud as the orders were, and its sound was not known because somebody talks on right behind it: cut out, it is read by itself.
+      const w = t.mode === 'wake' && !t.harks && usual != null ? word(t) : null;
+      if (w && w.short && w.alone && asLoud(w) && w.end - w.begin >= ms(WORD / 4) && w.end > Math.max(t.read || 0, t.tried || 0) + ms(WORD / 4) && at - w.end >= ms(PAUSED)) { t.tried = w.end; t.floor = w.floor; hark(t, !plain(t, w), w); } else if (at - Math.max(t.first, t.looked || 0) > ms(Math.max(STOPPER, dear * 6)) && near1(t)) halting(t); } }
     if (t.mode === 'wake') listen(t, news); else if (t.follows && !t.teach && !t.byName && !t.named && speaking == null) { const s = spot(); const call = s && s.hear(samples); if (call && t.first != null && at - call.begin > t.first - ms(SOON)) { t.byName = true; const rest1 = called(t.text) == null ? calledLike(t.text) : null; if (t.text && rest1 != null) { t.text = rest1; t.early = false; t.named = true; grown(t); } } } // right after a job no name is needed, and who says it all the same is not misunderstood
     // Text while speaking, as often as the recogniser can afford.
     if (t.on && t.mode !== 'wake' && !running && at - Math.max(t.asked, t.first) > ms(Math.max(400, cost * 4))) ask(t);
