@@ -285,6 +285,8 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     speaking: () => !!speaking,
     /** Somebody is to be heard now, whether a microphone can be opened or not. */
     wants: () => !closed && !!(turn || hands()),
+    /** “Turn on your microphone”: it can be talked to, and listens for its name. Null: that is so already. Otherwise { ok, why, error }, `why` only when a part has to be downloaded before. */
+    async wakes() { if (hands()) return null; if (!s().voiceWake) { const r = await service.call('set', { voiceWake: true }); if (r && r.ok === false) return r; } return on() ? { ok: true, why: '' } : this.brings(s().voiceModel); },
     /** The key or button is still down. */
     hold() { if (turn && turn.mode === 'tap') { turn.mode = 'hold'; op('hold', turn.id); } },
     /** Key up: a short press, or a slow one before a word was said, was a tap, and goes on by itself. */
@@ -333,7 +335,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
      */
     async brings(id, { lang = '', only = false } = {}) {
       if (id !== 'talk') {
-        const m = models.list().find((x) => x.id === id) || models.list().find((x) => x.id === 'precise'); if (!m) return { ok: false, error: 'This version does not have that.' }; if (m.has) { const r = await service.call('set', { voice: true, voiceModel: m.id }); return r && r.ok === false ? r : { ok: true, why: '' }; }
+        const m = models.list().find((x) => x.id === (id || 'precise')); if (!m) return { ok: false, error: 'This version does not have that.' }; if (m.has) { const r = await service.call('set', { voice: true, voiceModel: m.id }); return r && r.ok === false ? r : { ok: true, why: '' }; }
         if (comes(m.id)) return { ok: true, why: 'That is being downloaded already.' }; this.get(m.id).then((r) => told(r, `The listening part “${m.name}” is ready.`)).catch(() => {}); return { ok: true, why: `I am downloading the listening part “${m.name}” now, ${mega(m)} MB, once.` };
       }
       if (!models.talk) return { ok: false, error: 'This version does not have that.' }; const tongue1 = s().answerLanguage || lang || s().voiceLanguage; const name = tongue1 ? languageOf(tongue1) || tongue1 : ''; const plain = tongue1 && !SPEAKS.has(tongue1) ? ` In ${name} the voice of this computer goes on reading, because the natural ones do not know it yet.` : '';

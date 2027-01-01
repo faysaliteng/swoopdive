@@ -61,13 +61,13 @@ test('Codex: it asks to run something, or reaches for a tool: refused, and the t
 
 test('Codex without a sign-in says so at once: before the first question, and at the first refusal instead of after five more tries', async () => {
   for (const f of [codex([], { 'account/read': () => ({ account: null, requiresOpenaiAuth: true }) }), codex([(c) => c.tell('error', { threadId: 't1', willRetry: true, error: { message: 'Reconnecting... 1/5: unexpected status 401 Unauthorized' } })], { 'turn/interrupt': (p, c) => { setImmediate(() => c.tell('turn/completed', { threadId: 't1', turn: { id: p.turnId, status: 'interrupted' } })); return {}; } })]) {
-    const w = screen(); const d = createCliLines({ kind: 'codex', command: '/x/codex', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn }); const out = await d.run({ task: 'Press Next.' }); d.close(); assert.deepEqual([out.code, out.message], ['live_error', 'Codex is not signed in on this computer. Sign in to it, then try again.']); assert.ok(out.ms < 3000);
+    const w = screen(); const d = createCliLines({ kind: 'codex', command: '/x/codex', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn }); const out = await d.run({ task: 'Press Next.' }); d.close(); assert.deepEqual([out.code, out.message], ['live_error', 'Codex is not signed in on this computer. Press “Sign in” on the page AI, or say “Sign in to Codex”.']); assert.ok(out.ms < 3000);
   }
 });
 
 test('what is wrong is said in the person\'s words', async () => {
   const say = async (message) => { const w = screen(); const f = codex([(c, id) => c.tell('turn/completed', { threadId: 't1', turn: { id, status: 'failed', error: { message } } })]); const d = createCliLines({ kind: 'codex', command: '/x/codex', env: {}, home: empty, tools: () => w.tools, spawnFn: f.spawnFn }); const out = await d.run({ task: 'Press Next.' }); d.close(); assert.equal(w.did.length, 0); return [out.status, out.code, out.message]; };
-  assert.deepEqual(await say('Your refresh token was revoked. Please log out and sign in again. 401 Unauthorized'), ['failed', 'live_error', 'Codex is not signed in on this computer. Sign in to it, then try again.']);
+  assert.deepEqual(await say('Your refresh token was revoked. Please log out and sign in again. 401 Unauthorized'), ['failed', 'live_error', 'Codex is not signed in on this computer. Press “Sign in” on the page AI, or say “Sign in to Codex”.']);
   assert.match((await say('You\'ve hit your usage limit. Try again at 5 pm.'))[2], /^Your Codex plan has reached its limit\. .*5 pm/);
   assert.equal(wordsFor('Codex', '{"type":"error","error":{"message":"The model x is not supported."}}'), 'The model x is not supported.');
 });

@@ -66,8 +66,8 @@ fn make(file: &Path, c: &Change) -> Result<(), String> {
 fn look(file: &Path) -> Result<Change, String> { let f = File::open(file).map_err(|x| x.to_string())?; let size = f.metadata().map_err(|x| x.to_string())?.len(); plan(f, size) }
 /// Makes the file right for this processor, once. Another process may do the same at the same time: whoever is second finds it done.
 pub fn ready(file: &str) -> Result<(), String> {
-    let file = Path::new(file); let c = look(file)?; if c.bytes.is_empty() { return Ok(()); }
-    tidy(file, std::time::Duration::from_secs(300)); make(file, &c).or_else(|why| if look(file).is_ok_and(|c| c.bytes.is_empty()) { Ok(()) } else { Err(why) })
+    let file = Path::new(file); tidy(file, std::time::Duration::from_secs(300)); let c = look(file)?; if c.bytes.is_empty() { return Ok(()); } // a piece of a minute ago is still too young for the next start, so every start looks for one
+    make(file, &c).or_else(|why| if look(file).is_ok_and(|c| c.bytes.is_empty()) { Ok(()) } else { Err(why) })
 }
 
 #[cfg(test)]
@@ -101,6 +101,13 @@ mod tests {
         let d = std::env::temp_dir().join(format!("swoopdive-unsigned-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let all = ["decoder.int8.onnx", "decoder.int8.4711.part", "decoder.int8.mine.part", "decoder.int8.part", "encoder.int8.4711.part", "tokens.txt"]; for f in all { std::fs::write(d.join(f), f).unwrap(); }
         let file = d.join(all[0]); tidy(&file, std::time::Duration::from_secs(300)); assert_eq!(std::fs::read_dir(&d).unwrap().count(), 6, "one that is being written now stays"); tidy(&file, std::time::Duration::ZERO);
         let mut left: Vec<String> = std::fs::read_dir(&d).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect(); left.sort(); std::fs::remove_dir_all(&d).unwrap(); assert_eq!(left, ["decoder.int8.mine.part", "decoder.int8.onnx", "decoder.int8.part", "encoder.int8.4711.part", "tokens.txt"]);
+    }
+    /// Closed in the middle and started again a minute later: then the piece is too young to go, and the model is made right. From then on there was nothing to do, and the piece stayed for good.
+    #[test]
+    fn a_piece_that_was_too_young_at_the_next_start_goes_at_a_later_one() {
+        let d = std::env::temp_dir().join(format!("swoopdive-unsigned-late-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); let file = d.join("decoder.int8.onnx"); let piece = d.join("decoder.int8.4711.part"); let f = file.to_str().unwrap();
+        std::fs::write(&file, model(&[table(3, &[2, 100], true, &[1; 200])])).unwrap(); std::fs::write(&piece, b"half of it").unwrap(); let old = |secs| File::options().write(true).open(&piece).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(secs)).unwrap();
+        old(60); ready(f).unwrap(); assert!(piece.exists(), "another process may be writing it"); let made = std::fs::read(&file).unwrap(); ready(f).unwrap(); assert!(piece.exists()); old(3600); ready(f).unwrap(); let gone = !piece.exists(); let same = std::fs::read(&file).unwrap() == made; std::fs::remove_dir_all(&d).unwrap(); assert!(gone, "an hour old, and nobody needs it"); assert!(same);
     }
     #[test]
     fn a_change_across_the_pieces_it_is_read_in_is_whole() {

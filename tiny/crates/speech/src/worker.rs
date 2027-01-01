@@ -69,11 +69,13 @@ fn native<'js>(ctx: &Ctx<'js>, lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c
     // Two listen side by side, one for the name and one for "stop". A new one takes the place of the old one of its kind only.
     let lib = sherpa.clone(); give!(room, "spotter", move |ctx: Ctx<'js>, of: String, c: String, names: String| -> Js<()> { room.spotters.borrow_mut().remove(&of); let s = fail(&ctx, Spotter::new(lib(&ctx)?, &parse(&c), &names))?; room.spotters.borrow_mut().insert(of, s); Ok(()) });
     give!(room, "spotterDrop", move |of: String| { room.spotters.borrow_mut().remove(&of); });
-    give!(room, "spotterStream", move |ctx: Ctx<'js>, of: String| -> Js<()> { if let Some(s) = room.spotters.borrow_mut().get_mut(&of) { fail(&ctx, s.begin())?; } Ok(()) });
-    give!(room, "spotterAccept", move |of: String, x: TypedArray<'js, f32>| if let Some(s) = room.spotters.borrow().get(&of) { s.accept(&samples(&x)) });
-    give!(room, "spotterReady", move |of: String| room.spotters.borrow().get(&of).is_some_and(Spotter::ready));
-    give!(room, "spotterDecode", move |of: String| if let Some(s) = room.spotters.borrow().get(&of) { s.decode() });
-    give!(room, "spotterResult", move |of: String| room.spotters.borrow().get(&of).map_or_else(|| "{}".to_string(), Spotter::result));
+    // "name" is its stream, "name+" the one beside it (js/host.js).
+    fn which(of: &str) -> (&str, usize) { of.strip_suffix('+').map_or((of, 0), |of| (of, 1)) }
+    give!(room, "spotterStream", move |ctx: Ctx<'js>, of: String| -> Js<()> { let (of, n) = which(&of); if let Some(s) = room.spotters.borrow_mut().get_mut(of) { fail(&ctx, s.begin(n))?; } Ok(()) });
+    give!(room, "spotterAccept", move |of: String, x: TypedArray<'js, f32>| { let (of, n) = which(&of); if let Some(s) = room.spotters.borrow().get(of) { s.accept(n, &samples(&x)) } });
+    give!(room, "spotterReady", move |of: String| { let (of, n) = which(&of); room.spotters.borrow().get(of).is_some_and(|s| s.ready(n)) });
+    give!(room, "spotterDecode", move |of: String| { let (of, n) = which(&of); if let Some(s) = room.spotters.borrow().get(of) { s.decode(n) } });
+    give!(room, "spotterResult", move |of: String| { let (of, n) = which(&of); room.spotters.borrow().get(of).map_or_else(|| "{}".to_string(), |s| s.result(n)) });
     let lib = sherpa; give!(room, "voices", move |ctx: Ctx<'js>, c: String| -> Js<()> { let v = fail(&ctx, Voices::new(lib(&ctx)?, &parse(&c)))?; *room.voices.borrow_mut() = Some(v); Ok(()) });
     give!(room, "voicesCompute", move |ctx: Ctx<'js>, x: TypedArray<'js, f32>| -> Js<TypedArray<'js, f32>> { let b = room.voices.borrow(); let v = fail(&ctx, b.as_ref().ok_or_else(|| "The part that tells voices apart is not there.".to_string()).and_then(|v| v.compute(&samples(&x))))?; TypedArray::new(ctx.clone(), v) });
     o.set("read", Function::new(ctx.clone(), |ctx: Ctx<'js>, f: String| fail(&ctx, std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"))))?)?;

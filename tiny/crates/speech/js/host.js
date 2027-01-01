@@ -1,7 +1,8 @@
 'use strict';
 /**
  * The room in which app/lib/voice-worker.js and app/lib/talk-worker.js run here, unchanged: what they ask of Node and of the package sherpa-onnx-node, and no more.
- * `native` is Rust (src/worker.rs). Of each engine there is one at a time, of those that wait for a word one for each word, so nothing has to be collected: a new one takes the place of the old.
+ * `native` is Rust (src/worker.rs). Of each engine there is one at a time, of those that wait for a word one for each word, so nothing has to be collected: a new one takes the place of the old. Such a one has two streams: the one that runs on with the
+ * microphone, and `aside`, in which the last moments are looked at once more.
  */
 (function host(native, files, compile) {
   const waits = new Map(); let hears = null; const kept = new Map(); // jobs that run; who gets the messages; what would have been written to a file
@@ -24,10 +25,10 @@
   class KeywordSpotter {
     /** Its kind stands in the name of its list: "name-123.txt", "stop-123.txt". */
     constructor(config) { this.of = ((/([a-z]+)-[^/\\]*$/.exec(config.keywordsFile) || [])[1]) || 'name'; native.spotter(this.of, JSON.stringify(config), kept.get(config.keywordsFile) || ''); }
-    createStream() { const { of } = this; native.spotterStream(of); return { acceptWaveform(o) { native.spotterAccept(of, o.samples); } }; }
-    isReady() { return native.spotterReady(this.of); }
-    decode() { native.spotterDecode(this.of); }
-    getResult() { return JSON.parse(native.spotterResult(this.of)); }
+    createStream(aside = false) { const of = aside ? `${this.of}+` : this.of; native.spotterStream(of); return { of, acceptWaveform(o) { native.spotterAccept(of, o.samples); } }; }
+    isReady(s) { return native.spotterReady(s.of); }
+    decode(s) { native.spotterDecode(s.of); }
+    getResult(s) { return JSON.parse(native.spotterResult(s.of)); }
   }
   class SpeakerEmbeddingExtractor {
     constructor(config) { native.voices(JSON.stringify(config)); }

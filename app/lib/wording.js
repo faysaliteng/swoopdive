@@ -51,6 +51,8 @@ const APPS = [
 ];
 /** Names of apps people say with any verb ("switch to Slack"), and in the languages where a name is not always written large. */
 const NAMES = new Set('safari,chrome,google chrome,firefox,edge,microsoft edge,brave,opera,vivaldi,arc,slack,discord,spotify,whatsapp,telegram,signal,zoom,teams,microsoft teams,word,microsoft word,excel,microsoft excel,powerpoint,microsoft powerpoint,outlook,onenote,mail,finder,photos,music,reminders,maps,preview,terminal,xcode,vs code,visual studio code,visual studio,figma,notion,obsidian,photoshop,illustrator,blender,steam,vlc,keynote,pages,numbers,facetime,messages,imovie,garageband,textedit,notepad,paint,evernote,skype,viber,line,wechat,claude,chatgpt'.split(','));
+/** What people call them for short, and what they are called on this computer: nothing there opens "Chrome" when it is "Google Chrome". */
+const LONG = { chrome: ['Google Chrome'], edge: ['Microsoft Edge'], brave: ['Brave Browser'], word: ['Microsoft Word'], excel: ['Microsoft Excel'], powerpoint: ['Microsoft PowerPoint'], outlook: ['Microsoft Outlook'], onenote: ['Microsoft OneNote'], teams: ['Microsoft Teams'], 'vs code': ['Visual Studio Code'], zoom: ['zoom.us'], opera: ['Opera Browser'], zen: ['Zen Browser'] };
 /** Written in the user's own letters: the name the system knows. */
 const LOCAL = { সাফারি: 'Safari', ক্রোম: 'Chrome', 'গুগল ক্রোম': 'Google Chrome', ফায়ারফক্স: 'Firefox', ইউটিউব: 'YouTube', জিমেইল: 'Gmail', গুগল: 'Google', ফেসবুক: 'Facebook', হোয়াটসঅ্যাপ: 'WhatsApp', ইনস্টাগ্রাম: 'Instagram', মেসেঞ্জার: 'Messenger', টেলিগ্রাম: 'Telegram', নোটস: 'Notes', सफारी: 'Safari', क्रोम: 'Chrome', 'गूगल क्रोम': 'Google Chrome', यूट्यूब: 'YouTube', जीमेल: 'Gmail', गूगल: 'Google', फेसबुक: 'Facebook', व्हाट्सएप: 'WhatsApp', इंस्टाग्राम: 'Instagram', टेलीग्राम: 'Telegram', नोट्स: 'Notes', سفاري: 'Safari', كروم: 'Chrome', يوتيوب: 'YouTube', جيميل: 'Gmail', جوجل: 'Google', غوغل: 'Google', 'فيس بوك': 'Facebook', فيسبوك: 'Facebook', واتساب: 'WhatsApp', сафари: 'Safari', сафарі: 'Safari', хром: 'Chrome', ютуб: 'YouTube', ютюб: 'YouTube', гугл: 'Google', телеграм: 'Telegram', サファリ: 'Safari', クローム: 'Chrome', ユーチューブ: 'YouTube', グーグル: 'Google', ライン: 'LINE', 사파리: 'Safari', 크롬: 'Chrome', 유튜브: 'YouTube', 구글: 'Google', 지메일: 'Gmail', 谷歌: 'Google', 油管: 'YouTube', 微信: 'WeChat' };
 const local = new Map(Object.entries(LOCAL).map(([k, v]) => [key(k), v]));
@@ -87,13 +89,13 @@ function thing(text, platform) {
   return { name: bare, said: had, suffix: named, app: '' };
 }
 
-/** Verbs that open something, before it. The weak ones ("go to", "show me") only count with a thing known for certain. */
-const OPEN = /^(?:open(?: up)?(?: me)?|start(?: up)?|launch|run|fire up|(?:mach(?:e)?|öffne|starte)(?: (?:mir|uns|mal|bitte|doch|schnell|kurz))*|(?:ouvre|ouvrez|ouvrir|lance|lancez|lancer|démarre|démarrer)(?:[- ]moi)?|(?:abre|abra|abrir|inicia|iniciar|ejecuta)(?: (?:me|para mim))?|ábreme|abrirme|abras|abras el|inicie|(?:apri|aprire|avvia|avviare|lancia)|aprimi|start|open|openen)\s+(.+)$/iu;
-const WEAK = /^(?:go (?:to|on|onto)|switch (?:to|over to)|bring up|pull up|show(?: me)?|take me to|bring me to|visit|(?:geh(?:e)?|wechsle) (?:zu|auf|zum|ins)|zeig(?:e)?(?: mir)?|(?:va|vas|aller) (?:sur|à|dans)|montre(?:[- ]moi)?|affiche|(?:ve|ir|vete) (?:a|al)|muéstrame|enséñame|(?:vai|vá|ir) (?:para|a|ao|no)(?: [oa])?|mostra|mostre|me mostra|vai (?:su|a)|mostrami|ga naar|toon|laat|idź do|pokaż)\s+(.+)$/iu;
+/** Verbs that open something, before it. The weak ones ("go to", "show me") only count with a thing known for certain; "mach" is among them, since "mach es länger" opens nothing. */
+const OPEN = /^(?:open(?: up)?(?: me)?|start(?: up)?|launch|run|fire up|(?:öffne|starte)(?: (?:mir|uns|mal|bitte|doch|schnell|kurz))*|(?:ouvre|ouvrez|ouvrir|lance|lancez|lancer|démarre|démarrer)(?:[- ]moi)?|(?:abre|abra|abrir|inicia|iniciar|ejecuta)(?: (?:me|para mim))?|ábreme|abrirme|abras|abras el|inicie|(?:apri|aprire|avvia|avviare|lancia)|aprimi|start|open|openen)\s+(.+)$/iu;
+const WEAK = /^(?:mach(?:e)?(?: (?:mir|uns|mal|bitte|doch|schnell|kurz))*|go (?:to|on|onto)|switch (?:to|over to)|bring up|pull up|show(?: me)?|take me to|bring me to|visit|(?:geh(?:e)?|wechsle) (?:zu|auf|zum|ins)|zeig(?:e)?(?: mir)?|(?:va|vas|aller) (?:sur|à|dans)|montre(?:[- ]moi)?|affiche|(?:ve|ir|vete) (?:a|al)|muéstrame|enséñame|(?:vai|vá|ir) (?:para|a|ao|no)(?: [oa])?|mostra|mostre|me mostra|vai (?:su|a)|mostrami|ga naar|toon|laat|idź do|pokaż)\s+(.+)$/iu;
 /** Languages where a name is only taken when it is known or written large. */
 const OTHER = /^(?:open(?: even)?|start|otwórz|otworzyć|otwórzcie|uruchom|uruchomić|włącz|odpal|открой|откройте|открыть|открыл|запусти|запустите|запустить|включи|відкрий|відкрийте|відкрити|відкрив|запустіть|запустити|увімкни|افتح|افتحي|افتحوا|تفتح|تفتحي|فتح|شغل|تشغيل)(?: (?:mi|мне|мені|لي))?\s+(.+)$/iu;
 const LAST = [
-  /^(?:mach(?:e)?(?: (?:mir|mal|bitte|doch))* )(.+?)\s+auf$/iu, /^(.+?)\s+(?:öffnen|starten|aufmachen|openen|opstarten)$/iu,
+  /^(?:mach(?:e)?(?: (?:mir|mal|bitte|doch))* )(.+?)\s+(?:auf|an)$/iu, /^(.+?)\s+(?:öffnen|starten|aufmachen|openen|opstarten)$/iu,
   /^(.+?)\s+(?:aç|açın|açınız|açar m[ıi]s[ıi]n(?:[ıi]z)?|açabilir m[ıi]s[ıi]n(?:[ıi]z)?|başlat|başlatın|çalıştır)$/iu,
   /^(.+?)(?:\s+को)?\s+(?:(?:खोल|खोलो|खोलें|खोलिए|खोलिये|खोलना|ओपन|चालू|शुरू|स्टार्ट)(?:\s+(?:दो|दें|दीजिए|दीजिये|दे|करो|करें|कर|कीजिए|कर दो|कर दीजिए|सकते हो|सकते हैं|सकते है|सकती हो))?)$/u,
   /^(.+?)\s+(?:খোল|খোলো|খুলো|খোলেন|খুলুন|খুলেন|খুলবে|খুলবেন|খুলে (?:দাও|দিন|দেন|দে)|খুলতে (?:পারো|পারবে|পারবেন|পারেন)(?: কি)?|(?:চালু|ওপেন|শুরু|স্টার্ট) (?:করো|কর|করুন|করেন|করে দাও|করে দিন))$/u,
@@ -103,20 +105,31 @@ const LAST = [
 ];
 const BIG = /^[A-ZÀ-ÞА-ЯІЇЄҐ]|^[a-z]+[A-Z]/u; const HERE = /^(.+?)\s+(?:in|on|with|using|im|mit|dans|avec|sur|en|con|no|nel|su|em)\s+((?:the |my |a |le |mon |el |mi |o |meu |il |l')?[\p{L} ]{3,24})$/iu;
 
+/** In English a note is something that was written, and an agenda is what a meeting is about; in other languages these are the apps. */
+const PAPER = /^(?:the|my|our|your|this|that|an?) (?:notes?|agenda)$/i; const HOME = /^(?:run|start|launch) (?:home|away|along|late|low|free|wild|dry)$/i;
+/** The end of a name: "the unarchiver app". */
+const SUFFIX = /\s(?:app|application|programm?|programa|programme)$/iu;
 /**
  * "open X" in any of the languages → { app, site?, sure?, named? }, { name } for the caller to judge (a strong verb with
- * a name nobody here knows), or null. `inside`: the browser a site was asked for in ("YouTube in Chrome").
+ * a name nobody here knows), or null. `inside`: the browser a site was asked for in ("YouTube in Chrome"). `has(name)`: the app of this
+ * computer with exactly this name, or '': it is opened whatever its name looks like ("Keep It", "One Switch"). `alone`: a name that is
+ * only taken for one because it has a large letter, and that stands at the beginning, where every word has one.
  */
-function opening(text, platform = process.platform) {
+function opening(text, platform = process.platform, has = null) {
   const t = tail(tail(lead(text)).replace(END, '')).trim(); let m; let what = ''; let strict = false;
   if ((m = LAST[0].exec(t))) { what = m[1]; strict = true; } else if ((m = OPEN.exec(t))) what = m[1]; else if ((m = WEAK.exec(t)) || (m = OTHER.exec(t))) { what = m[1]; strict = true; } else for (const re of LAST) if ((m = re.exec(t))) { what = m[1]; strict = true; break; }
   if (!what || what.length > 80 || /[,;"“”„«»\n]/.test(what)) return null; what = tail(what);
-  if ((m = HERE.exec(what))) { const b = thing(m[2], platform); const x = b && isBrowserName(b.app) ? thing(m[1], platform) : null; if (x && x.site) return { app: x.app, site: x.site, inside: b.app }; if (b && b.app === 'browser') return null; }
-  const x = thing(what, platform); if (!x) return null;
-  if (x.app) return x.sure && x.app !== 'browser' && WEAK.test(t) && x.app !== 'Calculator' ? null : x; // "go to settings" can mean the page in front
+  if ((m = HERE.exec(what))) { const b = thing(m[2], platform); const x = b && isBrowserName(b.app) ? thing(m[1], platform) : null; if (x && x.site) return { app: x.app, site: x.site, inside: realName(b.app, has) }; if (b && b.app === 'browser') return null; }
+  const x = PAPER.test(what) && !/^(?:the|my|our|your) notes$/i.test(what) ? null : thing(what, platform); const weak = WEAK.test(t) && !OPEN.test(t) && !LAST[0].test(t); if (HOME.test(t)) return null;
+  if (has && !weak && !(x && x.app)) { const n = plain(what).trim().replace(END, '').replace(SUFFIX, ''); const own = has(n) || (x && x.suffix && has(x.name)) || ''; if (own) return { app: own.toLowerCase() === n.toLowerCase() ? n : own, named: true }; }
+  if (!x) return null; if (x.app && x.sure && /\san$/.test(t) && LAST[0].test(t)) return null; // "mach den Rechner an" means the computer
+  if (x.app && x.named && !x.site) x.app = realName(x.app, has);
+  if (x.app) return x.sure && x.app !== 'browser' && weak && x.app !== 'Calculator' ? null : x; // "go to settings" can mean the page in front
   if (/\bbrowsers?\b/i.test(x.name)) { const b = x.name.replace(/\s*(?:web )?browser$/i, ''); return NAMES.has(key(b)) || /^(?:tor|duckduckgo)$/i.test(b) ? { app: b, named: true } : null; }
   if (!strict) return x; // the caller knows what cannot be an app
-  return BIG.test(x.name) && !x.said && !WEAK.test(t) && x.name.split(/\s+/).length <= 3 && !LAST[0].test(t) && !LAST[1].test(t) ? { app: x.name } : null;
+  return BIG.test(x.name) && !x.said && !weak && x.name.split(/\s+/).length <= 3 && !LAST[0].test(t) && !LAST[1].test(t) ? { app: x.name, ...(t.startsWith(x.name) && !/['’ ]/.test(t.slice(0, x.name.length + 1).replace(/ $/, '')) ? { alone: true } : {}) } : null;
 }
+/** The name by which this computer opens it: "Chrome" is "Google Chrome" there. Without such an app it stays as it was said. */
+const realName = (name, has) => (has && !has(name) && (LONG[key(name)] || []).map((n) => has(n)).find(Boolean)) || name;
 const isBrowserName = (n) => /^(?:browser|safari|(?:google )?chrome|firefox|(?:microsoft )?edge|brave|opera|vivaldi|arc)$/i.test(String(n || ''));
 module.exports = { namesIn, lead, tail, opening, thing, isBrowserName, SITES };

@@ -23,8 +23,11 @@ function serversOf(env, home) {
 const codexConfig = (servers = []) => ({ features: Object.fromEntries(CODEX_OFF.map((f) => [f, false])), web_search: 'disabled', project_doc_max_bytes: 0, notify: [], ...(servers.length ? { mcp_servers: Object.fromEntries(servers.map((n) => [n, { enabled: false }])) } : {}) });
 /** What a turn may hold: words, and what it thinks. Should a version still have a tool in its hands and reach for it, the turn is broken off. */
 const JUST_WORDS = /^(?:userMessage|agentMessage|reasoning|plan|contextCompaction|hookPrompt|error)$/;
-/** Ways to sign in that only take up what is there already. One that would open a page is never taken: that is for the person. */
-const HAS_LOGIN = ['cached_token', 'xai.api_key', 'cursor_login', 'login', 'opencode-login'];
+/**
+ * Ways to sign in that only take up what is there already. One that would open a page is never taken: that is for the person. Cursor's `cursor_login` is such a one, whatever its description says: with nobody
+ * signed in it opens the maker's page in the browser, each time it is asked. Cursor does not need it either: who is signed in there is known to it from the start, and for anybody else a session is refused with a reason.
+ */
+const HAS_LOGIN = ['cached_token', 'xai.api_key', 'login', 'opencode-login'];
 /** Grok without its shell, files, web and servers: a profile has to keep one tool, so it keeps the harmless list. */
 const GROK_BARE = { name: 'swoopdive', description: 'Answers in lines, without tools', tools: ['todo_write'], disallowedTools: ['search_tool', 'use_tool'], prompt: 'Answer in lines.', mcpInheritance: 'none' };
 const GROK_LIST = '\n\nThe tool todo_write is there for technical reasons only. Never call it: it does nothing here and costs time. Your whole answer is the lines, at once.';
@@ -183,7 +186,7 @@ function acp(c, { dir, rules, kind, model, effort, sees: may, startMs, talks = f
 function wordsFor(name, text) {
   let t = String(text || '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
   try { const o = JSON.parse(t); t = String((o.error && o.error.message) || o.message || t); } catch (_) {} // Codex hands the service's answer on as it is
-  if (SIGNED_OUT.test(t)) return `${name} is not signed in on this computer. Sign in to it, then try again.`;
+  if (SIGNED_OUT.test(t)) return `${name} is not signed in on this computer. Press “Sign in” on the page AI, or say “Sign in to ${name}”.`;
   if (/model is not supported when using Codex|requires a newer version of Codex/i.test(t)) return `${t.slice(0, 160)} The Codex on this computer may be too old for your plan: update it (npm install -g @openai/codex@latest), or pick another model in the settings.`;
   if (/usage limit|rate limit|limit reached|quota|\b429\b/i.test(t)) return `Your ${name} plan has reached its limit. ${t.slice(0, 160)}`;
   return t.slice(0, 300);
@@ -195,8 +198,11 @@ function started({ kind, command, model, effort, spawnFn, env, cwd }) {
     ACP_ARGS[kind]({ model, effort });
   const cmd = /\.(?:cmd|bat)$/i.test(command); const q = (a) => `"${String(a).replace(/"/g, '\\"')}"`; const clean = {}; for (const [k, v] of Object.entries({ ...env, ...ENV_MORE[kind] })) if (!/^(?:ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/.test(k)) clean[k] = v;
   const p = Object.keys(clean).find((k) => k.toLowerCase() === 'path') || 'PATH'; clean[p] = [path.dirname(command), clean[p]].filter((x) => x && x !== '.').join(path.delimiter);
-  return spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd, env: clean, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) });
+  const c = spawnFn(cmd ? q(command) : command, cmd ? args.map(q) : args, { cwd, env: clean, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(cmd ? { shell: true } : {}) }); return withUs(c);
 }
+/** What was started here ends with this process, also when that ends in the middle of a question: a program that waits for something else does not see that nobody is there any more. */
+const up = new Set(); let ends = false;
+function withUs(c) { if (!ends) { ends = true; process.on('exit', () => { for (const x of up) { try { x.kill(); } catch (_) { /* gone */ } } }); } up.add(c); c.on('exit', () => up.delete(c)); c.on('close', () => up.delete(c)); c.on('error', () => { if (!c.pid) up.delete(c); }); return c; }
 
 const COMMANDS = { codex: ['codex'], grok: ['grok'], copilot: ['copilot'], cursor: ['cursor-agent'], kimi: ['kimi'], opencode: ['opencode'] };
 /** Where its program is on this computer; '' when it is not there. An app started from the Dock or the Start menu has no shell PATH, so the usual places are looked at too. */

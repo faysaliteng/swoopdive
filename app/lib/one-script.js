@@ -76,11 +76,18 @@ const inLetters = (text, lang) => (lettersOf[lang] === undefined ? text : String
 function circles(text) {
   const w = String(text || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []; for (let k = 1; k <= 4; k++) for (let i = 0, run = 0; i + k < w.length; i++) { run = w[i] === w[i + k] ? run + 1 : 0; if (run >= 4 * k) return w.slice(i, i + k).join(' '); } return '';
 }
-/** What counts of two or three hearings of the same sound, the first of which went in circles: the first one that does not; else what was heard twice alike, if it is made of words; else nothing. */
-function outOf(heard) { const free = heard.find((t) => t && !circles(t)); if (free) return free; const bare = (t) => (String(t).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(' '); const twice = heard.find((t, i) => t && heard.some((o, j) => j > i && bare(o) === bare(t))); return twice && circles(twice).split(' ').some((x) => [...x].length > 1) ? twice : ''; }
+/** "Stop! Stop! Stop! Stop! Stop!": whoever shouts a word like that, `is(word)`, wants it at once, and a second hearing would only count it differently. The text with that word once in place of the row ("Hey Alex, stop"), or ''. */
+function shouted(text, is) {
+  const w = [...String(text || '').matchAll(/[\p{L}\p{M}\p{N}]+/gu)]; const same = (a, b) => w[a][0].toLowerCase() === w[b][0].toLowerCase();
+  for (let k = 1; k <= 4; k++) for (let i = 0, run = 0; i + k < w.length; i++) { run = same(i, i + k) ? run + 1 : 0; if (run < 4 * k) continue; const from = i - run + 1; let to = i + k; while (to + 1 < w.length && same(to + 1, to + 1 - k)) to++; const end = (n) => w[n].index + w[n][0].length; const one = text.slice(w[from].index, end(from + k - 1)); return is(one) ? (text.slice(0, w[from].index) + one + text.slice(end(to))).trim() : ''; } return '';
+}
+/** One thing said over and over and nothing else, as often as somebody has breath for: what it is, else ''. A machine that goes in circles does not end so soon. */
+const again = (t) => { const w = String(t || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []; for (let k = 1; k <= 4; k++) if (w.length >= 4 * k && w.length <= 12 * k && w.every((x, i) => x === w[i % k])) return w.slice(0, k).join(' '); return ''; };
+/** What counts of two or three hearings of the same sound, the first of which went in circles: the first one that does not; else what was heard twice alike, if it is made of words, however often each of them counted it; else nothing. */
+function outOf(heard) { const free = heard.find((t) => t && !circles(t)); if (free) return free; const bare = (t) => (String(t).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(' '); const twice = heard.find((t, i) => t && heard.some((o, j) => j > i && (bare(o) === bare(t) || (again(t) && again(o) === again(t))))); return twice && circles(twice).split(' ').some((x) => [...x].length > 1) ? twice : ''; }
 
 /** Asked for no language, the model says first which one it hears, and its engine takes that away. Not always: on Windows, on Linux and on Intel Macs "language German. Schreib bitte …" came out as if somebody had said it
  * (1 January 2027). { name, text } of such a hearing, or null. What a person says begins with a capital or ends with a stop: "Language German." stays. */
 function labelled(text) { if (/^\s*language\s*$/.test(String(text || ''))) return { name: 'None', text: '' }; /* it broke off there: nothing was said */ const m = /^\s*language ([A-Z][a-z]+)(?![\p{L}\p{M}\p{N}'’-])[\s.,:;।。，、]*/u.exec(String(text || '')); return m ? { name: m[1], text: text.slice(m[0].length) } : null; }
 
-module.exports = { circles, outOf, labelled, oneScript, meant, inLetters, doubtful, better, signs };
+module.exports = { circles, shouted, outOf, labelled, oneScript, meant, inLetters, doubtful, better, signs };

@@ -81,31 +81,27 @@ function bare(text) {
 }
 
 /** What a line asks of this: { ask }, { list }, { fast }, { name, … }, or null when it is no such order. Whether the name is one that is set up is not known here. */
+/** "Use a haiku instead": a poem. The model has no "a" before it. */
+const VERSE = /(?:^| )(?:an?|eine?n?|une?|una|um|uma|uno) (?:haiku|sonnet|sonett|soneto|sonetto|opus|fable)(?= |$)/;
 function understand(text) {
   const raw = String(text || ''); if (raw.length > 120 || /[\n"“”„«»]/.test(raw)) return null; const t = flat(tail(tail(lead(raw)))); if (!t) return null;
   if (WHICH.some((re) => re.test(t))) return { ask: true }; if (OTHER.test(t)) return { list: true };
   for (const l of [...LINES, ...EASTERN]) {
     const m = l.re.exec(t); if (!m) continue; const b = bare(m[1].trim()); if (l.noun && !b.noun) continue; if (l.sure) { b.noun = true; if (whole(`(?:^| |')(?:${AI}) `).test(t)) b.ai = true; }
-    if (FAST.test(b.name)) { if (b.noun) return { fast: true, next: b.next }; continue; } if (b.name.split(' ').length > 6) continue;
+    if (!b.noun && VERSE.test(t)) return null; if (FAST.test(b.name)) { if (b.noun) return { fast: true, next: b.next }; continue; } if (b.name.split(' ').length > 6) continue;
     return { name: numbered(latin(b.name)), opens: !!l.opens && !b.noun, ai: b.ai, noun: b.noun, next: b.next };
   }
   return null;
 }
 
 /* Names: how a model is called for short, and which one is meant. */
-const BRANDS = { gpt: 'GPT', chatgpt: 'ChatGPT', deepseek: 'DeepSeek', openai: 'OpenAI', glm: 'GLM', minimax: 'MiniMax', llama: 'Llama', qwen: 'Qwen', gemini: 'Gemini', gemma: 'Gemma', grok: 'Grok', kimi: 'Kimi', mistral: 'Mistral', sonnet: 'Sonnet', opus: 'Opus', haiku: 'Haiku', fable: 'Fable' };
-/** "anthropic/claude-sonnet-5-6-20261001" → "Sonnet 5.6", "gpt-5.6-mini" → "GPT-5.6 mini", "llama3.2:3b" → "Llama 3.2 3b". What is not known stays as it is written. */
-function short(id) {
-  const last = String(id || '').split('/').pop().trim(); let t = last.replace(/^[^:/]{2,24}: (?=\S)/, '').replace(/[-_:@](?:latest|20\d{6}|20\d\d-\d\d-\d\d)$/i, '').replace(/^claude[-_ ](?=\w)/i, ''); const old = /^(\d+(?:[-.]\d+)?)[-_ ](sonnet|opus|haiku)(.*)$/i.exec(t); if (old) t = `${old[2]}-${old[1]}${old[3]}`;
-  const w = t.replace(/(?<=\d)-(?=\d(?:\D|$))/g, '.').split(/[-_: ]+/).filter(Boolean); if (!w.length) return last; const m = /^([a-z]+)(\d.*)$/i.exec(w[0]); if (m && BRANDS[m[1].toLowerCase()]) w.splice(0, 1, m[1], m[2]); const brand = BRANDS[w[0].toLowerCase()]; if (!brand) return last;
-  const rest = w.slice(1).map((x) => BRANDS[x.toLowerCase()] || (/^(?:mini|nano|\d|[a-z]$)/.test(x) ? x : x.replace(/^[a-z]/, (c) => c.toUpperCase()))); return /^(?:GPT|GLM)$/.test(brand) && /^\d/.test(rest[0] || '') ? [`${brand}-${rest[0]}`, ...rest.slice(1)].join(' ') : [brand, ...rest].join(' ');
-}
+const modelName = require('../ui/model-name'); const { short, plain } = modelName; // the window shows them by the same names
 const squeeze = (s) => (flat(s).match(/[\p{L}\p{N}]+/gu) || []).join(''); const tokens = (s) => flat(s).match(/\p{L}+|\p{N}+/gu) || [];
 const KIND = new Set('mini nano pro chat latest preview instruct flash lite vision max plus turbo fast small large medium high low thinking reasoning coder code free beta exp air instant base ultra live audio realtime online the it hf models model ai'.split(' ')); const isDate = (t) => /^\d{6,}$/.test(t);
 /** x: letters and digits only. Which parts of a name it is made of, in their order; null when it is something else. */
 function covers(x, all, from = 0, used = []) { if (!x) return used; for (let i = from; i < all.length; i++) if (x.startsWith(all[i])) { const r = covers(x.slice(all[i].length), all, i + 1, [...used, i]); if (r) return r; } return null; }
 function fits(x, m) {
-  const all = tokens(`${m.id}`.split('/').pop()); const byName = m.name && m.name !== m.id ? tokens(m.name) : []; let best = null;
+  const all = tokens(plain(m.id).split('/').pop()); const byName = m.name && m.name !== m.id ? tokens(plain(m.name)) : []; let best = null;
   for (const list of [all, byName]) { const used = list.length ? covers(x, list) : null; if (!used) continue; const first = used.find((i) => (/^\p{L}{3,}$/u.test(list[i]) && !KIND.has(list[i])) || (list[i] === 'o' && /^\d/.test(list[i + 1] || ''))); if (first === undefined) continue; const left = list.filter((t, i) => i > first && !used.includes(i) && !isDate(t) && t !== 'latest'); const r = { m, other: left.filter((t) => !/^\d+$/.test(t)), version: list.filter((t) => /^\d+$/.test(t) && !isDate(t)).map(Number) }; if (!best || r.other.length < best.other.length) best = r; }
   return best;
 }
@@ -153,7 +149,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
   async function models(id) {
     const x = all().find((y) => y.id === id); if (!x) throw new Error('This AI is not set up any more.'); if (x.kind === 'claude') return PACES.map(([p, name, about]) => ({ id: p, name, about, on: x.on && x.model === p })); if (x.kind === 'live') return [];
     let l = lists.get(id); if (!l || Date.now() - l.at > 600000) { const r = await call(x.kind === 'plan' ? 'planModels' : 'serviceModels', { id: x.key }); if (!r || !r.ok) { const e = (r && r.error) || 'It did not say which models it has.'; if (x.kind === 'plan' && OUT.test(e)) outs.set(x.key, 'Not signed in'); throw new Error(e); } if (x.kind === 'plan') outs.delete(x.key); l = { at: Date.now(), models: r.models || [] }; lists.set(id, l); }
-    return l.models.map((m) => ({ id: m.id, name: m.name || m.id, about: m.sees === false ? 'sees no pictures' : m.own ? 'its own choice' : '', sees: m.sees !== false, on: x.on && (x.model ? m.id === x.model : !!m.own) }));
+    return l.models.map((m) => ({ id: m.id, name: modelName.shown(m.name || m.id), about: m.sees === false ? 'sees no pictures' : m.own ? 'its own choice' : '', sees: m.sees !== false, on: x.on && (x.model ? m.id === x.model : !!m.own) }));
   }
   /** Another one does the jobs: tried first where the page AI tries it, too, and the one before stays when it does not answer. A job that runs goes on with its own. */
   async function use({ id, model = '' } = {}) {
@@ -185,7 +181,7 @@ function createAiSwitch({ store, call, who, claude, plans, services, busy, emit 
     const back = inUse(); emit({ kind: 'ai', failed: `${me.is} is not in use. ${error}${back ? ` ${full(back)} does your jobs again.` : ''}` });
   }
   /** What was tried is remembered, whoever tried it: a plan that is not signed in stands there grey. And whatever changes the AI is told to the bar and to the window. */
-  function moved(op, p, r, was) { if (op === 'usePlan') { if (r.ok) outs.delete(p.id); else if (OUT.test(r.error || '')) outs.set(p.id, 'Not signed in'); } if (op === 'findPlans') outs.clear(); if (['saveService', 'removeService', 'saveKey', 'removeKey', 'reset', 'findPlans'].includes(op)) lists.clear(); if (state() !== was) emit({ kind: 'ai' }); }
+  function moved(op, p, r, was) { const tried = ['usePlan', 'useService', 'saveService', 'saveKey', 'testService', 'testKey'].includes(op) || (op === 'set' && 'backend' in p); const same = state() === was; if (op === 'usePlan') { if (r.ok) outs.delete(p.id); else if (OUT.test(r.error || '')) outs.set(p.id, 'Not signed in'); } if (op === 'findPlans') outs.clear(); if (['saveService', 'removeService', 'saveKey', 'removeKey', 'reset', 'findPlans'].includes(op)) lists.clear(); if (tried || state() !== was) emit({ kind: 'ai', ...(tried ? { tried } : {}), ...(same && state() === was ? { same } : {}) }); }
   const state = () => JSON.stringify(all().map((x) => [x.id, x.on, x.off, x.model]));
 
   const answer = (why, more = {}) => ({ ok: true, did: 'ai', why, ...more }); const after = (is) => { const b = mid(); return b && b.ai ? `From the next job on it is ${is}. This job goes on with ${b.ai.full}.` : `${is} is in use.`; };

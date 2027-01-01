@@ -240,7 +240,7 @@
       <div class="card sets" id="voice-options" hidden>
         <div class="set" data-words="microphone, talk, speak, dictate, speech"><label class="tick"><input type="checkbox" id="voice"> Voice is on</label><p class="more" id="voice-how" hidden></p></div>
         <div class="set" data-words="send, dictation"><label><span>When you stop talking</span><select id="voiceAuto"><option value="yes">Send at once</option><option value="no">Show the text first</option></select></label></div>
-        <div class="set" id="mic-row" data-words="microphone, mic, input, headset, device"><label><span>Microphone</span><select id="micName"></select></label><p class="more" id="mic-how">When one does not work, SwoopDive tries the others by itself and tells you.</p></div>
+        <div class="set" id="mic-row" data-words="microphone, mic, input, headset, device"><label><span>Microphone</span><select id="micName"><option value="">The one of this computer</option></select></label><p class="more" id="mic-how">When one does not work, SwoopDive tries the others by itself and tells you.</p></div>
         <div class="set" data-words="microphone, muted, switched off, repair, unmute, mic"><label><span>When the microphone is muted or switched off</span><select id="micCare"><option value="self">It switches it on by itself</option><option value="ask">It asks me first</option></select></label><p class="more" hidden>What you switch off while SwoopDive is listening stays off until you say so. The switch for privacy in Windows, which goes for all programs, it turns on by itself only after you have done so here once.</p></div>
         <div class="set" id="voice-language" data-words="hindi, bengali, german, arabic, speech"><label><span>Language you speak</span><select id="voiceLanguage"></select></label></div>
         <div class="set" id="answer-language" data-words="hindi, bengali, german, arabic, speak, talk, answer"><label><span>Language it answers in</span><select id="answerLanguage"></select></label></div>
@@ -593,6 +593,8 @@
 </main>
 <div id="note" role="status" dir="auto" hidden></div>
 <script src="files.js"></script>
+<script src="note.js"></script>
+<script src="model-name.js"></script>
 <script src="picker.js"></script>
 <script src="brands.js"></script>
 <script src="mic.js"></script>

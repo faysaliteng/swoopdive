@@ -41,4 +41,7 @@ function answer({ what, lang }, { job = null, last = '', now = new Date() } = {}
   const w = SAY[lang] || SAY.en; if (what === 'again') return last || w.none; if (what === 'time') return now.toLocaleTimeString(local(lang), { hour: 'numeric', minute: '2-digit' }); if (what === 'day') return now.toLocaleDateString(local(lang), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   if (what === 'doing') return job ? [job.now ? `${w.now}: ${job.now.replace(/[.\s]+$/, '')}.` : '', w.at(w.steps(job.steps), w.mins(Math.round(job.ms / 60000)))].filter(Boolean).join(' ') : w.idle; return w[what];
 }
-module.exports = { asked, answer };
+/** Questions that are asked about the thing that was spoken of as well: "how long does it take?" after a train was found, "how does this work?" after a page was read. */
+const LOOSE = re("how long (?:will it|does it|is it going to|will that) take|how much longer|how does this work|wie lange dauert (?:es|das)(?: noch)?|wie funktioniert das|ca prend combien de temps|comment ca marche|cuanto (?:falta|tarda)|como funciona(?: esto)?|quanto (?:falta|demora)|como (?:isso )?funciona|quanto (?:manca|ci vuole)|come funziona|कितना समय लगेगा|यह कैसे काम करता है|কতক্ষণ লাগবে");
+const loose = (text) => LOOSE.test(flat(text));
+module.exports = { asked, answer, loose };

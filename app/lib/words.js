@@ -57,7 +57,7 @@ function isStop(text) {
 } 
 const isPause = (text) => only(text, PAUSES); const isGoOn = (text) => only(text, ONS);
 function only(text, WORDS) {
-  let t = flat(text); if (!t || t.length > 60) return false;
+  let t = flat(text); const row = t.length < 400 && /^(.{1,24}?)(?: ?\1)+$/u.exec(t); if (row && (NO_SPACES.test(t) || t.startsWith(`${row[1]} `)) && (WORDS.has(row[1] + row[1]) || only(row[1], WORDS))) return true; /* said over and over */ if (!t || t.length > 60) return false;
   for (let again = true; again;) {
     if (WORDS.has(t)) return true;
     again = false;

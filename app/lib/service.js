@@ -37,6 +37,8 @@ function createService(o) {
   const { core, tools, store, emit: out1 = () => {}, away = async () => {}, back = () => {}, access, entry, platform = process.platform, shop = false } = o;
   let silent = null; /* the user is in a call: { at } */ let agent = null; let busy = null; let quickTools = null; let hand = null; let last = null; let talk = null; let running = Promise.resolve(); let next = 0; let stops = 0; /* how often it was stopped: what was said before that and has not begun yet does not begin any more */
   let driver = null; let driverFor = ''; let lean = false; const installed = o.installed || createInstalled({ platform, desktopFiles: core.desktopFiles });
+  /** The app of this computer with exactly this name, or ''. Known at once: from its folders, which are read at most once a minute. */
+  const onHere = o.onHere || (o.installed || !core.appsHere ? null : (name) => { const k = String(name).normalize('NFC').toLowerCase().trim(); try { const all = core.appsHere({ platform }); return all.get(k) || all.get(k.replace(/\s+/g, '')) || ''; } catch (_) { return ''; } });
   const badge = o.badge || tools.createBadge();
   /** One window only, which screen. While one window only is open to the AI it hears nothing of earlier jobs, files and notes either: those are of other windows. */
   const reach = o.reach !== undefined ? o.reach : createReach({ core, platform, managers: () => store.settings().hideManagers !== false, emit: (e) => out1(e) }); const alone = () => !!(reach && reach.alone());
@@ -260,6 +262,13 @@ function createService(o) {
     if (!plan) { try { plan = core.createCliLines({ extra: ofItself(), ...(o.agentPlaces || {}), kind, command, model: m.id || '', sees: m.sees !== false, ...thought(careful), fast, humanChecks: captcha, tools: toolsFor }); planFor = want; } catch (_) { return null; } }
     return plan;
   }
+  /**
+   * Is somebody signed in there? Asked of those programs that can say so, before one is started that nobody has just sent a job to: to be ready sooner, or to say its models. A yes holds until the program says
+   * otherwise, a no for half a minute, because somebody may be signing in just now. One that cannot say it counts as signed in, as before.
+   */
+  const ins = new Map(); const learnt = (id, is) => { ins.set(id, { at: Date.now(), is }); return ai.known(id, is); };
+  async function isIn(id, anew = false) { const had = ins.get(id); if (had && !had.asks && ai.off(id)) had.is = false; if (had && (had.asks || had.is !== false || (!anew && Date.now() - had.at < 30000))) return had.asks || had.is !== false; const asks = signs.signedIn({ id, command: agents()[id] }).then((is) => { learnt(id, is); return is !== false; }, () => { ins.delete(id); return true; }); ins.set(id, { asks }); return asks; }
+  const signedOut = (id) => `${core.AGENTS[id]} is not signed in on this computer. Press “Sign in” on the page AI, or say “Sign in to ${core.AGENTS[id]}”.`;
   const askPlan = (id, m) => core.askAgent({ ...(o.agentPlaces || {}), kind: id, command: agents()[id], model: (m && m.id) || '' });
   /** Those that work with the tools of this process, one line after the other. */
   const here = (by) => by === 'service' || by === 'plan'; const at = (by) => (by === 'plan' ? thePlan() : theService());
@@ -353,6 +362,7 @@ function createService(o) {
     const t = over ? { call: (name, a) => (/^swoopdive_steps?$/.test(name) ? Promise.race([t1.call(name, a), over]) : t1.call(name, a)) } : t1;
     send({ kind: 'started', task, quick: true });
     const end = (status, message) => { const e = { kind: 'ended', status, message, actions: n, ms: Date.now() - t0 }; send(e); return e; };
+    if (who()) for (const s of todo) if (s.unsure && !(await installed(s.app))) return null; // no app, but a word behind "open" or "start": nothing is touched
     let r = await t.call('swoopdive_start', { task }); const ended = () => /^Job ended|^No job is running/.test(words(r));
     if (r.isError) { const w = words(r); return end(mine.stopped ? 'stopped' : 'failed', mine.stopped ? 'You stopped it.' : w.replace(/^Job ended \(\w+\): /, '')); }
     // A step that waits for the user's yes, or for their hands to be off the mouse, is waited for.
@@ -360,7 +370,7 @@ function createService(o) {
     let at = null; let browser = false; await through();
     for (let i = 0; i < todo.length; i++) {
       if (mine.stopped || r.isError || ended()) break;
-      const { web, elsewhere, site, ...s } = todo[i];
+      const { web, elsewhere, site, unsure: _, ...s } = todo[i];
       if (s.action === 'roll' || s.action === 'write') { const e = await (s.action === 'roll' ? rolling : dictating)(t, s, mine, r); n += e.n; if (!mine.stopped && e.bad) { r = e.r; at = s; break; } await t.call('swoopdive_stop'); return end('done', e.said); }
       const there = !site || await installed(s.app); if (mine.stopped) break; if (!there) { todo.splice(i--, 1, ...quick.site(site, platform)); continue; }
       // An address is only typed into a browser. With another app in front, the user's own one is opened, and a new tab in it.
@@ -408,10 +418,20 @@ function createService(o) {
    * also after a simple command, after an hour and after a new start of the app. It is part of the history and goes with it; nobody but the AI of the next job gets it.
    */
   const listOf = (l) => l.map((c, i) => `${i + 1}. ${c.claim} ${c.verdict === 'unclear' ? 'Not clear' : c.verdict === 'partly' ? 'Partly true' : c.verdict === 'true' ? 'True' : 'False'}: ${c.why}`).join(' ').slice(0, 8000);
-  const talkOf = (j) => ({ ...(j.away ? { away: true } : {}), ...(j.facts && j.facts.length ? { list: listOf(j.facts) } : {}), at: j.at + (j.ms || 0), from: j.at, task: j.task, words: j.words || [], files: j.files || [], status: j.status, said: j.status === 'stopped' || (j.by === 'none' && j.status === 'done') ? '' : j.message });
+  const talkOf = (j) => ({ ...(j.away ? { away: true } : {}), ...(j.by === 'none' ? { quick: true } : {}), ...(j.facts && j.facts.length ? { list: listOf(j.facts) } : {}), at: j.at + (j.ms || 0), from: j.at, task: j.task, words: j.words || [], files: j.files || [], status: j.status, said: j.status === 'stopped' || (j.by === 'none' && j.status === 'done') ? '' : j.message });
   /** The card that the user gave in the last quarter of an hour is still known while that purchase goes on, so nobody has to say it twice. Only here in the running app, never written down; it is gone after the purchase. Passwords are not among it: they have their own place. */
   const fresh = (x) => !!x.raw && Date.now() - x.raw.at < 900000;
   const talked = () => (talk = (talk || (store.settings().history ? store.jobs().past.filter((j) => j.at > store.begun).slice(0, TOLD).reverse().map(talkOf) : [])).filter((x) => Date.now() - x.at < TALK).slice(-TOLD));
+  /**
+   * What the AI did last, when the words now can go on from it: in the last ten minutes, and nothing else since. "Make it bigger", "how long does it take?" or "cancel it" mean that, then; without an AI, or
+   * after a simple command, they are what they always are.
+   */
+  const justDone = () => { const x = talked().slice(-1)[0]; return x && !busy && !x.away && !x.quick && Date.now() - x.at < 600000 && who() ? x : null; };
+  /** The words of that job, or of the one that runs, when it is about a text: "switch to German" is an order for the text, then. */
+  const withText = () => { const x = busy ? (busy.quick || busy.away ? null : busy) : justDone(); if (!x) return ''; const t = [x.task, ...(x.words || [])].join('\n'); return quick.writes(t) || (x.left && (x.left.texts.length || x.left.open)) ? t : ''; };
+  const spokenOf = () => { const x = busy ? (busy.quick || busy.away ? null : busy) : justDone(); return x ? [x.task, ...(x.words || [])].join('\n') : ''; };
+  /** "Cancel it" some time after a job is no stop word any more, but an order about what was done. In the first seconds it was meant for the job that has just ended. */
+  const takesBack = (t) => { const x = /^\W*(?:please |bitte )?(?:cancel (?:it|that|this)|brich (?:es|das) ab|annule (?:ça|ca|cela))(?: please| again| bitte)?\W*$/iu.test(t) ? justDone() : null; return !!x && x.status === 'done' && Date.now() - x.at > 15000; };
   /** From the history before that, but not from the session that a new one has just put an end to: what has the same words as the job now, or, when the user speaks of earlier days, the last ones. */
   function older(task, since) {
     if (!store.settings().history || !core.memory) return []; const past = store.jobs().past.filter((j) => j.at + (j.ms || 0) < since && j.status !== 'passed'); const begun = store.begun; const like = core.memory.alike(task, past.filter((j) => !(j.at < begun && j.at > begun - TALK)), (j) => `${j.task} ${(j.words || []).join(' ')} ${j.message || ''}`).slice(0, OLDER);
@@ -482,9 +502,9 @@ function createService(o) {
     if (!app && !absent1 && !planned && quick.isAgain(text)) { if (last) text = last; else if (!who()) return { ok: false, error: 'There is no simple command to repeat. A job can be started again from History.' }; }
     // A job of the user, by its name or by the words they gave it. One that needs an AI goes on here as that job.
     const theirs1 = own && !app && !absent1 && !planned ? own.words(text, { by: spoken ? 'voice' : 'words' }) : null; if (theirs1 && !theirs1.needsAI) { if (theirs1.ok) last = text; return { ...theirs1, quick: true }; } if (theirs1) { text = theirs1.task; app = theirs1.app; }
-    const goes = app || (files && files.has()) || absent1 || planned ? null : onward.asked(text); let steps = goes ? [goes] : app || (files && files.has()) || absent1 || planned || wantsShown(lead(text)) ? null : quick.parse(text, platform);
+    const goes = app || (files && files.has()) || absent1 || planned ? null : onward.asked(text); let steps = goes ? [goes] : app || (files && files.has()) || absent1 || planned || wantsShown(lead(text)) ? null : quick.parse(text, platform, onHere);
     // In the middle of a talk "search for the invoice" means the place they are in, not the internet; which one, only the AI can tell.
-    if (steps && FIND.test(text) && !WEB.test(text) && who() && talked().length && Date.now() - talk[talk.length - 1].at < 600000) steps = null;
+    if (steps && FIND.test(text) && !WEB.test(text) && who() && talked().length && Date.now() - talk[talk.length - 1].at < 600000) steps = null; if (steps && !goes && (quick.ofText(text) || quick.searches(text)) && withText()) steps = null; // "make it bigger", right after a letter was written
     if (!steps && !agreed()) return { ok: false, needsYes: true, error: 'First say yes, in SwoopDive\'s window, that your AI may see your screen while a job runs.' };
     if (!steps && !who()) return { ok: false, needsKey: true, error: 'This job needs an AI. Install Claude Code and sign in (it needs no key), or add a key on the page AI. Simple commands such as "open Calculator, type 12*34" work without.' };
     const missing = access.list().filter((a) => a.needed && !a.on);
@@ -564,13 +584,13 @@ function createService(o) {
   function about(text) {
     const a = core.memory && core.memory.asked(text); if (!a || !memory) return null; const say1 = (why) => ({ ok: true, did: 'memory', why }); if (!learns()) return say1('My memory is turned off. You can turn it on under Memory.');
     if (a.op === 'add') { const r = memory.add(a.text); if (r.ok) emit({ at: Date.now(), kind: 'memory' }); return say1(r.ok ? `I will remember that: ${r.item.text}` : r.why); }
-    if (a.op === 'drop') { const f = memory.find(a.text); if (f) { memory.drop(f.id); emit({ at: Date.now(), kind: 'memory' }); } return say1(f ? `Forgotten: ${f.text}` : 'I have nothing like that in my memory.'); }
+    if (a.op === 'drop') { const f = memory.find(a.text); if (!f && justDone()) return null; /* "forget that last sentence" */ if (f) { memory.drop(f.id); emit({ at: Date.now(), kind: 'memory' }); } return say1(f ? `Forgotten: ${f.text}` : 'I have nothing like that in my memory.'); }
     const { facts, ways } = memory.list(); const mine = facts.filter((f) => !f.app); const n = facts.length - mine.length; const rest = [mine.length > 5 ? `${mine.length - 5} more things about you` : '', n ? `${n} ${n === 1 ? 'thing' : 'things'} about your apps` : '', ways.length ? `${ways.length} ${ways.length === 1 ? 'job' : 'jobs'} I know the way for` : ''].filter(Boolean);
     return say1(!facts.length && !ways.length ? 'Nothing yet. Say “remember that …”, and I keep it.' : [...mine.slice(0, 5).map((f) => /[.!?]$/.test(f.text) ? f.text : `${f.text}.`), rest.length ? `${mine.length ? 'And ' : ''}${rest.join(', ')}.` : '', 'You see all of it under Memory.'].filter(Boolean).join(' ').replace(/^./, (c) => c.toUpperCase()));
   }
   /** "Are you there?", "say that again", "what are you doing?": answered at once, and a running job goes on undisturbed. */
   function smallTalk(t) {
-    const a = everyday.asked(t, store.settings().callName); if (!a) return null; const real = busy && !busy.quick; if (real && a.what === 'never') return null; if (real && a.what === 'again' && !busy.thinks && !lastSaid.text) return null;
+    const a = everyday.asked(t, store.settings().callName); if (!a || (everyday.loose(t) && justDone())) return null; const real = busy && !busy.quick; if (real && a.what === 'never') return null; if (real && a.what === 'again' && !busy.thinks && !lastSaid.text) return null;
     const ended = talked().slice(-1)[0]; const last = real && busy.thinks ? busy.thinks : lastSaid.text || (ended && ended.said) || '';
     const why = everyday.answer(a, { job: real ? { steps: busy.steps || 0, ms: Date.now() - busy.at, now: busy.thinks || busy.nowIs || '' } : null, last }); if (a.what !== 'again') lastSaid = { at: Date.now(), text: why }; if (a.what === 'hide') setTimeout(() => emit({ at: Date.now(), kind: 'hide_box' }), 1500); return { ok: true, did: 'everyday', why };
   }
@@ -618,10 +638,10 @@ function createService(o) {
     if (!busy && isPause(t)) return { ok: true, did: 'nothing', why: 'I am here when you want something.' };
     // "Cancel" right after something was planned means that plan, so it goes to the AI, which knows what was said. Otherwise it never touches one.
     const fresh = !busy && isStop(t) && schedule && talked().slice(-1).some((x) => (x.plans || []).some((n) => schedule.book.get(n)) && Date.now() - x.at < 600000);
-    if (!busy && isStop(t) && !fresh && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: schedule && schedule.book.list().length ? 'Nothing is running. Your plans stay as they are.' : 'Nothing is running.' };
+    if (!busy && isStop(t) && !fresh && !takesBack(t) && !quick.parse(t, platform)) return { ok: true, did: 'nothing', why: schedule && schedule.book.list().length ? 'Nothing is running. Your plans stay as they are.' : 'Nothing is running.' };
     if (badge && badge.drawn && badge.drawn().length && core.drawing && core.drawing.wipes(t)) { badge.draw(null); return { ok: true, did: 'wiped', why: 'The drawing is gone.' }; } // nobody has to think about that
     { const m = !(busy && busy.quick) && smallTalk(t); if (m) return m; } if (busy && !busy.quick && sessions.asked(t)) return { ok: true, did: 'session', why: 'I am still working. Say it again when this job is done, or say stop first.' };
-    { const m = await itself.said(t); if (m) return m; } if (!busy) { const m = sessionWords(t) || about(t) || await ai.said(t, { spoken }) || await skillWords(t) || planYes(t) || (goesOn(t) ? null : await itself.meant(t)); if (m) return m; }
+    { const m = await itself.said(t); if (m) return m; } if (!busy) { const m = sessionWords(t) || about(t) || await ai.said(t, { spoken }) || await skillWords(t) || planYes(t) || (goesOn(t) || itself.ofText(t) ? null : await itself.meant(t)); if (m) return m; }
     if (busy && isPause(t)) return rest(true); if (busy && (busy.rests || busy.yours) && isGoOn(t)) return rest(false); if (busy && !busy.quick && !busy.away) { const m = await ai.said(t, { spoken }); if (m) return m; }
     if (busy && busy.own && !busy.own.inner) { const w = own.said(t); if (w === 'go') return rest(false); return { ok: false, did: 'nothing', error: w }; }
     if (busy && !busy.quick) { const r = await steerWith(t, open); return { ok: !!(r && r.ok), did: 'steer', ...(r && r.ok ? {} : { error: 'The job did not take that.' }) }; }
@@ -629,10 +649,10 @@ function createService(o) {
     if (era !== stops) return NOT; const r = await run({ task: t, spoken, open, readings }); return { ok: r.ok, did: 'run', error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) };
   }
   /** Its own settings, changed by what the user says or types (own-settings.js). */
-  const itself = createOwnSettings({ settings: () => store.settings(), set: (patch) => call('set', patch), hears: o.hears || null, brings: o.brings || null, mic: o.mic || null, signIn: (id) => {
+  const itself = createOwnSettings({ settings: () => ({ ...store.settings(), working: !!busy && !busy.quick, deaf: !!o.deaf && o.deaf() }), set: (patch) => call('set', patch), hears: o.hears || null, brings: o.brings || null, mic: o.mic || null, signIn: (id) => {
     const name = { claude: 'Claude Code', ...core.AGENTS }[id]; const here = id === 'claude' ? theClaude() : agents()[id]; if (!here) return { ok: false, error: `${name} is not on this computer yet. The page AI shows how to get it.` };
     ops.signIn({ id }).then((r) => { if (!r.over) emit({ at: Date.now(), kind: 'voice_did', from: 'win', ok: !!r.ok, did: 'setting', ...(r.ok ? { why: `You are signed in. ${name} is in use.` } : { error: r.error }) }); }).catch(() => {}); return { ok: true, why: `A window of ${name} opens. Sign in there with your account; I do not see what you type.` };
-  }, natural: o.natural || (() => false), think: () => (agreed() ? thinks() : null) });
+  }, natural: o.natural || (() => false), think: () => (agreed() ? thinks() : null), text: withText, job: spokenOf });
   /** Short questions beside the jobs, for the AI that does the jobs: Claude Code searches the web itself, for another one an encyclopedia is read. */
   let asker = null; let askerFor = ''; let caller = null;
   /** The AI that talks in a call. A person waits for every one of its answers, so the ones for the next two are started already; the smallest model is no quicker here, and says goodbye too early. */
@@ -661,13 +681,13 @@ function createService(o) {
   /** While the user is still talking: the helper and the session with the AI come up, so the first step is not a cold start. No picture is sent. */
   function warm() {
     if (busy || access.list().some((a) => a.needed && !a.on)) return; const by = who();
-    try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (here(by)) at(by).warm(); else if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
+    try { if (by === 'claude' || (by && lean && theClaude())) theClaude().warm(); if (by === 'plan') isIn(store.settings().plan).then((yes) => { if (yes && !busy && who() === 'plan') at('plan').warm(); }).catch(() => {}); else if (here(by)) at(by).warm(); else if (by && by !== 'claude') { const a = theAgent(); if (typeof a.warm === 'function') Promise.resolve(a.warm()).catch(() => {}); } } catch (_) {}
   }
 
   /** The app has started: SwoopDive's hands and eyes come up now, so that the first job does not wait for them; Windows looks through a new program before it lets it run, which takes seconds. Nothing is looked at, nothing is sent, and no AI is started. */
   function ready() {
     if (busy || access.list().some((a) => a.needed && !a.on)) return;
-    try { const by = who(); if (['openai', 'gemini'].includes(by)) Promise.resolve(theAgent().native.ping()).catch(() => {}); else (by ? toolsFor() : byHand()).warm(); } catch (_) {} // without an AI there are only simple commands, and those have hands of their own
+    try { const by = who(); if (by === 'plan') isIn(store.settings().plan).catch(() => {}); if (['openai', 'gemini'].includes(by)) Promise.resolve(theAgent().native.ping()).catch(() => {}); else (by ? toolsFor() : byHand()).warm(); } catch (_) {} // without an AI there are only simple commands, and those have hands of their own
   }
 
   /** A saved service, or one that is being typed in. A saved key goes only to the address it was saved for. */
@@ -731,7 +751,7 @@ function createService(o) {
     /** The jobs without an AI (own-host.js). */
     words: (p) => ({ ...ownWords.op(p || {}), ...(p && p.action === 'list' ? { can: GROUPS.map(([name, l]) => [name, l.map(([say, does]) => [say, does])]) } : {}) }),
     own: (p) => (own ? own.op(p || {}) : { ok: false, error: 'There are no jobs of this kind here.' }),
-    run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || smallTalk(String(p.task || '')) || sessionWords(String(p.task || '')) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || (goesOn(String(p.task || '')) ? null : await itself.meant(p.task))); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
+    run: async (p) => { const m = !busy && p && !p.app && (await itself.said(p.task) || smallTalk(String(p.task || '')) || sessionWords(String(p.task || '')) || about(p.task) || await ai.said(p.task, { window: true }) || await skillWords(String(p.task || '').trim()) || (goesOn(String(p.task || '')) || itself.ofText(p.task) ? null : await itself.meant(p.task))); if (m && m.error) return { ok: false, error: m.error }; if (m) return { ok: true, said: m.why, ...(m.page ? { page: m.page } : {}) }; const r = await run(p); return { ok: r.ok, error: r.error, needsKey: r.needsKey, needsAccess: r.needsAccess, needsYes: r.needsYes, quick: r.quick, ...(r.asks ? { asks: true } : {}) }; },
     stop,
     /** The list of the floating bar: what is set up, the models of one of them, and which one does the jobs from now on (ai-switch.js). */
     ai: (p) => ai.press(p || {}),
@@ -754,17 +774,17 @@ function createService(o) {
     serviceModels: async (p = {}) => { const g = given(p); try { return { ok: true, models: await core.listModels({ baseUrl: g.url, apiKey: g.key, detail: true }) }; } catch (e) { const own = core.services.where(g.url); return { ok: false, error: keys.explain(e, core.services.nameOf(g.url) || 'The service', g.key, own) }; } },
     /** AI programs that run on this computer now. */
     /** Somebody has just installed or signed in to a program: the short memory of what is there is put away. */
-    findPlans: async () => { if (o.freshPath) await o.freshPath().catch(() => false); found = null; return { ok: true, found: Object.keys(agents()) }; },
+    findPlans: async () => { if (o.freshPath) await o.freshPath().catch(() => false); found = null; ins.clear(); return { ok: true, found: Object.keys(agents()) }; },
     /** Which of the plans here nobody is signed in to: those programs that can say so are asked, all at the same time. */
     whoIsIn: async () => {
-      const all = [['claude', (theClaude() || {}).path], ...Object.entries(agents())]; const is = await Promise.all(all.map(async ([id, command]) => [id, await signs.signedIn({ id, command })])); let news = false; for (const [id, x] of is) news = ai.known(id, x) || news; return { ok: true, news };
+      const all = [['claude', (theClaude() || {}).path], ...Object.entries(agents())]; const is = await Promise.all(all.map(async ([id, command]) => [id, await signs.signedIn({ id, command })])); let news = false; for (const [id, x] of is) news = learnt(id, x) || news; return { ok: true, news };
     },
     /** The program of the maker asks for the account, in a window of its own, and the plan is taken into use when it has answered. `setUp`: the maker's own line that installs it runs before. The copy from the Store leaves that to the user: what it installs would land in its own corner of Windows. */
     signIn: async ({ id, setUp = false, stop: off = false } = {}) => {
       if (off) { signs.stop(); return { ok: true }; } const name = { claude: 'Claude Code', ...core.AGENTS }[id]; if (!name) return { ok: false, error: 'SwoopDive does not know this program.' }; if (setUp && shop) return { ok: false, error: 'In the copy from the Microsoft Store you install it yourself: the line stands beside it.' };
       const where = () => (id === 'claude' ? (theClaude() || {}).path : agents()[id]) || ''; const command = where(); if (!command && !setUp) return { ok: false, error: `${name} is not on this computer.` };
       const r = await signs.begin({ id, name, command, setUp: setUp && !command }); if (!r.ok) return r; await ops.findPlans(); if (!where()) return { ok: false, error: `${name} was not found afterwards. Its window says what happened.` };
-      ai.known(id, true); return id === 'claude' ? { ...ops.set({ backend: 'claude' }), name } : ops.usePlan({ id });
+      learnt(id, true); return id === 'claude' ? { ...ops.set({ backend: 'claude' }), name } : ops.usePlan({ id });
     },
     findLocal: async () => ({ ok: true, found: await core.services.findLocal(o.local) }),
     /** Address, key and model belong together: they are tried, then saved as one. A second model at the same address takes the place of the first. */
@@ -776,10 +796,11 @@ function createService(o) {
       return { ok: true, id, name: core.services.nameOf(r.base), model: r.model, format: r.format, sees: one.sees, ms: r.ms, sealed: store.sealed };
     },
     testService: (p) => testService(p),
-    planModels: async ({ id } = {}) => { const command = agents()[id]; if (!command) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` }; try { if (core.versionsKnown) await core.versionsKnown(); return { ok: true, models: await core.agentModels({ ...(o.agentPlaces || {}), kind: id, command }) }; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } },
+    planModels: async ({ id } = {}) => { const command = agents()[id]; if (!command) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` }; if (!(await isIn(id))) return { ok: false, error: signedOut(id) }; try { if (core.versionsKnown) await core.versionsKnown(); return { ok: true, models: await core.agentModels({ ...(o.agentPlaces || {}), kind: id, command }) }; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } },
     /** Another program's plan does the jobs from now on: it has to answer first, and the one before stays when it does not. */
     usePlan: async ({ id, model, sees } = {}) => {
       if (!agents()[id]) return { ok: false, error: `${(core.AGENTS || {})[id] || 'It'} is not on this computer.` };
+      if (!(await isIn(id, true))) return { ok: false, error: signedOut(id) };
       const s = store.settings(); const m = model === undefined ? s.planModels[id] : model ? { id: model, sees: sees !== false } : null; const t0 = Date.now();
       try { if (core.versionsKnown) await core.versionsKnown(); await askPlan(id, m); } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } const all = { ...s.planModels }; if (m) all[id] = m; else delete all[id];
       store.set({ backend: 'plan', plan: id, planModels: all }); return { ok: true, name: core.AGENTS[id], ms: Date.now() - t0 };
@@ -844,7 +865,7 @@ function createService(o) {
   async function call(op, payload) {
     if (!Object.prototype.hasOwnProperty.call(ops, op)) return { ok: false, error: 'unknown request' }; const was = CHOOSES.has(op) ? ai.state() : '';
     const r1 = await (async () => { try { const r = await ops[op](payload || {}); if (files && files.has() && ['set', 'usePlan', 'useService', 'saveKey', 'saveService'].includes(op)) files.tell(); return r; } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 300) }; } })(); for (const x of fromCall(op, payload, r1)) jot(...x);
-    if (!CHOOSES.has(op)) return r1; ai.moved(op, payload || {}, r1 || {}, was); return r1 && r1.ok && busy && !busy.quick && (op !== 'set' || 'backend' in (payload || {})) ? { ...r1, next: true } : r1;
+    if (op === 'testService' || op === 'testKey') ai.moved(op, payload || {}, r1 || {}, ai.state()); if (!CHOOSES.has(op)) return r1; ai.moved(op, payload || {}, r1 || {}, was); return r1 && r1.ok && busy && !busy.quick && (op !== 'set' || 'backend' in (payload || {})) ? { ...r1, next: true } : r1;
   }
   const signs = o.signs || createSignIn({ platform });
   const ai = createAiSwitch({ store, call, who, claude: () => !!theClaude(), plans: () => Object.keys(agents()).map((id) => ({ id, name: core.AGENTS[id] })), services: core.services || { SERVICES: [], nameOf: (u) => u, runsAt: () => '' }, busy: () => busy, emit: (e) => emit({ at: Date.now(), ...e }), installed, live: { openai: 'gpt-realtime-2.1', gemini: 'gemini-4-live' }, platform, tries: { plan: async (id, m) => { if (core.versionsKnown) await core.versionsKnown(); return askPlan(id, m); }, service: (p) => testService(p) } });

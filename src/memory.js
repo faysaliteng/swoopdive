@@ -149,8 +149,10 @@ When the user asks you to remember or to forget something, only these lines do i
 const KEEP = /^(?:(?:please|bitte|now|and|ok|okay)[, ]+)?(?:remember(?: this)?(?: that\b|:)|keep in mind(?: that\b|:)|(?:merk|merke) dir(?:,? dass\b|:)|retiens (?:que\b|:)|souviens-toi (?:que\b|:)|recuerda (?:que\b|:)|ricorda(?:ti)? (?:che\b|:)|lembra(?:-te)? (?:de )?(?:que\b|:)|onthoud (?:dat\b|:))\s*(\S.*)$/iu;
 const DROP = /^(?:(?:please|bitte)[, ]+)?(?:forget (?:that|what I said about)|vergiss,? dass|oublie que|olvida que|dimentica che|vergeet dat)\s+(\S.{3,})$/iu;
 const SHOW = /^(?:so )?(?:what do you (?:remember|know)(?: about me)?|what have you (?:learned|learnt|remembered)|show (?:me )?(?:your|my|the) memory|was wei(?:ß|ss)t du(?: über mich)?)\W*$/iu;
+/** "Remember that time we went to Rome?" is a question, and "remember that …, and tell Tom" is a job as well: the AI does both. */
+const MORE = /[,;.\s]\s*(?:and|und|et|y|e)\s+(?:also |then |please |dann |bitte |auch )?(?:(?:tell|text|ask|call|remind|e-?mail|message|sag\p{L}*|frag\p{L}*|erinner\p{L}*|ruf|dis|demande|appelle|avisa|dile|llama|avvisa|chiama|diz|liga)\s+(?:(?:him|her|them|ihm|ihr|ihnen|ihn|sie)(?!\p{L})|(?:a|à|al|an|para)?\s*\p{Lu})|(?:write|send|schreib\p{L}*|schick\p{L}*|écris|envoie|escribe|manda|envía|scrivi|escreve|envia)\s+(?:(?:it|them|that|es|das|le|la|lo|to|auch|an|à|a|al|para)\s+)+\p{Lu})/u;
 function asked(text) {
-  const t = cut(text, 1000).replace(/[.!]+$/, ''); let m = KEEP.exec(t); if (m) return { op: 'add', text: m[1] }; m = DROP.exec(t); if (m) return { op: 'drop', text: m[1] }; return SHOW.test(t) ? { op: 'show', text: '' } : null;
+  const t = cut(text, 1000).replace(/[.!]+$/, ''); let m = KEEP.exec(t); if (m && (/[?？؟]$/.test(t) || MORE.test(m[1]))) return null; if (m) return { op: 'add', text: m[1] }; m = DROP.exec(t); if (m) return { op: 'drop', text: m[1] }; return SHOW.test(t) ? { op: 'show', text: '' } : null;
 }
 /** Those of a list that have words in common with this text, the most alike first. One rare word is enough when it is a name or a number of the text. */
 function alike(text, list, words) {

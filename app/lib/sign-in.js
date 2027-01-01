@@ -7,7 +7,9 @@
 const fs = require('fs'); const os = require('os'); const path = require('path');
 /** The makers' commands for it. */
 const LOGIN = { claude: ['auth', 'login'], codex: ['login'], grok: ['login'], kimi: ['login'], cursor: ['login'], copilot: ['login'], opencode: ['auth', 'login'] };
-const STATUS = { claude: ['auth', 'status'], codex: ['login', 'status'] };
+const STATUS = { claude: ['auth', 'status'], codex: ['login', 'status'], cursor: ['status', '--format', 'json'] };
+/** Cursor ends well in any case and says it in words, among others about the person. Only its yes or no is taken out of them; null when neither stands there. */
+const SAYS = { cursor: (t) => { const m = /"isAuthenticated"\s*:\s*(true|false)/.exec(t); return m ? m[1] === 'true' : null; } };
 /** The makers' own lines that install them: on Windows, and elsewhere. */
 const SETS = {
   claude: ['irm https://claude.ai/install.ps1 | iex', 'curl -fsSL https://claude.ai/install.sh | bash'], codex: ['irm https://chatgpt.com/codex/install.ps1 | iex', 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'], grok: ['irm https://x.ai/cli/unified/install.ps1 | iex', 'curl -fsSL https://x.ai/cli/unified/install.sh | bash'],
@@ -46,7 +48,8 @@ function createSignIn({ platform = process.platform, spawn = (...a) => require('
   /** true, false, or null when it cannot say so. */
   const signedIn = ({ id, command, ms = 9000 }) => new Promise((r) => {
     if (!STATUS[id] || !command) { r(null); return; } let c; const cmd = platform === 'win32' && /\.(?:cmd|bat)$/i.test(command); const t = setTimeout(() => { try { c.kill(); } catch (_) { /* gone */ } r(null); }, ms);
-    try { c = spawn(cmd ? `"${command}"` : command, STATUS[id], { stdio: 'ignore', windowsHide: true, ...(cmd ? { shell: true } : {}) }); } catch (_) { clearTimeout(t); r(null); return; } c.on('error', () => { clearTimeout(t); r(null); }); c.on('exit', (n) => { clearTimeout(t); r(n === 0 ? true : n === 1 ? false : null); });
+    try { c = spawn(cmd ? `"${command}"` : command, STATUS[id], { stdio: SAYS[id] ? ['ignore', 'pipe', 'ignore'] : 'ignore', windowsHide: true, ...(cmd ? { shell: true } : {}) }); } catch (_) { clearTimeout(t); r(null); return; } let out = ''; if (SAYS[id] && c.stdout) c.stdout.on('data', (b) => { if (out.length < 20000) out += b; });
+    c.on('error', () => { clearTimeout(t); r(null); }); c.on(SAYS[id] ? 'close' : 'exit', (n) => { clearTimeout(t); r(SAYS[id] ? SAYS[id](out) : n === 0 ? true : n === 1 ? false : null); });
   });
   return { begin, signedIn, stop: () => { turn++; } };
 }

@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/no-ai');
 /** SwoopDive on Linux, without a desktop: what is said, kept, asked and started there. What needs a screen is in linux-live.js. */
 const { test } = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { EventEmitter } = require('events'); const { PassThrough } = require('stream');
 const ROOT = path.join(__dirname, '..'); const L = require('../app/lib/linux'); const H = require('../src/linux-helper'); const N = require('../src/native');

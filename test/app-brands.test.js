@@ -1,4 +1,5 @@
 'use strict';
+require('./helpers/no-ai');
 /** The small marks beside the names of the AIs: each AI has one or its letter, the same everywhere, from files that are packed with the app. */
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path');
 const brands = require('../app/ui/brands.js'); const { SERVICES } = require('../src/services'); const { NAMES: AGENTS } = require('../src/cli-lines'); const ui = path.join(__dirname, '..', 'app', 'ui'); const read = (f) => fs.readFileSync(path.join(ui, f), 'utf8');

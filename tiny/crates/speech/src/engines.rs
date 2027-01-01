@@ -68,8 +68,8 @@ impl Vad {
     pub fn reset(&self) { unsafe { (self.s.vad_reset)(self.it.at) } }
 }
 
-/// Hears one name. The stream goes before the engine that made it.
-pub struct Spotter { s: &'static Sherpa, stream: Option<Held>, it: Held }
+/// Hears one name. It has two streams: [0] is what the microphone hears, and it runs on while the last moments are looked at once more in [1]. Both go before the engine that made them.
+pub struct Spotter { s: &'static Sherpa, streams: [Option<Held>; 2], it: Held }
 impl Spotter {
     /// `names`: the lines that would stand in the file of names; they stay in memory.
     pub fn new(s: &'static Sherpa, v: &Value, names: &str) -> Result<Self, String> {
@@ -78,14 +78,14 @@ impl Spotter {
         k.tokens = w.of(m, "tokens"); k.num_threads = int(m, "numThreads"); k.provider = w.of(m, "provider"); k.debug = int(m, "debug");
         c.max_active_paths = int(v, "maxActivePaths"); c.num_trailing_blanks = int(v, "numTrailingBlanks"); c.keywords_score = num(v, "keywordsScore"); c.keywords_threshold = num(v, "keywordsThreshold");
         c.keywords_buf = w.put(names); c.keywords_buf_size = names.len() as i32;
-        Ok(Spotter { s, stream: None, it: Held::new(unsafe { (s.spotter)(&c) }, s.spotter_drop, "The part that hears the name")? })
+        Ok(Spotter { s, streams: [None, None], it: Held::new(unsafe { (s.spotter)(&c) }, s.spotter_drop, "The part that hears the name")? })
     }
-    pub fn begin(&mut self) -> Result<(), String> { self.stream = None; self.stream = Some(Held::new(unsafe { (self.s.spotter_stream)(self.it.at) }, self.s.online_drop, "The part that hears the name")?); Ok(()) }
-    fn at(&self) -> Handle { self.stream.as_ref().map_or(null(), |x| x.at) }
-    pub fn accept(&self, x: &[f32]) { if self.stream.is_some() { unsafe { (self.s.online_accept)(self.at(), 16000, x.as_ptr(), x.len() as i32) } } }
-    pub fn ready(&self) -> bool { self.stream.is_some() && unsafe { (self.s.spotter_ready)(self.it.at, self.at()) != 0 } }
-    pub fn decode(&self) { if self.stream.is_some() { unsafe { (self.s.spotter_decode)(self.it.at, self.at()) } } }
-    pub fn result(&self) -> String { if self.stream.is_none() { return "{}".into(); } unsafe { let r = (self.s.spotter_result)(self.it.at, self.at()); if r.is_null() { return "{}".into(); } let t = text((*r).json); (self.s.spotter_result_drop)(r); if t.is_empty() { "{}".into() } else { t } } }
+    pub fn begin(&mut self, n: usize) -> Result<(), String> { self.streams[n] = None; self.streams[n] = Some(Held::new(unsafe { (self.s.spotter_stream)(self.it.at) }, self.s.online_drop, "The part that hears the name")?); Ok(()) }
+    fn at(&self, n: usize) -> Handle { self.streams[n].as_ref().map_or(null(), |x| x.at) }
+    pub fn accept(&self, n: usize, x: &[f32]) { if self.streams[n].is_some() { unsafe { (self.s.online_accept)(self.at(n), 16000, x.as_ptr(), x.len() as i32) } } }
+    pub fn ready(&self, n: usize) -> bool { self.streams[n].is_some() && unsafe { (self.s.spotter_ready)(self.it.at, self.at(n)) != 0 } }
+    pub fn decode(&self, n: usize) { if self.streams[n].is_some() { unsafe { (self.s.spotter_decode)(self.it.at, self.at(n)) } } }
+    pub fn result(&self, n: usize) -> String { if self.streams[n].is_none() { return "{}".into(); } unsafe { let r = (self.s.spotter_result)(self.it.at, self.at(n)); if r.is_null() { return "{}".into(); } let t = text((*r).json); (self.s.spotter_result_drop)(r); if t.is_empty() { "{}".into() } else { t } } }
 }
 
 /// Tells voices apart.

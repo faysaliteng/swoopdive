@@ -451,6 +451,20 @@ test('voice: a hearing that goes in circles is no order: the sound is heard once
   assert.strictEqual(await said((h) => (h === 'again any' ? good : round)), good); assert.strictEqual(await said(() => round), '', 'nothing goes out as an order');
 });
 
+test('voice: a stop shouted over and over is a stop, however often each hearing counts it; and what else somebody repeats in a hurry is heard, too', async () => {
+  const many = (w, n) => Array(n).fill(w).join(' ');
+  /** What comes of one sentence of two seconds that the speech model writes down as `reads`, one after the other: [kind, text, how often it was read]. */
+  const run = async (reads, { job = true } = {}) => {
+    const lib = {}; let n = 0; lib.reads = () => reads[n++ % reads.length]; const x = listener(lib); x.post({ op: 'load', model: {}, precise: true, lang: 'en', platform: 'darwin' }); x.post(still(1600)); await rest(20); x.post({ op: 'wake', args: [true] }); x.post({ op: 'job', args: [job] }); if (!job) x.post({ op: 'begin', args: ['tap', 1] });
+    x.post(talk(32000)); await rest(5); for (const k of [16000, 48000]) { x.post(still(k)); await rest(10); } const m = x.said.filter((e) => ['stop', 'final'].includes(e.kind)).pop(); return m ? [m.kind, m.text, n] : ['nothing', '', n];
+  };
+  for (const reads of [[many('Stop!', 5), many('Stop!', 6)], [many('stop', 6), many('stop', 5)], [many('Stop.', 20), many('Stop.', 31)], [many('stop it', 5), many('stop it', 7)], [many('Arrête !', 5), many('Arrête !', 6)], [many('रुको', 6), many('रुको', 5)], [many('থামো', 5), many('থামো', 7)], [many('停', 5), many('停', 6)], [many('wait, stop', 5), many('wait, stop', 6)]]) { const r = await run(reads); assert.ok(r[0] === 'stop' && isStop(r[1]), `${reads[0]}: ${JSON.stringify(r)}`); assert.strictEqual(r[2], 1, 'and it is not read a second time first'); }
+  const named = await run([`Hey SwoopDive, ${many('stop', 6)}`, `Hey SwoopDive, ${many('stop', 5)}`]); assert.ok(named[0] !== 'nothing' && isStop(called(named[1]) || named[1]), `with the name before it: ${JSON.stringify(named)}`);
+  for (const w of ['No', 'Yes', 'Next', 'Nein']) { const r = await run([many(w, 6), many(w, 5)], { job: false }); assert.ok(r[0] === 'final' && r[1].startsWith(w), `${w}: ${JSON.stringify(r)}`); }
+  for (const reads of [[many('a', 9), many('a', 10)], [many('আমি', 60), many('আমি', 71), many('আমি', 83)], [`So we ${many('the', 6)}`, `So we ${many('the', 7)}`, ''], [many('the', 6), many('and', 6), '']]) assert.strictEqual((await run(reads, { job: false }))[1], '', `a circle of the machine stays nothing: ${reads[0].slice(0, 30)}`);
+  for (const t of ['停停停', '停！停！停！', 'やめてやめて', '멈춰멈춰멈춰', many('stop', 20)]) assert.ok(isStop(t), t); for (const t of ['停车场', 'やめてほしいことがある', '停不下来', 'stop the music stop the music', `${many('stop', 12)} the music`]) assert.ok(!isStop(t), t);
+});
+
 test('voice: a Bengali sentence of numbers that was written in Hindi letters is known as Bengali, and Hindi stays Hindi', () => {
   const { meant, inLetters } = require('../app/lib/one-script');
   for (const t of ['पनेरो आर दुइ जोग करो', 'आर बारो मिनिट पोरे बोलो', 'सतेरो आर उनिश']) { assert.strictEqual(meant(t, 'bn'), 'bn', t); assert.match(inLetters(t, 'bn'), /^[\u0980-\u09ff ]+$/, t); }
