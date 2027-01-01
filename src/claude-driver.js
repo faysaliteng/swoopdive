@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const firstFile = require('./first-file');
 
-const { LEFT, checksFor } = require('./human-check'); const { MANY, BY_HAND } = require('./marks'); const { partSaid } = require('./wallet-rules');
+const { LEFT, checksFor } = require('./human-check'); const { createUnsent, noteIn } = require('./unsent'); const { MANY, BY_HAND } = require('./marks'); const { partSaid } = require('./wallet-rules');
 const RULES = `You are SwoopDive. You use the user's own computer for them: you see its screen and work with the real mouse and keyboard, in any app and any browser, through the swoopdive tools. Those are your only tools.
 - The user's message is the job and the permission for it. Never ask back; when something is open, take the most likely meaning and go on. An order may be mistyped or misheard: when other words in it have letters doubled, left out or swapped, take the same slip back in every word, numbers and names above all, before you read it as another word. Two things are never guessed: which one of several is to be deleted, sent or paid for when neither the job nor the screen says it, and facts about the user (name, address, email, dates) that are nowhere to be found. Then do everything up to there, leave it open, and end the job with one short question for the first thing that is missing ("Which name does your son have in WhatsApp, or what is his number?"). One question at a time; the answer comes as the next job, and you go on where you are.
 - Be fast. Start with swoopdive_start and give it the first steps you already know (open an app, type, keys, clicks by name). Then use swoopdive_steps with as many steps as are clear, up to 20, and look only when you must see something new. Click by name.
@@ -157,11 +157,12 @@ function createClaudeDriver({ entry, tools = null, extra = '', hands = 'calls', 
       if (lines && !require('./line-driver').TEACH.test(text)) return lines.run({ task: text, context, memory, skills, plans, files, onEvent, before, known, ears });
       return new Promise((resolve) => {
         const me = ready || start(); ready = null; clearTimeout(me.timer); live = me;
-        let actions = 0; let open = false; let proven = null; const asked = new Map(); let settled = false; let quietT = null;
+        // Its hands work in a process of their own and ask the same before they end a job; what it says without them is checked here, by what was seen of its steps (unsent.js).
+        const un = createUnsent(); un.begin({ order: text }); let actions = 0; let open = false; let proven = null; const asked = new Map(); let settled = false; let quietT = null;
         const long = setTimeout(() => finish('failed', `The job took longer than ${Math.round(maxMs / 60000)} minutes.`), maxMs);
         const alive = () => { clearTimeout(quietT); quietT = setTimeout(() => finish('failed', 'Claude did not answer.'), silentMs); };
         function finish(status, message) {
-          if (settled) return; settled = true; clearTimeout(long); clearTimeout(quietT); live = null; me.onLine = null; end(me);
+          if (settled) return; const truth = status === 'done' ? un.truth(message) : null; if (truth) ({ status, message } = truth); settled = true; clearTimeout(long); clearTimeout(quietT); live = null; me.onLine = null; end(me);
           const out = { status, message: String(message || '').trim().slice(0, 600), actions, ms: now() - t0 }; onEvent({ kind: 'ended', ...out }); resolve(out);
         }
         me.finish = finish;
@@ -182,7 +183,7 @@ function createClaudeDriver({ entry, tools = null, extra = '', hands = 'calls', 
             const said = (Array.isArray(p.content) ? p.content : [{ type: 'text', text: p.content }]).filter((x) => x && x.type === 'text').map((x) => x.text).join('\n');
             const q = asked.get(p.tool_use_id); asked.delete(p.tool_use_id);
             const failedAt = p.is_error || goesOn(said) ? Number((/^Step (\d+) of/.exec(said) || [0, 1])[1]) - 1 : Infinity;
-            for (const [i, s] of ((q && q.list) || []).entries()) { if (i > failedAt) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; onEvent({ kind: 'action', command: describe(s), ms: i === q.list.length - 1 ? now() - q.at : null, ok, ...(ok ? {} : { why: said.replace(/\s+/g, ' ').trim().slice(0, 300) }) }); }
+            for (const [i, s] of ((q && q.list) || []).entries()) { if (i > failedAt) break; const ok = i < failedAt; if (ok && s.action !== 'look') actions++; if (ok) noteIn(un, s); onEvent({ kind: 'action', command: describe(s), ms: i === q.list.length - 1 ? now() - q.at : null, ok, ...(ok ? {} : { why: said.replace(/\s+/g, ' ').trim().slice(0, 300) }) }); }
             const o = outcome(said);
             if (o && o.over) { open = false; proven = { status: o.over, message: o.message }; if (o.over === 'stopped') return finish('stopped', 'You stopped it.'); if (o.over === 'done' && q && q.say) return finish('done', q.say); } else if (o) { open = true; proven = null; }
           }
@@ -190,7 +191,8 @@ function createClaudeDriver({ entry, tools = null, extra = '', hands = 'calls', 
             const t = String(m.result || (Array.isArray(m.errors) ? m.errors.join(' ') : '') || '').trim();
             if (m.is_error || (m.subtype && m.subtype !== 'success')) return finish('failed', plain(t || m.subtype));
             // Done is what the screen has proven, or an answer that needed no computer.
-            const done = proven ? proven.status === 'done' : !open; finish(done ? 'done' : 'failed', t || (proven && proven.message) || (done ? 'Done.' : 'The job was not finished.'));
+            const done = proven ? proven.status === 'done' : !open; const last = () => finish(done ? 'done' : 'failed', t || (proven && proven.message) || (done ? 'Done.' : 'The job was not finished.'));
+            if (!done) return last(); un.doubt(t).then((why) => { if (settled) return; if (!why) return last(); try { me.c.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: `(${why})` }] } })}\n`); alive(); } catch (_) { last(); } });
           }
         };
         onEvent({ kind: 'started', task: text }); alive();
