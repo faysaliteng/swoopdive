@@ -25,7 +25,7 @@ import XCTest
         }
         return asked
     }
-    private func forgetAnswers() { app.terminate(); for r: XCUIProtectedResource in [.microphone, .calendar, .reminders, .contacts, .camera] { app.resetAuthorizationStatus(for: r) } }
+    private func forgetAnswers() { app.terminate(); for r: XCUIProtectedResource in [.microphone, .calendar, .reminders, .contacts] { app.resetAuthorizationStatus(for: r) } }
     private func begin(name: String = "Nova", key: String = "good-key") {
         wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name); service(key: key)
     }
@@ -66,12 +66,12 @@ import XCTest
     func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
     /** Everything allowed, one question after the other, the microphone first. */
     func testAllAllowed() {
-        forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.staticTexts["What I work with"]); see("20 What I work with"); for d in ["microphone", "calendar", "reminders", "contacts", "alarms", "camera"] { XCTAssert(the("door-\(d)").exists, d) }; XCTAssertFalse(app.buttons["Skip"].exists)
-        let asked = doors(); wait(app.staticTexts["called"]); see("21 Open after yes"); XCTAssert(asked.first?.contains("icrophone") == true, "\(asked)"); XCTAssertGreaterThanOrEqual(asked.count, 5, "\(asked)"); app.buttons["round-talk"].tap(); XCTAssertFalse(app.alerts["To talk with me I need the microphone"].waitForExistence(timeout: 2))
+        forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.staticTexts["What I work with"]); see("20 What I work with"); for d in ["microphone", "calendar", "reminders", "contacts", "alarms"] { XCTAssert(the("door-\(d)").exists, d) }; XCTAssertFalse(app.buttons["Skip"].exists)
+        let asked = doors(); wait(app.staticTexts["called"]); see("21 Open after yes"); XCTAssert(asked.first?.contains("icrophone") == true, "\(asked)"); XCTAssertGreaterThanOrEqual(asked.count, 4, "\(asked)"); app.buttons["round-talk"].tap(); XCTAssertFalse(app.alerts["To talk with me I need the microphone"].waitForExistence(timeout: 2))
     }
     /** Runs late (by its name), because a no to alarms cannot be taken back by a test. Nothing allowed: the app opens all the same, typing works, and it says what is missing where it is missing. */
     func testWithNothingAllowed() {
-        forgetAnswers(); defer { forgetAnswers() }; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); let asked = doors({ _ in false }); wait(app.staticTexts["called"], 10, "a no held up the start"); XCTAssertGreaterThanOrEqual(asked.count, 5, "\(asked)")
+        forgetAnswers(); defer { forgetAnswers() }; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); let asked = doors({ _ in false }); wait(app.staticTexts["called"], 10, "a no held up the start"); XCTAssertGreaterThanOrEqual(asked.count, 4, "\(asked)")
         app.buttons["round-talk"].tap(); let a = app.alerts["To talk with me I need the microphone"]; wait(a); XCTAssert(a.buttons["Open Settings"].exists); see("22 No microphone"); a.buttons["Type instead"].tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field for typing did not open")
         service(); home(); give("What is on tomorrow?", agree: true); answer("SwoopDive may not use the calendar"); give("Are you there?"); answer("You said: Are you there?")
     }

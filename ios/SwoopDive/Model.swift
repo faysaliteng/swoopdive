@@ -1,4 +1,4 @@
-import AVFoundation
+import AVFAudio
 import Foundation
 import Observation
 import SwoopCore
@@ -18,7 +18,6 @@ import UIKit
     private(set) var talking = false
     /** The round button was pressed, but the microphone was refused: the page says what is missing and shows the way. */
     var needsMicrophone = false
-    private static var mayHear: Bool { AVAudioApplication.shared.recordPermission == .granted }
 
     @ObservationIgnored private let shelf: Shelf
     @ObservationIgnored private let mouth = Mouth()
@@ -47,8 +46,8 @@ import UIKit
     // MARK: Settings
     func change(_ f: (inout Settings) -> Void) { var s = settings; f(&s); if s != settings { let l = s.language != settings.language; settings = s; shelf.settings = s; if l, talking { hush(); Task { await self.talk() } } } }
     func start(name: String) { change { $0.name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "SwoopDive" : String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)); $0.started = true } }
-    /** All questions of the first start were asked, and the app opens, whatever was answered. Apple's files for turning a voice into words are loaded now, so that the first spoken order works at once. */
-    func asked() { change { $0.asked = true }; if Self.mayHear { let l = listens, w = settings.name; Task.detached(priority: .utility) { if let e = try? await Ears(Locale(identifier: l), words: [w]) { await e.end() } } } }
+    /** All questions of the first start were asked, and the app opens, whatever was answered. */
+    func asked() { change { $0.asked = true } }
     func set(_ what: String, _ value: String) -> String { var s = settings; let t = s.set(what, value); change { $0 = s }; return t }
     func remember(_ t: String) -> String { let r = shelf.remember(t); memory = shelf.memory; return r }
     func forget(_ w: String) -> [String] { let g = shelf.forget(w); memory = shelf.memory; return g }

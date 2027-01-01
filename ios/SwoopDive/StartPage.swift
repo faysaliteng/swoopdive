@@ -1,15 +1,15 @@
 import AlarmKit
-import AVFoundation
+import AVFAudio
 import Contacts
 import EventKit
 import SwiftUI
 import SwoopCore
 
-/** What SwoopDive works with. iOS asks for each of it by itself, one after the other, the microphone first. */
+/** What SwoopDive works with. iOS asks for each of it by itself, one after the other, the microphone first. The camera is not among them: iOS asks for it when the first photo is taken. */
 enum Door: String, CaseIterable, Identifiable {
-    case microphone, calendar, reminders, contacts, alarms, camera
+    case microphone, calendar, reminders, contacts, alarms
     var id: String { rawValue }
-    /** If Apple objects to six questions at the start: `true` leaves only the microphone here, and everything else is asked for when an order first needs it. */
+    /** If Apple objects to five questions at the start: `true` leaves only the microphone here, and everything else is asked for when an order first needs it. */
     private static let onlyTheMicrophone = false
     static var first: [Door] {
         #if DEBUG
@@ -17,8 +17,8 @@ enum Door: String, CaseIterable, Identifiable {
         #endif
         return onlyTheMicrophone ? [.microphone] : allCases
     }
-    var title: String { switch self { case .microphone: "Microphone"; case .calendar: "Calendar"; case .reminders: "Reminders"; case .contacts: "Contacts"; case .alarms: "Alarms"; case .camera: "Camera" } }
-    var sign: String { switch self { case .microphone: "mic"; case .calendar: "calendar"; case .reminders: "checklist"; case .contacts: "person.crop.circle"; case .alarms: "alarm"; case .camera: "camera" } }
+    var title: String { switch self { case .microphone: "Microphone"; case .calendar: "Calendar"; case .reminders: "Reminders"; case .contacts: "Contacts"; case .alarms: "Alarms" } }
+    var sign: String { switch self { case .microphone: "mic"; case .calendar: "calendar"; case .reminders: "checklist"; case .contacts: "person.crop.circle"; case .alarms: "alarm" } }
     var why: String {
         switch self {
         case .microphone: "To hear you. Your voice becomes words on this iPhone and is not kept."
@@ -26,7 +26,6 @@ enum Door: String, CaseIterable, Identifiable {
         case .reminders: "To read, add and tick off reminders when you ask."
         case .contacts: "To find the number or address of a person you name."
         case .alarms: "To set an alarm or a timer when you ask."
-        case .camera: "To take one photo when you ask me to look at something."
         }
     }
     /** Shows Apple's question, if it was not answered before. A no stops nothing. */
@@ -37,7 +36,6 @@ enum Door: String, CaseIterable, Identifiable {
         case .reminders: _ = try? await EKEventStore().requestFullAccessToReminders()
         case .contacts: _ = try? await CNContactStore().requestAccess(for: .contacts)
         case .alarms: _ = try? await AlarmManager.shared.requestAuthorization()
-        case .camera: _ = await AVCaptureDevice.requestAccess(for: .video)
         }
     }
 }

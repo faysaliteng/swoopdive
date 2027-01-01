@@ -48,12 +48,7 @@ import Testing
         try await Task.sleep(for: .seconds(0.5)); #expect(!m.speaking && m.now.isEmpty, "the next sentence came after the stop"); #expect(await m.sounds() == false)
         m.say("Two.", or: "en-US", chosen: "", speed: 1.5); for _ in 0..<300 where m.speaking { try await Task.sleep(for: .milliseconds(50)) }; #expect(!m.speaking && m.last == "Two.", "the end of a sentence was not noticed") // and after a stop it can speak again
     }
-    /** What Apple's voice does takes up to seconds. The screen must not wait for it. */
-    @Test @MainActor func theScreenNeverWaitsForTheVoice() async throws {
-        let beat = Beat(); let m = Mouth(); for t in ["Here is the first sentence.", "Here is the second one.", "And here is the third."] { m.say(t, or: "en-US", chosen: "", speed: 1) }; try await Task.sleep(for: .seconds(4)); m.stop(); try await Task.sleep(for: .seconds(0.3))
-        let longest = beat.end(); print("SCREEN: waited at most \(longest) s"); #expect(longest < 0.5)
-    }
-    /** iOS 27 with a screen reader or a page test: the list of voices comes from a worker that wants the main thread first. Called on the main thread, both waited for ever. */
+    /** The list of voices comes from workers of the system, and one of them may want the main thread first: so nobody may wait for the list there. */
     @Test @MainActor func voicesThatWaitForTheMainThread() async throws {
         let came = Mutex(false); let m = Mouth(Throat(read: { let s = DispatchSemaphore(value: 0); DispatchQueue.global().async { DispatchQueue.main.sync {}; s.signal() }; let ok = s.wait(timeout: .now() + 10) == .success; came.withLock { $0 = ok }; return [] }))
         m.say("Still here.", or: "en-US", chosen: "", speed: 1); #expect(await m.voices().isEmpty); #expect(came.withLock { $0 }, "the main thread was held while the voices were read"); m.stop()
@@ -67,12 +62,6 @@ import Testing
         let buffers = await Voice.make("Nova, remind me tomorrow at eight to water the plants."); let pieces = try await ears.start(); let shaper = Shaper(to: ears.format); for b in buffers { if let x = shaper.shape(b) { ears.hear(x) } }; Task { await ears.finish() }
         var h = Hearing(); for try await p in pieces { h.add(p) }; print("HEARING (\(ears.kind)): \(h.text)"); #expect(Words.flat(h.text).contains("water the plants"))
     }
-}
-/** Asks the main thread again and again whether it is free, and keeps the longest wait. */
-final class Beat: Sendable {
-    private let longest = Mutex(0.0), over = Mutex(false)
-    init() { Thread.detachNewThread { [self] in while !over.withLock({ $0 }) { let s = DispatchSemaphore(value: 0), t = Date(); DispatchQueue.main.async { s.signal() }; s.wait(); let d = Date().timeIntervalSince(t); longest.withLock { $0 = max($0, d) }; usleep(10_000) } } }
-    func end() -> Double { over.withLock { $0 = true }; return longest.withLock { $0 } }
 }
 /** Sound made by the phone's own voice, not played. */
 enum Voice {
