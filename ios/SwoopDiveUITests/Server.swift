@@ -3,9 +3,11 @@ import Network
 
 /** An AI that reads from a script, on this device only (127.0.0.1): it speaks OpenAI's format like the real ones, so the app's whole way is real. */
 final class Server: @unchecked Sendable {
-    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0
+    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0, given = ("", Date()), needed: [String: Double] = [:]
     var port: UInt16 = 0
     var questions: [[String: Any]] { lock.withLock { log } }; var words: Int { lock.withLock { sent } }; var closed: Int { lock.withLock { gone } }
+    /** So many seconds passed between giving the app this step and getting its result. The test's own clock also counts how long the test tool looks for a word on the screen: once that was 11 s. */
+    func took(_ step: String) -> Double? { lock.withLock { needed[step] } }
 
     init() throws {
         let p = NWParameters.tcp; p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any); listener = try NWListener(using: p); let up = DispatchSemaphore(value: 0)
@@ -27,11 +29,13 @@ final class Server: @unchecked Sendable {
         guard let j = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let m = j["messages"] as? [[String: Any]] else { c.cancel(); return }; lock.withLock { log.append(j) }
         let order = m.last { $0["role"] as? String == "user" }?["content"] as? String ?? "", result = m.last?["role"] as? String == "tool" ? m.last?["content"] as? String ?? "" : nil
         let steps = m.reversed().prefix { $0["role"] as? String != "user" }.filter { $0["role"] as? String == "tool" }.count
+        if result != nil { lock.withLock { needed[given.0] = Date().timeIntervalSince(given.1) } }
         out(c, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n", end: false)
         switch Script.next(order, result, steps) {
         case .say(let t): say(c, t.split(separator: " ").map { " \($0)" }, 0, 0.002)
         case .slowly(let n): say(c, (1...n).map { " word\($0)" }, 0, 0.05)
         case .step(let name, let args):
+            lock.withLock { given = (name, Date()) }
             let a = String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)
             piece(c, ["tool_calls": [["index": 0, "id": "c\(steps)", "type": "function", "function": ["name": name, "arguments": String(a.prefix(4))]]]]); piece(c, ["tool_calls": [["index": 0, "function": ["arguments": String(a.dropFirst(4))]]]]); out(c, "data: [DONE]\n\n", end: true)
         }
