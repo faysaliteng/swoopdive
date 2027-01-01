@@ -162,3 +162,62 @@ Done: `{"v":1,"ok":true,…}`. Not done: `{"v":1,"ok":false,"why":"…"}`, and t
 | `kept` | it was done, and the page did not take it: `value` says what stands there now |
 
 `ok` after `press` says only that the click was given. A page can tell a click by script from a finger and may leave it alone. So read again, and when nothing is different: "Your turn: press this one." It is never pressed a second time by itself: the first one may still be on its way.
+
+## 3. `rules.js`: may this text go out, and did it? (version 1)
+
+The file is made by `node phones/tools/rules.js` from `src/sending.js`, `keeps.js`, `doubt.js`, `unsent.js` and what they need, whose code stands in it unchanged. `--check` ends with 1 when one of them has changed since. Nobody writes into it by hand.
+
+**The apps do not call it themselves.** Android has `core/Gate.kt`, the iPhone `Gate.swift`; both take the questions below and give their answers. What follows is what stands behind them.
+
+### How it is called
+
+The file sets one function, `swoopRules(text)`. Text in is JSON, text out is JSON, and it is there at once: no promise, no network, no clock. Everything it knows about a job lies in that one engine, so all questions of a job go to the same one. An answer `{"error":"…"}` counts as no answer.
+
+**No answer within two seconds, an error, or no engine: nothing is sent, and the person is asked** (`Verdict.Ask(Why.SEND)`), in "Auto" too.
+
+### Without a job
+
+| Question | Answer |
+|---|---|
+| `{"do":"words","now":[order, what was said since …],"before":[orders before it in this talk]}` | `is`: `stays` it is not to go out, `doubt` a word of it could hold it back, `goes` they order it to go, `""` they say nothing of it; `of` the words of the doubt; `buys`, `wipes`: does the person themself order something to be bought or deleted |
+| `{"do":"yes","words":"…","to":"send" \| "pay" \| "delete"}` | `yes`: is this the person's yes to that question |
+| `{"do":"waits","say":"…"}` | `waits`: what a yes to this sentence would do: `send`, `pay`, `delete`, `ask` (something else) or `""` |
+| `{"do":"button","label":"…","kind":"button","url":"…","title":"…"}` | `goes`: what a button of this name does: `send`, `pay` or `""` |
+| `{"do":"claims","say":"…"}` | `claims`: does it say that something is out (`sent`) or `saved` |
+
+### During a job
+
+`said` may stand in every question: all that the person has said since the order, in order. Once told it stays known. `at` names the place, always in the same way: the app, and of a web page its host as well.
+
+| When | Question | Answer |
+|---|---|---|
+| A job begins | `{"do":"begin","order":"…","left":what "left" gave at the end of the job before or null,"answer":"what the person was told then","done":was it done}` | `yes`: these words are their yes to what was left open |
+| A text was written | `{"do":"wrote","text":"…","at":"…","app":"name package","field":{"label":"…","hint":"…","many":true},"beside":does a button that sends stand there}`. Never for a password or a card | `{}` |
+| Something was pressed that is no field | `{"do":"pressed","label":"Post","at":"…","sends":the app's own rules say so}`. Enter: no label | `{}` |
+| Something else was done | `{"do":"did","changed":can a text have changed}` | `{}` |
+| **Before** a press that could send | `{"do":"may","texts":[what stands in the fields],"label":"Reply","sends":false}`. `sends:false`: only its name speaks for it ("Reply", "Share"); then it counts only beside a text | see below |
+| **Before** "done" is said to the person | `{"do":"ends","say":"the sentence","proof":"words on the screen that it gives for it","view":VIEW}` | `later`, then see below |
+| At the end of every job | `{"do":"left","answer":"what the person is told","view":VIEW}` | `later`, then `left`: an object to keep for the next `begin` |
+
+`may` answers with `is`:
+
+| `is` | What the app does |
+|---|---|
+| `""`, `goes` | it goes on as its own rules say (in "Ask first" the person is asked as ever) |
+| `stays`, `nod`, `change` | it does not press, and tells the AI `tell` |
+| `doubt` | it does not press, and tells the AI `tell`. The same press a second time gets `""`: the AI has decided |
+| no answer | it asks the person |
+
+`VIEW` is what the hands see now: `{"app":"name package","at":"…","fields":[texts in the fields, no passwords],"buttons":[names of what can be pressed],"hand":has the person touched the screen in this job}`.
+
+`ends` and `left` may have to look again, because a text that was sent leaves its field only after a moment. After `{"later":true}` ask `{"do":"more"}` in a **new** call into the engine (what waits inside it goes on between two calls). After `{"look":true}` wait 200 ms, look at the screen and ask `{"do":"more","view":VIEW}`. At most five looks follow. In the end `ends` gives
+
+- `{}`: the sentence may be said,
+- `{"tell":"…"}`: not the end yet; this goes to the AI, once in a job,
+- `{"status":"failed" | "done","message":"…"}`: the person hears this instead of the AI's sentence.
+
+`left` holds words of the person's text. Keep it in memory or with the history, sealed like that, never in a log; drop it after twelve hours.
+
+### The cases
+
+`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests: 2988 sentences and 16 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.
