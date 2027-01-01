@@ -42,4 +42,6 @@ open ios/SwoopDive.xcodeproj          # the app, for iOS 26 or later
 
 `ios/tools/project.py` writes the Xcode project, `ios/tools/words.js` takes over the stop words of the computer's app. [What comes later](NEXT.md).
 
-TESTED
+## What was tested, and what not
+
+Everything so far ran on test machines: the unit tests, the app's own tests inside iOS simulators, and orders to real AIs on a made-up phone. **Nobody has used it on a real iPhone yet.** So the microphone, its own voice in the room, the camera, real messages and calls, and Siri are not proven.
