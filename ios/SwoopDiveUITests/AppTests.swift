@@ -63,6 +63,13 @@ import XCTest
         app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("Remembered"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
     }
     /** The agreement is taken back: the next order asks again, and until then the service sees nothing. */
+    /** No key, no agreement, no AI: what somebody sees who only wants to look, and what App Review gets. */
+    func testTheDemo() {
+        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type("Nova", n); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"])
+        if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() } else { app.buttons["Settings"].tap(); the("ai").tap(); let d = app.buttons["Demo, without an AI"]; for _ in 0..<4 where !d.isHittable { app.swipeUp() }; d.tap(); app.buttons["use-demo"].tap(); home() } // where Apple's model is there, it comes first
+        wait(the("ai-line")); XCTAssertEqual(the("ai-line").label, "This is the demo: fixed orders and fixed answers. No AI is behind it."); see("19 The demo"); app.buttons["Put a demo meeting into tomorrow at three"].firstMatch.tap(); answer("is in your calendar tomorrow from 15:00 to 16:00"); XCTAssertFalse(app.alerts.buttons["Agree"].exists, "nothing leaves the iPhone, so there is nothing to agree to")
+        give("Make room tomorrow"); wait(app.buttons["round-stop"].firstMatch); see("20 The demo deletes"); answer("is deleted"); give("What is the capital of France?"); answer("This is the demo, and I know only"); XCTAssertEqual(server.questions.count, 0)
+    }
     /** Something that may pay waits for a yes, without a clock; a typed no is a no. */
     func testAQuestionWaits() {
         begin(); home(); give("Run my rent", agree: true); wait(the("question")); XCTAssertEqual(the("question").label, "Shall I run “Pay the rent”? It may pay something."); see("18 A question"); sleep(5); XCTAssert(the("question").exists, "no time makes a yes"); app.buttons["no"].tap(); answer("the user said no")

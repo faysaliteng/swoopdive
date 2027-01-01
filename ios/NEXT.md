@@ -2,6 +2,11 @@
 
 Each point names what it needs first. Nothing here is built yet.
 
+## Before the app goes to App Review (for the owner)
+1. **Ask Apple to approve the demo.** The reviewers get no key: the makers of the AI services do not allow a key to be passed on. For an app with an account Apple wants a way in, and takes a demo mode instead only "with prior approval by Apple" ([App Review Guidelines, 2.1(a)](https://developer.apple.com/app-store/review/guidelines/#app-completeness)). So ask first, through App Store Connect, and write the answer into the review notes. Apple also wants the demo to show "your app's full features and functionality". Two things it cannot show, because they need an AI: understanding free sentences, and saying what is on a photo. Say so when you ask, and offer a film of both.
+2. **Say in the review notes how to see everything without a key.** Where Apple's own model is on the iPhone it is already chosen. Everywhere else "Try the demo, without an AI" is on the first page after the name, and "Demo, without an AI" is in Settings under AI. The demo does real things with fixed orders: calendar, reminder, timer, contacts, message, mail, call, way, web page, photo, memory, shortcut. For the last one make a shortcut with the name "Pay the demo".
+3. **DeepSeek and Perplexity** are not in the store build until their makers have said yes by mail (`Services.asked`).
+
 ## Apple's big model, without a key
 Since iOS 27 an app can ask Apple's model in its private cloud: 32,000 tokens, no key, a daily limit for each person. Needed: Apple's entitlement `com.apple.developer.private-cloud-compute`, which the holder of the developer account asks for ([conditions](https://developer.apple.com/private-cloud-compute/)). In the code it becomes a third kind of `Brain` beside `Client` and `AppleBrain`. Without the entitlement the app would crash at the first question, so it stays out until Apple has given it.
 
