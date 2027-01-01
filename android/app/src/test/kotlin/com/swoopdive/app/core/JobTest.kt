@@ -17,7 +17,7 @@ class JobTest {
         "Login" to ("com.example.login" to { field("Name", "name"); field("Password", "pw", secret = true); button("Sign in") { saved = "in" } }),
     ))
 
-    private fun run(order: String, ai: Ai, mode: Mode = Mode.ASK, earlier: List<String> = emptyList(), control: Control = Control(mode)): Outcome = Job(order, phone, ai, rules, control, earlier = earlier).run()
+    private fun run(order: String, ai: Ai, mode: Mode = Mode.ASK, earlier: List<String> = emptyList(), control: Control = Control(mode), gate: Gate = NodeGate, store: Boolean = false): Outcome = Job(order, phone, ai, rules, control, earlier = earlier, gate = gate, store = store).run()
     /** Somebody who answers each question. */
     private fun person(mode: Mode = Mode.ASK, f: Control.(Shown) -> Unit): Control { lateinit var c: Control; var was = Phase.WORKING; c = Control(mode) { s -> if (s.phase != was) { was = s.phase; Thread { Thread.sleep(30); c.f(s) }.start() } }; return c }
 
@@ -177,6 +177,40 @@ class JobTest {
         run("Add that I come at six", ScriptAi(send, "stop open"), Mode.AUTO, before); assertFalse(sent)
         assertTrue(run("Now send it", ScriptAi(send), Mode.AUTO, before).done); assertTrue(sent)
         sent = false; assertTrue("another job is no draft", run("Tell Kim hello", ScriptAi(send), Mode.AUTO, before).done); assertTrue(sent)
+    }
+    // The computer's rules for sending (phones/rules.js).
+    private val hello = "open Chat\nfill Message = hello\nclick Send\ndone Sent at | Kim has it."
+    @Test(timeout = 20000) fun `when the rules do not answer nothing goes out unasked, in auto too`() {
+        var n = 0; run("Tell Kim hello", ScriptAi(hello, "stop ok"), gate = Gate.None, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { n++; assertEquals(Verdict.Why.SEND, it.question!!.why); assertEquals(0, it.question!!.seconds); answer(false) } }); assertEquals(1, n); assertFalse(sent)
+        assertTrue(run("Tell Kim hello", ScriptAi(hello), gate = Gate.None, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { n++; answer(true) } }).done); assertEquals(2, n); assertTrue(sent)
+    }
+    @Test(timeout = 20000) fun `sent is not said when nothing was pressed`() {
+        val lie = "done Kim | The message is sent."; val ai = ScriptAi("open Chat\nfill Message = I come at six, see you then\n$lie", lie, lie); val o = run("Tell Kim that I come at six", ai, Mode.AUTO)
+        assertFalse(sent); assertFalse(o.say, o.done); assertTrue(o.say, o.say.contains("not sent")); assertTrue(ai.asked[1], ai.asked[1].contains("Not the end yet"))
+    }
+    @Test(timeout = 20000) fun `a word that could hold it back goes to the AI once, and the same press then goes`() {
+        val ai = ScriptAi("open Chat\nfill Message = I will post it myself\nclick Send", "click Send\ndone Sent at | Kim has it."); val o = run("Tell Kim I will post it myself", ai, control = Control(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase) })
+        assertTrue(o.say, o.done); assertTrue(sent); assertTrue(ai.asked[1], ai.asked[1].contains("It is asked once"))
+    }
+    @Test(timeout = 20000) fun `a draft is known in the next job, and their yes lets it go`() {
+        val one = Job("Write Kim a message that I come at six, but let me see it first", phone, ScriptAi("open Chat\nfill Message = I come at six, see you then\ndone Kim | The message is written and not sent yet. Shall I send it?"), rules, Control(Mode.AUTO), gate = NodeGate); val o = one.run(); assertTrue(o.say, o.done); val left = one.left(o); assertNotNull(left); assertFalse(sent)
+        assertTrue(Job("yes", phone, ScriptAi("click Send\ndone Sent at | It is sent."), rules, Control(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase) }, gate = NodeGate, was = left).run().done); assertTrue(sent)
+    }
+    // The builds for the stores.
+    @Test(timeout = 20000) fun `in the store build every text is asked about with its words, in auto too, and only a yes sends it`() {
+        for (a in listOf("no", "hm, who is that?")) { var q: Question? = null; run("Tell Kim hello", ScriptAi(hello, "stop ok"), store = true, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { q = it.question; say(a) } }); assertFalse(a, sent); assertTrue(q!!.detail, q!!.detail.contains("hello")); assertTrue(q!!.detail, q!!.detail.contains("At the top stands: “Kim”")); assertTrue(q!!.read); assertEquals(0, q!!.seconds) }
+        assertTrue(run("Tell Kim hello", ScriptAi(hello), store = true, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) say("yes, send it") }).done); assertTrue(sent)
+    }
+    @Test(timeout = 20000) fun `in the store build silence is no yes`() {
+        lateinit var c: Control; c = Control(Mode.AUTO); val t = Thread { Thread.sleep(6000); assertEquals(Phase.ASKING, c.shown.phase); assertFalse(sent); c.stop() }; t.start(); assertTrue(run("Tell Kim hello", ScriptAi(hello), store = true, control = c).stopped); assertFalse(sent); t.join()
+    }
+    @Test(timeout = 20000) fun `in the store build a yes counts for no other text`() {
+        val seen = ArrayList<String>(); run("Tell Kim hello", ScriptAi(hello, "stop ok"), store = true, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { seen += it.question!!.detail; if (seen.size == 1) { phone.texts["msg"] = "something else"; answer(true) } else answer(false) } })
+        assertEquals(2, seen.size); assertTrue(seen[1], seen[1].contains("something else")); assertFalse(sent)
+    }
+    @Test(timeout = 20000) fun `in the store build the person pays, and some things are not bought at all`() {
+        var turns = 0; val ai = ScriptAi("open Shop\nclick Place order", "done Order 77 | It is ordered."); assertTrue(run("Order a pizza in the Shop", ai, store = true, control = person(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase); if (it.phase == Phase.THEIRS) { turns++; assertFalse(ordered); ordered = true; goOn() } }).done)
+        assertEquals(1, turns); assertTrue(ai.asked[1], ai.asked[1].contains("had their turn")); val none = ScriptAi("open Shop"); val o = run("order me vape pods", none, Mode.AUTO, store = true); assertFalse(o.done); assertTrue(o.say, o.say.contains("nicotine")); assertEquals(0, none.asked.size)
     }
     @Test(timeout = 20000) fun `deleting that nobody spoke of gives a moment to say no`() {
         val steps = "open Chat\nclick Delete chat\ndone Kim | Done."; val c = Control(Mode.AUTO) { assertNotEquals(Phase.ASKING, it.phase) }; assertTrue(run("Delete the chat with Kim", ScriptAi(steps), control = c).done); assertTrue(deleted)

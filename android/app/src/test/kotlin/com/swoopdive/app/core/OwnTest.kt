@@ -45,18 +45,15 @@ class OwnTest {
         for ((t, l) in listOf("Open Calculator." to listOf("open Calculator"), "please open the Clock app" to listOf("open Clock"), "go home" to listOf("home"), "go back" to listOf("back"), "scroll down" to listOf("scroll 20"), "open Clock and scroll down" to listOf("open Clock", "scroll 20"), "show my notifications" to listOf("key notifications"), "ক্যালকুলেটর খোলো" to listOf("open ক্যালকুলেটর"))) assertEquals(t, l, Quick.read(t)?.lines)
         for (t in listOf("open the message from Kim", "open example.com", "open Clock and set an alarm", "open the door", "is it open?", "start a timer for ten minutes", "buy milk")) assertNull(t, Quick.read(t))
     }
-    /** The same cases as the computer version's (test/swoopdive-drafts.test.js). */
-    @Test fun `a draft stays one, in the words of a hundred orders`() {
-        val o = org.json.JSONObject(javaClass.getResource("/drafts.json")!!.readText()); val wrong = ArrayList<String>()
-        for ((k, v) in listOf("kept" to true, "wanted" to false)) { val a = o.getJSONArray(k); assertTrue(a.length() > 40); for (i in 0 until a.length()) if (Drafts.stays(listOf(a.getString(i))) != v) wrong += "$k: ${a.getString(i)}" }
-        assertEquals("", wrong.joinToString("\n"))
-        for ((t, v) in listOf(listOf("Draft a post about the lake", "post it") to false, listOf("Draft a post about the lake", "yes") to false, listOf("Draft a post about the lake", "Add that I’ll post the photos tomorrow.") to true, listOf("Write Ana that I come", "wait, don’t send it yet") to true, listOf("Write Ana that I come", "wait, don’t send it yet", "ok now send it") to false, listOf("Entwirf eine Mail", "ja, schick es ab") to false)) assertEquals("$t", v, Drafts.stays(t))
-        assertTrue(Drafts.stays(listOf("make it shorter"), listOf("Draft a post about the lake", "add a line on the boat"))); assertFalse("another job came in between", Drafts.stays(listOf("make it louder"), listOf("Draft a post about the lake", "Play some music")))
-    }
-    @Test fun `what stays a draft`() {
-        for (t in listOf("Draft a post about our summer party", "Write a mail to Kim but don't send it yet", "Write to Kim that I come and let me see it first", "schreib Kim eine Nachricht, aber noch nicht senden", "Save it as a draft", "Kim को मैसेज लिखो, अभी मत भेजना")) assertTrue(t, Drafts.stays(listOf(t)))
-        for (t in listOf("Write to Kim: don't send the parcel yet", "Tell Kim hello", "Post that we are open on Sunday", "Tell Kim not to send the draft today", "Send the draft to Kim")) assertFalse(t, Drafts.stays(listOf(t)))
-        assertFalse(Drafts.stays(listOf("Draft a post about the party", "make it shorter", "ok, now send it"))); assertTrue(Drafts.stays(listOf("Draft a post about the party", "make it shorter")))
-        assertTrue(Drafts.buys(listOf("Buy two tickets for Friday"))); assertTrue(Drafts.buys(listOf("পিজ্জা অর্ডার করো"))); assertFalse(Drafts.buys(listOf("Tell Kim: buy milk"))); assertFalse(Drafts.buys(listOf("Put the files in order"))); assertTrue(Drafts.wipes(listOf("Delete the last photo"))); assertFalse(Drafts.wipes(listOf("Tidy the photos")))
+    /** What stays a draft is not decided here: phones/cases has thousands of sentences for it. This looks whether the answers arrive. */
+    @Test fun `what the person's words order is read from the shared rules`() {
+        fun given(vararg t: String) = Given(t.toList(), sending = Sending(NodeGate))
+        val form = tree { field("Message", "hello", focused = true); button("Send") }.screen()
+        fun may(vararg t: String, before: List<String> = emptyList()): Verdict? { val s = Sending(NodeGate) { t.drop(1) }; s.begins(t[0], before); return s.may(form, "Send", true) }
+        for (t in listOf("Draft a post about our summer party", "Write a mail to Kim but don't send it yet", "schreib Kim eine Nachricht, aber noch nicht senden", "Kim को मैसेज लिखो, अभी मत भेजना")) assertTrue(t, may(t) is Verdict.No)
+        for (t in listOf("Write to Kim: don't send the parcel yet", "Tell Kim hello", "Post that we are open on Sunday", "Send the draft to Kim")) assertNull(t, may(t))
+        assertNull(may("Draft a post about the party", "make it shorter", "ok, now send it")); assertTrue(may("Draft a post about the party", "make it shorter") is Verdict.No); assertTrue(may("make it shorter", before = listOf("Draft a post about the party")) is Verdict.No)
+        assertTrue(given("Buy two tickets for Friday").buys); assertTrue(given("পিজ্জা অর্ডার করো").buys); assertFalse(given("Tell Kim: buy milk").buys); assertTrue(given("Delete the last photo").wipes); assertFalse(given("Tidy the photos").wipes)
+        assertFalse("without the rules nothing counts as ordered", Given(listOf("Buy two tickets")).buys)
     }
 }

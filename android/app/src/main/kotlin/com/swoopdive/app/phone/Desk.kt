@@ -37,6 +37,7 @@ class Desk(private val g: Ground) : BoxTalk {
     interface Watch { fun shown(s: Shown); fun ended(o: Outcome); fun picture(jpeg: ByteArray); fun did(line: String, ms: Long) {}; fun part(what: String, ms: Long) {}; fun heard(h: Heard) {} }
     companion object {
         var watch: Watch? = null
+        var gates: (android.content.Context) -> Gate = { WebGate(it) }
         /** The one that is there now, if there is one. [onLive] is told when it comes and when it goes. */
         @Volatile var live: Desk? = null; private set
         var onLive: (() -> Unit)? = null
@@ -57,6 +58,8 @@ class Desk(private val g: Ground) : BoxTalk {
 
     // --- Jobs
 
+    /** What the last job left open: a draft, a text that waits for a yes. */
+    private var left: Left? = null
     fun start(order: String, account: AiAccount? = null, spoken: Boolean = false) {
         if (working || order.isBlank()) return
         box.mode(prefs.mode); box.show(); aloud = spoken
@@ -67,15 +70,15 @@ class Desk(private val g: Ground) : BoxTalk {
         val rules = Rules(s.packageName, s.getString(R.string.app_name), Only.ANSWERS.isNotEmpty() && prefs.answers, prefs.payAsk); val a = account ?: prefs.account()
         val real = if (account != null || prefs.ready) AiClient(a) { d -> if (account == null) prefs.door = d } else null
         val ai = if (plan != null) QuickAi(plan.lines, Quick.says(plan, language(order)), real) else real!!
-        val lines = ArrayList<String>(); lastLines = lines
+        val lines = ArrayList<String>(); lastLines = lines; val gate = gates(s); if (plan == null) gate.warm()
         val inner = g.hands(rules, c); val hands = object : Hands by inner { override fun did(line: String, ms: Long) { steps++; synchronized(lines) { lines += line }; inner.did(line, ms) } }
         val about = listOf(store.memory.told(), store.skills.told(order)).filter { it.isNotEmpty() }.joinToString("\n\n")
-        val job = Job(order.trim(), hands, ai, rules, c, prefs.pictures, store.sessions.talk(), "Now it is ${java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())}. The phone is set to ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}; the person is answered in the language of their job.", about, self)
+        val job = Job(order.trim(), hands, ai, rules, c, prefs.pictures, store.sessions.talk(), "Now it is ${java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())}. The phone is set to ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}; the person is answered in the language of their job.", about, self, gate, left, Only.STORE)
         control = c; phase = Phase.WORKING; told = ""; steps = 0; began = SystemClock.elapsedRealtime(); hearing.working = true; hearing.asks = false
         g.listen(true); pointer.show(); box.begins(); Notice.show(s); keyboard(Phase.WORKING); ears()
         Thread({
             val o = try { job.run() } catch (e: Exception) { Outcome(false, s.getString(R.string.broke, e.javaClass.simpleName)) }
-            main.post { over(order, c, o) }
+            main.post { over(order, c, o) }; val l = job.left(o); main.post { left = l }; gate.close()
         }, "swoopdive-job").start()
     }
     private fun language(t: String) = Mouth.byScript(t) ?: Locale.getDefault().language
@@ -83,7 +86,7 @@ class Desk(private val g: Ground) : BoxTalk {
     private fun shown(x: Shown) {
         box.shows(x); keyboard(x.phase); watch?.shown(x)
         val new = x.phase != phase; phase = x.phase; hearing.asks = x.phase == Phase.ASKING || x.phase == Phase.THEIRS
-        if (new && x.phase == Phase.ASKING) x.question?.let { say(box.question(it)) } else if (new && (x.phase == Phase.THEIRS || x.phase == Phase.SYSTEM) || x.told != told && x.told.isNotEmpty()) say(x.told)
+        if (new && x.phase == Phase.ASKING) x.question?.let { say(box.question(it) + if (it.read) "\n" + it.detail else "") } else if (new && (x.phase == Phase.THEIRS || x.phase == Phase.SYSTEM) || x.told != told && x.told.isNotEmpty()) say(x.told)
         told = x.told; if (new) waits()
     }
     /** After a question of its own no name is needed for the answer. */

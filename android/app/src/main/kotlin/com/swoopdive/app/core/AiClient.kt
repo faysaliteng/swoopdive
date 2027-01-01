@@ -17,6 +17,8 @@ interface Ai {
     fun ready()
     /** The service takes no pictures. */
     val blind: Boolean
+    /** It only carries out a fixed command, and claims nothing that would have to be looked into. */
+    val plain: Boolean get() = false
 }
 
 class AiClient(private val account: AiAccount, private val found: (Door) -> Unit = {}) : Ai {

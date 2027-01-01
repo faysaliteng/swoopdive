@@ -48,6 +48,7 @@ object FakeAi {
         val o = x.getOutputStream(); fun send(b: ByteArray) { o.write(b); o.flush() }
         fun send(t: String) = send(t.toByteArray())
         fun head(type: String) = send("HTTP/1.1 200 OK\r\ncontent-type: $type\r\nconnection: close\r\n\r\n")
+        if (first[0] == "GET") Log.i(TAG, "GET ${first[1]}")
         if (first[0] == "GET") return when {
             first[1] == "/v1/models" -> { head("application/json"); send("{\"data\":[{\"id\":\"script\"}]}") }
             first[1] == "/picture" -> { head("image/jpeg"); send(picture ?: ByteArray(0)) }

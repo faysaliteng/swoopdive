@@ -6,6 +6,8 @@ object Only {
     const val HOME = true
     /** So many seconds the person has for a no before something is paid that they ordered. 0: every payment waits for their yes. */
     const val PAY = 3
+    /** The rules that only a store asks for. */
+    const val STORE = false
     /** Sentences for settings that only this version has. */
     val WORDS = listOf(
         ("questions" to "off") to "(?:leave|let me answer) (?:the )?(?:permissions|permission questions|questions of (?:the (?:phone|system)|android))(?: to me)?|(?:don't|do not) answer (?:the )?permission questions",

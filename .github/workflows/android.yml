@@ -4,9 +4,9 @@ name: Android
 on:
   push:
     branches: [main, android, android-try]
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'phones/**', '.github/workflows/android.yml']
   pull_request:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'phones/**', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       images:
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: android
@@ -41,6 +41,9 @@ jobs:
             android/gradle/wrapper/gradle-wrapper.properties
             android/gradle.properties
       # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
+      - name: The rules that both phones share, every case of them
+        working-directory: .
+        run: node phones/tools/rules.js --check && node phones/tools/cases.js --check && node phones/cases/run.js && node --test phones/test/rules.test.js
       - name: Unit tests
         # The store of the libraries now and then sends GitHub's machines away for a while ("429 Too Many Requests"). Only then, and for nothing else, it is tried again.
         run: |
@@ -56,6 +59,14 @@ jobs:
           for v in Full Play; do cat app/build/test-results/test${v}DebugUnitTest/*.xml | grep -o '<testsuite [^>]*' | awk -v v=$v '{ for (i = 1; i <= NF; i++) { split($i, a, "\""); if (a[1] == "tests=") t += a[2]; if (a[1] == "skipped=") s += a[2]; if (a[1] == "failures=" || a[1] == "errors=") f += a[2] } } END { print v ": " t - s " run, " f " failed, " s " skipped" }'; done
       - name: Lint, the test builds, and whether the releases compile
         run: ./gradlew --no-daemon --console=plain lintFullDebug lintPlayDebug assembleDebug assembleRelease bundlePlayRelease
+      - name: The shared files are in every build as they are, their cases and pages only in the test builds
+        run: |
+          for v in full play; do
+            for t in debug:$v-debug release:$v-release-unsigned; do apk=app/build/outputs/apk/$v/${t%%:*}/app-${t#*:}.apk
+              for f in rules page act; do unzip -p $apk assets/$f.js | cmp - ../phones/$f.js || exit 1; done; unzip -l $apk > inside.txt
+              if [ ${t%%:*} = debug ]; then grep -q 'assets/cases.json' inside.txt || { echo "no cases in $apk"; exit 1; }; elif grep -E 'assets/(cases\.json|pages/)' inside.txt; then echo "test files in $apk"; exit 1; fi
+            done
+          done
       - name: Nothing is in the version for Google Play that must not be there
         run: tools/check-play.sh app/build/outputs/apk/play/release/app-play-release-unsigned.apk app/build/outputs/bundle/playRelease/app-play-release.aab
       - uses: actions/upload-artifact@v4
@@ -92,7 +103,7 @@ jobs:
   phone:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/android-try'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

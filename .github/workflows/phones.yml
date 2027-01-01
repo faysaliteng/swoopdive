@@ -1,0 +1,98 @@
+name: Phones
+# What the apps for Android and iPhone share (the folder phones): the rules for sending and the reader of web pages. The emulator takes half an hour, so it runs only when the
+# message of the commit says [emulator].
+on:
+  push:
+    branches: [phones-shared]
+permissions:
+  contents: read
+concurrency:
+  group: phones-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[emulator]') }}
+  cancel-in-progress: true
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node phones/tools/rules.js --check && node phones/tools/cases.js --check
+      - run: node phones/cases/run.js
+      - run: node --test phones/test/rules.test.js
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      NODE_PATH: /tmp/web/node_modules
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: mkdir -p /tmp/web && cd /tmp/web && npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.66.1 && npx playwright install --with-deps ${{ matrix.engine }} > /dev/null
+      - name: The reader and the actions in ${{ matrix.engine }}
+        run: node --test --test-reporter=spec phones/test/web.test.js
+      - name: Can the checks fail? Copies that are broken on purpose
+        if: matrix.engine == 'chromium' && !cancelled()
+        run: node phones/test/web-mutants.js
+
+  android:
+    if: contains(github.event.head_commit.message, '[emulator]') || contains(github.event.head_commit.message, '[android]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+      - name: Unit tests
+        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
+      - name: Lint and the builds
+        run: ./gradlew --no-daemon --console=plain lintDebug assembleDebug assembleRelease
+      - name: The rule file is in both builds, the cases only in the test build
+        run: |
+          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/rules.js | cmp - ../phones/rules.js
+          unzip -p app/build/outputs/apk/release/app-release-unsigned.apk assets/rules.js | cmp - ../phones/rules.js
+          ! unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | grep cases.json
+      - name: Get the emulator and its Android
+        if: contains(github.event.head_commit.message, '[emulator]')
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "system-images;android-34;default;x86_64" < /dev/null | grep -v '%' || true
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.android/avd"; echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+      - name: Start an emulator
+        if: contains(github.event.head_commit.message, '[emulator]')
+        timeout-minutes: 12
+        run: |
+          sudo chmod 666 /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -d pixel_6 -k "system-images;android-34;default;x86_64"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > emulator.log 2>&1 &
+          for i in $(seq 330); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "ready after $((i * 2)) s" && exit 0; sleep 2; done
+          tail -40 emulator.log; adb devices; exit 1
+      - name: The hands and the rules
+        if: contains(github.event.head_commit.message, '[emulator]')
+        run: ./device-test.sh build/device-test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            android/build/device-test
+            android/app/build/reports
+            android/emulator.log

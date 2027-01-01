@@ -35,7 +35,10 @@ class TestStart : ContentProvider() {
         return true
     }
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }; val desk = Desk.live ?: return out.apply { putString("says", "there is no desk") }
+        val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }
+        if (method == "gate") { when (words) { "off" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) { "" } }; "on" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) }; else -> Thread { GateTry.run(context!!) }.start() }; return out }
+        if (method == "pages") { Thread { PageTry.run(context!!) }.start(); return out }
+        val desk = Desk.live ?: return out.apply { putString("says", "there is no desk") }
         Handler(Looper.getMainLooper()).post {
             when (method) {
                 "job" -> { Log.i(FakeAi.TAG, "job: $words"); desk.start(words, AiAccount(FakeAi.URL, "script", "not-a-key")) }

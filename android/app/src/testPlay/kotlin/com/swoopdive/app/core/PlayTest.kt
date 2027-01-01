@@ -21,6 +21,8 @@ class PlayTest {
         val phone = PaperPhone(mapOf("Vault" to ("web:vault.bitwarden.com" to { p: Page -> p.text("my secret note"); p.button("Copy password") {} }))); phone.go("Vault"); val ai = ScriptAi("click Copy password", "stop I cannot see it.")
         Job("Copy my password", phone, ai, rules, Control(Mode.AUTO)).run(); assertTrue(ai.asked[0].contains("Bitwarden") && ai.asked[0].contains("hidden")); assertTrue(ai.asked.none { it.contains("my secret note") }); assertFalse(phone.did.any { it.startsWith("tap") })
     }
+    /** The jobs with these rules stand in JobTest (store = true). */
+    @Test fun `it goes by the rules for the stores`() { assertTrue(Only.STORE) }
     @Test fun `it has no setting that lets payments run or answers for the phone`() {
         for (t in listOf("Always ask before you pay", "answer the permission questions", "allow all permissions")) assertNull(t, OwnWords.read(t))
         for (m in Mode.entries) { val p = Prompt.system(m, true, false); assertFalse(p.contains("payments ask")); assertFalse(p.contains("moment to say no")); assertTrue(p.contains("the hands ask the person by themselves")) }
