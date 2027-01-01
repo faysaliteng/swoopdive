@@ -3,7 +3,7 @@
  * What the user says and does while SwoopDive makes a call for them, before the AI of the job has begun or beside it: who was called already, what was added, whether it is to rest, and when the call is called off.
  * It asks no AI: in doubt nothing is dialled, and the AI of the job reads the words.
  */
-const { turnsRound, flat } = require('./words'); const { open } = require('../../src/call-clear');
+const { turnsRound, flat } = require('./words'); const hang = require('./call-hang'); const { open } = require('../../src/call-clear');
 const plain = (t) => flat(String(t || '').normalize('NFC')); const clean = (t) => String(t || '').replace(/[«»]/g, '"').replace(/\s+/g, ' ').trim().slice(0, 600);
 /** One and the same person, as far as the names tell: "my gp" and "My G.P.", "Anna" and "Anna Berg"; "Anna" and "Anna's mother" are two. */
 function same(a, b, spelled = (n) => [n]) {
@@ -19,11 +19,13 @@ const adds = (t) => MORE.test(t) && !turnsRound(t) && !/(?<!\p{L})(?:instead|sta
 const begin = (k, on = false) => ({ name: k.name, app: k.dial || k.app || '', on, talks: false, added: [], off: '' });
 /**
  * Words of the user to a call that is being made. → what is done with them: 'goes on': the call goes on, and the words belong to it; 'off': nothing more is dialled, and what rings is ended, for they may have meant somebody or something else.
- * `ends`: do they want this call ended? (call-words.js)
+ * `calm`: “wait a bit longer”, “wait until she answers”, “no hurry”: it goes on ringing, and there is nothing in it for anybody. `hangsUp`: do they want this call ended, now? (call-hang.js)
  */
-function hears(call, text, { ends = () => false, fine = () => false } = {}) {
-  const t = clean(text); if (!call || call.off || !t) return 'goes on'; if (ends(t) || /(?<!\p{L})(?:cancel|stop|quit|abort)(?: \p{L}+)? (?:call|calling|ringing|dialing)(?!\p{L})/iu.test(t)) { call.off = 'the user wanted the call ended'; return 'off'; }
-  if (fine(t)) return 'goes on'; if (call.talks || (call.on && !turnsRound(t)) || (!call.on && adds(t))) { call.added.push(t); return 'goes on'; }
+const CALM = /^\W*(?:please )?(?:(?:wait|hold on) (?:a (?:bit|little|moment) )?longer|(?:just )?(?:(?:wait|hold on|keep ringing|let it ring) )(?:until|till) (?:she|he|they|somebody|someone) (?:answers?|picks? up|takes? it)|(?:just )?(?:keep ringing|let it ring)(?: (?:a (?:bit|little|moment) )?longer| on)?|(?:there(?:['’]?s| is) )?no hurry)(?!\p{L})(?:,? please(?!\p{L}))?[\s,.;!]*/iu; const rings = (call) => !!call && call.on && !call.talks && !call.off; const calm = (call, t) => rings(call) && CALM.test(clean(t)) && !clean(t).replace(CALM, '');
+const hangsUp = (t) => hang.hangs(t, (x) => MORE.test(x));
+function hears(call, text, { fine = () => false } = {}) {
+  const t = clean(text); if (!call || call.off || !t) return 'goes on'; if (calm(call, t)) return 'goes on'; const left = hang.rest(rings(call) ? t.replace(CALM, '') : t); /* without "don't hang up" */ if (!left) { call.added.push(t); return 'goes on'; } if (hangsUp(t)) { call.off = 'the user wanted the call ended'; return 'off'; }
+  if (fine(t)) return 'goes on'; if (call.talks || (call.on && !turnsRound(left)) || (!call.on && adds(left))) { call.added.push(t); return 'goes on'; }
   call.off = 'the user said something else meanwhile'; return 'off';
 }
 /** For the one that talks: what it is about, with what has come since. */
@@ -37,4 +39,4 @@ const VOICE = /(?<!\p{L})(?:voices?|slow(?:er|ly)?|fast(?:er)?|quick(?:er|ly)|lo
 const THEY = /(?<!\p{L})(?:her|him|them|they|she|he|ihr|ihm|ihnen|sie|er|lui|leur|elle|ella|él|ele|ela|lei|hem|haar|call\p{L}*|phone|anruf\p{L}*|telefon\p{L}*|(?:tell|ask|sag|frag|dis à|demande à|dile a|di a) (?!me(?!\p{L}))\p{L}+)(?!\p{L})/iu;
 const ownVoice = (t) => VOICE.test(String(t || '').normalize('NFC')) && !THEY.test(String(t || '').normalize('NFC'));
 const NO_PAUSE = 'A call cannot be paused: the other side would hear nothing. Say “stop”, and it hangs up.';
-module.exports = { ownVoice, same, AGAIN, adds, begin, hears, about, early, held, NO_PAUSE };
+module.exports = { ownVoice, same, AGAIN, adds, begin, hears, calm, hangsUp, about, early, held, NO_PAUSE };

@@ -52,7 +52,7 @@ test('unsent: what others sent is told as it is, and the rest of an answer stays
 
 test('unsent: a bare yes after an answer without a question means the text that was left open', async (t) => {
   for (const sends of ['auto', 'ask']) for (const yes of ['Yes.', 'ok', 'Go ahead', 'Ja', 'হ্যাঁ']) {
-    const w = page(); let n = 0; const me = await talk(t, w, () => [WRITES, LEFT, 'click Post', `done You: ${TEXT.slice(0, 20)} | It is posted.`][n++], { sends }); await me.say('Write a post about the lake, but let me see it first.');
+    const w = page(); let n = 0; const me = await talk(t, w, () => [WRITES, LEFT, 'click Post', `done You: ${TEXT.slice(0, 20)} | It is posted.`][n++], { sends }); await me.say('Write a post about the lake');
     const r = await me.say(yes); assert.match(r.heard[0], /You had told the user: “The post is written and not posted yet\.”.*Their words now are their yes to that\./s, `${sends} ${yes}`); assert.deepStrictEqual(w.posted, [TEXT], `${sends} ${yes}`);
   }
 });
@@ -83,7 +83,7 @@ test('unsent: "saved" without a step is asked about once; a file that the order 
 
 test('unsent: an idle answer to that yes is not the end either', async (t) => {
   const w = page(); let n = 0; const me = await talk(t, w, (q) => { n++; return n === 1 ? WRITES : n === 2 ? LEFT : back(q) ? 'click Post' : w.posted.length ? `done You: ${TEXT.slice(0, 20)} | It is posted.` : 'done | All right.'; });
-  await me.say('Write a post about the lake, but let me see it first.'); const r = await me.say('Yes.'); assert.strictEqual(r.heard.filter(back).length, 1); assert.deepStrictEqual(w.posted, [TEXT]);
+  await me.say('Write a post about the lake'); const r = await me.say('Yes.'); assert.strictEqual(r.heard.filter(back).length, 1); assert.deepStrictEqual(w.posted, [TEXT]);
 });
 
 test('unsent: praise, thanks, a question about something else and another job in between are no yes to it', async (t) => {

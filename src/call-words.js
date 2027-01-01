@@ -45,7 +45,7 @@ const NOBODY = /^(?:me|us|him|her|them|it|this|that|back|again)\b|^(?:someone|so
 /** Many at once, or no person at all: "call customers and tell them", "ring bells and say a prayer". */
 const MANY = /^(?:customers|clients|people|guests|members|patients|suppliers|parents|neighbou?rs|friends|colleagues|employees|students|kunden|leute|freunde|kollegen|nachbarn|eltern|things|names|bells|alarms|heads|tails|twice|once|dibs|shotgun)$/;
 const BEFORE = /(?<!\p{L})(?:book\p{L}*|reserv\p{L}*|order\p{L}*|appointment|price\p{L}*|quote|cheap\p{L}*|cancel\p{L}*|look up|search|buch\p{L}*|bestell\p{L}*|termin\p{L}*|preis\p{L}*|stornier\p{L}*)(?!\p{L})/iu;
-const WHEN = { test: require('./call-clear').open }; const { nameOf } = require('./call-clear'); // a time, a condition, another way to call, something to look up: call-clear.js
+const WHEN = { test: require('./call-clear').open }; const { nameOf } = require('./call-clear'); const { known, person } = require('./call-known'); // the message is one of the shapes that are known to be clear (call-known.js), and nothing in it looks like a time, a condition, another way to call, something to look up: call-clear.js
 function direct(text) {
   let t = String(text || '').normalize('NFC').replace(/[“”„«»"]/g, '').replace(/\s+/g, ' ').trim(); if (t.length > 600 || /\bvideo/i.test(t) || ends(t)) return null; t = t.replace(POLITE, ''); let app = ''; let rest = ''; let ruf = false;
   for (const [i, r] of ORDERS.entries()) { const m = r.exec(t); if (m) { app = appOf(m[1]); rest = m[2]; ruf = i === 1; break; } } if (!rest) return null;
@@ -55,7 +55,7 @@ function direct(text) {
   const an = /\san$/iu.test(name) || /^[\s,]*an(?!\p{L})/iu.test(cut[0]); name = name.replace(/^(?:up|to)\s+|\s+up$/gi, '').replace(/\s+an$/iu, '').replace(/[\s,.;:!]+$/, '').trim(); const names = name.split(' ');
   if (MANY.test(name) || (ruf && !an && !/^\p{Lu}/u.test(name))) return null; // "ruf laut und sag …"
   if (!name || names.length > 4 || name.length > 48 || !/^\p{L}/u.test(name) || NOBODY.test(name) || BEFORE.test(`${name} ${about}`) || WHEN.test(about.replace(/[.!?]+$/, '')) || about.length < 6) return null;
-  const who = nameOf(name); return who ? { name: who, app, about } : null;
+  const who = nameOf(name); const tongues = ruf ? ['de'] : ['en', 'de']; return who && person(who, tongues) && known(about, who, tongues) && !/(?<!\p{L})(?:my|mein\p{L}*) signal/iu.test(text) ? { name: who, app, about } : null;
 }
 /** How a name may stand in the contacts: as it was said, with letters that were heard one by one put together ("my g p"), and without "my". */
 const spelled = (name) => { const n = String(name || '').trim(); const one = n.replace(/(?<![\p{L}\p{N}])(?:\p{L}[. ]){1,4}\p{L}\.?(?![\p{L}\p{N}])/gu, (m) => m.replace(/[. ]/g, '')); return [...new Set([n, one, one.replace(/^(?:my|mein\p{L}*)\s+/iu, '')])].filter(Boolean); };

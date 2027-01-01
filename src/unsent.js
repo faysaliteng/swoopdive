@@ -7,7 +7,7 @@
  * What was sent once is believed, whatever is written after it.
  * This file writes nothing down. The app keeps what the newest job left open with its history (service.js), sealed, and only where the user has one.
  */
-const sending = require('./sending'); const { fills, speaksOf } = require('./writing-field');
+const sending = require('./sending'); const { toWhom } = require('./doubt'); const { fills, speaksOf } = require('./writing-field');
 
 const re = (list, flags = 'iu') => new RegExp(list.normalize('NFC'), flags);
 /** "It has gone out", as it is said when it is over. */
@@ -80,16 +80,20 @@ const TRUTH = { failed: 'It is not sent: nothing was pressed in this job that co
  * pressed there, button: is there one that can let a text go ("Share" too), sends: is there one that says it sends, or is it a chat, hand: has the user used mouse or keyboard since }; null when it cannot be read. `looks(true)` waits a moment and reads it again.
  */
 function createUnsent() {
-  const fresh = () => ({ order: '', said: () => [], own: [], at: '', carry: [], draft: false, open: false, yes: false, pressed: false, sure: false, maybe: false, mine: false, out: false, sent: false, from: '', near: false, touched: false, typed: false, answer: '', marks: [], stood: false, away: false, people: false, outBefore: false, acted: false, held: false, view: null, button: null, sends: false, told: false, verdict: '', looks: null });
+  const fresh = () => ({ order: '', said: () => [], own: [], small: [], at: '', carry: [], draft: false, by: '', before: '', open: false, yes: false, asked: false, pressed: false, sure: false, maybe: false, mine: false, out: false, sent: false, from: '', near: false, touched: false, typed: false, answer: '', marks: [], stood: false, away: false, people: false, outBefore: false, acted: false, held: false, view: null, button: null, sends: false, told: false, verdict: '', looks: null });
   let s = fresh();
   const known = () => [...s.own, ...(s.open ? s.carry : [])]; const words = () => [s.order, ...(s.said() || [])].filter(Boolean); const wish = () => sending.standing(words());
   /** The user lets it out themselves, or nobody does: said in this job, or before it and not taken back since. */
   const mine = () => { const k = sending.keeping(words()); return k.is === 'stays' ? k.kind === 'mine' : s.mine && (k.is !== 'goes' || (!!k.bare && !s.yes)); };
+  /** How the order stands to the text that is open: 'stays' they want to see it first, to do it themselves, or not at all; 'doubt' it is a draft, or a word of it could hold it back; '' neither. What a job before left like that stays so until it is let go. */
+  const by = () => { const k = sending.keeping(words()); if (k.is === 'stays') return k.kind === 'draft' ? (s.carry.length && s.by === 'stays' ? 'stays' : 'doubt') : 'stays'; if (k.is === 'goes' && !k.bare) return ''; const old = s.carry.length ? s.by : ''; return k.bare ? (s.yes ? '' : old) : k.doubt && old !== 'stays' && (s.own.length || !s.carry.length) ? 'doubt' : old; };
+  /** This job writes to somebody whom the order before did not name: a text that says the same is not the draft that is open. */
+  const toOther = () => { const old = flat(s.before); return !!s.before && words().some((w) => toWhom(w).some((n) => !old.includes(n))); };
   /**
    * Was this written for people: a post, a message, a comment? A name or a street in a form is not. Did the order or the answer speak of letting it go? A bare yes lets go only what one of the two is true for.
    * A form that is filled in is there to be looked at, and "ok" says that it was.
    */
-  const form = () => words().some(fills); const forPeople = () => s.people && !form(); const spoke = (answer = '') => wish() !== '' || (!form() && (sending.wantsOut(words()) || speaksOf(words().join('\n')))) || SENDS1.test(unsaid(answer));
+  const form = () => words().some(fills); const forPeople = () => s.people && !form(); const spoke = () => wish() !== '' || (!form() && (sending.wantsOut(words()) || speaksOf(words().join('\n')))); // not what the AI says of it: "it is not submitted yet" is said of every form
   const marksOf = (list) => { const now1 = ((s.view && s.view.fields) || []).filter((f) => list.some((t) => holds(f, t))).map(mark); return now1.length ? now1.slice(0, 6) : s.own.length ? [] : s.marks; };
   const look = async (again = false) => { if (s.looks && (again || !s.view)) { try { s.view = (await s.looks(again)) || s.view; } catch (_) {} } if (s.view && s.view.button != null && (s.own.length || !elsewhere(s.view.at))) { s.button = s.view.button; s.sends = !!s.view.sends; } return s.view; };
   /** Does one of these texts stand in a field of the window? null: this window does not tell. */
@@ -97,16 +101,16 @@ function createUnsent() {
   /** Another window than the one in which the text of the job before stands. What is pressed there does nothing to it. */
   const elsewhere = (at) => s.carry.length > 0 && !!s.from && !!at && at !== s.from;
   /** What was written up to here has gone out. Another text that was open beside it is still open. */
-  const gone = () => { if (!s.own.length || s.own.some((o) => s.carry.some((c) => alike(c, o) || flat(c).includes(flat(o))))) { s.carry = []; s.draft = s.mine = false; } s.own = []; s.maybe = false; s.sent = true; };
+  const gone = () => { if (!s.own.length || (!toOther() && s.own.some((o) => s.carry.some((c) => alike(c, o) || (flat(o).length >= 12 && flat(c).includes(flat(o))))))) { s.carry = []; s.draft = s.mine = false; s.by = ''; } s.own = []; s.maybe = false; s.sent = true; };
   /** After a button that sends by its name: does the text stand in its field all the same? Waited for only as long as it does. */
-  const stuck = async (proof) => {
-    const list = s.own.length ? s.own : s.carry; if (!list.length) return false; let v = await look(); let stands = standsIn(v, list); if (v && v.chat) return false; for (let i = 0; i < 4 && stands === true; i++) { v = await look(true); stands = standsIn(v, list); }
-    const p = flat(proof); return stands === true && (!p || list.some((t) => flat(t).includes(p) || p.includes(flat(t))));
+  const stuck = async (proof) => { // a name or a title stays in its field on many pages, and says nothing
+    const list = s.own.length ? s.own.filter((t) => !s.small.includes(t)) : s.carry; if (!list.length) return false; let v = await look(); let stands = standsIn(v, list); if (v && v.chat) return false; for (let i = 0; i < 4 && stands === true; i++) { v = await look(true); stands = standsIn(v, list); }
+    const p = flat(proof); return stands === true && (!p || list.some((t) => flat(t).includes(p) || (flat(t).length >= 12 && p.includes(flat(t)))));
   };
   return {
-    /** A new job. `before`: what the job before left ({ texts, draft, open, out }, see `left`); `yes`: the user's words are their yes to it. */
-    begin({ order = '', said = () => [], before = null, yes = false } = {}) { const b = before || {}; s = { ...fresh(), looks: s.looks, order: String(order), said, carry: (b.texts || []).slice(-6), draft: !!b.draft, mine: !!b.mine, nod: !!b.nod, open: !!b.open, stood: !!b.stood, at: b.at || '', from: b.at || '', answer: String(b.told || ''), marks: b.marks || [], button: b.button == null ? null : b.button, sends: !!b.sends, outBefore: !!b.out, yes: !!yes && !!b.open }; },
-    wrote(text, at = '', plain = false) { const t = String(text || '').trim(); if (!t) return; if (!plain) s.people = true; if (s.sure && (s.own.length || (s.open && s.carry.length))) gone(); else if (s.sure) s.out = s.sent; else if (s.pressed && s.own.length) s.maybe = true; s.own.push(t); if (s.own.length > 6) s.own.shift(); s.at = at; s.pressed = s.sure = false; s.acted = true; s.view = null; },
+    /** A new job. `before`: what the job before left ({ texts, draft, open, out }, see `left`); `yes`: the user's words are their yes to it; `asked`: the last answer asked them whether to send it, so their words are the answer. */
+    begin({ order = '', said = () => [], before = null, yes = false, asked = false } = {}) { const b = before || {}; s = { ...fresh(), looks: s.looks, order: String(order), said, carry: (b.texts || []).slice(-6), draft: !!b.draft, by: b.by || (b.mine ? 'stays' : b.draft ? 'doubt' : ''), before: String(b.order || ''), mine: !!b.mine, open: !!b.open, stood: !!b.stood, at: b.at || '', from: b.at || '', answer: String(b.told || ''), marks: b.marks || [], button: b.button == null ? null : b.button, sends: !!b.sends, outBefore: !!b.out, yes: !!yes && !!b.open, asked: !!asked && !!b.open }; },
+    wrote(text, at = '', plain = false) { const t = String(text || '').trim(); if (!t) return; if (!plain) s.people = true; else s.small.push(t); if (s.sure && (s.own.length || (s.open && s.carry.length))) gone(); else if (s.sure) s.out = s.sent; else if (s.pressed && s.own.length) s.maybe = true; s.own.push(t); if (s.own.length > 6) s.own.shift(); s.at = at; s.pressed = s.sure = false; s.acted = true; s.view = null; },
     /** Something was pressed that could let it go out. `sure`: its name says so. `opens`: with nothing written yet, such a button ("Reply", "Share") only opens the place to write in. */
     pressed(sure = false, opens = false, at = '') { s.pressed = s.acted = true; if (!elsewhere(at)) s.near = true; else if (!s.own.length) { if (sure && !opens) s.out = true; s.view = null; return; } if (sure && !(opens && !s.own.length)) s.sure = s.out = true; s.view = null; },
     acted() { s.acted = true; s.view = null; },
@@ -115,13 +119,20 @@ function createUnsent() {
     /** The text of the job before is open, and nothing was written in this one. `texts`: what would go out now. 'same': it is that text, as it was; 'like': it is that text; '' when it is another one or something was written. */
     untouched(texts = []) { if (!s.open || !s.carry.length || s.own.length || s.typed) return ''; if (texts.some((t) => s.marks.includes(mark(t)))) return 'same'; return !texts.length || texts.some((t) => s.carry.some((c) => holds(t, c))) ? 'like' : ''; }, get wasTouched() { return s.touched; },
     mine,
+    /** What the hands do with a press that would let one of these texts go. '' it goes; 'stays' it is held; 'nod' it is held, and the user is asked; { words, old }: a word of theirs could hold it back, so the AI is asked once. `typed`: something was written in this job. */
+    stance(texts = [], typed = false) {
+      const k = sending.keeping(words()); if (k.is === 'stays') return 'stays'; if (k.is === 'goes' && !k.bare) return ''; const old = s.draft && s.carry.length > 0 && (!typed ? !!this.untouched(texts) || texts.some((t) => this.drafted(t)) : texts.some((t) => this.drafted(t)));
+      if (!old) return k.doubt ? { words: k.of, old: '' } : ''; if (k.bare || (!typed && !s.typed && !sending.asksChange(words()) && words().some((w) => sending.nods(w) || sending.lauds(w)))) return !s.yes && !s.asked && (s.by === 'stays' || s.mine) ? 'nod' : '';
+      const last = words().slice(-1)[0] || ''; if (k.doubt) return { words: k.of, old: s.before }; if (typed || s.typed || s.touched) return sending.asksChange(words()) || typed || s.typed ? 'stays' : { words: last, old: s.before };
+      return s.by === 'doubt' || s.asked ? '' : { words: last, old: s.before };
+    },
     /** A press was held back, because the text is a draft or waits for the user's yes. */
     held() { s.held = true; },
     set looks(f) { s.looks = f; }, get looks() { return s.looks; },
     /** Did a job before this one leave a draft open? Asked before anything is read for it. */
     drafts: () => s.draft && s.carry.length > 0,
     /** Is this text one of a job before, which the user wanted to keep back, with something added to it or changed in it? An order that writes a new one, or that says all of its words itself, is none. */
-    drafted(text) { if (!s.draft || !s.carry.length || !text) return false; const t = flat(text); return !words().some((w) => sending.anew(w) || (t.length >= 12 && flat(w).includes(t))) && s.carry.some((x) => alike(x, text)); },
+    drafted(text) { if (!s.draft || !s.carry.length || !text || toOther()) return false; const t = flat(text); return !words().some((w) => sending.anew(w) || (t.length >= 12 && flat(w).includes(t))) && s.carry.some((x) => alike(x, text)); },
     /** Before a job ends with this sentence: '' when it may, or what the AI is told instead. Once in a job, and never about a question. `proof`: the words on the screen that it gives for it. `filed`: the order names a file, and the hands look themselves whether it is there. */
     async doubt(say, proof = '', filed = false) {
       s.verdict = ''; if (sending.asks(sending.unquoted(say))) return ''; const what = claims(say); const yes = s.yes && !s.pressed; if (!what && !yes) { // it tells of a change to the text that was left open, and has done nothing at all
@@ -149,7 +160,7 @@ function createUnsent() {
     truth(message) {
       if (s.verdict === 'unwritten') return { status: 'failed', message: TRUTH.unwritten };
       if (!s.verdict || sending.asks(sending.unquoted(message)) || !claims(message)) return null; const text = String(message || '').trim();
-      if (s.verdict === 'sure') { const kept = !s.yes && (wish() === 'stays' || (s.draft && wish() !== 'goes')); return { status: kept ? 'done' : 'failed', message: [without(text), kept ? TRUTH.draft : TRUTH.failed].filter(Boolean).join(' ') }; }
+      if (s.verdict === 'sure') { const kept = !s.yes && (by() === 'doubt' || wish() === 'stays' || (s.draft && wish() !== 'goes')); return { status: kept ? 'done' : 'failed', message: [without(text), kept ? TRUTH.draft : TRUTH.failed].filter(Boolean).join(' ') }; }
       return { status: 'done', message: `${text} (${s.verdict === 'stands' ? 'Its text still stands in the field, so have a look yourself.' : `Nothing was ${claims(message) === 'saved' ? 'done on the screen in this job' : 'pressed in this job that could send it'}, so have a look yourself.`})` };
     },
     /** The hands end: what they saw last is what is known. */
@@ -159,8 +170,8 @@ function createUnsent() {
       const asks1 = sending.waitsFor({ said: answer }) === 'send'; const told = s.own.length || !s.answer || asks1 || isOpen(answer) ? String(answer || '') : s.answer;
       const list = known(); if (!list.length) return { texts: s.out ? [] : s.carry, draft: !s.out && s.draft, open: false, waits: false, out: s.out || (!s.acted && s.outBefore), at: s.at, button: s.button };
       const stands = standsIn(await look(), list); const open = !s.sure && !(s.away && stands !== true) && (stands === true || (stands === null && !(s.own.length ? s.pressed : s.near))); const own1 = mine();
-      if (s.sure) { const was = { carry: s.carry, mine: own1, draft: s.draft, nod: s.nod, told: s.answer }; gone(); const still1 = s.carry.length ? standsIn(s.view, was.carry, s.from) : false; if (still1 || (still1 === null && s.view && elsewhere(s.view.at))) return { texts: was.carry, draft: was.draft, mine: was.mine, nod: !!was.nod, open: true, stood: true, waits: !was.mine && isOpen(answer), told: isOpen(answer) ? String(answer) : was.told, marks: s.marks, out: true, at: s.from, button: null, sends: s.sends }; }
-      return open ? { texts: [...s.carry, ...s.own].slice(-6), draft: s.draft || wish() === 'stays', mine: own1, nod: sending.keeping(words()).kind === 'draft' || (s.draft && !!s.nod), open, stood: stands === true || (s.stood && !s.own.length), waits: !own1 && (s.held || s.yes || s.verdict === 'sure' || (s.own.length > 0 && s.button !== false && (s.sends || s.draft || wish() !== '') && (forPeople() || s.draft || spoke(answer))) || (!s.own.length && isOpen(answer))), told, marks: marksOf(list), owed: s.verdict === 'sure', out: false, at: s.at, button: s.button, sends: s.sends } : { texts: [], draft: false, open, waits: false, out: s.pressed, at: '', button: null };
+      if (s.sure) { const was = { carry: s.carry, mine: s.mine, draft: s.draft, by: s.by, told: s.answer }; gone(); const still1 = s.carry.length ? standsIn(s.view, was.carry, s.from) : false; if (still1 || (still1 === null && s.view && (elsewhere(s.view.at) || toOther()))) return { texts: was.carry, draft: was.draft, mine: was.mine, by: was.by, order: s.before, open: true, stood: true, waits: !was.mine && isOpen(answer), told: isOpen(answer) ? String(answer) : was.told, marks: s.marks, out: true, at: s.from, button: null, sends: s.sends }; }
+      return open ? { texts: [...s.carry, ...s.own].slice(-6), draft: s.draft || by() !== '', mine: own1, by: by(), order: s.own.length && by() && !(s.before && by() === s.by && !toOther()) ? words().join(' ').slice(0, 400) : s.before || words().join(' ').slice(0, 400), open, stood: stands === true || (s.stood && !s.own.length), waits: !own1 && (s.held || s.yes || s.verdict === 'sure' || (s.own.length > 0 && s.button !== false && (s.sends || s.draft || wish() !== '') && (forPeople() || s.draft || spoke())) || (!s.own.length && isOpen(answer))), told, marks: marksOf(list), owed: s.verdict === 'sure', out: false, at: s.at, button: s.button, sends: s.sends } : { texts: [], draft: false, open, waits: false, out: s.pressed, at: '', button: null };
     },
   };
 }

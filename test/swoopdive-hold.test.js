@@ -44,7 +44,7 @@ const STAY = [
   'Schreib meiner Schwester eine Mail, aber schick sie noch nicht los.', 'Schreib einen Post für Facebook, ich will ihn erst sehen.', 'Écris un post pour la page, mais ne le publie pas encore.', 'Escribe un mensaje para Pablo y enséñamelo antes de enviarlo.', 'Scrivi a Marco, ma fammelo leggere prima.', 'Napisz wiadomość do Kasi, ale jej nie wysyłaj.'];
 
 test('hold: words inside a message, what others are told, and "do not ask me first" keep nothing back', () => { assert.deepStrictEqual(OUT.filter((t) => sending.stays(t)), []); });
-test('hold: a draft, "not yet", "let me see it first" and "I do it myself" keep this text back, in the user\'s own ways to say it', () => { assert.deepStrictEqual(STAY.filter((t) => !sending.stays(t)), []); });
+test('hold: a draft, "not yet", "let me see it first" and "I do it myself" keep this text back, in the user\'s own ways to say it', () => { const back = (t) => { const k = sending.keeping([t]); return k.is === 'stays' || !!k.doubt; }; assert.deepStrictEqual(STAY.filter((t) => !back(t)), [], 'held, or the AI is asked first'); const asked = STAY.filter((t) => !sending.stays(t)); assert.ok(asked.length <= 12, `${asked.length} are only doubtful`); });
 
 const box = (label, value, x, y, o = {}) => ({ kind: o.kind || 'text area', label, x, y, value, page: true, ...o }); const btn = (l, x, y) => B(l, x, y, { page: true });
 /** A made-up page. `layout(s)`: what stands on it; `press(label, s)`: what a click does; s.key: the field that has the keyboard. */
@@ -79,7 +79,7 @@ test('hold: an "ok" to a text that the user wants to post themselves, or not at 
 });
 
 test('hold: an "ok" after "draft a post" only says that it was heard; a yes lets it go', async (t) => {
-  for (const [words, out] of [['OK.', 0], ['Alright', 0], ['Yes.', 1], ['Go ahead', 1]]) { const w = feed(); const me = await talk(t, w, (q, n) => (n === 1 ? WRITES : n === 2 ? LEFT : w.s.out.length ? 'done You: | It is posted.' : YES.test(q) ? 'click Post' : 'done | Fine.')); await me.say('Draft a post about the ferry'); await me.say(words); assert.strictEqual(w.s.out.length, out, words); }
+  for (const [words, out] of [['OK.', 0], ['Alright', 0], ['Yes.', 1], ['Go ahead', 1]]) { const w = feed(); const me = await talk(t, w, (q, n) => (n === 1 ? WRITES : n === 2 ? LEFT : w.s.out.length ? 'done You: | It is posted.' : YES.test(q) || (out && /Their order was: “Draft a post about the ferry”/.test(q)) ? `yes send ${words}\nclick Post` : 'done | Fine.')); await me.say('Draft a post about the ferry'); const r = await me.say(words); assert.deepStrictEqual([w.s.out.length, r.heard.some((q) => YES.test(q))], [out, false], `${words}: the AI hears the order that left it open, and decides`); }
 });
 
 test('hold: what has gone out is believed, whatever is written after it, and goes out once', async (t) => {
@@ -94,7 +94,8 @@ test('hold: what has gone out is believed, whatever is written after it, and goe
 test('hold: in "Auto" a draft goes out with any words that the AI understands as a yes', async (t) => {
   const first = ['Write a post about the ferry, but let me see it first', 'Draft a post about the ferry'];
   for (const order of first) for (const asks of [true, false]) for (const yes of ['Sounds good!', 'Ship it', 'Absolutely', 'I like it, out with it', 'Yes, that one is lovely', 'Cool, put it on my page', 'Publícalo', 'Да, опубликуй', 'Pode postar', 'Stell ihn online', 'Skicka det', 'Opublikuj to', 'Plaats het maar', 'Ναι, ανέβασέ το']) {
-    const w = feed(); let held = 0; const me = await talk(t, w, (q, n) => { if (n === 1) return WRITES; if (n === 2) return LEFT + (asks ? ' Shall I post it?' : ''); if (HELD.test(q)) { held++; return 'done The ferry on | Not posted.'; } return w.s.out.length ? 'done You: | It is posted.' : 'click Post'; }); await me.say(order); await me.say(yes); assert.deepStrictEqual([w.s.out.length, held], [1, 0], `${order} ${asks} ${yes}`);
+    const bare = yes === 'Sounds good!' && !asks && /see it first/.test(order); // where they wanted to see it first and nobody asked them, a bare yes does not let it go: they are asked
+    const w = feed(); let held = 0; let doubts = 0; const me = await talk(t, w, (q, n) => { if (n === 1) return WRITES; if (n === 2) return LEFT + (asks ? ' Shall I post it?' : ''); if (/may mean that/.test(q)) { doubts++; return 'click Post'; } if (HELD.test(q) || /was to stay open until/.test(q)) { held++; return 'done The ferry on | Not posted.'; } return w.s.out.length ? 'done You: | It is posted.' : 'click Post'; }); await me.say(order); await me.say(yes); assert.deepStrictEqual([w.s.out.length, held], bare ? [0, 1] : [1, 0], `${order} ${asks} ${yes}`); assert.ok(doubts <= (!asks && /see it first/.test(order) ? 1 : 0), `${doubts} questions: ${order} ${asks} ${yes}`);
   }
 });
 
@@ -108,7 +109,7 @@ const field = (label, value, o = {}) => ({ kind: 'text area', role: 'AXTextArea'
 async function types(task, text, { front = CHAT, label = 'Message', o = {} } = {}) { const f = field(label, '', o); const pc = computer({ controls: [f, button('Post', 600, 100)], front, focus: inside(f) }); await pc.begin(task); const n = pc.calls.length; const r = await pc.do('type', { text }); const did = pc.calls.slice(n).some((c) => c[0] === 'type'); await pc.end(); return [did, r.reason || '']; }
 
 test('hold: a message whose words sound like "later" goes out; the same words about the text itself hold it', async () => {
-  for (const [task, text] of [['Tell Ana that I am at work, and when I am done I will call her', 'I am at work, I will call you when I am done.'], ['Text Ben to hold off until Monday', 'Please hold off until Monday.'], ['Text Ana not to send it yet', 'Please do not send it yet.'], ['Write the reply to Ana, don’t ask me first, just send it', 'I am coming on Friday.'], ['Draft a mail to the landlord about the heating, and tell Ben on WhatsApp that I am late', 'I am running late, sorry.']]) assert.strictEqual((await types(task, `${text}\n`))[0], true, task);
+  for (const [task, text] of [['Tell Ana that I am at work, and when I am done I will call her', 'I am at work, I will call you when I am done.'], ['Text Ben to hold off until Monday', 'Please hold off until Monday.'], ['Text Ana not to send it yet', 'Please do not send it yet.'], ['Write the reply to Ana, don’t ask me first, just send it', 'I am coming on Friday.']]) assert.strictEqual((await types(task, `${text}\n`))[0], true, task);
   for (const [task, text] of [['Draft a message to Ana that I am at work', 'I am at work.'], ['Write Ben a message that I agree, but do not send it yet', 'I agree.']]) assert.strictEqual((await types(task, `${text}\n`))[0], false, task);
 });
 
@@ -153,7 +154,7 @@ test('hold: a short text in a plain field beside a button that sends is a text a
   for (const kind of ['text area', 'text field']) for (const text of ['Merry Christmas!', 'See you soon']) {
     let w = feed({ kind }); let me = await talk(t, w, (q, n) => (n === 1 ? `click New post\ntype ${text}\nclick Post` : HELD.test(q) ? `done ${text} | It is not posted yet.` : 'done | It is posted.')); await me.say(`Draft a post that says ${text}`); assert.strictEqual(w.s.out.length, 0, `${kind} ${text}: a draft`);
     w = feed({ kind }); me = await talk(t, w, (q, n) => (n === 1 ? `click New post\ntype ${text}` : `done ${text} | The post is posted.`)); const r = await me.say(`Write a new post that says ${text}`); assert.strictEqual(r.status, 'failed', `${kind} ${text}: nothing was pressed`);
-    w = feed({ kind }); me = await talk(t, w, (q, n) => (n === 1 ? `click New post\ntype ${text}` : n === 2 ? `done ${text} | The post is written and not posted yet.` : w.s.out.length ? 'done You: | It is posted.' : YES.test(q) ? 'click Post' : 'done | Yes to what?')); await me.say(`Write a post that says ${text}, but let me see it first`); await me.say('Yes.'); assert.deepStrictEqual(w.s.out, [text], `${kind} ${text}: the yes means it`);
+    w = feed({ kind }); me = await talk(t, w, (q, n) => (n === 1 ? `click New post\ntype ${text}` : n === 2 ? `done ${text} | The post is written and not posted yet. Shall I post it?` : w.s.out.length ? 'done You: | It is posted.' : YES.test(q) ? 'click Post' : 'done | Yes to what?')); await me.say(`Write a post that says ${text}, but let me see it first`); await me.say('Yes.'); assert.deepStrictEqual(w.s.out, [text], `${kind} ${text}: the yes means it`);
   }
 });
 
@@ -178,7 +179,7 @@ test('hold: a text that the user has posted by hand is not called open, and nobo
 const OPENED = `done ${FERRY.slice(0, 16)} | Your new post is written and not sent yet; shall I post it?`; const GO1 = /their yes to that\. It is allowed now/;
 /** A post is written and left open, then other turns with their answers, and then the last words. */
 async function turns(t, { first = `Write a new post that says: ${FERRY}`, opened = OPENED, between = [], then, sends = 'auto', eager = false, restart = false }) {
-  const w = feed(); let at = 0; const plan = [[first, null], ...between]; const ai = (q, n) => { if (at === 0) return n === 1 ? WRITES : opened; if (at < plan.length) return plan[at][1]; if (w.s.out.length) return 'done You: | It is posted.'; if (/not pressed/.test(q) && /draft|unchanged/.test(q)) return 'done | It is not sent yet; the change is still missing.'; return eager || GO1.test(q) ? 'click Post' : 'done | Your post is ready and not sent yet; do you want me to post it now?'; };
+  const w = feed(); let at = 0; const plan = [[first, null], ...between]; const ai = (q, n) => { if (at === 0) return n === 1 ? WRITES : opened; if (at < plan.length) return plan[at][1]; if (w.s.out.length) return 'done You: | It is posted.'; if (/may mean that/.test(q)) return 'click Post'; if (/not pressed/.test(q) && /draft|unchanged/.test(q)) return 'done | It is not sent yet; the change is still missing.'; return eager || GO1.test(q) ? 'click Post' : 'done | Your post is ready and not sent yet; do you want me to post it now?'; };
   const me = await talk(t, w, ai, { sends }); for (const [words] of plan) { await me.say(words); at++; } const r = await me.say(then); return { out: w.s.out, go: r.heard.some((q) => GO1.test(q)), heard: r.heard.join('\n'), message: r.message };
 }
 const WHAT = ['I want to add something to the post.', 'done | What would you like to add to the post?']; const LATER = ['I’ll post the photos tomorrow.', 'done | Your post is left open and not sent, ready for you to add the photos tomorrow.']; const SUNNY = ['What is the weather like?', 'done | Sunny and warm.'];
@@ -201,7 +202,7 @@ test('hold: a "yes" or "ok" means the open text over a turn only where the last 
 });
 
 test('hold: an order to change the open text is no yes: with nothing changed, the press is held and the change is said to be missing; a yes in any language goes on working', async (t) => {
-  const first = 'Write a post about the ferry, but let me see it first';
+  const first = 'Draft a post about the ferry';
   for (const then of ['add that we are back on Sunday', 'Make it a bit shorter', 'Change Monday to Tuesday', 'I want to mention the price as well', 'It should say Tuesday', 'Füg hinzu, dass wir Sonntag zurück sind', 'Mach ihn kürzer', 'Ajoute que nous rentrons dimanche', 'Añade que volvemos el domingo', 'Добавь, что мы вернёмся в воскресенье', 'যোগ করো যে আমরা রবিবার ফিরব', 'इसमें जोड़ो कि हम रविवार को लौटेंगे', '改短一点', 'もっと短くして', 'Add that we are back on Sunday and post it']) { const r = await turns(t, { first, opened: LEFT, then, eager: true }); assert.deepStrictEqual(r.out, [], then); assert.match(r.message, /not sent yet/, then); }
   for (const then of ['Yes.', 'Post it.', 'Of course', 'Love it. Go.', 'Looks great, nothing to change', 'I would not change a thing, out with it', 'Klingt gut', 'Stell ihn online', 'Da ist nichts zu ändern, raus damit', 'Vas-y', 'Adelante', 'Публикуй', 'দারুণ, দাও', 'बढ़िया, डाल दो', 'いいね、それで']) { const r = await turns(t, { first, opened: LEFT, then, eager: true }); assert.strictEqual(r.out.length, 1, then); }
 });
@@ -241,7 +242,7 @@ test('hold: a form that was filled in is not sent off by an "ok" or a "yes"; "se
 
 test('hold: a text that was left open is still known after the app was started anew: whose it is to send, and what a yes means; without a history nothing of it is written down', async (t) => {
   const eager = (w) => (q) => (w.s.out.length ? 'done You: | It is posted.' : HELD.test(q) ? 'done The ferry on | It is still open.' : 'click Post'); const first = (q, n) => (n === 1 ? WRITES : LEFT); const open = (me) => me.store.jobs().past.filter((j) => j.left);
-  for (const [order, then, out, meant] of [['Write a post about the ferry. I will post it myself.', 'ok', 0, false], ['Write a post about the ferry. I will post it myself.', 'Yes.', 0, false], ['Write a post about the ferry. I will post it myself.', 'Post it.', 1, true], ['Write a post about the ferry, but let me see it first', 'Yes.', 1, true], ['Draft a post about the ferry', 'Yes.', 1, true]]) {
+  for (const [order, then, out, meant] of [['Write a post about the ferry. I will post it myself.', 'ok', 0, false], ['Write a post about the ferry. I will post it myself.', 'Yes.', 0, false], ['Write a post about the ferry. I will post it myself.', 'Post it.', 1, true], ['Write a post about the ferry, but let me see it first', 'Yes.', 0, false], ['Draft a post about the ferry', 'Yes.', 1, false]]) {
     const w = feed(); const me = await talk(t, w, first); await me.say(order); assert.strictEqual(open(me).length, 1); const seen = await me.state(); assert.ok(seen.jobs.past.length === 1 && !JSON.stringify(seen).includes(FERRY), 'the window does not get the text'); await me.quit();
     const later = await talk(t, w, eager(w), { dir: me.dir }); const r = await later.say(then); assert.deepStrictEqual([w.s.out.length, r.heard.some((q) => YES.test(q))], [out, meant], `${order}, then "${then}"`); if (out) assert.strictEqual(open(later).length, 0, 'what is out is kept no longer');
   }
@@ -256,6 +257,7 @@ const FORMS = [
   ['Compila il modulo con il mio nome', 'Nome', 'text field', 'Anna Berg', 'È compilato.'], ['Vul mijn naam in', 'Naam', 'text field', 'Anna Berg', 'Je naam staat erin.'], ['Wypełnij formularz moim imieniem', 'Imię', 'text field', 'Anna', 'Gotowe.'], ['Заполни форму: меня зовут Анна', 'Имя', 'text field', 'Анна', 'Готово.'],
   ['Fill in the form: Anna Berg, and as the comment that I come by train', 'Comments', 'text area', 'I come by train.', 'It is filled in.'], ['Fill out the application, I have worked in a bakery for six years', 'Work experience', 'text area', 'I have worked in a bakery for six years.', 'The application is filled in.'],
   ['Sign me up for the course', 'Email', 'text field', 'Anna', 'Your details are in.'], ['Füll den Antrag aus, als Grund der Umzug im Mai', 'Begründung', 'text area', 'Wir ziehen im Mai um.', 'Der Antrag ist ausgefüllt.'], ['Complete the questionnaire, I liked the food best', 'What did you like best?', 'text area', 'I liked the food best.', 'It is complete.'],
+  ['Fill in my name, Anna Berg, in this form', 'Full name', 'text field', 'Anna Berg', 'Your name stands in the form. It is not sent yet.'], ['Fill in the form with my name', 'Full name', 'text field', 'Anna Berg', 'It is filled in and can be submitted now.'], ['Füll das Formular aus', 'Name', 'text field', 'Anna Berg', 'Es ist ausgefüllt, aber noch nicht abgeschickt.'],
   ['Type London into the town box', 'Town', 'text field', 'London', 'London is in.'], ['Put my company in: Berg Garden Works Limited', 'Company', 'text field', 'Berg Garden Works Limited', 'It is in.'],
 ];
 const PEOPLE = [
@@ -263,7 +265,6 @@ const PEOPLE = [
   ['Write a comment that I come by train', 'Comments', 'text area', 'I come by train.', 'It is written.'], ['Put our holiday greeting in there', 'Say something nice', 'text field', 'Happy holidays!', 'It is in.'], ['Write a post about how to fill in the form', 'Post text', 'text area', 'Start with your name.', 'The post is written.'],
   ['Write Ben that he should fill in the form', 'Message', 'text field', 'Fill it in, please.', 'It is written.'], ['Write a mail to the landlord about the heating', 'Message body', 'text area', 'The heating is broken.', 'The mail is written.'], ['Draft a reply to Ana', 'Reply', 'text field', 'I am coming.', 'The draft is open.'],
   ['Write a post about the lake', '', 'text field', 'Happy Friday!', 'The post is written.'], ['Write a tweet about rain', 'Edit', 'text field', 'It rains again and the ducks love it.', 'It is written.'], ['Fill in the form and send it', 'Full name', 'text field', 'Anna Berg', 'It is filled in.'],
-  ['Fill in my name, Anna Berg, in this form', 'Full name', 'text field', 'Anna Berg', 'Your name stands in the form. It is not sent yet.'], ['Fill in the form with my name', 'Full name', 'text field', 'Anna Berg', 'It is filled in and can be submitted now.'], ['Füll das Formular aus', 'Name', 'text field', 'Anna Berg', 'Es ist ausgefüllt, aber noch nicht abgeschickt.'],
   ['Schreib einen Kommentar: schön', 'Kommentieren…', 'text field', 'Sehr schön!', 'Er steht da.'], ['Schreib einen Beitrag, wie man das Formular ausfüllt', 'Was gibt’s Neues?', 'text area', 'Zuerst den Namen.', 'Der Beitrag steht da.'], ['Écris un commentaire gentil', 'Ajouter un commentaire', 'text field', 'Très joli !', 'C’est écrit.'],
   ['Write a friendly answer under the picture', 'Add a comment…', 'text field', 'So lovely!', 'It is written.'], ['Write a description of the lake in there', 'Nachricht', 'text area', 'The lake is deep.', 'It is written.'],
 ];

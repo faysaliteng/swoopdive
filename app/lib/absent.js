@@ -101,7 +101,7 @@ function createAbsent(o) {
   const state = () => ({ standby: standby.state(), watch: watch.state(), setup: watch.setup(), needs: needs(), languages: Object.keys(WORDS), calls: CALLS });
   return {
     /** SwoopDive speaks in a call that has been started. `me`: whose assistant it is. */
-    callOut: ({ said, ...x }) => { const f = (c) => out.run({ ...x, me: x.me || names().find(Boolean) || '', ready: c.ready, said: (y) => { c.said(y); if (said) said(y); } }); return x.gone && x.gone() ? f({ ready: null, said() {} }) : inCall(x.person.name, x.place, f); }, /* stopped before it began: what rings is only ended */ callOff: () => { out.stop(); line.close(); }, line,
+    callOut: ({ said, ...x }) => { const f = (c) => out.run({ ...x, me: x.me || names().find(Boolean) || '', ready: c.ready, said: (y) => { c.said(y); if (said) said(y); } }); return x.gone && x.gone() ? f({ ready: null, said() {} }) : inCall(x.person.name, x.place, f); }, /* stopped before it began: what rings is only ended */ callOff: () => { out.stop(); line.close(); }, hangUp: (x) => out.hangUp(x), line,
     standby, watch, state, hands, help, ask, speak: (x) => speaker.say(x),
     /** The app has started: what was on goes on. */
     wake() { if (set().callUsb === true && line.dress) { const t = setTimeout(() => { line.dress(); }, 5000); if (t.unref) t.unref(); } const a = standby.wake(); const b = watch.wake(); return a || b; }, lock(on) { standby.lock(on); watch.lock(on); },

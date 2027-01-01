@@ -3,18 +3,18 @@
  * Clear orders to call in French, Spanish, Italian, Portuguese and Dutch, as direct() in call-words.js knows them in English and German: one person by their name, and what to tell or to ask them. Here every time, every
  * condition, every other way to call and everything that has to be looked up leaves it to the AI: its seconds cost less than a call at the wrong time.
  */
-const B = '(?<![\\p{L}\\p{N}])'; const E = '(?![\\p{L}\\p{N}])'; const word = (s) => new RegExp(`${B}(?:${s})${E}`, 'iu'); const NAME = '(.{1,48}?)'; const AND = (and, to) => `\\s*(?:,\\s*|\\s)(?:(?:${and}|${to})\\s+)?`;
+const B = '(?<![\\p{L}\\p{N}])'; const E = '(?![\\p{L}\\p{N}])'; const { known, person } = require('./call-known'); const word = (s) => new RegExp(`${B}(?:${s})${E}`, 'iu'); const NAME = '(.{1,48}?)'; const AND = (and, to) => `\\s*(?:,\\s*|\\s)(?:(?:${and}|${to})\\s+)?`;
 /** [the order with the name, what opens the message, and among these what only asks] */
 const TONGUES = [
-  { order: `(?:peux-tu |tu peux |pouvez-vous |s['’]il te pla[iî]t,? |stp )?(?:appelle|appelez|appeler|téléphone à|téléphoner à) ${NAME}`, and: 'et|puis|et puis', to: 'pour',
+  { lang: 'fr', order: `(?:peux-tu |tu peux |pouvez-vous |s['’]il te pla[iî]t,? |stp )?(?:appelle|appelez|appeler|téléphone à|téléphoner à) ${NAME}`, and: 'et|puis|et puis', to: 'pour',
     says: "(?:dis|dites|demande|demandez|souhaite|souhaitez|rappelle|annonce|présente)-(?:lui|leur)|(?:félicite|remercie|salue|embrasse|invite|informe|préviens)-(?:le|la|les)|lui (?:dire|demander|souhaiter)|(?:le|la) (?:féliciter|remercier|saluer)", asks: '(?:demande|demandez)-(?:lui|leur)|lui demander', object: '', question: "s['’]|si|quand|où|comment|pourquoi|ce qu|qui|combien|quel" },
-  { order: `(?:puedes |por favor,? |podrías )?(?:llama|llame|llamar|telefonea) (?:a |al )${NAME}`, and: 'y|e|y luego', to: 'para',
+  { lang: 'es', order: `(?:puedes |por favor,? |podrías )?(?:llama|llame|llamar|telefonea) (?:a |al )${NAME}`, and: 'y|e|y luego', to: 'para',
     says: '(?:di|díga|diga|pregúnta|pregunta|pregúnte|deséa|desea|desée|recuérda|agradéce|agradece|avísa|avisa|manda|cuénta)(?:le|les)|(?:felicíta|felicita|salúda|saluda|invíta|invita)(?:lo|la|le|los|las)|(?:decir|preguntar|desear|agradecer)(?:le|les)|(?:felicitar|saludar|invitar)(?:lo|la|le)', asks: '(?:pregúnta|pregunta|pregúnte|preguntar)(?:le|les)', object: '', question: 'si|cuándo|cuando|dónde|donde|cómo|como|por qué|qué|que|quién|cuánto|cuál' },
-  { order: `(?:puoi |per favore,? |potresti )?(?:chiama|chiami|chiamare|telefona a|telefonare a) ${NAME}`, and: 'e|ed|poi|e poi', to: 'per',
+  { lang: 'it', order: `(?:puoi |per favore,? |potresti )?(?:chiama|chiami|chiamare|telefona a|telefonare a) ${NAME}`, and: 'e|ed|poi|e poi', to: 'per',
     says: "(?:di|dil|chiedi|augura|ricorda|comunica|manda)(?:lle|gli)|(?:chiedi|augura|ricorda|comunica)(?:le|gli)|dille|digli|(?:ringrazia|saluta|invita|avvisa|informa)(?:la|lo)|fa(?:lle|gli) gli auguri|(?:dir|chieder|augurar)(?:le|gli)|(?:ringraziar|salutar|invitar)(?:la|lo)|congratulati con (?:lei|lui)", asks: 'chiedi(?:le|gli)|chieder(?:le|gli)', object: '', question: "se|quando|dove|come|perché|cosa|che cosa|chi|quanto|qual" },
-  { order: `(?:podes |pode |por favor,? )?(?:liga|ligue|ligar|telefona|telefone|telefonar) (?:agora |já )?(?:para |pra |ao |à )(?:o |a )?${NAME}`, and: 'e|e depois', to: 'para',
+  { lang: 'pt', order: `(?:podes |pode |por favor,? )?(?:liga|ligue|ligar|telefona|telefone|telefonar) (?:agora |já )?(?:para |pra |ao |à )(?:o |a )?${NAME}`, and: 'e|e depois', to: 'para',
     says: '(?:diz|diga|pergunta|pergunte|deseja|deseje|agradece|agradeça|lembra|lembre|avisa|avise)(?:-?(?:lhe|lhes|a|o))?|(?:dá|dê)(?:-lhe)? os parabéns|(?:parabeniza|parabenize|cumprimenta|cumprimente|convida|convide)(?:-?(?:a|o))?|(?:dizer|perguntar|desejar|agradecer)(?:-?lhe)?', asks: '(?:pergunta|pergunte|perguntar)(?:-?lhe)?', object: '(?: a (?:ela|ele))?', question: 'se|quando|onde|como|por ?que|porquê|o que|quem|quanto|qual' },
-  { order: `(?:kun je |wil je |alsjeblieft )?(?:bel|bellen|telefoneer) ${NAME}`, and: 'en|dan|en dan', to: 'om te',
+  { lang: 'nl', order: `(?:kun je |wil je |alsjeblieft )?(?:bel|bellen|telefoneer) ${NAME}`, and: 'en|dan|en dan', to: 'om te',
     says: 'zeg|vraag|wens|feliciteer|bedank|vertel|groet|nodig|herinner|zeggen|vragen|wensen|feliciteren|bedanken', asks: 'vraag|vragen', object: '(?: (?:hem|haar|hun|aan hem|aan haar))?', question: 'of|wanneer|waar|hoe|waarom|wat|wie|welk|hoeveel' },
 ].map((t) => ({ ...t, line: new RegExp(`^${t.order}(?:\\s+op)?${AND(t.and, t.to)}((?:${t.says})${E}.*)$`, 'iu'), asking: new RegExp(`^(?:${t.asks})${t.object}${E},?\\s*(?:${t.question})(?:${E}|(?<=['’]))`, 'iu') }));
 const MONTHS = 'janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre|gennaio|febbraio|aprile|maggio|giugno|luglio|settembre|ottobre|novembre|dicembre|janeiro|fevereiro|março|maio|junho|julho|setembro|outubro|novembro|dezembro|januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december'; const HOURS = "minuit|midi|medianoche|mediodía|mezzanotte|mezzogiorno|meia-noite|meio-dia|middernacht|midnight|noon";
@@ -40,7 +40,7 @@ function abroad(text, { app: APP, appOf }) {
     if (mid) { app = appOf(mid[1]); name = name.slice(0, mid.index); } else if (late) { app = appOf(late[1]); about = about.slice(0, late.index); }
     name = name.replace(/^(?:s['’]il te pla[iî]t|por favor|per favore|alsjeblieft|even|maintenant|vite|ahora|adesso|subito|nu|meteen)\s+/iu, '').replace(/[\s,]+(?:maintenant|tout de suite|ahora(?: mismo)?|ya|adesso|subito|agora|já|nu|meteen|even|s['’]il te pla[iî]t|por favor|per favore|alsjeblieft|encore|de nuevo|otra vez|di nuovo|de novo|opnieuw)$/iu, '').trim();
     const bare = name.replace(MINE, ''); const told = about.replace(PAST, ' '); const asking = k.asking.exec(told); const rest = asking ? told.slice(asking[0].length) : told;
-    if (!/^\p{L}[\p{L}\p{M}.'’ -]*$/u.test(bare) || bare.split(' ').length > 3 || NOBODY.test(bare) || TIME.test(bare) || WAY.test(bare) || about.length < 8 || PREPARED.test(about) || FOR_ME.test(about) || TIME.test(rest) || WAY.test(rest) || (!asking && SEEK.test(rest))) return null;
+    if (!/^\p{L}[\p{L}\p{M}.'’ -]*$/u.test(bare) || bare.split(' ').length > 3 || NOBODY.test(bare) || TIME.test(bare) || WAY.test(bare) || about.length < 8 || PREPARED.test(about) || FOR_ME.test(about) || TIME.test(rest) || WAY.test(rest) || (!asking && SEEK.test(rest)) || !person(name, [k.lang]) || !known(about, name, [k.lang])) return null;
     return { name, app, about };
   }
   return null;
