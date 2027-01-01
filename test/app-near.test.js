@@ -31,6 +31,13 @@ for (const gain of [0, -30]) test(`near: a television goes on, 12 to 24 dB softe
   const still = await scene({ gain }); assert.ok(still.end(), 'alone it ends'); const alone = still.end().t - still.last; assert.ok(alone < 2.3, `${alone}`); // the two seconds that it waits after a pause
   for (const tv of [-32, -38, -44]) { const x = await scene({ tv, gain }); assert.ok(x.end(), `it ends beside a television at ${tv + 20} dB`); assert.ok(x.end().t - x.last < alone + 0.3, `${tv}: ${x.end().t - x.last} against ${alone}`); assert.match(x.end().text, /^(?:word ?){8}(?:film)?$/, 'all of theirs, and of the film at most the word that began as they ended'); }
 });
+test('near: others whose loudness is known are not the speaker who got softer, neither in a pause of theirs nor when they have finished', () => {
+  const run = (know) => { const n = createNear(); let i = 0; const say = (db, k) => { for (let q = 0; q < k; q++) { n.level(db + [0, -2, 1.5, -3, 0.5, -1, 2, -2.5][i++ % 8], true); } }; say(-31, 400); for (let q = 0; q < 170; q++) n.level(-70, false); const others = n.others(-13); n.begin(); if (know) n.know(others); say(-13, 30); say(-31, 36); const pause = n.only(); say(-31, 12); say(-13, 40); const end = n.only(); say(-31, 36); return { others, pause, end, after: n.only(), beside: n.beside() }; }; // they had been silent for five seconds when they were called
+  const x = run(true); assert.ok(x.others > -32 && x.others < -27, String(x.others)); assert.deepStrictEqual([x.pause, x.end, x.after], [true, false, true]); assert.ok(x.beside && x.beside.pauses.length === 1, 'their pause is known, and what the others said in it is left out'); const y = run(false); assert.ok(!y.pause && !y.after, 'by the last five seconds alone that cannot be told');
+  const still = createNear(); for (let i = 0; i < 400; i++) still.level(-70, false); assert.strictEqual(still.others(-13), null, 'nobody was there');
+  const soft = createNear(); for (let i = 0; i < 60; i++) soft.level(-70, false); for (let i = 0; i < 40; i++) soft.level(-16, true); for (let i = 0; i < 60; i++) soft.level(-70, false); assert.strictEqual(soft.others(-13), null, 'the same person, a little softer a moment ago, is nobody else');
+});
+
 test('near: called while others talk without a break, in a train or beside a television: the nearer voice begins a sentence of its own, is understood, and ends although the others go on', async () => {
   for (const tv of [-34, -40]) {
     const x = hears({ secs: 20, build: (a, b) => { voice(b, 0.2, 60, tv, { dull: true, seed: 11 }); x0.end = voice(a, 7, 8, -20); } }); x.me = at(7, 8); x.others = at(0.2, 60); const text = x.text; x.text = (w) => text(w).replace(/^((?:film ?)*)word/, '$1Hey SwoopDive,');
