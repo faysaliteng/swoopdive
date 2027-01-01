@@ -51,9 +51,9 @@ test('a headset that is plugged in is taken when the computer changes to it, and
 });
 
 /** The one who looks after it, with a made-up Windows, Mac or Linux. */
-function care({ platform = 'win32', mics = [], off = [], allowed = 'granted', answers = {}, run = null, hushed = '', ask = null } = {}) {
-  const w = { mics, off, allowed, events: [], pages: [], reopened: 0, settings: 0, asked: [], chosen: [], hushed, wanted: true, now: 1e6 };
-  w.c = createMicCare({ platform, every: 15, allowed: () => w.allowed, ask, wanted: () => w.wanted, emit: (e) => w.events.push(e), page: (e) => w.pages.push(e), reopen: () => { w.reopened++; }, settings: () => { w.settings++; }, choose: async (n) => { w.chosen.push(n); return { ok: true }; }, clock: () => w.now, hushed: (x) => { if (x !== undefined) w.hushed = x; return w.hushed; }, run: run || (async () => null),
+function care({ platform = 'win32', mics = [], off = [], allowed = 'granted', answers = {}, run = null, hushed = '', ask = null, self = false, agreed = false } = {}) {
+  const w = { mics, off, allowed, events: [], pages: [], reopened: 0, settings: 0, asked: [], chosen: [], hushed, agreed, wanted: true, now: 1e6 };
+  w.c = createMicCare({ platform, every: 15, allowed: () => w.allowed, ask, wanted: () => w.wanted, emit: (e) => w.events.push(e), page: (e) => w.pages.push(e), reopen: () => { w.reopened++; }, settings: () => { w.settings++; }, choose: async (n) => { w.chosen.push(n); return { ok: true }; }, clock: () => w.now, hushed: (x) => { if (x !== undefined) w.hushed = x; return w.hushed; }, self: () => self, agreed: (x) => { if (x !== undefined) w.agreed = x; return w.agreed; }, run: run || (async () => null),
     native: async (x) => { w.asked.push(x); if (x.do === 'mics') return platform === 'win32' ? { ok: true, mics: w.mics, off: w.off } : null; return answers[x.do] ? answers[x.do](w) : { ok: true }; } });
   w.last = () => w.events.filter((e) => e.kind === 'mic_trouble').pop() || { on: false }; return w;
 }
@@ -79,6 +79,23 @@ test('one that is switched off in Windows is switched on, a muted one is made au
   const w = care({ mics: [{ id: 'x', name: 'Built', state: 'off' }] }); w.c.failed({ why: 'none' }); await soon(); assert.equal(w.last().button, 'Switch it on'); assert.ok(!w.asked.some((a) => a.do === 'mend')); await w.c.fix(); assert.deepEqual(w.asked.find((a) => a.do === 'mend'), { do: 'mend', mic: 'x' }); w.c.close();
   const m = care({ mics: [{ id: 'y', name: 'Headset (USB)', state: 'on', usual: true, muted: true, loud: 90 }] }); m.c.opened({ name: 'Headset (USB)' }); m.c.sound(zeros(5)); assert.deepEqual(m.pages, [{ kind: 'mic_look', name: 'Headset (USB)', stay: false }]); m.c.looked({ name: 'Headset (USB)', sound: false, found: '' }); await soon(); assert.match(m.last().text, /is muted/); assert.equal(m.last().button, 'Unmute it');
   assert.ok(!m.asked.some((a) => a.do === 'mend'), 'a mute is a wish of the user'); await m.c.fix(); assert.ok(m.asked.some((a) => a.do === 'mend' && a.mic === 'y')); m.c.sound(new Float32Array([0, 0.001])); assert.equal(m.last().on, false); m.c.close();
+});
+
+test('by itself: one that is found muted or switched off is switched on and said, without a card; what somebody switches off while they are heard stays off', async () => {
+  const mend = (w) => { w.mics = w.mics.map((m) => ({ ...m, state: 'on', muted: false, loud: 80 })); return { ok: true }; }; const mute = () => [{ id: 'y', name: 'Headset', state: 'on', usual: true, muted: true, loud: 90 }]; const silent = async (w) => { w.now += 20000; w.c.sound(zeros(5)); w.c.looked({ name: 'Headset', sound: false, found: '' }); await soon(); };
+  const m = care({ self: true, mics: mute(), answers: { mend } }); m.c.opened({ name: 'Headset' }); await silent(m); assert.deepEqual(m.asked.filter((a) => a.do === 'mend'), [{ do: 'mend', mic: 'y' }]); assert.equal(m.reopened, 1); assert.deepEqual(m.events, [{ kind: 'mic_other', text: 'The microphone “Headset” was muted or turned down. I have turned it up.' }]);
+  m.c.sound(new Float32Array([0, 0.01])); m.mics = mute(); await silent(m); assert.equal(m.asked.filter((a) => a.do === 'mend').length, 1, 'the user has muted it while it heard them'); assert.equal(m.last().button, 'Unmute it'); m.c.close();
+  const d = care({ self: true, mics: [{ id: 'x', name: 'Built', state: 'off' }], answers: { mend } }); d.c.failed({ why: 'none' }); await soon(); assert.ok(d.asked.some((a) => a.do === 'mend' && a.mic === 'x')); assert.equal(d.events.length, 1); assert.match(d.events[0].text, /switched it on/); d.c.opened({ name: 'Built' }); assert.ok(!d.last().on);
+  d.mics = [{ id: 'x', name: 'Built', state: 'off' }]; d.c.failed({ why: 'none' }); await soon(); assert.equal(d.asked.filter((a) => a.do === 'mend').length, 1, 'never twice: somebody wants it off'); assert.equal(d.last().button, 'Switch it on'); d.c.close();
+  const f = care({ self: true, mics: mute(), answers: { mend: () => ({ ok: false, error: 'no right to do that' }) } }); f.c.opened({ name: 'Headset' }); await silent(f); assert.equal(f.last().on, true, 'it did not work: then it is said, with the button'); f.c.close();
+  const h = care({ self: true, mics: mute(), hushed: 'muted' }); h.c.opened({ name: 'Headset' }); await silent(h); assert.ok(!h.asked.some((a) => a.do === 'mend'), 'they have put the message away'); h.c.close();
+  const p = care({ platform: 'darwin', self: true, run: async (_f, a) => { p.ran = (p.ran || []).concat(a[1]); return /set volume/.test(a[1]) ? '' : '0'; } }); p.c.opened({ name: 'Headset' }); await silent(p); assert.ok(p.ran.some((x) => /set volume input volume/.test(x))); p.c.close();
+});
+
+test('the switch for privacy in Windows goes for all programs: by itself only after the user has turned it on here once', async () => {
+  const flip = (x) => { x.off = []; return { ok: true, done: ['a'], left: [] }; }; const w = care({ self: true, off: ['all'], answers: { flip } }); w.c.failed({ why: 'off' }); await soon(); assert.ok(!w.asked.some((a) => a.do === 'flip')); assert.equal(w.last().button, 'Turn it on'); assert.equal((await w.c.fix()).ok, true); assert.equal(w.agreed, true); w.c.close();
+  const v = care({ self: true, agreed: true, off: ['all'], answers: { flip } }); v.c.failed({ why: 'off' }); await soon(); assert.ok(v.asked.some((a) => a.do === 'flip')); assert.equal(v.events.length, 1); assert.match(v.events[0].text, /I have turned that on again/); v.c.close();
+  const r = care({ self: true, agreed: true, off: ['rule'] }); r.c.failed({ why: 'off' }); await soon(); assert.ok(!r.asked.some((a) => a.do === 'flip'), 'the rule of an administrator is not touched'); r.c.close();
 });
 
 test('a quiet room is no fault, and neither is one that the computer itself makes still between two sentences', async () => {

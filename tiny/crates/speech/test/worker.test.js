@@ -3,7 +3,7 @@
  * The process itself: how it ends, what it says when something is missing or damaged, and that it writes down the same as today's worker. SPEECH_BIN, SPEECH_LIB; with SPEECH_MODELS (test/sounds.js) also what needs the models.
  * The spoken sentences are made by the Mac's own voice into a file; nothing is ever played.
  */
-const { test, after } = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { execFileSync, spawn } = require('child_process'); const { open, pack } = require('./worker'); const S = require('./sounds');
+const { test, after } = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path'); const vm = require('vm'); const { execFileSync, spawn } = require('child_process'); const { open, pack } = require('./worker'); const S = require('./sounds');
 const BIN = process.env.SPEECH_BIN; const LIB = process.env.SPEECH_LIB; const skip = !(BIN && LIB) && 'SPEECH_BIN and SPEECH_LIB'; const heavy = skip || (!(S.dir && process.platform === 'darwin') && 'SPEECH_MODELS, on a Mac'); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'swoopdive-worker-')); const all = new Set(); after(() => { for (const w of all) w.kill(); fs.rmSync(tmp, { recursive: true, force: true }); });
 const start = (kind, which, o) => { const w = open(kind, which, o); all.add(w); return w; }; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const soon = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error(`not within ${ms} ms`); })]);
 const spoken = (text, voice = 'Samantha') => { const f = path.join(tmp, `${voice}-${text.length}.wav`); if (!fs.existsSync(f)) execFileSync('say', ['-v', voice, '-o', f, '--data-format=LEI16@16000', text]); const s = S.wav(f); const x = S.room(s.length + 40000); s.forEach((v, i) => { x[i + 8000] += v; }); return x; };
@@ -24,6 +24,16 @@ test('a missing or strange library is a word to the app, and the process goes on
 });
 test('sound before the model is there is no mistake', { skip }, async () => { const w = start('rust', 'voice'); for (let i = 0; i < 100; i++) w.post(new Float32Array(512)); w.post(new Float32Array(0)); w.post({ op: 'begin', args: ['tap', 'a'] }); w.post({ op: 'nothing of the kind' }); w.post({ op: 'alive', sent: 3 }); const m = await w.until((x) => x.kind === 'alive'); assert.strictEqual(m.sent, 3); w.kill(); await w.exit; });
 
+test('the ones that wait for a word stand side by side: each asks its own, and only the name goes when no name is wanted', () => {
+  const asked = []; const native = new Proxy({ cpus: 4 }, { get: (o, k) => (k in o ? o[k] : (...a) => { asked.push([k, a[0]]); return k === 'spotterResult' ? '{"keyword":"x"}' : true; }) }); const host = vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'host.js'), 'utf8'))(native, { '/a.js': 1 }, () => (_e, need, m) => { m.exports = need('sherpa-onnx-node'); });
+  const { KeywordSpotter } = host.load('/a.js'); const n = new KeywordSpotter({ keywordsFile: 'C:\\tmp\\name-12.txt' }); const s = new KeywordSpotter({ keywordsFile: '/tmp/stop-12.txt' }); asked.length = 0;
+  for (const x of [n, s, n]) { const q = x.createStream(); q.acceptWaveform({ samples: null }); x.isReady(q); x.decode(q); x.getResult(q); } assert.deepStrictEqual(asked.map((a) => a[1]), ['name', 'stop', 'name'].flatMap((x) => Array(5).fill(x)));
+});
+test('“Stop” is a stop and the name is the name, also after the other one was heard', { skip: heavy || (!fs.existsSync(path.join(S.dir, 'spot', 'en.phone')) && 'the part that hears the name'), timeout: 120000 }, async () => {
+  const w = start('rust', 'voice'); const got = []; w.on((m) => { if (['halt', 'stop', 'maybe', 'wake'].includes(m.kind)) got.push(m.kind); }); w.post({ op: 'spot', dir: path.join(S.dir, 'spot'), name: 'Alex', tmp }); w.post(S.load('quick')); await w.until((m) => m.kind === 'ready', 90000); w.post({ op: 'wake', args: [true] });
+  const says = async (text) => { got.length = 0; w.post({ op: 'work', args: [true] }); w.post({ op: 'job', args: [true] }); await play(w, spoken(text), { fast: 1 }); await sleep(600); return [...new Set(got)]; };
+  assert.deepStrictEqual(await says('Stop.'), ['halt', 'stop']); assert.deepStrictEqual(await says('Hey Alex.'), ['maybe', 'wake']);
+});
 test('the same words as today, one after the other and two at once', { skip: heavy, timeout: 240000 }, async () => {
   const says = [['Open the calculator and work out twelve times nine.', 'Samantha'], ['Schreibe eine Mail an meine Schwester.', 'Anna'], ['Stop.', 'Daniel'], ['Please move all pictures of the last week into a new folder.', 'Karen']]; const x = says.map((s) => spoken(...s));
   const run = async (kind) => { const w = start(kind, 'voice'); w.post(S.load('quick')); await w.until((m) => m.kind === 'ready', 90000); const out = []; for (const [i, s] of x.entries()) { const over = w.until((m) => m.kind === 'final' && m.id === i, 60000); w.post({ op: 'begin', args: ['tap', i] }); await play(w, s); out.push((await over).text); } w.kill(); await w.exit; return out; };

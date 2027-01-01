@@ -56,8 +56,9 @@ function openChat(elements, people, { field = null } = {}) {
   const far = (e) => e.frame.x >= own.frame.x + own.frame.w; const press = (e) => /link|button/i.test(`${e.kind || ''} ${e.role || ''}`); const inside = (e, l) => mid(e) >= l.frame.x && mid(e) <= l.frame.x + l.frame.w && e.frame.y >= l.frame.y - 4 && e.frame.y + e.frame.h <= l.frame.y + l.frame.h + 4;
   const column = column1.filter((e) => !(far(e) && (press(e) || column1.some((l) => l !== e && far(l) && press(l) && inside(e, l)))));
   if (!column.length) return { who: null, field: own, lines: [], why: 'the headline of this chat cannot be read' };
+  // The title of the window counts as well, for a chat in a window of its own has the name there; but the headline of the chat begins below it (Windows).
   // What was scrolled out over the upper edge is no headline, although it stands higher than the one of the chat; nor is a long message that is only half out of it.
-  const inside1 = column.filter((e) => !e.off && !e.above); const seen = inside1.length ? inside1 : column; const first = seen[0].frame.y; const head = seen.filter((e) => e.frame.y - first < 46); const who = people.find((p) => head.some((e) => named(text(e), p))) || null;
+  const inside1 = column.filter((e) => !e.off && !e.above); const seen = inside1.length ? inside1 : column; const first = (seen.find((e) => !e.bar) || seen[0]).frame.y; const head = seen.filter((e) => e.bar || e.frame.y - first < 46); const who = people.find((p) => head.some((e) => named(text(e), p))) || null;
   const lines = column.filter((e) => !head.includes(e) && !/button|menu|image/i.test(e.kind || '')).map(text);
   // Two entries of the very same name in the list: nobody can tell from outside which of them is meant.
   // While something is searched for, one and the same chat can stand there twice, in what was found and in the list behind it: then its last message is the same too.

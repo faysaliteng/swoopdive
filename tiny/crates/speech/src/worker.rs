@@ -4,7 +4,7 @@
 use crate::{c_api, engines::*, pipe, sounds::{tone_of, Spectrum}};
 use rquickjs::{function::Opt, CatchResultExt, Context, Ctx, Exception, Function, Object, Result as Js, Runtime, TypedArray};
 use serde_json::{json, Value};
-use std::{cell::{Cell, OnceCell, RefCell}, io::Write, path::PathBuf, rc::Rc, sync::mpsc, thread};
+use std::{cell::{Cell, OnceCell, RefCell}, collections::HashMap, io::Write, path::PathBuf, rc::Rc, sync::mpsc, thread};
 
 /// The lines that are the same in Electron. The ones that depend on each other find each other by these names; tests/files.rs sees to it that none is missing when one of them asks for a new one.
 pub const FILES: &[(&str, &str)] = &[
@@ -46,7 +46,7 @@ fn parse(s: &str) -> Value { serde_json::from_str(s).unwrap_or(Value::Null) }
 fn samples(x: &TypedArray<'_, f32>) -> Vec<f32> { unsafe { x.as_bytes() }.map(|b| b.chunks_exact(4).map(|x| f32::from_ne_bytes([x[0], x[1], x[2], x[3]])).collect()).unwrap_or_default() }
 
 #[derive(Default)]
-struct Room { sherpa: OnceCell<&'static c_api::Sherpa>, vad: RefCell<Option<Vad>>, spotter: RefCell<Option<Spotter>>, voices: RefCell<Option<Voices>>, n: Cell<u32> }
+struct Room { sherpa: OnceCell<&'static c_api::Sherpa>, vad: RefCell<Option<Vad>>, spotters: RefCell<HashMap<String, Spotter>>, voices: RefCell<Option<Voices>>, n: Cell<u32> }
 
 /// What the script may ask of Rust.
 fn native<'js>(ctx: &Ctx<'js>, lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c_api::Sherpa, Job)>, out: Rc<dyn Fn(&str, &[u8])>) -> Js<Object<'js>> {
@@ -66,13 +66,14 @@ fn native<'js>(ctx: &Ctx<'js>, lib: PathBuf, jobs: mpsc::Sender<(u32, &'static c
     give!(room, "vadDetected", move || room.vad.borrow().as_ref().is_some_and(Vad::detected));
     give!(room, "vadPop", move || if let Some(v) = &*room.vad.borrow() { v.pop() });
     give!(room, "vadReset", move || if let Some(v) = &*room.vad.borrow() { v.reset() });
-    let lib = sherpa.clone(); give!(room, "spotter", move |ctx: Ctx<'js>, c: String, names: String| -> Js<()> { *room.spotter.borrow_mut() = None; let s = fail(&ctx, Spotter::new(lib(&ctx)?, &parse(&c), &names))?; *room.spotter.borrow_mut() = Some(s); Ok(()) });
-    give!(room, "spotterDrop", move || { *room.spotter.borrow_mut() = None; });
-    give!(room, "spotterStream", move |ctx: Ctx<'js>| -> Js<()> { if let Some(s) = &mut *room.spotter.borrow_mut() { fail(&ctx, s.begin())?; } Ok(()) });
-    give!(room, "spotterAccept", move |x: TypedArray<'js, f32>| if let Some(s) = &*room.spotter.borrow() { s.accept(&samples(&x)) });
-    give!(room, "spotterReady", move || room.spotter.borrow().as_ref().is_some_and(Spotter::ready));
-    give!(room, "spotterDecode", move || if let Some(s) = &*room.spotter.borrow() { s.decode() });
-    give!(room, "spotterResult", move || room.spotter.borrow().as_ref().map_or_else(|| "{}".to_string(), Spotter::result));
+    // Two listen side by side, one for the name and one for "stop". A new one takes the place of the old one of its kind only.
+    let lib = sherpa.clone(); give!(room, "spotter", move |ctx: Ctx<'js>, of: String, c: String, names: String| -> Js<()> { room.spotters.borrow_mut().remove(&of); let s = fail(&ctx, Spotter::new(lib(&ctx)?, &parse(&c), &names))?; room.spotters.borrow_mut().insert(of, s); Ok(()) });
+    give!(room, "spotterDrop", move |of: String| { room.spotters.borrow_mut().remove(&of); });
+    give!(room, "spotterStream", move |ctx: Ctx<'js>, of: String| -> Js<()> { if let Some(s) = room.spotters.borrow_mut().get_mut(&of) { fail(&ctx, s.begin())?; } Ok(()) });
+    give!(room, "spotterAccept", move |of: String, x: TypedArray<'js, f32>| if let Some(s) = room.spotters.borrow().get(&of) { s.accept(&samples(&x)) });
+    give!(room, "spotterReady", move |of: String| room.spotters.borrow().get(&of).is_some_and(Spotter::ready));
+    give!(room, "spotterDecode", move |of: String| if let Some(s) = room.spotters.borrow().get(&of) { s.decode() });
+    give!(room, "spotterResult", move |of: String| room.spotters.borrow().get(&of).map_or_else(|| "{}".to_string(), Spotter::result));
     let lib = sherpa; give!(room, "voices", move |ctx: Ctx<'js>, c: String| -> Js<()> { let v = fail(&ctx, Voices::new(lib(&ctx)?, &parse(&c)))?; *room.voices.borrow_mut() = Some(v); Ok(()) });
     give!(room, "voicesCompute", move |ctx: Ctx<'js>, x: TypedArray<'js, f32>| -> Js<TypedArray<'js, f32>> { let b = room.voices.borrow(); let v = fail(&ctx, b.as_ref().ok_or_else(|| "The part that tells voices apart is not there.".to_string()).and_then(|v| v.compute(&samples(&x))))?; TypedArray::new(ctx.clone(), v) });
     o.set("read", Function::new(ctx.clone(), |ctx: Ctx<'js>, f: String| fail(&ctx, std::fs::read(&f).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|e| format!("{f}: {e}"))))?)?;
