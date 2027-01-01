@@ -149,12 +149,14 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
   async function ask(t) {
     if (running) { t.again = true; return; }
     if (t.call && (t.first == null || !t.on || (!t.call.read && at - t.first > ms(900))) && await other(t)) return;
-    const to = at; t.asked = at; t.again = false; const t0 = clock(); t.apart = !!beside(t);
+    const to = at; const over1 = !t.on; t.asked = at; t.again = false; const t0 = clock(); t.apart = !!beside(t);
     running = (async () => { try { return String((await write(t.heard = sound(t, to))) || '').trim(); } catch (e) { emit({ kind: 'error', text: String((e && e.message) || e).slice(0, 200) }); return ''; } })();
     const text = await running; running = null; cost = Math.round(cost * 0.5 + (clock() - t0) * 0.5);
     if (turn !== t) { if (turn && turn.again) ask(turn); return; }
     let name = t.mode === 'wake' || t.teach ? null : called(text); if (name == null && t.byName) name = calledLike(text); t.text = name != null ? name : t.over ? without(text, t.over) : text; if (bare(t)) t.text = 'Stop.'; if (name != null) { t.early = false; t.named = true; } // the name may be said with the button down too
     t.upto = to; t.ms = clock() - t0; grown(t);
+    // The word was over when it was given to be read, it sounded like "stop", and it is written down as that. On a slow or busy computer somebody else has begun to talk meanwhile: that takes nothing back.
+    if (job && over1 && t.mode === 'wake' && t.halts && to >= t.haltAt && speaking == null && t.own == null && aloneStop(t.text)) { const said1 = t.text; turn = null; emit({ kind: 'stop', text: said1 }); return; }
     if (t.mode !== 'wake' && t.text && !t.early && !(t.follows && !theirs(t))) emit({ kind: 'partial', id: t.id, text: t.text });
     if (t.again && t.on) ask(t); else settle();
   }

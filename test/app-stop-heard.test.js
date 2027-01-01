@@ -72,6 +72,12 @@ test('stop among people who go on talking, as it was in a train: they run into t
   const other = ears({ name: 'Alex', text: () => 'Alex.', heard: (s, sure, at) => !sure && at >= ms(2750) && at < ms(3000) }); await before(other, 0.03); await other.say(LOUD, 256); await other.say(0.03, 2500); assert.ok(!other.of('stop')); assert.strictEqual(other.out.filter((e) => e.kind === 'halt').pop().on, false, 'the name alone: the hands go on by themselves');
 }));
 
+test('a slow or busy computer: “stop” is written down only when somebody else has begun to talk again, and it still counts at once; “stop at the third picture”, said to somebody else, does not', back(async () => {
+  const loud = (s) => s.filter((v) => Math.abs(v) > 0.2).length > ms(200); let read = null; const make = (words) => ears({ name: 'Alex', text: async (s) => { if (!loud(s)) return 'So what does it mean'; await new Promise((r) => { read = r; }); return words; }, heard: (s, sure) => loud(s) && sure === true });
+  for (const [words, long, stops] of [['Stop.', 320, true], ['Stop at the third picture.', 1100, false]]) {
+    const x = make(words); await x.say(0.03, 1500); await x.say(0, 500); read = null; await x.say(0.3, long); await x.say(0, 200); assert.ok(read, 'it is being read'); for (let i = 0; i < 3; i++) { await x.say(0.12, 200); await x.say(0, 128); } await x.say(0.12, 200); assert.ok(!x.of('stop')); read(); await rest(5); await x.say(0.12, 64); assert.strictEqual(!!x.of('stop'), stops, `${words} ${x.kinds()}`); read(); }
+}));
+
 test('two words of somebody further away that only sound like "stop" end no job where people talk all around; the same from somebody in a still room does, and so does a soft "stop" that was written down', back(async () => {
   const loud = (s) => s.filter((v) => Math.abs(v) > 0.1).length > ms(300); const run = async ({ others, says }) => { let at1 = 0; const x = ears({ name: 'Alex', job: false, text: (s) => (loud(s) ? 'Alex, count slowly to ten.' : says), heard: (s, sure, at) => at1 > 0 && at >= at1 });
     for (let i = 0; i < 5; i++) { await x.say(others, 700); await x.say(0, 200); } await x.say(0.3, 1500); await x.say(0, 2600); assert.ok(x.out.some((e) => e.kind === 'final' && e.text === 'count slowly to ten.'), x.kinds().join()); x.ears.job(true); x.out.length = 0; await x.say(others, 320); await x.say(0, 320); at1 = x.at; await x.say(0.02, 640); await x.say(0, 1500); return x; };
