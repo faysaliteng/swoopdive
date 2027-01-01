@@ -69,3 +69,8 @@ test('near: while a card asks, its time stands still for that voice and for word
 test('near: only numbers are kept, and an hour of listening does not make them more', () => {
   const n = createNear(); const f = new Float32Array(512); const r = noise(9); for (let i = 0; i < 9000; i++) { for (let k = 0; k < 512; k += 8) f[k] = r() * (i % 40 < 25 ? 0.1 : 0.001); n.hear(f, i % 40 < 25); if (i % 1000 === 0) n.begin(); } assert.ok(n.state.n <= 4096); assert.strictEqual(typeof n.state.speaker, 'number');
 });
+
+test('near: whoever speaks up, nearer than somebody who has been talking for a while, is heard as a new voice, also when the word swells; the same person getting louder in their first second is not', () => {
+  const run = (talked, rise, swell = 0) => { const n = createNear(); let i = 0; const say = (db, k, on = true) => { for (let q = 0; q < k; q++) n.level(db + (on ? [0, -1, 0.5, -1.5][i++ % 4] : 0), on); }; say(-70, 120, false); say(-36, talked); assert.ok(n.rose() > 0, 'the first one speaks up out of a still room'); for (let q = 1; q <= swell; q++) say(-36 + (rise * q) / (swell + 1), 3); say(-36 + rise, 24); return n.rose(); };
+  for (const swell of [0, 3]) { const at = run(110, 10, swell); assert.ok(at > 0 && at < 1.4 * RATE, `10 dB nearer, swelling in ${swell} steps: ${at}`); } assert.strictEqual(run(110, 5), null, 'a louder word of the same person'); assert.strictEqual(run(22, 10), null, 'they have only just begun');
+});
