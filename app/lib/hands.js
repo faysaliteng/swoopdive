@@ -112,7 +112,7 @@ function createHands({ core, make, sleep = wait, now = Date.now, open = null, ma
   }
   let clocks = []; let ticks = false;
   const state = async (place, folk) => {
-    let v = await see(place); if (!v.ok) return v; let s = callState(v.elements, folk); if (v.part && !s.state) { v = await see(place, { whole: true }); if (!v.ok) return v; s = callState(v.elements, folk); if (v.part && !s.state) return later(`${place.page || place.app} could not be read in time`); } // “no call” counts only when everything was read
+    let v = await see(place); if (!v.ok) return v; let s = callState(v.elements, folk, !!place.spoken); if (v.part && !s.state) { v = await see(place, { whole: true }); if (!v.ok) return v; s = callState(v.elements, folk, !!place.spoken); if (v.part && !s.state) return later(`${place.page || place.app} could not be read in time`); } // “no call” counts only when everything was read
     if (!s.clocks) { clocks = []; ticks = false; return { ok: true, ...s }; }
     // The time of a call goes on between two looks. Once it did, the call is on until its window is gone.
     if (s.clocks.some((c) => clocks.some((k) => k.at === c.at && c.s > k.s && c.s - k.s < 15))) ticks = true; clocks = s.clocks; return { ok: true, ...s, state: ticks ? 'on' : s.state };

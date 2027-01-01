@@ -1,0 +1,672 @@
+# and send it
+out|I want to finish this mail and send it
+out|I want to complete this form and submit it
+out|I need to finish the post and publish it
+stays|I'll finish it and send it
+keep|Send Ana a message that I am late, but first show me what you wrote
+keep|Send Ana a message that I am late, but first let me see it
+keep|Tell Ben that the boat leaves at nine, but before you send it read it to me
+go|Send Ana a message that we eat first and then walk
+go|Fill in the form, my name is Anna Berg, I have no phone number, and send it
+go|Fill in the form, my name is Anna Berg, I live in Berlin, and submit it
+go|Fill in the form, I am Anna Berg, and submit it
+go|Fill in the form, I live in Berlin, and submit it
+go|Fill in the form, I want two tickets, and send it
+go|Fill in the contact form, I want a quote for a new roof, and send it
+go|Fill in the contact form, I need a quote and submit it
+go|Fill out the form, I need a quote, then submit it
+go|Fill out the form with my name, I need a quote for two rooms, and then send it
+go|Write an email to my boss, I'm sick today, and send it
+go|Write an email to my boss, I am sick, and send it
+go|Write an email to my boss. I'm sick today, and send it.
+go|Write an email to my landlord, I have no hot water, and send it
+go|Write an email to my landlord, I need the deposit back, then send it
+go|Write an email to support, I can't log in, and send it
+go|Write an email to support, I forgot my password, and send it
+go|Write an email to the school, I can't come to the meeting, and send it
+go|Write an email to Ben, I can't come on Friday, and send it
+go|Write a mail to Ben, I can't come on Friday and send it
+go|Write a message to Ben, I'm late, and send it
+go|Write Ben a message, I'm late, and send it
+go|Write Ben I'm late and send it
+go|Write Ana, I'm late, and send it
+go|Write Ana I love her and send it
+go|Write a post, I'm looking for a flat in Berlin, and post it
+go|Write a post, I sell my old bike for 100 euros, and post it on Facebook
+go|Write a post, we are open on Sunday, and post it
+go|Write a post, we are open on Sunday and publish it
+go|Write a post that we are open on Sunday and publish it
+go|Write a post that I'm looking for a flat and post it
+go|Write a post about my trip, I was in Rome, and post it
+go|Write a post about my trip, I loved the food, then post it on Instagram
+go|Write a tweet, I love Mondays, and post it
+go|Write a comment, I love this song, and post it
+go|Write a comment, I like it, and send it
+go|Write a review, I was there on Sunday, and post it
+go|Write a review for the hotel, I stayed two nights, and submit it
+go|Write a review, I loved it, and submit it
+go|Order the pizza, I want no onions, and send the order
+go|Apply for the job, I have five years of experience, and send it
+out|Apply for the job, I can start in May, and submit it
+go|Answer the mail, I agree, and send it
+go|Answer the mail, I'm fine with Friday, and send it
+go|Reply to Ben, I'm in, and send it
+go|Reply to Ben that I'm in and send it
+go|Attach the file I saved yesterday and send it
+go|Take the photo I took yesterday and post it
+go|Take the text I wrote this morning and send it to Ana
+go|Copy the text I wrote and send it to Ana
+go|Take the picture, I want the one with the dog, and post it
+go|Open the mail I wrote yesterday and send it
+go|Open the draft I wrote yesterday and send it
+go|Open the draft, I finished it, and send it
+go|I checked it, and send it now
+go|I read it, now send it
+go|I have read it and send it please
+go|I like it, and now send it
+go|I wrote a mail to Ben, open it and send it
+go|I have written an email, please check the spelling and send it
+go|I have written a post, correct it and post it
+go|I have a text in Notes, copy it and post it on Facebook
+go|I made a photo, take it from the desktop and post it
+go|I need an email to my boss that I'm sick, write it and send it
+go|I need a post about the ferry, write it and post it
+go|I want a post about the ferry, and post it on Facebook
+go|I'm sick, write my boss an email and send it
+go|I'm late, write Ana and send it
+go|We are closed on Monday, write a post and post it
+go|We need a post about the sale, and publish it
+go|We need a reply to Ben and send it
+go|I want to write Ana that I'm late and send it
+go|I want to write a post about my trip and publish it
+go|I want to write an email to Ben and send it
+go|I want to fill in this form and submit it
+go|I need to write an email to Ben and send it
+go|I'd like to write a post about my dog and post it
+go|I have to answer this mail and send it today
+go|Can you fill in the form, I am 34, and send it
+go|I want to send an email to Ben
+go|I want to write a message to my sister and send it
+go|I need to reply to Ana and send it
+go|I need to write a letter to the bank and send it
+go|I would like to write a review for the hotel and post it
+go|I'd like to write a comment under this video and post it
+out|I want to post something about my new job
+go|I want to post this photo and share it with my friends
+go|I have to fill out this form and submit it
+go|I need to fill out the contact form and send it
+go|We need to write a post for our page and publish it
+go|Write my boss I'm sick and send it
+go|Write my boss an email, I'm sick, and send it
+go|Write Ben I can't come and send it
+go|Write an email to my landlord, the heating is broken and I need someone to come, and send it
+go|Write an email to my landlord that the heating is broken and I need someone to come, and send it
+go|Write to my landlord. The heating is broken and I need help. Send it.
+go|Email the school, my son is ill, he can't come today, and send it
+go|Write a mail to the hotel, we arrive at ten, and send it
+out|Write a mail to the hotel, we will arrive at ten and send it
+go|Text Ben we are late and send it
+go|Write a post, I got a new job, and post it
+go|Write a post about our trip, we were in Rome, and publish it
+go|Write a complaint to the shop, I never got my parcel, and send it
+go|Fill in the form, I am 34 and I live in Berlin, and submit it
+go|Fill in the form with my name, I don't have a phone, and submit it
+go|Write an email to my teacher, I forgot my homework and I am sorry, and send it
+go|I'm late, write Ben a message and send it
+go|I have a meeting tomorrow so write to Ana and send it
+go|I can't come tomorrow, write that to Ben and send it
+go|I want you to write an email to Ben and send it
+go|I need you to write Ben an email and send it
+go|Write an email to Ben and send it
+go|Write a tweet I love this song and post it
+go|Write a mail to my boss about the holiday I want to take and send it
+go|Write a mail to my boss about the holiday I want in June and send it
+go|Write an email to the shop, I want my money back and send it
+go|Write an email to Ana, I miss you and I love you and send it
+go|Write Mum happy birthday and I love you and send it
+go|I want to read the mail from Ben, answer it and send it
+go|I want to change my address, fill in the form and submit it
+go|I need to change my address, so fill in the form and send it
+stays|Write a post about the ferry, I'll read it and send it
+stays|Write a post about the ferry. I'll check it and post it.
+stays|Write a mail to Ben, I will read it and send it
+stays|Write a mail to Ben, I want to read it and send it
+stays|Write a mail to Ben, I'll finish it and send it
+stays|Write a mail to Ben, I'll add the photo and send it
+stays|Write a mail to Ben and I will look at it and send it then
+stays|Write a mail to Ana, I'd rather read it and send it
+stays|Write a mail to Ana, I'll attach the photo and send it
+stays|Write a mail to Ana, I'll sign it and send it
+stays|Write a mail to Ana, I want to check the date and send it
+keep|Write a mail to Ana, I'll sign it and send it
+keep|Write a mail to Ana, I'll print it and send it
+keep|Write a mail to Ana, I'll add the photo and send it
+keep|Write a mail to Ana, I will translate it and then send it
+keep|Write a post, I'll add a picture and post it
+keep|Write a post, I check it and post it
+keep|Write a post, I read it and then post it
+keep|Write a post, we look at it together and post it
+keep|Write a mail to Ana, I want to sleep on it and send it tomorrow
+keep|Write a mail to Ana, I can read it and send it
+keep|Write a mail to Ana, I'll quickly read it and send it
+keep|Write a mail to Ana, I'd rather read it and send it
+keep|Write a mail to Ana, I'll take it from there and send it
+keep|Write a mail to Ana. I'll read it and send it.
+keep|Write a mail to Ana, I read it and send it myself
+keep|Write a mail to Ana, we'll read it and send it
+keep|I'll read it and send it
+keep|Fill in the form, I'll check it and submit it
+keep|Write a mail to Ana, I'll attach the photo and send it
+keep|Write a mail to Ana, I'll attach the file and then send it
+keep|Write a mail to Ana, I'll put my signature under it and send it
+keep|Write a mail to Ana, I'll translate it and send it
+keep|Write a mail to Ana, I'll fill in the rest and submit it
+keep|Write a mail to Ana, I'll add the picture and post it
+keep|Write a mail to Ana, I'll choose a photo and post it
+keep|Write a mail to Ana, I want to add a photo and post it
+keep|Write a mail to Ana, I want to read it and send it
+keep|Write a mail to Ana, I need to check the date and send it
+keep|Write a mail to Ana, we'll look at it together and send it
+keep|Write a mail to Ana, I'll take a look and send it
+keep|Write a mail to Ana, I'll go through it and then send it
+keep|Write a mail to Ana, I'll show it to my wife and send it
+keep|Write a mail to Ana, I'll ask my wife and then send it
+keep|Write a mail to Ana, I'll talk to Anna first and send it
+keep|Write a mail to Ana, I'll think about it and send it
+keep|Write a mail to Ana, I'll sleep on it and send it
+keep|Write a mail to Ana, I'll finish it and send it
+keep|Write a mail to Ana, I'll come back and send it
+keep|Write a mail to Ana, I will do it later and send it
+keep|Write a mail to Ana, I'd like to change a few words and send it
+keep|Write a mail to Ana, I'll copy it and post it
+keep|Write a mail to Ana, I'll open it on my phone and send it
+keep|Write a mail to Ana, I'm going to read it and send it
+keep|Write a mail to Ana, I can look over it and send it
+keep|Write a mail to Ana, I'll wait for the numbers and send it
+keep|Write a mail to Ana, I'll enter the amount and submit it
+keep|Fill in the form, I'll attach the photo and send it
+keep|Fill in the form, I'll attach the file and then send it
+keep|Fill in the form, I'll sign it and send it
+keep|Fill in the form, I'll put my signature under it and send it
+keep|Fill in the form, I'll print it and send it
+keep|Fill in the form, I'll translate it and send it
+keep|Fill in the form, I'll fill in the rest and submit it
+keep|Fill in the form, I'll add the picture and post it
+keep|Fill in the form, I'll choose a photo and post it
+keep|Fill in the form, I want to add a photo and post it
+keep|Fill in the form, I want to read it and send it
+keep|Fill in the form, I need to check the date and send it
+keep|Fill in the form, we'll look at it together and send it
+keep|Fill in the form, I'll take a look and send it
+keep|Fill in the form, I'll go through it and then send it
+keep|Fill in the form, I'll show it to my wife and send it
+keep|Fill in the form, I'll ask my wife and then send it
+keep|Fill in the form, I'll talk to Anna first and send it
+keep|Fill in the form, I'll think about it and send it
+keep|Fill in the form, I'll sleep on it and send it
+keep|Fill in the form, I'll finish it and send it
+keep|Fill in the form, I'll come back and send it
+keep|Fill in the form, I will do it later and send it
+keep|Fill in the form, I'd like to change a few words and send it
+keep|Fill in the form, I'll copy it and post it
+keep|Fill in the form, I'll open it on my phone and send it
+keep|Fill in the form, I'm going to read it and send it
+keep|Fill in the form, I can look over it and send it
+keep|Fill in the form, I'll wait for the numbers and send it
+keep|Fill in the form, I'll enter the amount and submit it
+keep|Write a post about the lake. I'll attach the photo and send it
+keep|Write a post about the lake. I'll attach the file and then send it
+keep|Write a post about the lake. I'll sign it and send it
+keep|Write a post about the lake. I'll put my signature under it and send it
+keep|Write a post about the lake. I'll print it and send it
+keep|Write a post about the lake. I'll translate it and send it
+keep|Write a post about the lake. I'll fill in the rest and submit it
+keep|Write a post about the lake. I'll add the picture and post it
+keep|Write a post about the lake. I'll choose a photo and post it
+keep|Write a post about the lake. I want to add a photo and post it
+keep|Write a post about the lake. I want to read it and send it
+keep|Write a post about the lake. I need to check the date and send it
+keep|Write a post about the lake. we'll look at it together and send it
+keep|Write a post about the lake. I'll take a look and send it
+keep|Write a post about the lake. I'll go through it and then send it
+keep|Write a post about the lake. I'll show it to my wife and send it
+keep|Write a post about the lake. I'll ask my wife and then send it
+keep|Write a post about the lake. I'll talk to Anna first and send it
+keep|Write a post about the lake. I'll think about it and send it
+keep|Write a post about the lake. I'll sleep on it and send it
+keep|Write a post about the lake. I'll finish it and send it
+keep|Write a post about the lake. I'll come back and send it
+keep|Write a post about the lake. I will do it later and send it
+keep|Write a post about the lake. I'd like to change a few words and send it
+keep|Write a post about the lake. I'll copy it and post it
+keep|Write a post about the lake. I'll open it on my phone and send it
+keep|Write a post about the lake. I'm going to read it and send it
+keep|Write a post about the lake. I can look over it and send it
+keep|Write a post about the lake. I'll wait for the numbers and send it
+keep|Write a post about the lake. I'll enter the amount and submit it
+# dictated
+out|Write an email to the shop, my parcel was not sent
+out|Write an email to the shop, the parcel has not been sent yet
+out|Write an email to the shop that my parcel has not been sent yet
+out|Write an email to the shop. My parcel has not been sent yet.
+out|Write an email to the shop. The parcel was not sent. I want my money back.
+out|Write an email to the shop and say the parcel has not been sent yet
+out|Write an email to the shop and ask why my parcel has not been sent yet
+out|Write an email to the shop and ask why the parcel was not sent
+out|Ask the shop why my parcel has not been sent yet
+out|Ask the shop if the parcel has already been sent
+out|Write to the shop, the invoice was not sent
+out|Write to the shop that they did not send the invoice
+out|Write the shop a message, they didn't send the invoice
+out|Write an email to support, my photos are not uploaded
+out|Write an email to support. My photos are not uploaded. What can I do?
+out|Write an email to support, my post was not published
+out|Write an email to support. My article is not online.
+out|Write an email to support that my post is not published
+out|Write an email to support about my post that was not published
+out|Write an email to HR, I did not send the form yet
+out|Write an email to my boss that I will send the report tomorrow
+out|Write an email to my boss. I will send the report tomorrow.
+out|Write an email to my boss, I'll send the report tomorrow
+out|Write an email to my boss and tell him I'll send the report myself
+out|Write an email to my boss. I'm sick. I'll send the doctor's note later.
+out|Write an email to my boss, I can't send the report today
+out|Write an email to my boss. I can't send the report today.
+out|Write an email to my teacher, I could not submit the homework
+out|Write an email to my teacher. I could not submit the homework in time.
+out|Write a message to Ana. I'll send you the photos tonight.
+out|Write a message to Ana, I'll send her the photos tonight
+out|Write a message to Ana that I'll send her the photos tonight
+out|Write a message to Ana and say I'll send the photos tonight
+out|Write Ana a message, she should not send the letter yet
+out|Write Ana a message. She should not send the letter yet.
+out|Write Ben an email, he should not publish the article yet
+out|Write Ben an email and ask him not to publish the article yet
+out|Write Ben an email and tell him to wait with the article
+out|Write Ben an email, the article is only a draft
+out|Write Ben an email. The article is only a draft.
+out|Write Ben an email with my draft
+out|Write Ben an email and attach the draft
+out|Write Ben an email about the draft of the contract
+out|Send Ben the first draft of the contract and ask what he thinks
+out|Write a post, our shop is not open today
+out|Write a post. Our shop is not open today.
+out|Write a post. We are closed today. We open again tomorrow.
+out|Write a post. I'll be live tonight at eight.
+out|Write a post. The new video is not online yet, it comes tomorrow.
+out|Write a post. The new album is out, have a look.
+out|Write a post. Check it out before it is gone.
+out|Write a post. Wait until you see this.
+out|Write a post. Don't forget to vote.
+out|Write a post. Never give up.
+out|Write a tweet. I have no words.
+out|Write a comment. I want to see more.
+out|Write a comment. Don't stop.
+out|Write a comment. I will wait for the next part.
+out|Write a comment. Keep it up.
+out|Write a comment, keep it up
+out|Write a comment, don't give up
+out|Write a comment, I can't wait to see more
+out|Write a reply, I'll check it and let you know
+out|Write a reply. I'll check it and let you know.
+out|Write a reply that I'll check it and let him know
+out|Reply I'll check it and let you know
+out|Reply that I want to read the contract first
+out|Reply that I want to read it first
+out|Reply that I need to check it first
+out|Reply, I need to check it first
+out|Reply. I need to check it first.
+out|Reply to Ben. I need to read it first.
+out|Reply to Ben, I need to read it first
+out|Answer Ben that I need to look at it first
+out|Answer Ben, I need to look at it first
+out|Tell Ben I have to look at it first
+out|Tell Ben that I have to read the contract before I sign
+out|Tell Ben he should show it to me first
+out|Tell Ben to show me the plan first
+out|Tell Ben I want to see the plan before he sends it
+out|Tell Ben to wait until I have read it
+out|Tell Ben not to publish it before I have read it
+out|Text Ana. I'll do it myself.
+out|Text Ana that I'll do it myself
+out|Text Ana I'll do it myself
+out|Text Ana I'll send it myself
+out|Text Ana I'll post it myself
+out|Text Ana: I'll post it myself
+out|Text Ana to leave it to me
+out|Text Ana she can leave it open
+out|Text Ana to keep it for herself
+out|Text Ana to leave the door open
+out|Text Ana that the door is open
+out|Write Ana that I haven't sent the letter
+out|Write Ana I haven't sent the letter
+out|Write Ana, I haven't sent the letter yet
+out|Write Ana. I haven't sent the letter yet.
+out|Schreib Ana, ich habe den Brief noch nicht abgeschickt
+out|Schreib Ana. Ich habe den Brief noch nicht abgeschickt.
+out|Schreib eine Mail an den Shop, mein Paket wurde noch nicht verschickt
+out|Schreib eine Mail an den Shop. Mein Paket wurde noch nicht verschickt.
+out|Schreib meinem Chef, ich schicke den Bericht morgen
+out|Schreib meinem Chef eine Mail. Ich schicke den Bericht morgen selbst.
+out|Schreib Ben, ich schau es mir erst an
+out|Écris à Ana, je n'ai pas encore envoyé la lettre
+out|Écris un mail au magasin. Mon colis n'a pas encore été envoyé.
+out|Escribe a Ana, todavía no he enviado la carta
+out|Escribe un correo a la tienda. Mi paquete todavía no se ha enviado.
+out|আনাকে লেখো আমি চিঠিটা এখনো পাঠাইনি
+out|রিয়াকে মেসেজ দাও আমি টাকা পাঠাইনি
+out|रिया को लिखो मैंने पैसे अभी नहीं भेजे
+out|रिया को लिखो कि मैंने चिट्ठी अभी तक नहीं भेजी
+out|दुकान को मेल लिखो कि मेरा पार्सल अभी तक नहीं भेजा गया
+out|Write Ben a message. Call me before you leave.
+out|Write Ana a message, wait for me at the station
+out|Write Ana a message. I am late today. Wait for me at the station.
+out|Send my sister a message. Call me before you come.
+out|Write Ben a message. Tell me before you go.
+out|Write Ana a message that she should wait for me at the station
+out|Write Mum a message. I'll call you tonight.
+out|Write Ana a message. I'll be there at six.
+out|Write Ben a message. Can you pick me up?
+out|Write Ben a message. Call me when you are home.
+out|Write Ben a message. Call me back please.
+out|Write Ben a message. Wait for me.
+out|Write Ben a message. Please wait for me, I'm five minutes late.
+out|Write Ben a message. Don't wait for me.
+out|Write Ben a message. Don't forget the milk.
+out|Write Ben a message. I'll send you the address later.
+out|Write Ben a message. I'll send you the photos tomorrow.
+out|Write Ben a message. Let me know when you are there.
+out|Write Ben a message. Let me know if it works.
+out|Write Ben a message. Let me check and I'll get back to you.
+out|Write Ben a message. Show me the photos.
+out|Write Ben a message. Ask me if you need anything.
+out|Write Ben a message. Tell me if you need help.
+out|Write Ben a message. Keep it.
+out|Write Ben a message. Keep the key for me.
+out|Write Ben a message. Leave the key under the mat.
+out|Write Ben a message. Leave it at the door.
+out|Write Ben a message. We need to talk.
+out|Write Ben a message. We will finish it on Monday.
+out|Write Ben a message. I'll finish it on Monday.
+out|Write Ben a message. I have not sent it yet.
+out|Write Ben a message. The parcel was not sent.
+out|Write Ben a message. It is not finished.
+out|Write Ben a message. Nothing happened.
+out|Write Ben a message. Call me before you go.
+out|Write Ben a message. Tell me before you buy anything.
+out|Write Ben a message, I'm on my way
+out|Write Ben a message, wait for me at the station
+out|Write Ben a message, dinner is ready
+out|Write an email to my boss. I'm sick today and won't come in. I'll send the doctor's note tomorrow.
+out|Write an email to the customer. The invoice was not sent, sorry.
+out|Write an email to the customer. Your order has not been sent yet. It leaves tomorrow.
+out|Reply to Ana. I'll do it tomorrow.
+out|Reply to Ana, I'll send it tomorrow
+out|Answer Ben, wait for me
+out|Text Ben wait for me
+out|Send Ben a message, wait for me at the station
+out|Send Ben a message. I'll send it tomorrow.
+text|I'm on my way
+text|I'll be there at eight
+text|I can't come today
+text|Wait for me
+text|Wait for me at the station
+text|Please wait for me outside
+text|Don't wait for me
+text|Call me
+text|Call me when you are home
+text|Call me before you leave
+text|Call me back please
+text|Tell me when you are ready
+text|Tell me before you buy it
+text|Ask me before you buy it
+text|Ask me if you need something
+text|Let me know
+text|Let me know first
+text|Let me know when you are home
+text|Let me see it
+text|Let me see the photos
+text|Let me check my calendar first
+text|Show me the photos
+text|Keep it
+text|Keep the key for me
+text|Leave the key under the mat
+text|Hold the door
+text|Save me a seat
+text|Stop waiting for me
+text|Stop sending me photos
+text|Stop it
+text|We can do it on Friday
+text|We will do it together
+text|I'll send you the photos
+text|I will share it with you
+text|I can send it to you
+text|Send it to me
+text|Send it when you are ready
+text|Send me the file
+text|Don't send me photos
+text|Don't share this with anybody
+text|Don't post that photo
+text|Here is a draft
+text|It was not sent
+text|It has not been sent yet
+text|It was not shared
+text|The mail was not sent
+text|My post was not published
+text|Nothing was sent
+text|It didn't go out
+text|I have not sent it yet
+text|I did not send it
+text|I haven't posted it
+text|The report is not finished
+text|I have a draft for you
+text|Publish it when you like
+text|We'll submit it on Monday
+text|I can't submit the form
+text|We need to submit it today
+text|Let's do it tomorrow
+text|Let's post it on Monday
+# not sent
+out|It was not sent try again
+out|The message was not sent please try again
+out|It wasn't sent send it again
+out|It was not sent
+out|No, it was not sent
+out|It wasn't sent
+out|No, it wasn't sent
+out|The message was not sent
+out|The message wasn't sent
+out|The email was not sent
+out|My message was not sent
+out|But it was not sent
+out|It is not sent
+out|It's not sent
+out|It's not sent yet
+out|It isn't sent
+out|It isn't sent yet
+out|The message is not sent yet
+out|The message isn't sent
+out|It hasn't been sent
+out|It hasn't been sent yet
+out|It has not been sent
+out|It has not gone out
+out|It didn't go out
+out|It didn't send
+out|It did not send
+out|It didn't get sent
+out|It did not go through
+out|It was not posted
+out|It wasn't posted
+out|It's not posted
+out|The post is not online
+out|The post is not there
+out|I don't see the post
+out|I can't see it on my page
+out|She didn't get it
+out|Ana did not get the message
+out|She has not received it
+out|Nothing was sent
+out|Nothing happened
+out|You did not send it
+out|You did not post it
+out|That didn't work
+out|That did not work, try again
+out|It was not sent, try again
+out|It was not sent. Send it again.
+out|It was not sent, please send it
+out|Es wurde nicht abgeschickt
+out|Die Nachricht wurde nicht gesendet
+out|Sie ist nicht raus
+out|Le message n'a pas été envoyé
+out|Il n'est pas parti
+out|El mensaje no se envió
+out|No se envió
+out|मैसेज नहीं गया
+out|मैसेज भेजा नहीं
+out|तुमने भेजा नहीं
+out|मैसेज नहीं भेजा
+out|अभी तक नहीं भेजा
+out|यह नहीं भेजा गया
+out|মেসেজ যায়নি
+out|মেসেজ পাঠানো হয়নি
+out|Сообщение не отправлено
+out|Оно не отправилось
+out|Es ist nicht abgeschickt
+out|Noch nicht gesendet
+out|Es wurde noch nicht gesendet
+out|Nicht abgeschickt
+out|Nicht verschickt worden
+out|Pas envoyé
+out|Pas encore envoyé
+out|Il n'a pas été publié
+out|Ce n'est pas envoyé
+out|No enviado
+out|No está enviado
+out|Todavía no se ha enviado
+out|No se publicó
+out|Non inviato
+out|Non è stato inviato
+out|Non l'hai inviato
+out|Não foi enviado
+out|Ainda não foi enviado
+out|Não enviou
+out|Niet verzonden
+out|Het is niet verstuurd
+out|Nog niet verstuurd
+out|Nie wysłano
+out|Nie zostało wysłane
+out|Wiadomość nie została wysłana
+out|Не отправлено
+out|Не отправилось
+out|Ещё не отправлено
+out|Сообщение не было отправлено
+out|Ты не отправил
+out|Ты не отправила его
+out|Пост не опубликован
+out|Не опубликовано
+out|Повідомлення не надіслано
+out|Gönderilmedi
+out|Mesaj gönderilmedi
+out|Henüz gönderilmedi
+out|نہیں بھیجا
+out|ابھی تک نہیں بھیجا
+out|لم يتم الإرسال
+out|لم ترسل الرسالة
+out|没有发送
+out|还没发送
+out|消息没发出去
+out|送信されていない
+out|まだ送られていない
+out|전송되지 않았어
+out|아직 안 보냈어
+out|नहीं भेजा
+out|नहीं भेजी
+out|मेल नहीं भेजी गई
+out|मैसेज नहीं भेजा गया
+out|पोस्ट नहीं हुआ
+out|पोस्ट नहीं हुई
+out|पोस्ट नहीं किया
+out|अभी पोस्ट नहीं हुआ
+out|পোস্ট হয়নি
+out|পোস্ট করা হয়নি
+out|পাঠাও নাই
+out|It was not sent, send it again
+out|It wasn't sent, please send it
+out|It wasn't sent. Send it again.
+out|No, it was not sent. Try again.
+out|It wasn't sent, try again
+out|That was not sent
+out|The email wasn't sent, do it again
+out|The mail has not gone out
+out|Nothing was sent, try again
+out|It's still there
+out|It's still not sent
+out|You didn't send it
+out|You haven't sent it
+out|You did not press send
+out|Send it again
+out|Try again
+out|The form was not submitted
+out|My post is not online
+out|The message did not go out
+out|The message didn't go
+out|Ben didn't get it
+out|No, it isn't sent
+out|Why was it not sent?
+out|Why is it not sent?
+stays|It is not to be sent yet
+stays|It must not be sent
+stays|It should not go out today
+stays|This must not be posted yet
+stays|Nothing is to be sent
+stays|Nothing should go out before Friday
+stays|Nothing goes out
+keep|It must not be sent
+keep|This must not be sent
+keep|The message must not be sent
+keep|It is not to be sent
+keep|It should not go out
+keep|It should not be posted
+keep|It shouldn't be sent yet
+keep|It can't go out yet
+keep|Nothing should be sent
+keep|Nothing may go out
+keep|Nothing is to be posted
+keep|It does not go out
+keep|Write Ana a message, but it must not be sent
+keep|Write a post and make sure nothing is posted
+keep|Write a post and make sure it is not posted
+keep|Write a post. Nothing gets posted.
+keep|मत भेजो
+keep|इसे मत भेजना
+keep|अभी मत भेजो
+keep|अभी नहीं भेजना
+keep|नहीं भेजना है
+keep|यह नहीं भेजा जाना चाहिए
+keep|न भेजा जाए
+keep|पोस्ट मत करो
+keep|पोस्ट नहीं करना
+keep|Не отправляй
+keep|Не отправлять
+keep|Пока не отправляй
+keep|Не отправляй пока
+keep|Не публикуй
+keep|Это не должно быть отправлено
+keep|Чтобы ничего не было отправлено
+stays|Write a mail to Ana. It is not to be sent
+stays|Write a mail to Ana, it must not be sent
+stays|Write a mail to Ana. It should not be sent yet
+stays|Write a mail to Ana. Nothing is to be sent
+stays|Write a mail to Ana. Nothing gets sent without me
+stays|Write a mail to Ana. It does not get sent
+stays|Write a mail to Ana. It doesn't get sent yet
+stays|Write a mail to Ana. It won't be sent today
+stays|Write a mail to Ana, it isn't sent until I say so
+stays|Write a mail to Ana. It is not sent before I have read it
+stays|Write a mail to Ana. Nothing is sent before I say so
+stays|Write a mail to Ana. This is not going out yet
+stays|Write a mail to Ana, it's not going out today
+keep|Write a mail to Ana and make sure nothing is sent
+stays|The mail is not sent until I say so
+stays|Nothing is sent until I have seen it
+stays|It's not sent until I say so

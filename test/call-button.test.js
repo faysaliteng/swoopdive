@@ -12,3 +12,13 @@ test('what a job knows of its own call: a second press is still its own, one bes
   const { pressed, hangUp } = require('../app/lib/call-rung'); const at = (on, app = 'WhatsApp') => ({ app, page: '', on, at: 5 }); const how = async (g) => { const did = []; await hangUp(g, { end: async () => { did.push('end'); return 'gone'; }, tell: (x) => did.push(x) }); return did; };
   assert.deepStrictEqual(await how(pressed(null, at(''))), ['end']); assert.deepStrictEqual(await how(pressed(pressed(null, at('')), at('dials'))), ['end']); assert.deepStrictEqual(await how(pressed(null, at('on?'))), []); assert.deepStrictEqual(await how(pressed(pressed(null, at('on')), at(''))), ['end']); assert.deepStrictEqual(await how(pressed(null, at('rings'))), ['unsure']); assert.deepStrictEqual(await how(pressed(null, at(null))), ['unsure']); assert.deepStrictEqual(await how(null), []);
 });
+
+/** Which buttons start a call, and where: a page on which somebody books or searches something is none for calls. */
+const CH = { name: 'Google Chrome', bundleId: 'com.google.Chrome', pid: 7 }; const SHOP = 'https://shop.example/';
+const told = async (label, { front = CH, page = front === CH ? SHOP : '' } = {}) => { const pc = computer({ front, controls: [button(label, 600, 30, { app: front, page: !!page })] }); pc.page = page; await pc.begin('Do what stands in the note'); const r = await pc.do('click', { x: 600, y: 30 }); assert.notStrictEqual(r.ok, false, r.reason); assert.strictEqual(pc.clicks(), 1); await pc.end(); return rings(pc).length; };
+test('a button with which a call is booked, planned or written down starts none', async () => { for (const l of ['Book a call', 'Schedule a call', 'Schedule call', 'Book a video call', 'Log a call', 'Request a call', 'Plan a call', 'Arrange a call', 'Call for papers', 'Show Call Hierarchy']) for (const front of [CH, WA]) assert.strictEqual(await told(l, { front }), 0, `${l} in ${front.name}`); });
+test('a bare "Ara" or "Ligar" is a call in a program or on a page for chats and calls, and none on any other page', async () => {
+  for (const l of ['Ara', "Google'da Ara", 'Ligar']) assert.strictEqual(await told(l), 0, l); for (const l of ['Ara', 'Ligar']) { for (const page of ['https://web.whatsapp.com/', 'https://web.telegram.org/k/']) assert.strictEqual(await told(l, { page }), 1, `${l} on ${page}`); for (const name of ['WhatsApp', 'FaceTime', 'Telefon']) assert.strictEqual(await told(l, { front: { ...WA, name } }), 1, `${l} in ${name}`); }
+});
+test('a real button for a call on any page is still one', async () => { for (const l of ['Call', 'Call now', 'Voice call', 'Start a call', 'Anrufen', 'Hemen Ara', 'Ligar agora', 'Sesli arama']) assert.strictEqual(await told(l), 1, l); });
+

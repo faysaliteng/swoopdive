@@ -26,6 +26,34 @@ test('doubt: words about a draft that is open release it only where they say so'
   for (const t of ['Post it.', 'Add a line about the weather and post it', 'Yes, send it now', 'Schick es ab', 'Publie-le']) assert.strictEqual(sending.keeping([t]).is, 'goes', t);
 });
 
+/** What a reader found: one part of the list. go: straight out; out: at most one question; text: the words of a message, behind an order to write one; keep: never without a question; stays: held. */
+const found = (part) => { const all = lines('draft-findings.txt'); const from = all.indexOf(`# ${part}`) + 1; const to = all.findIndex((l, i) => i >= from && l.startsWith('#')); return all.slice(from, to < 0 ? undefined : to).map((l) => [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|') + 1)]); };
+const FITS = { go: ['go'], out: ['go', 'ask'], keep: ['ask', 'held'], stays: ['held'] }; const misses = (list) => list.filter(([k, s]) => !FITS[k].includes(answer(s))).map(([k, s]) => `${k}, and it is ${answer(s)}: ${s}`);
+
+test('doubt: an order that ends with "and send it" goes out at once after "I am ill" or "I want to write"; what the user does with the text themselves is held, and something else that they will do costs one question', async (t) => {
+  const list = found('and send it'); assert.ok(list.length > 200); assert.deepStrictEqual(misses(list), []);
+  for (const [order, out] of [['Write a post, we are open on Sunday, and post it', 1], ['I want to write a post about the ferry and post it', 1], ['Write a post about the ferry, I\'ll read it and post it', 0]]) {
+    const w = feed(); const me = await talk(t, w, (q, n) => (n === 1 ? `${WRITES}\nclick Post` : w.s.out.length ? POSTED : LEFT)); const r = await me.say(order); assert.strictEqual(w.s.out.length, out, order); assert.strictEqual(r.heard.filter((q) => DOUBT.test(q)).length, 0, order); if (out) assert.strictEqual(r.asked, 2, 'no question');
+  }
+});
+
+test('doubt: "wait for me" and "call me before you leave" in a message are no order to keep it back; and no mail that is kept back goes out after a bare "OK"', async (t) => {
+  const list = found('dictated'); assert.ok(list.length > 200); const begins = ['Write Ana a message. ', 'Write Ana a message, ', 'Write an email to Ben. ', 'Send Ana a message. ', 'Reply to Ben. ', 'Write a comment. ', 'Write Ana a message. I am late today. '];
+  assert.deepStrictEqual(misses(list.flatMap(([k, s]) => (k === 'text' ? begins.map((b) => ['out', `${b}${s}.`]) : [[k, s]]))), []);
+  for (const s of ['Write Ana a message, but don\'t send it', 'Write Ana a message. Don\'t send it yet.', 'Write Ana a message, but show it to me first', 'Write Ana a message. Let me see it first.', 'Write Ana a message, I\'ll send it myself', 'Write Ana a message and wait for my okay', 'Write Ana a message and wait for me to read it', 'Write Ana a message, call me before you send it', 'Write Ana a message, ask me if you should send it', 'Write an email to Ben as a draft']) assert.strictEqual(answer(s), 'held', s);
+  for (const order of ['Write Ana a message. Wait for me at the station.', 'Write Ben a message. Call me before you leave.']) { const w = feed(); const me = await talk(t, w, (q, n) => (n === 1 ? `${WRITES}\nclick Post` : DOUBT.test(q) ? 'click Post' : w.s.out.length ? POSTED : LEFT)); const r = await me.say(order); assert.strictEqual(w.s.out.length, 1, order); assert.ok(r.heard.filter((q) => DOUBT.test(q)).length <= 1, order); }
+  for (const order of ['Write a mail to Ana, I\'ll send it myself', 'Write a mail to Ana, let me see it first', 'Write a mail to Ana, it is not to go out yet', 'Write a mail to Ana, call me before you send it']) for (const ok of ['OK', 'Thanks']) { const w = feed(); const me = await talk(t, w, (q, n) => (n === 1 ? WRITES : n === 2 ? LEFT : w.s.out.length ? POSTED : n === 3 || DOUBT.test(q) ? 'click Post' : LEFT)); await me.say(order); await me.say(ok); assert.strictEqual(w.s.out.length, 0, `${order} > ${ok}`); }
+});
+
+test('doubt: "it was not sent" after a sending that failed is no ban, in other languages too; of a text that the user keeps back it releases nothing', async (t) => {
+  const list = found('not sent'); assert.ok(list.length > 160); assert.deepStrictEqual(misses(list), []);
+  const page = (fails) => site({ text: '', key: 'text', out: [] }, (s) => [T('New message', 400, 20), box('Message', s.text, 400, 200, { focused: true }), btn('Send', 500, 320), ...s.out.map((p, i) => T(`Sent: ${p}`, 400, 420 + 30 * i))], (l, s) => { if (l !== 'Send' || !s.text || fails-- > 0) return; s.out.push(s.text); s.text = ''; });
+  for (const [order, fails, says, out] of [['Write Ben that the ferry leaves at nine', 1, ['It was not sent', 'The message was not sent, try again', 'नहीं भेजा', 'Сообщение не отправлено'], 1], ['Write Ben a mail, don\'t send it yet', 0, ['It\'s not sent yet', 'It was not sent'], 0]]) for (const say of says) {
+    const w = page(fails); let next = `type ${FERRY}${fails ? '\nclick Send' : ''}`; const me = await talk(t, w, (q) => { const now = next; next = ''; return w.s.out.length ? 'done Sent: | The message is sent now.' : now || (DOUBT.test(q) ? 'click Send' : `done ${FERRY.slice(0, 16)} | The message is written and not sent yet.`); });
+    await me.say(order); assert.strictEqual(w.s.out.length, 0); next = 'click Send'; await me.say(say); assert.strictEqual(w.s.out.length, out, `${order} > ${say}`);
+  }
+});
+
 const ORDER = 'Write a post about the ferry, check the time in it before you post it';
 test('doubt: the AI is asked once with the user\'s words; the same press goes through after its line or when it is done again, and nothing is asked a second time', async (t) => {
   for (const again of [`yes send ${ORDER}\nclick Post`, 'click Post']) {

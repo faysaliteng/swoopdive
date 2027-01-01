@@ -22,10 +22,12 @@ const begin = (k, on = false) => ({ name: k.name, app: k.dial || k.app || '', on
  * `calm`: “wait a bit longer”, “wait until she answers”, “no hurry”: it goes on ringing, and there is nothing in it for anybody. `hangsUp`: do they want this call ended, now? (call-hang.js)
  */
 const CALM = /^\W*(?:please )?(?:(?:wait|hold on) (?:a (?:bit|little|moment) )?longer|(?:just )?(?:(?:wait|hold on|keep ringing|let it ring) )(?:until|till) (?:she|he|they|somebody|someone) (?:answers?|picks? up|takes? it)|(?:just )?(?:keep ringing|let it ring)(?: (?:a (?:bit|little|moment) )?longer| on)?|(?:there(?:['’]?s| is) )?no hurry)(?!\p{L})(?:,? please(?!\p{L}))?[\s,.;!]*/iu; const rings = (call) => !!call && call.on && !call.talks && !call.off; const calm = (call, t) => rings(call) && CALM.test(clean(t)) && !clean(t).replace(CALM, '');
+/** While it only rings: somebody else was meant. What begins as something to pass on is none of these ("tell her to come at five instead"). */
+const OTHER = /(?<!\p{L})(?:instead|stattdessen|lieber|i mean(?:t)?|ich mein(?:t)?e|wrong (?:person|number|one|contact)|(?:that|this|it)(?:['’]?s| is) the wrong|falsche[rn]? (?:person|nummer))(?!\p{L})/iu;
 const hangsUp = (t) => hang.hangs(t, (x) => MORE.test(x));
 function hears(call, text, { fine = () => false } = {}) {
   const t = clean(text); if (!call || call.off || !t) return 'goes on'; if (calm(call, t)) return 'goes on'; const left = hang.rest(rings(call) ? t.replace(CALM, '') : t); /* without "don't hang up" */ if (!left) { call.added.push(t); return 'goes on'; } if (hangsUp(t)) { call.off = 'the user wanted the call ended'; return 'off'; }
-  if (fine(t)) return 'goes on'; if (call.talks || (call.on && !turnsRound(left)) || (!call.on && adds(left))) { call.added.push(t); return 'goes on'; }
+  if (fine(t)) return 'goes on'; if (call.talks || (call.on && !turnsRound(left) && (MORE.test(left) || !OTHER.test(left))) || (!call.on && adds(left))) { call.added.push(t); return 'goes on'; }
   call.off = 'the user said something else meanwhile'; return 'off';
 }
 /** For the one that talks: what it is about, with what has come since. */

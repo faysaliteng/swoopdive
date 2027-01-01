@@ -43,7 +43,7 @@ test('own settings: every setting that the window has is known here, or it is kn
 });
 
 test('own settings: the sign-in to a plan is opened by a sentence; a website is a job', async () => {
-  for (const [s, id] of [['sign in to Codex', 'codex'], ['log me in to my ChatGPT plan', 'codex'], ['Sign in to Claude Code', 'claude']]) assert.deepStrictEqual(understand(s, {}), { all: { signInTo: id } }, s); for (const s of ['sign in to facebook', 'log in to ChatGPT and ask it for a poem', 'sign in to my bank']) assert.strictEqual(understand(s, {}), null, s);
+  for (const [s, id] of [['sign in to Codex', 'codex'], ['log me in to my ChatGPT plan', 'codex'], ['Sign in to Claude Code', 'claude'], /* word for word what the message of a job that cannot begin recommends */ ['Sign in to the Cursor plan', 'cursor'], ['Sign in to the Grok plan', 'grok'], ['Sign in to the Kimi plan', 'kimi'], ['Sign in to OpenCode', 'opencode'], ['Sign in to GitHub Copilot', 'copilot']]) assert.deepStrictEqual(understand(s, {}), { all: { signInTo: id } }, s); for (const s of ['sign in to facebook', 'log in to ChatGPT and ask it for a poem', 'sign in to my bank']) assert.strictEqual(understand(s, {}), null, s);
   const got = []; const s = createOwnSettings({ settings: () => ({}), set: async () => { throw new Error('nothing is set'); }, signIn: (id) => { got.push(id); return { ok: true, why: 'A window opens.' }; } }); assert.strictEqual((await s.said('sign in to Codex')).why, 'A window opens.'); assert.deepStrictEqual(got, ['codex']);
 });
 

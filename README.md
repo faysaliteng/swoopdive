@@ -19,7 +19,7 @@ Give it a number or a name, and say what it is about. SwoopDive dials in the cal
 
 When only you can decide, it asks them to hold the line, asks you, and goes on with your answer. **[Listen to a call](https://swoopdive.com/#calls)** (a test: the other side is another AI, and nobody was rung).
 
-It reaches every number that your calling program can reach. With WhatsApp, which we tried with real calls, these are all numbers that use WhatsApp. Calls work on a Mac so far. [What was tried, and where it works](#calls-messages-and-shopping).
+It reaches every number that your calling program can reach. With WhatsApp, which we tried with real calls, these are all numbers that use WhatsApp. Real calls were tried on a Mac only. On Windows a whole made-up call ran on a test machine, and on Linux only its microphone was tried. [What was tried, and where it works](#calls-messages-and-shopping).
 
 ### Download
 
@@ -72,7 +72,7 @@ On 31 December 2026 we searched the code of 30 open projects of this kind for ea
 
 <a href="https://opencode.ai"><img src="assets/readme/works-with-opencode.svg" width="192" height="32" alt="Works with OpenCode"></a>
 
-Claude, ChatGPT, Grok and OpenCode are tested on a Mac. Copilot, Cursor and Kimi Code are built from their documentation and not tried yet.
+Claude, ChatGPT, Grok and OpenCode are tested on a Mac, and Cursor in one short round: it works, and it is slow. Copilot and Kimi Code are built from their documentation and not tried yet.
 
 **With a key, from 27 services or any other that speaks their format**
 
@@ -103,7 +103,7 @@ Claude, ChatGPT, Grok and OpenCode are tested on a Mac. Copilot, Cursor and Kimi
 <a href="#which-ai-to-use"><img src="assets/readme/ai-nebius.svg" width="96" height="88" alt="Nebius"></a>
 </p>
 
-Also TrustedRouter and Requesty.
+Also Perplexity, TrustedRouter and Requesty.
 
 **On your own computer, so nothing of your screen leaves it**
 
@@ -820,7 +820,7 @@ For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoop
 - **Another program with your plan.** Codex, Grok, OpenCode, GitHub Copilot, Cursor and Kimi Code can give the steps too, when they are on the computer and signed in. SwoopDive starts the maker's own program and talks to it
   over the interface it has for that; it does not read the sign-in that program has saved. The program's own tools are off or refused. Codex, Grok and OpenCode are tested on a Mac: on 25 December 2026 each did the same four jobs of [our list](docs/scenarios.md) (1, 6, 67 and 84:
   a mail that is changed before it goes, a list for one of two Annas, invoices into a folder, a question in Hindi), one run each. Codex with GPT-6.3 Astra: 4 of 4 right in 111 s together. Grok 4.7: 4 of 4 in 184 s. OpenCode with the small GPT-6 Luna: 3 of 4; it asked for Anna’s address instead of forwarding the list, and sent nothing.
-  GitHub Copilot, Cursor and Kimi Code are built to their documentation and not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
+  Cursor was tried in one short round of made-up calls and jobs. GitHub Copilot and Kimi Code are built to their documentation and not tested yet. Google Antigravity is left out, because [Google does not allow that use](https://antigravity.google/docs/faq). Each maker's rules apply and can change.
   **Quicker answers**, a tick at the ChatGPT plan, asks Codex for its own "fast" speed: the same model, in our test 5.9 s instead of 8.6 s for a whole answer (medians). It uses the plan up faster, so it is off until you turn it on.
 - **Permissions.** What it may do, in one place. *Allow everything* means: your job is the permission, it sends by itself, and it answers what the computer asks. *Ask me more* means: it waits for your yes before it sends or orders. Robot checks and password managers are never part of these two buttons; you decide each of them yourself. The page also shows which permission of the computer is missing and opens the right page. *Check my computer* tries each part and says what works.
   After an update a Mac can show a permission as on and still refuse it, because the entry belongs to the version before. *Shows on, but does not work?* removes SwoopDive's own entry for that one permission, after you press a second button, and opens the page where you turn it on again.
@@ -859,7 +859,7 @@ For a Mac, get it from [the newest release](https://github.com/faysaliteng/swoop
   an AppImage is replaced, and for a .deb you get the line to install it. Afterwards macOS may ask for its permissions again. The copy from the Microsoft Store does none of this: there the Store does it.
 - **Factory settings.** *Reset all settings* puts everything back as on the first day; your AI and its key, wallet, saved jobs, history and memory stay. *Erase everything* deletes those as well, and your wallet, voice, skills, plans, the log and what you set up for standby and emergency. Only the passwords it made stay in their list, because nobody else has them.
 
-**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has a disk image for Macs with Apple or Intel chips. For Windows there is [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), and [an installer](#windows-without-the-store) for those who do not want to wait for it. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) version 0.12.4 is the newest one; the small version follows.
+**Get it:** [Releases](https://github.com/faysaliteng/swoopdive/releases/latest) has a disk image for Macs with Apple or Intel chips. For Windows there is [the Microsoft Store](https://apps.microsoft.com/detail/9PF7ZT6XZHSL), and [an installer](#windows-without-the-store) for those who do not want to wait for it. Since version 0.13 the app is written in Rust and shows its windows with the web view the system already has, so a download is about 5 MB. [For Linux](#on-linux) there is an AppImage and a .deb, for x64 and ARM computers.
 It needs macOS 13.3 or later, or Windows 10 or 11 with Microsoft's WebView2, which is there on almost every computer. On an older macOS version 0.12.4 is the last one that runs.
 The Mac app is signed with an Apple certificate and notarized: Apple's machines have looked it over for malware. That is not a review or a recommendation by Apple. On either system you can also start it from this folder, after [Install](#install) (it needs [Rust](https://rustup.rs) for that):
 
@@ -897,10 +897,10 @@ The switch stands under the field of the floating bar, also while a job runs, an
 | | Ask first | Auto (from the start) |
 | --- | --- | --- |
 | "Write Lena that we come on Friday" | writes it, leaves it open, asks "Shall I send it?" | writes and sends it |
-| Your own draft | makes the best of it, leaves it open, asks | makes the best of it and sends it |
-| "Make it warmer", "add my brother" | changes what is open and asks again | the same, then sends it |
+| Your own draft | makes the best of it, leaves it open, asks | makes the best of it and leaves it open until you say "send it" |
+| "Make it warmer", "add my brother" | changes what is open and asks again | changes what is open and leaves it open until you say "send it" |
 | "Order two packets of tea" | fills everything in, reads it back with the whole price, asks "Shall I buy it?" | orders and pays |
-| "Yes", "send it", "buy it", or the button in the bar | does it | |
+| "Yes", "send it", "buy it", or the button in the bar | does it | needed only for what is still open |
 
 With *Ask first* this does not rest on the AI alone: the program itself does not press a button that says Send, Submit, Post, Publish, Order or Pay (in 17 languages), nor the keys that send in a chat or a mail program, nor Return in a form whose button says so, before you have said yes. A button without such words, or one that only a picture
 explains, is left to the AI, which is told the same. Paying always gets its 3 seconds as well. In a terminal and for other programs that use SwoopDive, the order itself decides: "write" leaves it open, "send" sends.
@@ -1204,7 +1204,7 @@ The model does not have to see pictures: it gets the screen in words. One that c
 - **Always on standby.** With voice on, SwoopDive waits in the background for "Hey SwoopDive" as long as the app runs. Silence does not turn it off, and when the microphone or the speech engine goes away for
   a moment, it takes it up again by itself. A red dot shows that the microphone is open. One tick in the settings turns the standby off.
 - **The name is enough.** "Hey Alex, call my dentist", "OK Alex, ...", or only "Alex, what time is it?" when Alex is the name you gave it. "Alex is late today" is talk about somebody, and it stays still.
-- **It lets you finish.** It waits two seconds after your last word, and three and a half when the sentence is clearly not finished; "Stop" counts at once. *Wait after I pause* in the settings, or "wait three seconds when I pause", changes that.
+- **It lets you finish.** It waits two seconds after your last word, and three and a half when the sentence is clearly not finished; a short command that is complete, such as "open the browser", begins sooner, and "Stop" counts at once. *Wait after I pause* in the settings, or "wait three seconds when I pause", changes that.
 - **Others may go on talking.** In a train or beside a television the nearer voice counts: it is heard when it calls the name, and its order ends when it ends. Somebody who talks as loudly as you do, right beside you, can still get in between.
 - **You can talk while it talks.** Say what you want instead, without its name: its own voice goes down at once, and it stops when you were speaking to it. "Stop" alone ends it. In a test on the computer, with its own voice as an echo in the microphone, all 12 orders and stops that computer voices spoke into its answer were taken, 0.3 to 0.8 s after their last word. With loudspeakers in a real room this is not measured yet; if it answers itself there, use a headset.
 - **Its settings, by talking.** "Set the listening language to Bengali", "answer in Hindi", "talk slower", "make your letters bigger", "your name is Kiri": it changes the setting itself and says so. The usual ways of saying it are understood on the computer in ten languages; for anything else that one sentence, and nothing of your screen, goes to your AI. A few things stay a click in the window on purpose: keys, services, and whether it may deal with robot checks. If the speech model in use does not know the language you ask for, it changes to one that does, and downloads it if necessary.

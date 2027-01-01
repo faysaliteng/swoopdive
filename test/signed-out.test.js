@@ -9,22 +9,27 @@ const { agentModels, askAgent, createCliLines } = require('../src/cli-lines'); c
 const rest = (ms) => new Promise((r) => { setTimeout(r, ms); }); const until = async (f, what) => { for (let i = 0; i < 400 && !f(); i++) await rest(5); assert.ok(f(), what); };
 
 /** An agent that behaves as Cursor does: who is signed in gets a session at once; for anybody else it refuses one, and opens its page when it is asked to sign in. */
-function cursor({ signedIn, ways = [{ id: 'cursor_login' }] }) {
-  const x = { pages: 0, asked: [], started: 0 }; x.spawnFn = () => {
-    x.started++; const c = new EventEmitter(); c.pid = 1; c.stdout = new EventEmitter(); c.stdout.setEncoding = () => {}; c.stderr = new EventEmitter(); c.stderr.setEncoding = () => {}; const put = (o) => { if (!c.dead) c.stdout.emit('data', `${JSON.stringify({ jsonrpc: '2.0', ...o })}\n`); };
+function cursor({ signedIn: now, ways = [{ id: 'cursor_login' }], says = 'ready' }) {
+  const x = { pages: 0, asked: [], started: 0, signedIn: now }; x.spawnFn = () => {
+    x.started++; const { signedIn } = x; /* whoever started before the sign-in stays without it, as the real one does */ const c = new EventEmitter(); c.pid = 1; c.stdout = new EventEmitter(); c.stdout.setEncoding = () => {}; c.stderr = new EventEmitter(); c.stderr.setEncoding = () => {}; const put = (o) => { if (!c.dead) c.stdout.emit('data', `${JSON.stringify({ jsonrpc: '2.0', ...o })}\n`); };
     c.kill = () => { if (!c.dead) { c.dead = true; setImmediate(() => c.emit('close', 0)); } }; c.stdin = { on() {}, end: c.kill, write: (l) => {
       const m = JSON.parse(l); x.asked.push(m.method); if (m.id === undefined) return true; const no = { code: -32000, message: "Authentication required. Please run 'cursor-agent login' first, then call authenticate() with methodId 'cursor_login'." };
       setImmediate(() => { if (m.method === 'initialize') return put({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: ways } }); if (m.method === 'authenticate') { if (!signedIn) { x.pages++; return undefined; } return put({ id: m.id, result: {} }); }
-        if (m.method === 'session/new') return put(signedIn ? { id: m.id, result: { sessionId: 's', models: { currentModelId: 'auto', availableModels: [{ modelId: 'auto', name: 'Auto' }] } } } : { id: m.id, error: no }); if (m.method === 'session/prompt') { put({ method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ready' } } } }); return put({ id: m.id, result: { stopReason: 'end_turn' } }); } return put({ id: m.id, result: {} }); }); return true; } };
+        if (m.method === 'session/new') return put(signedIn ? { id: m.id, result: { sessionId: 's', models: { currentModelId: 'auto', availableModels: [{ modelId: 'auto', name: 'Auto' }] } } } : { id: m.id, error: no }); if (m.method === 'session/prompt') { put({ method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: says } } } }); return put({ id: m.id, result: { stopReason: 'end_turn' } }); } return put({ id: m.id, result: {} }); }); return true; } };
     return c;
   }; return x;
 }
-const OUT = /^Cursor is not signed in on this computer\. Press “Sign in” on the page AI, or say “Sign in to Cursor”\.$/;
+const OUT = /^Cursor is not signed in on this computer\. Press “Sign in” on the page AI, or say “Sign in to the Cursor plan”\.$/;
 
 test('Cursor is never asked to sign in: with an account it works without that, and without one nothing opens and it is said', async () => {
   const a = cursor({ signedIn: true }); assert.deepStrictEqual((await agentModels({ kind: 'cursor', command: '/x/cursor-agent', spawnFn: a.spawnFn })).map((m) => m.id), ['auto']); assert.strictEqual(await askAgent({ kind: 'cursor', command: '/x/cursor-agent', spawnFn: a.spawnFn }), 'ready'); assert.ok(!a.asked.includes('authenticate'), a.asked.join(' '));
   const b = cursor({ signedIn: false }); await assert.rejects(agentModels({ kind: 'cursor', command: '/x/cursor-agent', spawnFn: b.spawnFn, ms: 1500 }), { message: OUT }); await assert.rejects(askAgent({ kind: 'cursor', command: '/x/cursor-agent', spawnFn: b.spawnFn, ms: 1500 }), { message: OUT });
   const d = createCliLines({ kind: 'cursor', command: '/x/cursor-agent', env: { PATH: '/bin' }, tools: () => null, spawnFn: b.spawnFn }); d.warm(); await rest(60); d.close(); assert.strictEqual(b.pages, 0, 'no page of the maker was opened');
+});
+test('who signs in after a job that failed has the next one done: no program that was refused is kept for it', async () => {
+  const c = cursor({ signedIn: false, says: 'done | The screen shows Step 2 of 2.\n' }); const call = async () => ({ content: [{ type: 'text', text: 'Started. Picture 1, 8\u00d75 pixels.' }] });
+  const d = createCliLines({ kind: 'cursor', command: '/x/cursor-agent', env: { PATH: '/bin' }, tools: () => ({ call, begin: () => ({ push() {}, end: call, drop: call }) }), spawnFn: c.spawnFn });
+  const a = await d.run({ task: 'Which step is this?' }); assert.match(a.message, OUT); assert.strictEqual(a.code, 'live_error'); await rest(60); c.signedIn = true; const b = await d.run({ task: 'Which step is this?' }); await rest(20); d.close(); assert.deepStrictEqual([b.status, b.message], ['done', 'The screen shows Step 2 of 2.']);
 });
 test('the others are still asked for the sign-in that they have saved, and never for one that is not known to take only that', async () => {
   const a = cursor({ signedIn: true, ways: [{ id: 'grok.com' }, { id: 'cached_token' }] }); await agentModels({ kind: 'grok', command: '/x/grok', spawnFn: a.spawnFn }); assert.ok(a.asked.includes('authenticate')); const b = cursor({ signedIn: true, ways: [{ id: 'grok.com' }] }); await agentModels({ kind: 'grok', command: '/x/grok', spawnFn: b.spawnFn }); assert.ok(!b.asked.includes('authenticate'));

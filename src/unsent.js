@@ -123,7 +123,7 @@ function createUnsent() {
     stance(texts = [], typed = false) {
       const k = sending.keeping(words()); if (k.is === 'stays') return 'stays'; if (k.is === 'goes' && !k.bare) return ''; const old = s.draft && s.carry.length > 0 && (!typed ? !!this.untouched(texts) || texts.some((t) => this.drafted(t)) : texts.some((t) => this.drafted(t)));
       if (!old) return k.doubt ? { words: k.of, old: '' } : ''; if (k.bare || (!typed && !s.typed && !sending.asksChange(words()) && words().some((w) => sending.nods(w) || sending.lauds(w)))) return !s.yes && !s.asked && (s.by === 'stays' || s.mine) ? 'nod' : '';
-      const last = words().slice(-1)[0] || ''; if (k.doubt) return { words: k.of, old: s.before }; if (typed || s.typed || s.touched) return sending.asksChange(words()) || typed || s.typed ? 'stays' : { words: last, old: s.before };
+      const last = words().slice(-1)[0] || ''; if (k.doubt) return (s.by === 'stays' || s.mine) && sending.remark(last) ? 'stays' : { words: k.of, old: s.before }; /* "it is not sent yet", of a text that they keep back themselves */ if (typed || s.typed || s.touched) return sending.asksChange(words()) || typed || s.typed ? 'stays' : { words: last, old: s.before };
       return s.by === 'doubt' || s.asked ? '' : { words: last, old: s.before };
     },
     /** A press was held back, because the text is a draft or waits for the user's yes. */

@@ -8,7 +8,7 @@ const click = (...names) => names.map((name) => ({ action: 'click', name }));
 test('memory: a fact is kept once, the fuller one takes its place, and it is there after a new start', () => {
   let file = null; const o = { read: () => file && JSON.parse(file), write: (x) => { file = JSON.stringify(x); } }; const m = createMemory(o);
   assert.ok(m.add('My sister is called Anna').ok); assert.ok(m.add('  “my sister is called Anna” ').ok); assert.strictEqual(m.list().facts.length, 1); m.add('My sister is called Anna and lives in Bonn'); m.add('My brother is called Tom');
-  const again = createMemory(o); assert.deepStrictEqual(again.list().facts.map((f) => f.text), ['My brother is called Tom', 'My sister is called Anna and lives in Bonn']); assert.match(again.told('write to Anna'), /About the user:\n- My sister is called Anna and lives in Bonn\n- My brother is called Tom\nWhat a note says about replies/);
+  const again = createMemory(o); assert.deepStrictEqual(again.list().facts.map((f) => f.text), ['My brother is called Tom', 'My sister is called Anna and lives in Bonn']); assert.match(again.told('write to Anna'), /About the user:\n- My sister is called Anna and lives in Bonn\n- My brother is called Tom\n\nYour own sentences to the user, the one after done too, take nothing out of these notes/);
   assert.strictEqual(again.find('my sister').text, 'My sister is called Anna and lives in Bonn'); assert.strictEqual(again.find('the weather in Paris'), null); again.drop(again.find('my brother').id); assert.strictEqual(createMemory(o).list().facts.length, 1);
   again.clear(); assert.deepStrictEqual(createMemory(o).list(), { facts: [], ways: [] }); assert.strictEqual(again.told('x'), '');
 });
@@ -50,7 +50,7 @@ test('memory: a shorter way takes the place of a longer one, a longer one does n
 });
 
 test('memory: much is kept, little is told: what fits the job stands first', () => {
-  const m = createMemory(); m.add('The dentist is Doctor Lindqvist'); for (let i = 0; i < 300; i++) m.add(`Thing number ${i} is ${'very '.repeat(12)}ordinary and has colour ${i * 7}`); const t = m.told('call the dentist'); assert.ok(t.length < 3800, String(t.length)); assert.match(t, /Lindqvist/); assert.strictEqual(m.list().facts.length, 301);
+  const m = createMemory(); m.add('The dentist is Doctor Lindqvist'); for (let i = 0; i < 300; i++) m.add(`Thing number ${i} is ${'very '.repeat(12)}ordinary and has colour ${i * 7}`); const t = m.told('call the dentist'); assert.ok(t.length < 3850, String(t.length)); assert.match(t, /Lindqvist/); assert.strictEqual(m.list().facts.length, 301);
   const past = [{ task: 'send the invoice to Lamberti' }, { task: 'open the calendar' }, { task: 'open the mail' }]; assert.deepStrictEqual(alike('what did I write to Lamberti', past, (j) => j.task), [past[0]]);
 });
 
@@ -65,10 +65,12 @@ test('lines: remember and learn are no actions; they count also behind the end, 
 });
 
 test('memory: a wish about replies to other people is not taken for the answers to the user, and a language once spoken is not one for always', () => {
-  const m = createMemory(); m.add('Use the link of our shop with every reply'); const t = m.told('what is on the screen'); const [notes, rule] = [t.indexOf('- Use the link of our shop with every reply'), t.search(/is for those texts, which you write for other people\. It is not for your own answers to the user/)];
-  assert.ok(notes > 0 && rule > notes, 'behind the notes, where it is read last'); assert.match(t, /In which language you talk with the user a note decides only when it says that they want that one always/);
-  const only = createMemory(); only.keep({ app: 'Mail', text: 'cmd+shift+d sends the mail' }, 'x'); assert.doesNotMatch(only.told('write a mail'), /your own answers to the user/, 'nothing about the user, nothing to say');
+  const m = createMemory(); m.add('Use the link of our shop with every reply'); const t = m.told('what is on the screen'); const [notes, rule] = [t.indexOf('- Use the link of our shop with every reply'), t.search(/Your own sentences to the user, the one after done too, take nothing out of these notes: no link, no greeting, no language\. What a note says about replies, comments, posts or mails is for those texts, which you write for other people/)];
+  assert.ok(notes > 0 && rule > notes, 'behind the notes, where it is read last'); assert.match(t, /Only a note that says they want one language always, whatever they use, decides in which one you talk with them/);
+  const only = createMemory(); only.keep({ app: 'Mail', text: 'cmd+shift+d sends the mail' }, 'x'); assert.doesNotMatch(only.told('write a mail'), /Your own sentences to the user/, 'nothing about the user, nothing to say');
   assert.match(m.told('x', { lines: true }), /Name in it what it is for, when it is about one kind of text, one site, one person or one app only/);
+  const told = m.told('who wrote about the rain', { lines: true }); assert.match(told.trim().split('\n').pop(), /no link, no greeting, no language\. .*The order now is \u201cwho wrote about the rain\u201d\. Without such a note or a chosen language, every sentence to them is in the language of these words/, 'the very last thing it reads, behind the lines about the memory');
+  assert.doesNotMatch(m.told('ok', { lines: true }), /The order now is/, 'a word or two say nothing about a language'); assert.doesNotMatch(m.told('A chat with somebody', { order: '' }), /The order now is/, 'what somebody else wrote is no order of the user'); const ever = createMemory(); ever.add('Always answer me in Bengali, whatever language I use'); assert.doesNotMatch(ever.told('who wrote about the rain'), /The order now is/, 'a wish for one language always is not talked away');
 });
 
 test('memory: a job is told what fits, what it writes down goes there, and the user sees it', async () => {

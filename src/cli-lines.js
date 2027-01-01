@@ -186,7 +186,7 @@ function acp(c, { dir, rules, kind, model, effort, sees: may, startMs, talks = f
 function wordsFor(name, text) {
   let t = String(text || '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
   try { const o = JSON.parse(t); t = String((o.error && o.error.message) || o.message || t); } catch (_) {} // Codex hands the service's answer on as it is
-  if (SIGNED_OUT.test(t)) return `${name} is not signed in on this computer. Press “Sign in” on the page AI, or say “Sign in to ${name}”.`;
+  if (SIGNED_OUT.test(t)) return `${name} is not signed in on this computer. Press “Sign in” on the page AI, or say “Sign in to ${/^(?:Cursor|Grok|Kimi)$/.test(name) ? `the ${name} plan` : name}”.`; /* "Sign in to Grok" can mean the web page */
   if (/model is not supported when using Codex|requires a newer version of Codex/i.test(t)) return `${t.slice(0, 160)} The Codex on this computer may be too old for your plan: update it (npm install -g @openai/codex@latest), or pick another model in the settings.`;
   if (/usage limit|rate limit|limit reached|quota|\b429\b/i.test(t)) return `Your ${name} plan has reached its limit. ${t.slice(0, 160)}`;
   return t.slice(0, 300);
