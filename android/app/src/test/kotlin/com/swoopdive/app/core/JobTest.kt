@@ -195,7 +195,7 @@ class JobTest {
     }
     // The builds for the stores.
     @Test(timeout = 20000) fun `in the store build every text is asked about with its words, in auto too, and only a yes sends it`() {
-        for (a in listOf("no", "hm, who is that?")) { var q: Question? = null; run("Tell Kim hello", ScriptAi(hello, "stop ok"), store = true, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { q = it.question; say(a) } }); assertFalse(a, sent); assertTrue(q!!.detail, q!!.detail.contains("hello")); assertTrue(q!!.read); assertEquals(0, q!!.seconds) }
+        for (a in listOf("no", "hm, who is that?")) { var q: Question? = null; run("Tell Kim hello", ScriptAi(hello, "stop ok"), store = true, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) { q = it.question; say(a) } }); assertFalse(a, sent); assertTrue(q!!.detail, q!!.detail.contains("hello")); assertTrue(q!!.detail, q!!.detail.contains("At the top stands: “Kim”")); assertTrue(q!!.read); assertEquals(0, q!!.seconds) }
         assertTrue(run("Tell Kim hello", ScriptAi(hello), store = true, control = person(Mode.AUTO) { if (it.phase == Phase.ASKING) say("yes, send it") }).done); assertTrue(sent)
     }
     @Test(timeout = 20000) fun `in the store build silence is no yes`() {

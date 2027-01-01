@@ -8,7 +8,7 @@ SwoopDive for Android and for iPhone use three files from this folder, unchanged
 | `act.js` | four small actions by script: scroll a part, pick from a list, put a text in, click |
 | `rules.js` | the computer's own rules for sending: may this text go out, was it really sent |
 
-None of them talks to the network or keeps anything.
+None of them talks to the network or writes anything down. The reader keeps one thing in the page's own memory: which fields were once for a password (a list of fields, without a word in it); it goes with the page.
 
 ## 1. `page.js`: a page as JSON (version 1)
 
@@ -24,8 +24,8 @@ The file is one function in brackets. It takes one object and gives back one **s
 | `ask` | Answer |
 |---|---|
 | `{"do":"read","world":"page"}` | the page, see below. Also possible: `"most"` nodes (900), `"ms"` for the walk (250) |
-| `{"do":"field","world":"page","ref":"…"}` | what stands in one field now: `{"v":1,"ok":true,"kind":"field","focused":true,"value":"…"}`. Of a secret field `"secret":"password"` and `"filled"`, never the value |
-| `{"do":"place","world":"page","ref":"…"}` | where one thing is now: its node as in `read`, or `{"v":1,"ok":false,"why":"gone"}` |
+| `{"do":"field","world":"page","ref":"…"}` | what stands in one field now: `{"v":1,"ok":true,"kind":"field","name":"…","focused":true,"value":"…"}`. Of a secret field `"secret":"password"` and `"filled"`, never the value |
+| `{"do":"place","world":"page","ref":"…"}` | where one thing is now: its node as in `read`, or `{"v":1,"ok":false,"why":"gone"}`, or `"hidden"`: it is there, and one cannot see it now |
 
 An answer that is no JSON, has no `"v":1` or does not come within two seconds: the page was not read. Say that; do not take the last reading for the new one.
 
@@ -51,15 +51,15 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
 
 **Places.** All numbers are whole CSS pixels, counted from the upper left corner of what is visible now. `w` and `h` are the size of that visible piece, in the same unit. To get a place on the phone, multiply by `width of the web view / w`. Do not use `devicePixelRatio`: the page can change it, and it is wrong on a page that is zoomed. `x`, `y`, `pageW`, `pageH` say where in the page that piece is.
 
-**`black`.** The places that no picture may show, each with `why`: `secret` (a field for a password, card or PIN) or `frame` (a part of another site, as a whole). It is complete also when `nodes` was cut. When it could not be made complete it is the word `"all"`, and then no picture is taken.
+**`black`.** The places that no picture may show, each with `why`: `secret` (a field for a password, card or PIN, or words that show such a secret), `frame` (a part of another site, as a whole) or `closed` (a part that the page has closed to scripts: nobody knows what stands in it). It is complete also when `nodes` was cut. When it could not be made complete it is the word `"all"`, and then no picture is taken.
 
-**A node.** Always there: `id` (only good for this one reading), `up` (the `id` of the node it stands in; `-1` for the page), `kind`, `l t r b` (cut to what is visible), `ref` (finds the same thing again in the next call). All else is left out when it has nothing to say.
+**A node.** Always there: `id` (only good for this one reading), `up` (the `id` of the node it stands in; `-1` for the page), `kind`, `l t r b` (cut to what is visible), `ref` (finds the same thing again in the next call; take it as it is, its form can change). All else is left out when it has nothing to say.
 
 | Field | Meaning |
 |---|---|
-| `name` | the words that one sees on it; of a field its label. Spaces are single, no line breaks, no invisible or direction-turning signs, at most 300 signs; a text at most 2,000 |
+| `name` | the words that one sees on it; of a field its label; of `image`, `drawn` and `frame` always what the page says of it. Spaces are single, no line breaks, no invisible or direction-turning signs, at most 300 signs; a text at most 2,000 |
 | `hint` | the grey words in an empty field |
-| `value` | what stands in a field, what is picked in a list, where a slider stands. Line breaks stay |
+| `value` | what stands in a field, what is picked in a list, where a slider stands. Line breaks stay, at most 20,000 signs |
 | `says` | what the page says of it to screen readers, where that is something else than `name` |
 | `state` | a few plain words of ours, never of the page: `open`, `folded`, `wrong`, `must be filled in`, `read only`, `busy`, joined with `, ` |
 | `on` | true or false for `check`, `radio`, `switch` and pressed buttons; `"part"` for a half-ticked box |
@@ -93,7 +93,12 @@ An answer that is no JSON, has no `"v":1` or does not come within two seconds: t
 | `pick` | `PICK` | `cls` `android.widget.Spinner`, `desc` = `name`, `text` = `value` |
 | `frame` (a part from another site), `closed` (a part that the page has closed to scripts), `robot` (a check whether a person is there) | `IMAGE` | words of the app, not of the page: “a part from example.com that cannot be read” |
 
-`android/app/src/main/kotlin/com/swoopdive/app/core/WebPage.kt` does this for Android (from this folder's makers; do not write a second one).
+**Android.** `core/WebPage.kt` does all this (from this folder's makers; do not write a second one), `assets/page.js` and `assets/act.js` are put into every build:
+
+- `val js = WebScript(page, act)` with the texts of the two files; `WebPage.of(answer of js.read(), area of the web view on the screen)` is the page, or null when it was not read.
+- `Reading(w, h, app, emptyList(), web = page)` as the answer of `Hands.read()`: then `ScreenReader.read` gives the page as a `Screen`, and `Doer`, `Rules` and the gate work on it as on any app. `Screen.pkg` is the site.
+- `page.refs[thing.node]` is what the actions need: `js.press(ref)`, `js.write(ref, text)`, `js.pick(ref, value)`, `js.roll(ref or null, "down")`; their answers go through `WebScript.answer`, and `WebScript.why` says in plain words what was not done.
+- `page.refuses(thing.node)` before every tap: covered, an advertisement, another site's, a check that is the person's. `page.black` is painted black in every picture; null: no picture.
 
 ### What the app must keep to
 
@@ -115,7 +120,7 @@ On a node:
 |---|---|
 | `covered` | it can be seen, but something else lies on it and would get the tap |
 | `faint` | so little contrast or so small that a person hardly sees it |
-| `unseen` | the thing is visible, its `name` is not: a picture button, with the name from what the page says of it |
+| `unseen` | the thing is visible, its `name` is not: a picture button, with the name from what the page says of it; a box that the page draws itself; or something that lets touches through lies on it and shows other words |
 | `differs` | what one sees and what the page says of it (`says`) are not the same |
 | `turned` | the page shows the letters in another order than they stand in the text |
 | `cut` | the words go on; this is the part that is on the screen |
@@ -176,7 +181,19 @@ Done: `{"v":1,"ok":true,…}`. Not done: `{"v":1,"ok":false,"why":"…"}`, and t
 
 The file is made by `node phones/tools/rules.js` from `src/sending.js`, `keeps.js`, `doubt.js`, `unsent.js` and what they need, whose code stands in it unchanged. `--check` ends with 1 when one of them has changed since. Nobody writes into it by hand.
 
-**The apps do not call it themselves.** Android has `core/Gate.kt`, the iPhone `Gate.swift`; both take the questions below and give their answers. What follows is what stands behind them.
+**The apps do not call it themselves.** Android has `core/Gate.kt`, the iPhone `Gate.swift`; both take the questions below and give their answers.
+
+**Android.** One gate for each job, made outside the job's thread: `val gate = WebGate(context); gate.warm()`, then `val job = Job(…, gate = gate, was = left, store = true in a build for a store)`. `Job`, `Doer` and `Rules` ask it at the right moments by themselves. After the person has their answer: `left = job.left(outcome)` (kept for the next job, in memory), then `gate.close()`. A `Question` with `read` is shown **and** spoken together with its `detail`: that is to whom and what. `Verdict.Theirs` gives the page to the person. Without a gate (`Gate.None`) everything that sends is asked about.
+
+**iPhone.** `phones/ios/Gate.swift` goes to `ios/SwoopCore/Sources/SwoopCore/`, `GateTests.swift` to its tests; `node phones/tools/rules.js` puts `rules.js` into `Resources` there when that folder exists. One `Sending()` for each job (`store` is true unless told otherwise), then in this order:
+
+1. `await s.begins(order:before:was:)`, and `s.never(order)`: not nil, then the job ends here with a sentence that says why.
+2. Before every press: `s.shop(…)` (`theirs`: the page is the person's; `never`: the job ends), then `s.may(sight, label:sends:)`. `held`: the AI hears it. `ask`: show and speak to whom and what, "Send it?", no clock; then `s.agreed()` for the button or `s.agreed(words:)` for what they said; when that is true look at the page anew and ask `may` again. Only `goes` presses.
+3. After what was done: `s.wrote(…)`, `s.pressed(…)` or `s.did(changed:)`. When the person says something: `s.hears(all of it)`.
+4. Before "done" is said: `s.ends(say, proof:now:look:)`. `tell`: back to the AI with it. Else `say` is what the person hears.
+5. At the very end: `s.left(answer:done:last:)` is `was` of the next job.
+
+What follows is what stands behind both.
 
 ### How it is called
 
@@ -257,3 +274,10 @@ With `tell` in an answer: that is for the AI. The list is one file, `phones/tool
 ### The cases
 
 `phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests and, for the stores, from `phones/cases/store.txt` and `shop.txt`: 3113 questions and 23 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.
+
+## How it is tested
+
+- `node --test phones/test/rules.test.js`: the rules, and that `--check` notices a changed file. `node phones/cases/run.js`: every case.
+- `phones/test/web.test.js` (`ENGINE=chromium` or `webkit`, needs the package `playwright`): the reader and the actions on the pages of `phones/pages`, in both ways of calling them. `phones/test/web-mutants.js`: the same checks against copies that are broken on purpose; each break has to be noticed.
+- `android/device-test.sh`: all cases, the reader and the actions in a phone's own web view.
+- `.github/workflows/phones.yml` runs them; the emulator only when the message of a commit says `[emulator]`.

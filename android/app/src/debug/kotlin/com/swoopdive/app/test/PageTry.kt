@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 /** Only in the test build: the shared reader and the actions in this phone's own web view, on the pages of phones/pages. The browsers at GitHub look at them closely; here it is about this one engine. */
 object PageTry {
     private val main = Handler(Looper.getMainLooper()); private var n = 0; private var wrong = 0
-    private fun say(t: String) = Log.i(FakeAi.TAG, "pages: $t")
+    private fun say(t: String) { Log.i(FakeAi.TAG, "pages: $t") }
     private fun sure(what: String, ok: Boolean) { n++; if (!ok) { wrong++; say("WRONG: $what") } }
     private fun <T> there(f: (done: (T?) -> Unit) -> Unit): T? { val l = CountDownLatch(1); var r: T? = null; main.post { f { r = it; l.countDown() } }; l.await(20, TimeUnit.SECONDS); return r }
     @SuppressLint("SetJavaScriptEnabled") fun run(c: Context) {

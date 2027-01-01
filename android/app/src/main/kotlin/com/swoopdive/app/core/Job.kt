@@ -177,7 +177,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             if (at != null) hands.point(at.x, at.y) // the person sees what is meant: the pointer stands there, and the box does not cover it
             if (v is Verdict.Theirs) { control.theirs(v.says); sending.hand = true; throw Fail("${v.why}. They had their turn and are through, so look at the page anew") }
             val q = v as Verdict.Ask; val again = q.again; asked = true
-            val detail = if (again != null) listOf(if (q.to.isEmpty()) "I cannot tell for whom it is." else "To: ${q.to}", q.text).filter { it.isNotEmpty() }.joinToString("\n") else if (q.pay) s.things.filter { TOTAL.containsMatchIn(it.name) }.take(2).joinToString("\n") { it.words }.ifEmpty { s.app } else s.app
+            val detail = if (again != null) listOf(if (q.to.isEmpty()) "I cannot tell for whom it is." + headline(s) else "To: ${q.to}", q.text).filter { it.isNotEmpty() }.joinToString("\n") else if (q.pay) s.things.filter { TOTAL.containsMatchIn(it.name) }.take(2).joinToString("\n") { it.words }.ifEmpty { s.app } else s.app
             val r = control.ask(Question(q.why, q.what, detail, q.seconds, again != null)); val words = (r as? Reply.Words)?.words
             if (r == Reply.No) throw Fail("the person was asked and said no. Leave it as it is, do not try it another way, and end the job")
             if (words != null && (again == null || !sending.agreed(words))) throw Fail("the person was asked, and says instead: $words")
@@ -185,6 +185,8 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             if (words == null) sending.agreed(); s = guarded(screen()); v = again(s)
         }
     }
+    /** The name at the top of a chat is not surely the one it goes to, so it is only told as what stands there. */
+    private fun headline(s: Screen) = (s.title.takeIf { it.isNotBlank() && it != s.app } ?: s.things.firstOrNull { it.kind == Kind.TEXT && it.name.length <= 60 && it.area.b < s.h / 4 }?.name)?.let { " At the top stands: “$it”." } ?: ""
     /** What was pressed, for the rules about sending. */
     private fun told(t: Thing?, said: String, s: Screen) { if (t?.field == true) sending.did(false) else sending.pressed(t?.name?.ifEmpty { said } ?: said, s, rules.sends(t, said)) }
     private fun wrote(text: String, t: Thing?, s: Screen) { if (text.isBlank()) sending.did(true) else sending.wrote(text, t, s, s.things.any { it.control && rules.sends(it, "") }) }
