@@ -38,6 +38,7 @@ class TestStart : ContentProvider() {
         val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }
         if (method == "gate") { when (words) { "off" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) { "" } }; "on" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) }; else -> Thread { GateTry.run(context!!) }.start() }; return out }
         if (method == "pages") { Thread { PageTry.run(context!!) }.start(); return out }
+        if (method == "agree") { com.swoopdive.app.phone.Prefs(context!!).apply { named = true; agreed = true }; return out }
         val desk = Desk.live ?: return out.apply { putString("says", "there is no desk") }
         Handler(Looper.getMainLooper()).post {
             when (method) {
@@ -48,7 +49,7 @@ class TestStart : ContentProvider() {
                 // Everything is set up, with the AI that reads from a script.
                 "account" -> desk.prefs.apply { named = true; agreed = true; askedMic = true; service = "other"; url = FakeAi.URL; model = "script"; vault.put("not-a-key"); standby = true; speech = "auto" }.also { desk.settle() }
                 "answers" -> { desk.prefs.answers = words == "on"; Log.i(FakeAi.TAG, "answers: $words") }
-                "nodes" -> Sight.nodes(); "where" -> Sight.where(words)
+                "nodes" -> Sight.nodes(); "where" -> Sight.where(words); "anew" -> Sight.anew()
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
             }
         }

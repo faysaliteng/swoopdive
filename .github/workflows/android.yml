@@ -99,7 +99,7 @@ jobs:
             android/gradle/wrapper/gradle-wrapper.properties
       - run: tools/check-play-proof.sh
 
-  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh), and the own browser of the version for Google Play (android/probe-web.sh). On the branches android and android-try, or when somebody starts it by hand.
+  # The hands on a real Android, with the AI that reads from a script (android/device-test.sh), and the own browser of the version for Google Play (android/probe-web.sh, android/browser-test.sh). On the branches android and android-try, or when somebody starts it by hand.
   phone:
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android' || github.ref == 'refs/heads/android-try'
     runs-on: ubuntu-24.04
@@ -152,6 +152,9 @@ jobs:
       - name: The finger and the keyboard of the own browser
         if: matrix.what == 'web'
         run: ./probe-web.sh build/probe-web
+      - name: The browser of the version for Google Play
+        if: matrix.what == 'web' && !cancelled()
+        run: ./browser-test.sh build/browser-test
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -159,4 +162,5 @@ jobs:
           path: |
             android/build/device-test
             android/build/probe-web
+            android/build/browser-test
             android/emulator.log

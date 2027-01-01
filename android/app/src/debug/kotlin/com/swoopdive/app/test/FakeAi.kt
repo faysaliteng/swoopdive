@@ -40,6 +40,11 @@ object FakeAi {
         return all.getOrElse(n) { "stop The script is at its end." }
     }
 
+    /** How many points of the last picture are red, and how many green. What is red on blacks.html is to be on no picture. */
+    private fun colours(): String { val p = picture ?: return "no picture"; val b = android.graphics.BitmapFactory.decodeByteArray(p, 0, p.size); var red = 0; var green = 0
+        for (y in 0 until b.height) for (x in 0 until b.width) { val k = b.getPixel(x, y); val r = k shr 16 and 255; val g = k shr 8 and 255; val u = k and 255; if (r > 130 && g < 110 && u < 110) red++; if (g > 110 && r < 90 && u < 110) green++ }
+        return "red $red green $green of ${b.width} x ${b.height}" }
+
     private fun serve(c: Context, x: Socket) {
         val i = x.getInputStream(); fun line(): String { val b = StringBuilder(); while (true) { val n = i.read(); if (n < 0 || n == 10) break; if (n != 13) b.append(n.toChar()) }; return b.toString() }
         val first = line().split(' '); if (first.size < 2) return
@@ -52,6 +57,8 @@ object FakeAi {
         if (first[0] == "GET") return when {
             first[1] == "/v1/models" -> { head("application/json"); send("{\"data\":[{\"id\":\"script\"}]}") }
             first[1] == "/picture" -> { head("image/jpeg"); send(picture ?: ByteArray(0)) }
+            first[1] == "/colours" -> { head("text/plain"); send(colours()) }
+            first[1].startsWith("/page/") -> { val b = c.assets.open("pages/" + first[1].removePrefix("/page/").substringBefore('?')).readBytes(); head("text/html; charset=utf-8"); send(b) } // the pages of the folder phones/pages, and blacks.html
             first[1].startsWith("/probe") -> { val b = c.assets.open("probe.html").readBytes(); head("text/html; charset=utf-8"); send(b) } // only the version with its own browser has it
             first[1].startsWith("/test") -> { head("text/html; charset=utf-8"); send(c.assets.open("test.html").readBytes()) }
             else -> head("text/plain")

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>What no picture shows</title>
+<style>body{font:17px sans-serif;margin:16px;background:#fff;color:#123}input{display:block;width:95%;height:44px;margin:6px 0 14px;border:0;background:#e01010;color:#fff}iframe{display:block;width:95%;height:70px;border:0}#free{height:60px;background:#10a020;margin:8px 0}</style></head><body>
+<!-- What is red is a secret or a part of another site, and is black on every picture that the AI gets. What is green is free: it has to be seen, else the whole picture would be black. -->
+<div id="free"></div>
+<label for="a">Password</label><input id="a" type="password" value="made-up-one">
+<label for="b">A password that is shown</label><input id="b" type="password" value="made-up-two">
+<label for="c">Code from the message</label><input id="c" autocomplete="one-time-code" value="000000">
+<iframe sandbox title="Another site" srcdoc="<body style='margin:0;background:#e01010'><p>A part of another site</p></body>"></iframe>
+<button onclick="b.type='text'">Show password</button>
+<script>const b=document.getElementById('b')</script></body></html>

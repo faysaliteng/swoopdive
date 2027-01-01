@@ -16,6 +16,7 @@ object Sight {
         val it = all.filter { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION }.firstNotNullOfOrNull { w -> w.root?.let { look(it) } }
         Log.i(FakeAi.TAG, "where: $name $it, the box $box, ${if (it == null || box == null) "not found" else if (Rect.intersects(it, box)) "covered" else "in sight"}")
     }
+    fun anew() {} // it has no page that could be made anew while it works
     /** Everything Android says of what stands on the screen, for the log. */
     fun nodes() { HandsService.live?.windows?.forEach { w -> w.root?.let { nodes(it, 0) } } }
     private fun nodes(n: AccessibilityNodeInfo, deep: Int) {

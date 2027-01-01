@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only in the test build: the page that measures what the finger and the keyboard of the own browser are for a web page (probe-web.sh). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- Only in the test build: the shell of a connected computer may open the browser (browser-test.sh), and the page that measures what the finger and the keyboard of the own browser are for a web page (probe-web.sh). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application>
+        <activity android:name=".web.Browser" android:exported="true" android:permission="android.permission.DUMP" tools:replace="android:exported" />
         <activity android:name=".test.Probe" android:exported="true" android:permission="android.permission.DUMP" android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode" />
     </application>
 </manifest>

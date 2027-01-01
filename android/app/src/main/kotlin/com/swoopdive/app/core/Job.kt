@@ -80,8 +80,8 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         Zone.Free -> s
         Zone.System -> { systemFirst(); guarded(screen()) }
         Zone.Locked -> throw Fail(LOCKED)
-        Zone.Own -> throw Fail("this page belongs to SwoopDive itself: nothing is clicked or typed there. Go on in another app (home, back or open)")
-        is Zone.Passwords -> throw Fail("${z.name} is hidden from you: nothing is read, clicked or typed there. Go on in another app (home, back or open), or tell the person that you cannot see it")
+        Zone.Own -> throw Fail("this page belongs to SwoopDive itself: nothing is clicked or typed there. ${Only.AWAY}")
+        is Zone.Passwords -> throw Fail("${z.name} is hidden from you: nothing is read, clicked or typed there. ${Only.AWAY}, or tell the person that you cannot see it")
     }
 
     fun line(l: Line) {
@@ -482,8 +482,8 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
         val s = doer.free(); val z = rules0.zone(s)
         if (talk.long && talk.cut()) screens.anew()
         val told = when (z) {
-            is Zone.Passwords -> { screens.anew(); "In front is ${z.name}. It is hidden from you. Go on in another app (home, back or open)." }
-            Zone.Own -> { screens.anew(); "In front is SwoopDive's own page. Nothing is clicked there. Go on in another app (home, back or open)." }
+            is Zone.Passwords -> { screens.anew(); "In front is ${z.name}. It is hidden from you. ${Only.AWAY}." }
+            Zone.Own -> { screens.anew(); "In front is SwoopDive's own page. Nothing is clicked there. ${Only.AWAY}." }
             else -> screens.tell(s)
         }
         var picture: Picture? = null

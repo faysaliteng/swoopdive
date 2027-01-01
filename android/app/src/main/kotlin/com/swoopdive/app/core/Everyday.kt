@@ -106,19 +106,19 @@ object Everyday {
     fun answer(a: Asked, s: State): String {
         val w = SAY[a.lang] ?: SAY.getValue("en")
         return when (a.what) {
-            What.THERE -> w[0]; What.AGAIN -> s.last.ifEmpty { w[1] }; What.NEVER -> w[2]; What.HELP -> w[3]; What.TIME -> s.time; What.DAY -> s.day; What.HIDE -> w[4]
-            What.DOING -> if (!s.working) w[5] else listOf(s.now.trimEnd('.', ' '), w[6].format(s.steps, s.minutes)).filter { it.isNotEmpty() }.joinToString(". ")
+            What.THERE -> w[0]; What.AGAIN -> s.last.ifEmpty { w[1] }; What.NEVER -> w[2]; What.HELP -> Only.HELP[a.lang] ?: Only.HELP.getValue("en"); What.TIME -> s.time; What.DAY -> s.day; What.HIDE -> w[3]
+            What.DOING -> if (!s.working) w[4] else listOf(s.now.trimEnd('.', ' '), w[5].format(s.steps, s.minutes)).filter { it.isNotEmpty() }.joinToString(". ")
         }
     }
-    /** there · nothing said yet · never mind · help · hides · nothing runs · how far it is */
+    /** there · nothing said yet · never mind · hides · nothing runs · how far it is. What it can do is different in each version, see [Only]. */
     private val SAY = mapOf(
-        "en" to listOf("Yes, I am here.", "I have not said anything yet.", "All right.", "I use this phone for you. Tell me what to do, such as “answer the last message from Kim” or “set an alarm for seven”. Say “stop” to end a job, “pause” and “go on”, “new session” to begin afresh, “remember that …”, “speak slower”, or “open your settings”.", "I am gone from the screen. You find me in the app.", "Nothing is running. Tell me what to do.", "%1\$d steps so far, in %2\$d min."),
-        "de" to listOf("Ja, ich bin da.", "Ich habe noch nichts gesagt.", "In Ordnung.", "Ich bediene dieses Handy für dich. Sag mir, was ich tun soll, zum Beispiel „beantworte die letzte Nachricht von Kim“ oder „stell einen Wecker auf sieben“. Sag „Stopp“, „Pause“ und „mach weiter“ oder „neue Sitzung“.", "Ich bin vom Bildschirm verschwunden. Du findest mich in der App.", "Gerade läuft nichts. Sag mir, was ich tun soll.", "Bisher %1\$d Schritte, in %2\$d min."),
-        "fr" to listOf("Oui, je suis là.", "Je n'ai encore rien dit.", "D'accord.", "J'utilise ce téléphone pour vous. Dites-moi quoi faire, par exemple « réponds au dernier message de Kim ». Dites « stop », « pause » et « continue » ou « nouvelle session ».", "J'ai quitté l'écran. Vous me trouvez dans l'application.", "Rien ne tourne. Dites-moi quoi faire.", "%1\$d étapes jusqu'ici, en %2\$d min."),
-        "es" to listOf("Sí, aquí estoy.", "Todavía no he dicho nada.", "De acuerdo.", "Manejo este teléfono por ti. Dime qué hacer, por ejemplo «responde al último mensaje de Kim». Di «para», «pausa» y «sigue» o «nueva sesión».", "Ya no estoy en la pantalla. Me encuentras en la aplicación.", "No hay nada en marcha. Dime qué hacer.", "%1\$d pasos hasta ahora, en %2\$d min."),
-        "pt" to listOf("Sim, estou aqui.", "Ainda não disse nada.", "Tudo bem.", "Eu uso este telefone por você. Diga o que fazer, por exemplo “responda à última mensagem da Kim”. Diga “pare”, “pausa” e “continue” ou “nova sessão”.", "Saí da tela. Você me encontra no aplicativo.", "Nada está em andamento. Diga o que devo fazer.", "%1\$d passos até agora, em %2\$d min."),
-        "it" to listOf("Sì, sono qui.", "Non ho ancora detto niente.", "Va bene.", "Uso questo telefono per te. Dimmi cosa fare, per esempio «rispondi all’ultimo messaggio di Kim». Di’ «ferma», «pausa» e «continua» o «nuova sessione».", "Sono sparito dallo schermo. Mi trovi nell’app.", "Non è in corso niente. Dimmi cosa fare.", "%1\$d passi finora, in %2\$d min."),
-        "hi" to listOf("हाँ, मैं यहाँ हूँ।", "मैंने अभी तक कुछ नहीं कहा।", "ठीक है।", "मैं आपके लिए यह फ़ोन चलाता हूँ। बताइए क्या करना है, जैसे “किम के आख़िरी मैसेज का जवाब दो”। कहिए “रुको”, “जारी रखो” या “नया सेशन”।", "मैं स्क्रीन से हट गया। मैं ऐप में मिलूँगा।", "अभी कुछ नहीं चल रहा। बताइए, क्या करना है।", "अब तक %1\$d कदम, %2\$d मिनट में।"),
-        "bn" to listOf("হ্যাঁ, আমি আছি।", "আমি এখনও কিছু বলিনি।", "ঠিক আছে।", "আমি আপনার হয়ে এই ফোন চালাই। কী করতে হবে বলুন, যেমন “কিমের শেষ মেসেজের উত্তর দাও”। বলুন “থামো”, “চালিয়ে যাও” বা “নতুন সেশন”।", "আমি স্ক্রিন থেকে সরে গেলাম। অ্যাপে আমাকে পাবেন।", "এখন কিছু চলছে না। কী করতে হবে বলুন।", "এখন পর্যন্ত %1\$dটি ধাপ, %2\$d মিনিটে।"),
+        "en" to listOf("Yes, I am here.", "I have not said anything yet.", "All right.", "I am gone from the screen. You find me in the app.", "Nothing is running. Tell me what to do.", "%1\$d steps so far, in %2\$d min."),
+        "de" to listOf("Ja, ich bin da.", "Ich habe noch nichts gesagt.", "In Ordnung.", "Ich bin vom Bildschirm verschwunden. Du findest mich in der App.", "Gerade läuft nichts. Sag mir, was ich tun soll.", "Bisher %1\$d Schritte, in %2\$d min."),
+        "fr" to listOf("Oui, je suis là.", "Je n'ai encore rien dit.", "D'accord.", "J'ai quitté l'écran. Vous me trouvez dans l'application.", "Rien ne tourne. Dites-moi quoi faire.", "%1\$d étapes jusqu'ici, en %2\$d min."),
+        "es" to listOf("Sí, aquí estoy.", "Todavía no he dicho nada.", "De acuerdo.", "Ya no estoy en la pantalla. Me encuentras en la aplicación.", "No hay nada en marcha. Dime qué hacer.", "%1\$d pasos hasta ahora, en %2\$d min."),
+        "pt" to listOf("Sim, estou aqui.", "Ainda não disse nada.", "Tudo bem.", "Saí da tela. Você me encontra no aplicativo.", "Nada está em andamento. Diga o que devo fazer.", "%1\$d passos até agora, em %2\$d min."),
+        "it" to listOf("Sì, sono qui.", "Non ho ancora detto niente.", "Va bene.", "Sono sparito dallo schermo. Mi trovi nell’app.", "Non è in corso niente. Dimmi cosa fare.", "%1\$d passi finora, in %2\$d min."),
+        "hi" to listOf("हाँ, मैं यहाँ हूँ।", "मैंने अभी तक कुछ नहीं कहा।", "ठीक है।", "मैं स्क्रीन से हट गया। मैं ऐप में मिलूँगा।", "अभी कुछ नहीं चल रहा। बताइए, क्या करना है।", "अब तक %1\$d कदम, %2\$d मिनट में।"),
+        "bn" to listOf("হ্যাঁ, আমি আছি।", "আমি এখনও কিছু বলিনি।", "ঠিক আছে।", "আমি স্ক্রিন থেকে সরে গেলাম। অ্যাপে আমাকে পাবেন।", "এখন কিছু চলছে না। কী করতে হবে বলুন।", "এখন পর্যন্ত %1\$dটি ধাপ, %2\$d মিনিটে।"),
     )
 }
