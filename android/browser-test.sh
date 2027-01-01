@@ -36,7 +36,8 @@ adb wait-for-device; for i in 1 2 3 4 5 6; do adb install -r -t app/build/output
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
 adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put secure show_ime_with_hard_keyboard 1; adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
 
-echo "Before the person's yes"; adb shell pm clear "$PKG" > /dev/null; browser; sleep 3
+# The app's own page comes first, as when a person opens it; the browser then stands above it.
+echo "Before the person's yes"; order agree off > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null; browser; sleep 3
 if front MainActivity; then ok "the browser does not open, the first page does"; else no "the browser does not open, the first page does"; adb shell dumpsys activity activities | grep -i resumed; fi; shot first
 order agree > /dev/null; adb shell input keyevent HOME; sleep 1; browser; for i in $(seq 40); do order open | grep -q ready && on=1 && break; sleep 1; done
 [ "${on:-}" ] || { echo "The browser does not open."; shot none; adb logcat -d -s AndroidRuntime:E | tail -40; kill $logs; exit 1; }
@@ -112,5 +113,6 @@ begin "A film" ask "do open $PAGE / fill Full name = Rosa Lind / pick Size = M /
 if until_log 90 '^box: ASKING .*SEND'; then sleep 2; order yes > /dev/null; until_log 30 '^end: '; has "the whole job" '^end: done=true'; else no "it asks before it sends"; order stop > /dev/null; fi
 sleep 3; adb shell pkill -INT screenrecord; wait $film; sleep 1; adb pull /sdcard/swoopdive.mp4 "$OUT/film.mp4" > /dev/null && adb shell rm /sdcard/swoopdive.mp4
 
-order nodes > /dev/null; sleep 2; if adb logcat -d -s AndroidRuntime:E | grep -q "$PKG"; then no "the app never broke down"; adb logcat -d -s AndroidRuntime:E | tail -30; else ok "the app never broke down"; fi
+adb shell input keyevent HOME; sleep 1; order agree off > /dev/null; browser; sleep 3; echo "The yes is taken back"; if front MainActivity; then ok "the browser is closed, the first page is there"; else no "the browser is closed, the first page is there"; fi
+if adb logcat -d -s AndroidRuntime:E | grep -q "$PKG"; then no "the app never broke down"; adb logcat -d -s AndroidRuntime:E | tail -30; else ok "the app never broke down"; fi
 echo "$good good, $bad bad. Pictures: $OUT"; kill $logs 2> /dev/null; [ "$bad" = 0 ]

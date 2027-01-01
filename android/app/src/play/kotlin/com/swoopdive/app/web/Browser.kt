@@ -60,7 +60,7 @@ class Browser : Activity() {
     private fun order(i: Intent) { val t = i.getStringExtra(ORDER) ?: return; i.removeExtra(ORDER); room?.desk?.start(t) }
     @Deprecated("For Android 11 and 12") @SuppressLint("GestureBackNavigation") override fun onBackPressed() = back()
     private fun back() { val r = room ?: return finish(); if (!r.back()) { if (r.desk.working) moveTaskToBack(true) else finish() } }
-    override fun onStart() { super.onStart(); room?.here() }
+    override fun onStart() { super.onStart(); if (room != null && !Prefs(this).agreed) { startActivity(Intent(this, MainActivity::class.java)); return finish() }; room?.here() } // the yes may have been taken back meanwhile
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) room?.away() }
     @Deprecated("It does what is needed here, and nothing else does") override fun onRetainNonConfigurationInstance(): Any? = room?.also { (it.root.parent as? ViewGroup)?.removeView(it.root) }
     override fun onDestroy() { super.onDestroy(); if (!isChangingConfigurations) room?.let { Desk.gone(it.desk); it.close() } }

@@ -40,6 +40,12 @@ jobs:
             android/**/*.kts
             android/gradle/wrapper/gradle-wrapper.properties
             android/gradle.properties
+      # What the unit tests need is kept as soon as they have run, also when a later step says no: else it is fetched anew each time, until the store turns GitHub's machines away.
+      - id: libs
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: tests-${{ hashFiles('android/**/*.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties') }}
       # The wrapper compares the checksum of the Gradle it downloads, see gradle/wrapper/gradle-wrapper.properties.
       - name: The rules that both phones share, every case of them
         working-directory: .
@@ -53,6 +59,11 @@ jobs:
             grep -q 'status code 429' tests.log && [ $wait != 0 ] || exit 1
             echo "The store of the libraries refused; again in $wait s"; sleep $wait
           done
+      - if: steps.libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: tests-${{ hashFiles('android/**/*.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties') }}
       - name: How many were run
         if: always()
         run: |
