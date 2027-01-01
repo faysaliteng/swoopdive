@@ -3,8 +3,8 @@ package com.swoopdive.app.core
 class Stopped : RuntimeException("stopped")
 
 enum class Phase { WORKING, PAUSED, ASKING, THEIRS, SYSTEM, OVER }
-/** [seconds]: so long the person can say no; after that it counts as a yes. 0: it waits for their answer. */
-class Question(val why: Verdict.Why, val what: String, val detail: String, val seconds: Int = 0)
+/** [seconds]: so long the person can say no; after that it counts as a yes. 0: it waits for their answer. [read]: the detail is the text that goes out and to whom, so it is spoken too. */
+class Question(val why: Verdict.Why, val what: String, val detail: String, val seconds: Int = 0, val read: Boolean = false)
 /** What the box shows. */
 data class Shown(val phase: Phase, val now: String = "", val next: String = "", val told: String = "", val question: Question? = null)
 

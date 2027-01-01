@@ -5,8 +5,10 @@ enum class Mode { ASK, AUTO }
 /** What the rules say about a step before it is done. */
 sealed interface Verdict {
     data object Go : Verdict
-    /** The person is asked; [pay]: in both modes. */
-    data class Ask(val why: Why, val what: String, val seconds: Int = 0) : Verdict { val pay get() = why == Why.PAY }
+    /** The person is asked; [pay]: in both modes. [again]: the yes counts only for [text] going to [to]; afterwards the screen is read anew and this says what holds then. */
+    data class Ask(val why: Why, val what: String, val seconds: Int = 0, val to: String = "", val text: String = "", val again: ((Screen) -> Verdict)? = null) : Verdict { val pay get() = why == Why.PAY }
+    /** Not for SwoopDive: the page is given to the person, who hears [says]. The AI is told [why]. Only in a build for a store. */
+    data class Theirs(val why: String, val says: String) : Verdict
     /** Not done, and the AI is told why. */
     data class No(val why: String) : Verdict
     /** OWN: SwoopDive itself is to ask less than now. */
@@ -67,8 +69,9 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         val own = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(ownName) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
         if (settings(s.pkg) && target != null && own.containsMatchIn(target.words)) return Verdict.No("this belongs to SwoopDive itself, and SwoopDive changes nothing about its own permissions; that is the person's")
         val words = label(target).ifEmpty { said }
+        if (given != null && target?.field != true) given.sending.shop(s, words, pays(s, target, said))?.let { return it }
         if (pays(s, target, said)) return Verdict.Ask(Verdict.Why.PAY, words, paySeconds(mode, given))
-        if (given != null && sends(target, said) && given.stays) return Verdict.No(HELD)
+        if (given != null && target?.field != true) { val goes = sends(target, said); given.sending.may(s, if (target?.name == "" && !goes) "" else words, goes, words)?.let { return it } }
         if (target != null && ERASE.containsMatchIn(words)) return Verdict.Ask(Verdict.Why.ERASE, words)
         if (mode == Mode.ASK) {
             if (sends(target, said)) return Verdict.Ask(Verdict.Why.SEND, words)
@@ -82,14 +85,15 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
 
     /** Enter: in a chat it sends, on a page where one pays it may pay. */
     fun enter(s: Screen, mode: Mode, given: Given? = null): Verdict {
-        val f = s.focus
-        if (paying(s) && (f == null || !FIND.containsMatchIn("${f.name} ${f.viewId}"))) return Verdict.Ask(Verdict.Why.PAY, "Enter", paySeconds(mode, given))
-        if (f != null && !FIND.containsMatchIn("${f.name} ${f.viewId}") && CHAT_FIELD.containsMatchIn("${f.name} ${f.viewId}") && !BODY.containsMatchIn("${f.name} ${f.viewId}")) {
-            if (given != null && given.stays) return Verdict.No(HELD)
-            if (mode == Mode.ASK) return Verdict.Ask(Verdict.Why.SEND, "Enter")
-        }
-        return Verdict.Go
+        val f = s.focus; val find = f != null && finds(f); val goes = entersSend(s)
+        if (paying(s) && !find) { given?.sending?.shop(s, "Enter", true)?.let { return it }; return Verdict.Ask(Verdict.Why.PAY, "Enter", paySeconds(mode, given)) }
+        if (given != null && !find && (f == null || !BODY.containsMatchIn("${f.name} ${f.viewId}"))) given.sending.may(s, "", goes)?.let { return it }
+        return if (goes && mode == Mode.ASK) Verdict.Ask(Verdict.Why.SEND, "Enter") else Verdict.Go
     }
+    /** Is this a field to search with, or for an address? */
+    fun finds(f: Thing) = FIND.containsMatchIn("${f.name} ${f.viewId}")
+    /** Does Enter send here, as in a chat? */
+    fun entersSend(s: Screen): Boolean { val f = s.focus ?: return false; return !finds(f) && CHAT_FIELD.containsMatchIn("${f.name} ${f.viewId}") && !BODY.containsMatchIn("${f.name} ${f.viewId}") }
 
     /** [given]: everything the person wrote or said in this talk. */
     fun type(field: Thing?, text: String, given: List<String>): Verdict {
@@ -151,7 +155,6 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         private val QUESTION_PAGES = Regex("MediaProjection|GrantPermission|RequestPermission|RequestRole|SlicePermission", I)
         private val YES = Regex("ok|okay|yes|ja|oui|sí|si|sim|sì|tak|да|так|evet|हाँ|ठीक है|হ্যাঁ|ঠিক আছে|نعم|حسن[اً]*|确定|確定|はい|확인", I)
         const val SECONDS = 3
-        const val HELD = "the person's own words call this a draft or say that it is not to go out yet, so it was not pressed. Leave it open as it is, and say in your last sentence that it is not sent yet"
         /** Who may control the whole phone, and its lock: that stays the person's in any case. */
         private val SYSTEM_PAGES = Regex("UsbDebugging|UsbPermission|UsbConfirm|DeviceAdminAdd|ConfirmLock|ConfirmDevice|ConfirmCredential|BiometricPrompt|ChooseLock|AccessibilityServiceWarning", I)
         private val PASSWORD_PAGES = Regex("password|credential|passkey", I)

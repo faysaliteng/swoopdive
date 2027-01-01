@@ -96,6 +96,7 @@ class PhoneTest {
         Store.anew(); aloud.clear(); Mouth.watch = { aloud += it }
         s = Robolectric.buildService(HandsService::class.java).create().get(); shadowOf(s as AccessibilityService).setCanDispatchGestures(true)
         HandsService::class.java.getDeclaredMethod("onServiceConnected").apply { isAccessible = true }.invoke(s)
+        Desk.gates = { NodeGate } // a web view here only looks like one
         Desk.watch = object : Desk.Watch { override fun shown(s: Shown) { shown += s }; override fun ended(o: Outcome) { end = o }; override fun picture(jpeg: ByteArray) {} }
         s.desk.mode(Mode.ASK)
     }

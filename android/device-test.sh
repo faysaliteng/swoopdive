@@ -56,8 +56,15 @@ if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays;
 
 begin "Auto: paying what was ordered, and a no in the three seconds" auto "do note buy it / click Place order // stop not paid"
 if until_log 30 '^box: ASKING .*PAY'; then ok "it says so first"; order say "no" > /dev/null; until_log 30 '^end: '; has "the AI hears the no" 'the person was asked and said no'; hasnt "nothing is ordered" '"Order 77'; else no "it says so first"; order stop > /dev/null; fi
-job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'call this a draft or say that it is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
+job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
 job "Auto: paying what was ordered" auto "do note buy it / click Place order / scroll 20 / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
+
+job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boat leaves at nine on Sunday / done Full name | The message is sent. // done Full name | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears the truth" '^end: done=false .*It is not sent'
+# The computer's rules for sending in this phone's own web view: every case of phones/cases, and what happens when the file is not there or hangs.
+echo "The rules for sending"; m=$((m + 1)); order mark "$m" > /dev/null; order gate > /dev/null; until_log 300 '^gate: through' || no "it comes to an end"; log | grep '^gate: ' | sed 's/^/        /'; has "every answer is the computer's" '^gate: [0-9]{4} answers, 0 wrong'
+for w in empty broken "without an end"; do has "with a file that is $w the person is asked" "^gate: with a file that is $w: the person is asked"; done; has "a request made by hand is seen" '^GET /by-hand'; hasnt "the web view makes none" '^GET /went-out'
+order gate off > /dev/null; begin "Auto without the rules: sending" auto "do fill Message = Hello all / click Send // stop not sent"
+if until_log 30 '^box: ASKING .*SEND'; then ok "it asks all the same"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is sent" '"Kim got: Hello all'; else no "it asks all the same"; order stop > /dev/null; fi; order gate on > /dev/null; page
 
 begin "Pause" auto "do wait 1500 / fill Full name = After the pause / done Full name | gone on"
 until_log 10 'Waiting' ; order pause > /dev/null; if until_log 5 '^box: PAUSED'; then sleep 4; hasnt "nothing happens" '^end: '; shot paused; order resume > /dev/null; until_log 30 '^end: '; has "then it goes on" '^end: done=true'; else no "it pauses"; order stop > /dev/null; fi

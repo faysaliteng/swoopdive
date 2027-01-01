@@ -6,7 +6,7 @@ const fresh = () => { const f = engine(RULES); return (q) => JSON.parse(f(JSON.s
 test('every case gets the answer that stands beside it', async () => { const { n, wrong } = await compare(RULES); assert.ok(n > 2900, `only ${n}`); assert.deepEqual(wrong, []); });
 test('a rule that is taken out is noticed by the cases', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-')); const t = fs.readFileSync(RULES, 'utf8'); const f = path.join(dir, 'rules.js');
-  for (const [is, was, least] of [["const w = un.stance(texts, !!job.typed); if (!w)", 'const w = null; if (!w)', 4], ['if (!job.store) return { is };', 'return { is };', 8], ["if (job.agreed && job.agreed === key)", 'if (job.agreed)', 1], ["job.agreed = ''; return { is: 'goes' };", "return { is: 'goes' };", 1], ["(!!text(q.words).trim() && !!sending.lets(text(q.words), { waits: true }))", 'true', 2], ['if (pays) return', 'if (false) return', 3]]) {
+  for (const [is, was, least] of [["const w = un.stance(texts, !!job.typed) ||", 'const w = null ||', 4], ['if (!job.store) return { is };', 'return { is };', 8], ["if (job.agreed && job.agreed === key)", 'if (job.agreed)', 1], ["job.agreed = ''; return { is: 'goes' };", "return { is: 'goes' };", 1], ["(!!text(q.words).trim() && !!sending.lets(text(q.words), { waits: true }))", 'true', 2], ['if (pays) return', 'if (false) return', 3]]) {
     assert.equal(t.split(is).length, 2, is); fs.writeFileSync(f, t.replace(is, was)); const { wrong } = await compare(f); assert.ok(wrong.length >= least, `${is}: ${wrong.length}`);
   }
 });

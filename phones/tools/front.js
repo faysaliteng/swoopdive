@@ -35,20 +35,21 @@ function more(q) {
   if (open.want && q.view !== undefined) { const f = open.want; open.want = null; open.view = seen(q.view); f(open.view); return { later: true }; } return open.want ? { look: true } : { later: true };
 }
 
+/** "Make it shorter" after "Draft a post": what is added to a draft leaves it a draft. The job that began the text counts, and what was changed in it since. null: it is none of that. */
+function adds(now, before) { const k = sending.keeping(now); if (k.is || k.doubt || !now.length || !before.length || !sending.asksChange(now.slice(0, 1))) return null; let i = before.length - 1; while (i > 0 && sending.asksChange([before[i]])) i--; const old = sending.keeping(before.slice(i)); return old.is === 'stays' || old.doubt ? old : null; }
+
 const DO = {
   /** What these words say about sending, without a job: `now` the order and what was said since, `before` the orders before it in the same talk. */
   words(q) {
-    const now = list(q.now); const before = list(q.before); let k = sending.keeping(now);
-    // "Make it shorter" after "Draft a post": what is added to a draft leaves it a draft. The job that began the text counts, and what was changed in it since.
-    if (!k.is && !k.doubt && now.length && before.length && sending.asksChange(now.slice(0, 1))) { let i = before.length - 1; while (i > 0 && sending.asksChange([before[i]])) i--; const old = sending.keeping(before.slice(i)); if (old.is === 'stays' || old.doubt) k = old; }
+    const now = list(q.now); const before = list(q.before); const k = adds(now, before) || sending.keeping(now);
     const own = now.flatMap(speaks);
     return { is: k.is || (k.doubt ? 'doubt' : ''), kind: k.kind || '', of: text(k.of), bare: !!k.bare, wants: sending.wantsOut(now), change: sending.asksChange(now), buys: own.some((t) => BUYS.test(t) || BUYS_PACKED.test(t)), wipes: own.some((t) => WIPES.test(t) || WIPES_PACKED.test(t)) };
   },
-  /** A new job. `left`: what the job before gave at its end, `answer`: what the person was told then, `done`: was that job done. Gives { yes }: these words are their yes to what was left open. The steps are those of the computer's app (app/lib/service.js). */
+  /** A new job. `left`: what the job before gave at its end, `answer`: what the person was told then, `done`: was that job done; `before`: the orders before it in this talk, for when nothing else is known of them. Gives { yes }: these words are their yes to what was left open. The steps are those of the computer's app (app/lib/service.js). */
   begin(q) {
     const order = text(q.order); const old = q.left || null; const answer = text(q.answer); const waits1 = answer ? sending.waitsFor({ said: answer, wipes: true }) : ''; const bids = !!still(old) && !['pay', 'delete', 'send'].includes(waits1) && sending.bids(order);
     const open1 = bids || ((!waits1 || waits1 === 'ask') && !!old && !!old.waits && (q.done !== false || !!old.owed) && !sending.asks(sending.unquoted(answer)) && !sending.lauds(order) && (!old.by || !!old.owed) && !!sending.lets(order, { waits: 'send' }) && !sending.lets(order, { waits: '' }));
-    const waits = open1 ? 'send' : waits1; const yes = waits === 'send' && !!sending.lets(order, { waits }); job = { order, said: list(q.said), settled: [], typed: '', store: !!q.store, asked: '', agreed: '' }; un = createUnsent(); open = null; un.begin({ order, said: () => job.said, before: old, yes, asked: waits1 === 'send' }); return { yes };
+    const waits = open1 ? 'send' : waits1; const yes = waits === 'send' && !!sending.lets(order, { waits }); job = { order, said: list(q.said), settled: [], typed: '', before: old ? [] : list(q.before), store: !!q.store, asked: '', agreed: '' }; un = createUnsent(); open = null; un.begin({ order, said: () => job.said, before: old, yes, asked: waits1 === 'send' }); return { yes };
   },
   /** A text was written. `field`: { label, hint, many: has it room for many lines }, `beside`: does a button that sends stand there too. Of a password nothing is told. */
   wrote(q) {
@@ -64,7 +65,8 @@ const DO = {
   may(q) {
     hear(q); const own = written(q.texts); const texts = own.map((t) => t.text); const label = text(q.label).trim(); const open1 = (job.typed || un.drafts()) && texts.length > 0; const mute = job.store && !label && open1; if (q.sends === false && !sends1(label) && !(sending.replies(label) && open1) && !mute) return { is: '' };
     if (un.untouched() && sending.asksChange(words())) { const same = un.untouched(texts); if (same && (!un.wasTouched || (same === 'same' && !job.saidSame && !sending.beside(words())))) { job.saidSame = true; return { is: 'change', tell: sending.HELD_CHANGE }; } }
-    const w = un.stance(texts, !!job.typed); if (!w) return goes(q, own, sending.keeping(words()).is);
+    const past = adds(words(), job.before); if (past && past.is === 'stays') { un.held(); return { is: 'stays', tell: sending.HELD_DRAFT }; }
+    const w = un.stance(texts, !!job.typed) || (past && { words: past.of, old: '' }); if (!w) return goes(q, own, sending.keeping(words()).is);
     if (w === 'stays' || w === 'nod') { un.held(); return { is: w, tell: w === 'nod' ? sending.HELD_NOD : sending.HELD_DRAFT }; }
     if (job.settled.includes(w.words)) return goes(q, own, ''); job.settled.push(w.words); return { is: 'doubt', tell: ours(sending.HELD_DOUBT(text(w.words).slice(0, 400), text(w.old).slice(0, 300))) };
   },

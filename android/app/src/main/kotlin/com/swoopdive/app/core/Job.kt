@@ -49,12 +49,14 @@ data class Outcome(val done: Boolean, val say: String, val stopped: Boolean = fa
 class Fail(message: String) : Exception(message)
 
 /** Does one step after the other, looks for what is meant, and keeps the rules. */
-class Doer(private val hands: Hands, private val rules: Rules, private val control: Control, private val given: () -> Given) {
+class Doer(private val hands: Hands, private val rules: Rules, private val control: Control, private val sending: Sending, private val given: () -> Given) {
     val remarks = ArrayList<String>()
     /** What the AI wants to see: null nothing, else the places it named (or one null for the whole screen). */
     val looks = ArrayList<Pt?>()
 
-    fun screen(): Screen = ScreenReader.read(hands.read())
+    fun screen(): Screen = ScreenReader.read(hands.read()).also { last = it }
+    /** What was seen last. */
+    var last: Screen? = null; private set
 
     /** The screen as the AI may know it. Waits while the system asks the person something. */
     fun free(): Screen {
@@ -167,24 +169,34 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     }
 
     /** What the rules say, and the person's yes where it is needed. false: the page may have changed meanwhile, so what is meant has to be found anew. */
-    private fun allowed(v: Verdict, s: Screen, at: Pt? = null): Boolean {
-        if (v is Verdict.Go) return true
-        if (v is Verdict.No) throw Fail(v.why)
-        v as Verdict.Ask
-        if (at != null) hands.point(at.x, at.y) // the person sees what is meant: the pointer stands there, and the box does not cover it
-        val detail = if (v.pay) s.things.filter { TOTAL.containsMatchIn(it.name) }.take(2).joinToString("\n") { it.words }.ifEmpty { s.app } else s.app
-        return when (val r = control.ask(Question(v.why, v.what, detail, v.seconds))) {
-            Reply.Yes -> false
-            Reply.No -> throw Fail("the person was asked and said no. Leave it as it is, do not try it another way, and end the job")
-            is Reply.Words -> throw Fail("the person was asked, and says instead: ${r.words}")
+    private fun allowed(first: Verdict, on: Screen, at: Pt? = null): Boolean {
+        var v = first; var s = on; var asked = false
+        while (true) {
+            if (v is Verdict.Go) return !asked
+            if (v is Verdict.No) throw Fail(v.why)
+            if (at != null) hands.point(at.x, at.y) // the person sees what is meant: the pointer stands there, and the box does not cover it
+            if (v is Verdict.Theirs) { control.theirs(v.says); sending.hand = true; throw Fail("${v.why}. They had their turn and are through, so look at the page anew") }
+            val q = v as Verdict.Ask; val again = q.again; asked = true
+            val detail = if (again != null) listOf(if (q.to.isEmpty()) "I cannot tell for whom it is." else "To: ${q.to}", q.text).filter { it.isNotEmpty() }.joinToString("\n") else if (q.pay) s.things.filter { TOTAL.containsMatchIn(it.name) }.take(2).joinToString("\n") { it.words }.ifEmpty { s.app } else s.app
+            val r = control.ask(Question(q.why, q.what, detail, q.seconds, again != null)); val words = (r as? Reply.Words)?.words
+            if (r == Reply.No) throw Fail("the person was asked and said no. Leave it as it is, do not try it another way, and end the job")
+            if (words != null && (again == null || !sending.agreed(words))) throw Fail("the person was asked, and says instead: $words")
+            if (again == null) return false
+            if (words == null) sending.agreed(); s = guarded(screen()); v = again(s)
         }
     }
+    /** What was pressed, for the rules about sending. */
+    private fun told(t: Thing?, said: String, s: Screen) { if (t?.field == true) sending.did(false) else sending.pressed(t?.name?.ifEmpty { said } ?: said, s, rules.sends(t, said)) }
+    private fun wrote(text: String, t: Thing?, s: Screen) { if (text.isBlank()) sending.did(true) else sending.wrote(text, t, s, s.things.any { it.control && rules.sends(it, "") }) }
+    /** What is looked for in a build for a store: not everything. */
+    private fun sought(text: String, t: Thing?) { if (t != null && rules.finds(t)) sending.never(text)?.let { throw Fail("$it Do not look for it another way; say so and end the job") } }
 
     private fun click(c: Step.Click) {
         val want = if (c.list) Want.LIST else Want.ANY; var p = spot(c.aim, want)
         if (p.thing?.enabled == false && p.thing!!.control) { control.nap(700); p = spot(c.aim, want); if (p.thing?.enabled == false) throw Fail("${p.thing!!.line} cannot be pressed now") }
         if (!allowed(rules.click(p.screen, p.thing, p.said, control.mode, given()), p.screen, Pt(p.x, p.y))) p = spot(c.aim, want)
         if (!hands.tap(p.x, p.y, c.holdMs, c.times)) throw Fail("the phone did not take the click")
+        told(p.thing, p.said, p.screen)
     }
 
     private fun turn(c: Step.Turn) {
@@ -194,6 +206,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (!t.enabled) throw Fail("${t.line} cannot be changed now")
         allowed(rules.click(p.screen, t, "", control.mode, given()), p.screen, Pt(t.x, t.y))
         if (!hands.tap(t.x, t.y, 0, 1)) throw Fail("the phone did not take the click")
+        told(t, "", p.screen)
         for (i in 1..8) { hands.calm(300); val now = guarded(screen()); val f = Names.find(now, c.name); if (f is Names.Found.One && f.thing.on == c.on) return; if (f !is Names.Found.One) return; control.nap(150) }
         throw Fail("\"${c.name}\" was pressed, and it is still ${if (c.on) "off" else "on"}")
     }
@@ -201,7 +214,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     private fun fill(c: Step.Fill) {
         val p = spot(c.aim, Want.FIELD); var t = p.thing ?: throw Fail("there is no field at this place")
         if (!t.field && c.aim is Aim.Name) throw Fail("${t.line} is no field")
-        val text = c.text.trimEnd('\n'); val enter = c.text.endsWith("\n") && c.text.isNotBlank()
+        val text = c.text.trimEnd('\n'); val enter = c.text.endsWith("\n") && c.text.isNotBlank(); sought(text, t)
         allowed(rules.type(t, text, given().let { it.before + it.now }), p.screen)
         if (!t.focused || !hands.typesInto(t)) { if (!hands.tap(p.x, p.y, 0, 1)) throw Fail("the phone did not take the click"); hands.calm(500) } else hands.point(p.x, p.y)
         // Mostly the field that was pressed says itself that it has the keyboard now. Only if not, the whole screen is read again.
@@ -224,6 +237,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (!right(v, text)) { val again = hands.replace(text); if (again) v = settled(); ok = ok || again }
         if (!ok) throw Fail("the field \"$said\" takes no text")
         if (v != null && !right(v, text)) remarks += "The field \"$said\" says now \"${v.value}\"."
+        wrote(text, into, p.screen)
         if (enter) enter()
     }
     /**
@@ -249,7 +263,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         allowed(rules.click(p.screen, t, "", control.mode, given()), p.screen)
         val r = t.range; val want = (if (c.percent) r.min + (r.max - r.min) * (c.value / 100).toFloat() else c.value.toFloat()).coerceIn(r.min, r.max)
         val x = t.area.l + ((want - r.min) / maxOf(0.0001f, r.max - r.min) * t.area.w).toInt()
-        hands.point(t.x, t.y); if (!(t.settable && hands.setTo(t, want))) hands.tap(x.coerceIn(t.area.l + 2, t.area.r - 2), t.y, 0, 1)
+        sending.did(false); hands.point(t.x, t.y); if (!(t.settable && hands.setTo(t, want))) hands.tap(x.coerceIn(t.area.l + 2, t.area.r - 2), t.y, 0, 1)
         hands.point(x.coerceIn(t.area.l, t.area.r), t.y); hands.calm(300)
         val now = screen().things.firstOrNull { it.kind == Kind.SLIDER && it.name == t.name && Math.abs(it.y - t.y) < 40 } ?: return
         if (now.range != null && Math.abs(now.range.now - want) > (r.max - r.min) * 0.03) remarks += "The slider \"${t.name}\" stands at ${now.value} now."
@@ -258,19 +272,20 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     private fun type(c: Step.Type) {
         hands.calm(400); val s = guarded(screen()); val f = s.focus
         allowed(rules.type(f, c.text, given().let { it.before + it.now }), s)
-        if (f != null) hands.point(f.x, f.y)
+        sought(c.text, f); if (f != null) hands.point(f.x, f.y)
         val parts = c.text.split('\n')
         for ((i, part) in parts.withIndex()) {
             if (part.isNotEmpty() && !hands.insert(part)) throw Fail("no field has the keyboard now; click one first, or use fill")
+            if (part.isNotEmpty()) wrote(part, f, s)
             if (i < parts.size - 1) enter()
         }
     }
-    private fun enter() { hands.calm(200); val s = guarded(screen()); allowed(rules.enter(s, control.mode, given()), s); if (!hands.press(Key.ENTER)) throw Fail("no field has the keyboard now, so Enter does nothing; click the button instead") }
+    private fun enter() { hands.calm(200); val s = guarded(screen()); allowed(rules.enter(s, control.mode, given()), s); if (!hands.press(Key.ENTER)) throw Fail("no field has the keyboard now, so Enter does nothing; click the button instead"); sending.pressed("", s, rules.entersSend(s)) }
 
     private fun press(c: Step.Press) {
         // Back, Home and the list of apps lead out of any window.
         if (c.key in setOf(Key.BACK, Key.HOME, Key.RECENTS)) { if (rules.zone(screen()) is Zone.System) systemFirst() } else guarded(screen())
-        repeat(c.times) { control.gate(); if (c.key == Key.ENTER) enter() else if (!hands.press(c.key)) throw Fail("this key does nothing here") }
+        repeat(c.times) { control.gate(); if (c.key == Key.ENTER) enter() else if (!hands.press(c.key)) throw Fail("this key does nothing here") else sending.did(c.key in setOf(Key.DELETE, Key.CUT, Key.PASTE)) }
         hands.calm(400)
     }
 
@@ -279,7 +294,8 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (rules.managerNamed(c.app)) throw Fail("this is a password manager, and those are hidden from you")
         val s = screen(); if (rules.zone(s) is Zone.System) systemFirst()
         if (s.locked) throw Fail(LOCKED)
-        hands.open(c.app)?.let { throw Fail(it) }
+        sending.never(c.app)?.let { throw Fail("$it Say so and end the job") }
+        hands.open(c.app)?.let { throw Fail(it) }; sending.did(false)
         openedAt = if (PAGE.containsMatchIn(c.app)) System.nanoTime() else 0L
         control.nap(250); hands.calm(1500)
         for (i in 1..20) { val n = screen(); if (n.pkg != s.pkg || n.print != s.print) break; if (i > 3 && n.pkg == s.pkg && i > 6) break; control.nap(150) }
@@ -329,12 +345,14 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         val a = spot(c.from); val b = spot(c.to); val from = if (c.from is Aim.Name) spot(c.from) else a
         allowed(rules.click(from.screen, from.thing, from.said, control.mode, given()), from.screen, Pt(from.x, from.y))
         if (!hands.path(listOf(Pt(from.x, from.y), Pt(b.x, b.y)), c.ms, c.holdMs, c.restMs)) throw Fail("the phone did not take the drag")
+        sending.pressed("", from.screen, false)
     }
     private fun stroke(c: Step.Stroke) {
         hands.calm(400); val s = guarded(screen()); val p = c.points.map { Pt(it.x.coerceIn(0, s.w - 1), it.y.coerceIn(0, s.h - 1)) }
         allowed(rules.click(s, s.at(p[0].x, p[0].y), "", control.mode, given()), s)
         val long = p.zipWithNext { u, v -> Math.hypot((u.x - v.x).toDouble(), (u.y - v.y).toDouble()) }.sum()
         if (!hands.path(p, if (c.ms > 0) c.ms else (long * 1.2).toInt().coerceIn(250, 4000), 0, 0)) throw Fail("the phone did not take the stroke")
+        sending.pressed("", s, false)
     }
 
     private fun wait(c: Step.Wait) {
@@ -387,8 +405,9 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
  * One job from the order to its end. The answer of the AI is carried out line by line while it is still being written; then the screen is read again,
  * and the AI is told what became of its lines and what is different now.
  */
-class Job(private val order: String, private val hands: Hands, private val ai: Ai, rules: Rules, private val control: Control, private val pictures: Boolean = true, private val earlier: List<String> = emptyList(), private val now: String = "", private val about: String = "", private val self: Self? = null) {
-    private val doer = Doer(hands, rules, control) { Given(listOf(order) + control.saidSoFar(), earlier.filter { it.startsWith(SAID) }.map { it.removePrefix(SAID) }) }
+class Job(private val order: String, private val hands: Hands, private val ai: Ai, rules: Rules, private val control: Control, private val pictures: Boolean = true, private val earlier: List<String> = emptyList(), private val now: String = "", private val about: String = "", private val self: Self? = null, gate: Gate = Gate.None, private val was: Left? = null, store: Boolean = false) {
+    private val before = earlier.filter { it.startsWith(SAID) }.map { it.removePrefix(SAID) }; private val sending = Sending(gate, store) { control.saidSoFar() }
+    private val doer = Doer(hands, rules, control, sending) { Given(listOf(order) + control.saidSoFar(), before, sending) }
     private val rules0 = rules
     private val screens = ScreenTalk()
     private val notes = ArrayList<String>()
@@ -400,12 +419,15 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
     private class Report(val lines: Int, val fail: String?, val end: End?, val words: List<String>, val text: String, val error: AiError?, val theirs: Boolean, val odd: List<String>, val acts: Int)
 
     fun run(): Outcome {
-        control.whenStopped { ai.stop() }
+        control.whenStopped { ai.stop() }; sending.begins(order, before, was)
         return try { work() } catch (_: Stopped) { Outcome(false, "Stopped.", stopped = true) } catch (e: Fail) { Outcome(false, (e.message ?: "").replaceFirstChar { it.uppercase() } + ".") } finally { ai.stop(); control.over() }
     }
 
+    /** After the end, when the person has their answer already: what this job leaves open, for the next one. */
+    fun left(o: Outcome): Left? = if (ai.plain) was else doer.last?.let { sending.left(o.say, o.done, it) }
+
     private fun work(): Outcome {
-        control.shows("Looking at the screen")
+        control.shows("Looking at the screen"); if (!ai.plain) sending.never(order)?.let { return Outcome(false, it) }
         val head = (if (about.isEmpty()) "" else "$about\n\n") + (if (earlier.isEmpty()) "" else "Earlier in this talk:\n${earlier.takeLast(12).joinToString("\n")}\n\n") + (if (now.isEmpty()) "" else "$now\n") + "The job: $order"
         next(head, emptyList())
         var proofs = 0; var sentence = ""; var sure = true; var empty = 0; var lost = 0; var round = 0; var last = ""
@@ -424,16 +446,18 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
                 val there = e.proof.isNotEmpty() && stands(e.proof, if (e.say.isEmpty()) 2 else if (r.acts > 0) 12 else 5)
                 if (e.say.isEmpty() && !there && e.proof.isNotEmpty()) sentence = e.proof // the bar was forgotten: this is the sentence itself
                 val say = e.say.ifEmpty { sentence }
-                if (there && say.isNotEmpty()) return Outcome(true, say)
                 // It has seen the screen after its last step, and every step went well: then its sentence is enough.
-                if (!there && r.acts == 0 && sure && say.isNotEmpty() && (e.proof.isEmpty() || e.say.isEmpty())) return Outcome(true, say)
-                if (++proofs >= 3) return Outcome(true, say.ifEmpty { "Done." } + if (there) "" else " (I could not check it on the screen.)")
-                open = if (there) "\"${e.proof}\" stands on the screen. Now write done once more with a sentence for the person, and in it the answer they want: done ${e.proof} | the sentence."
+                val enough = say.isNotEmpty() && (there || r.acts == 0 && sure && (e.proof.isEmpty() || e.say.isEmpty()))
+                val end = if (enough) say else if (++proofs >= 3) (say.ifEmpty { "Done." } + if (there) "" else " (I could not check it on the screen.)") else null
+                if (end != null) { // "It is sent", and nothing was pressed: then the AI hears that once, and after that the person hears the truth
+                    if (ai.plain) return Outcome(true, end); val x = sending.ends(end, e.proof, doer.free()) { control.nap(200); doer.free() }; if (x.tell == null) return Outcome(x.done, x.say); open = x.tell
+                } else open = if (there) "\"${e.proof}\" stands on the screen. Now write done once more with a sentence for the person, and in it the answer they want: done ${e.proof} | the sentence."
                     else if (e.proof.isEmpty() || e.say.isEmpty()) "Look whether the screen proves it. If so, write done with both parts: done words that stand on the screen | the sentence for the person."
                     else "You wrote done, but \"${e.proof}\" does not stand on the screen. Finish what is missing, or write done with words that do stand there."
             }
             if (r.acts > 0 || r.fail != null) sure = r.fail == null
             val said = ArrayList<String>()
+            r.words.firstNotNullOfOrNull { sending.never(it) }?.let { return Outcome(false, it) }
             if (r.fail != null) said += (if (r.lines == 0) "" else "Done: the first ${r.lines} of your lines. ") + "Not done: ${r.fail}. Nothing after it was done either."
             else if (r.lines > 0) said += "Done: all your lines."
             if (open.isNotEmpty()) said += open
@@ -499,7 +523,7 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
                         when {
                             l.note != null -> notes += l.note
                             l.tell != null -> control.tells(l.tell)
-                            l.yours != null -> { control.theirs(l.yours.ifEmpty { "Your turn." }); theirs = true }
+                            l.yours != null -> { control.theirs(l.yours.ifEmpty { "Your turn." }); theirs = true; sending.hand = true }
                             l.end != null -> {}
                             l.own != null -> doer.remarks += own(l.own)
                             else -> { acts++; val from = System.nanoTime(); doer.line(l); hands.did(covered(l.raw), (System.nanoTime() - from) / 1_000_000) }

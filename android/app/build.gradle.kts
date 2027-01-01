@@ -33,6 +33,19 @@ android {
     packaging { resources.excludes += setOf("META-INF/*.kotlin_module", "kotlin/**", "DebugProbesKt.bin") }
 }
 
+// What both phones share (the folder phones at the top of the repository) goes into the app as it is: the computer's rules for sending. The test build also has their cases.
+abstract class Shared : DefaultTask() {
+    @get:InputFiles abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @TaskAction fun copy() { val d = into.get().asFile; d.deleteRecursively(); d.mkdirs(); from.files.forEach { it.copyTo(d.resolve(it.name)) } }
+}
+androidComponents {
+    onVariants { v ->
+        val task = tasks.register<Shared>("shared" + v.name.replaceFirstChar { it.uppercase() }) { from.from(rootProject.file("../phones/rules.js")); if (v.buildType == "debug") from.from(rootProject.file("../phones/cases/cases.json")) }
+        v.sources.assets?.addGeneratedSourceDirectory(task, Shared::into)
+    }
+}
+
 // The app itself needs nothing but Android and Kotlin's own library.
 dependencies {
     testImplementation("junit:junit:4.13.2")

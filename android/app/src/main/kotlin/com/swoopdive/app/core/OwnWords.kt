@@ -127,6 +127,7 @@ object Quick {
 class QuickAi(private val lines: List<String>, private val say: String, private val next: Ai?) : Ai {
     private var asked = 0; private var mine = true
     override val blind get() = if (mine) true else next?.blind ?: true
+    override val plain get() = mine
     override fun ready() { next?.ready() }
     override fun stop() { next?.stop() }
     override fun ask(talk: Talk, onText: (String) -> Unit): String {

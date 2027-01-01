@@ -65,6 +65,7 @@ const TALKS = [
   ['in a store build Enter and a button without words are asked about beside the text, and not before it', [[begin('Answer Ana in the chat', { store: true })], [{ ...may, texts: [], label: '', sends: false }, { is: '' }], [{ ...wrote, text: 'See you at nine then', field: { label: 'Aa' } }], [{ do: 'may', texts: ['See you at nine then'], label: '', sends: false, to: 'Ana', where: 'chat.example' }, { is: 'ask', to: 'Ana', text: 'See you at nine then' }], [{ do: 'may', texts: ['See you at nine then'], label: 'Emoji', sends: false }, { is: '' }]]],
   ['in a store build a draft stays one', [[begin('Draft a post about the ferry', { store: true })], [wrote], [may, { is: 'stays' }]]],
   ['in a store build a doubt goes to the AI first and then to the person', [[begin('Write a post about the ferry, check the time in it before you post it', { store: true })], [wrote], [may, { is: 'doubt' }], [may, { is: 'ask', text: TEXT, to: '' }]]],
+  ['of the job before only its order is known: what is added to a draft leaves it one', [[begin('Add that I come at six', { before: ['Write a draft to Kim that says hello'] })], [may, { is: 'stays' }], [{ ...may, said: ['Now send it'] }, { is: 'goes' }], [begin('Tell Kim hello', { before: ['Write a draft to Kim that says hello'] })], [may, { is: '' }]]],
   ['before a job has begun nothing may go out', [[{ do: 'may', texts: [TEXT] }, 'error']], true],
 ];
 

@@ -200,7 +200,7 @@ The file sets one function, `swoopRules(text)`. Text in is JSON, text out is JSO
 
 | When | Question | Answer |
 |---|---|---|
-| A job begins | `{"do":"begin","order":"…","left":what "left" gave at the end of the job before or null,"answer":"what the person was told then","done":was it done}` | `yes`: these words are their yes to what was left open |
+| A job begins | `{"do":"begin","order":"…","left":what "left" gave at the end of the job before or null,"answer":"what the person was told then","done":was it done,"before":[the orders before it in this talk]}`. `before` only helps where `left` is not known any more | `yes`: these words are their yes to what was left open |
 | A text was written | `{"do":"wrote","text":"…","at":"…","app":"name package","field":{"label":"…","hint":"…","many":true},"beside":does a button that sends stand there}`. Never for a password or a card | `{}` |
 | Something was pressed that is no field | `{"do":"pressed","label":"Post","at":"…","sends":the app's own rules say so}`. Enter: no label | `{}` |
 | Something else was done | `{"do":"did","changed":can a text have changed}` | `{}` |
@@ -256,4 +256,4 @@ With `tell` in an answer: that is for the AI. The list is one file, `phones/tool
 
 ### The cases
 
-`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests and, for the stores, from `phones/cases/store.txt` and `shop.txt`: 3113 questions and 22 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.
+`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests and, for the stores, from `phones/cases/store.txt` and `shop.txt`: 3113 questions and 23 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.

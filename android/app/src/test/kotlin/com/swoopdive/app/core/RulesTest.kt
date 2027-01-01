@@ -55,6 +55,7 @@ class RulesTest {
         for (a in listOf("com.android.settings.password.ConfirmLockPassword", "com.android.settings.DeviceAdminAdd", "com.android.systemui.usb.UsbDebuggingActivity", "x.AccessibilityServiceWarning")) assertEquals(a, Zone.System, may.zone(tree { button("OK") }.screen("com.android.settings", activity = a)))
         assertEquals(Zone.System, may.zone(tree { button("Continue") }.screen("com.android.credentialmanager")))
         val gone = tree { text("Do you want to uninstall this app?"); button("Cancel"); button("OK") }.screen("com.google.android.packageinstaller"); val ok = gone.things.first { it.name == "OK" }
+        fun Given(now: List<String>) = Given(now, sending = Sending(NodeGate))
         assertEquals(Verdict.Ask(Verdict.Why.DELETE, "OK", 3), may.click(gone, ok, "", Mode.AUTO, Given(listOf("make room on my phone")))); assertEquals(Verdict.Go, may.click(gone, ok, "", Mode.AUTO, Given(listOf("uninstall Chess")))); asks(may.click(gone, ok, "", Mode.ASK, Given(listOf("uninstall Chess"))), Verdict.Why.DELETE)
     }
     @Test fun `it changes nothing about itself`() {
