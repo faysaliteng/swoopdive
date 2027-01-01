@@ -70,16 +70,19 @@ function createSpotter({ engine, dir, name, tmp }) {
   const words = path.join(tmp, `name-${process.pid}.txt`); fs.writeFileSync(words, `${list.join('\n')}\n`, { mode: 0o600 });
   let spotter;
   try { spotter = new engine.KeywordSpotter({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { transducer: { encoder: file('encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx'), decoder: file('decoder-epoch-13-avg-2-chunk-16-left-64.onnx'), joiner: file('joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx') }, tokens: file('tokens.txt'), numThreads: 1, provider: 'cpu', debug: 0 }, maxActivePaths: 12, numTrailingBlanks: 1, keywordsScore: 1.5, keywordsThreshold: 0.1, keywordsFile: words }); } finally { fs.rmSync(words, { force: true }); }
-  let stream = null; let given = 0;
-  const reset = () => { stream = null; given = 0; };
+  let stream = null; let given = 0; let past = []; let kept = 0; const KEEP = 2.5 * RATE;
+  const reset = () => { stream = null; given = 0; past = []; kept = 0; };
+  /** What the model tells of the time is right only for a stream that has just begun: after seconds of talk it counts from somewhere in the middle. So the last moments are heard once more from their beginning. */
+  const when = (r) => { const t = r.timestamps || []; return t.length ? [t[0], t[t.length - 1]] : null; };
+  function again(list) { const s = spotter.createStream(); let n = 0; for (const x of list) { s.acceptWaveform({ sampleRate: RATE, samples: x }); n += x.length; while (spotter.isReady(s)) { spotter.decode(s); const r = spotter.getResult(s); if (r.keyword) return { at: when(r), n }; } } return null; }
   return {
     reset,
     hear(samples) {
       if (!stream) { stream = spotter.createStream(); given = 0; }
-      stream.acceptWaveform({ sampleRate: RATE, samples }); given += samples.length; let call = null;
+      stream.acceptWaveform({ sampleRate: RATE, samples }); given += samples.length; past.push(samples); kept += samples.length; while (kept - past[0].length > KEEP) kept -= past.shift().length; let call = null;
       while (spotter.isReady(stream)) {
         spotter.decode(stream); const r = spotter.getResult(stream); if (!r.keyword) continue;
-        const t = r.timestamps || []; const ago = (s) => Math.max(0, given - Math.round(((Number(r.start_time) || 0) + s) * RATE)); call = { begin: ago(t.length ? t[0] : given / RATE - 1), end: ago(t.length ? t[t.length - 1] : given / RATE - 0.3) }; reset(); break; // the next call begins from nothing
+        const long = given > kept; const first = when(r); const second = long ? again(past) : null; const t = long ? second && second.at : first; const end = t ? kept - Math.round(t[1] * RATE) : Math.round(0.4 * RATE); const over = t || first; call = { begin: Math.max(0, end) + Math.round((over ? over[1] - over[0] : 0.6) * RATE), end: Math.max(0, end) }; reset(); break; // the next call begins from nothing
       }
       return call;
     },

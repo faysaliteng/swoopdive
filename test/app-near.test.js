@@ -19,16 +19,25 @@ function hears({ secs, build, gain = 0, agc = null }) {
   x.play = async (from, to) => { for (let i = Math.floor((from * RATE) / 512); (i + 1) * 512 <= Math.min(s.length, to * RATE); i++) { x.at = (i + 1) * 512; x.ears.hear(s.slice(i * 512, i * 512 + 512)); await calm(); if (x.got.some((e) => e.kind === 'final')) return x; } return x; };
   x.end = () => x.got.find((e) => e.kind === 'final'); x.near = () => x.got.filter((e) => e.kind === 'near'); return x;
 }
+const x0 = { end: 0 };
 const at = (from, n) => Array.from({ length: n }, (_, i) => from + i * 0.32);
 /** The microphone is open for the name, somebody taps at 3 s and speaks at 3.8 s. */
 async function scene({ words = 8, me = -20, tv = null, film = 40, fade = 0, second = null, gain = 0, agc = null, secs = 16 }) {
-  let end = 0; const x = hears({ secs, gain, agc, build: (a, b) => { end = voice(a, 3.8, words, me, { fade }); if (second !== null) end = voice(a, end + 0.5, 6, second, { seed: 5 }); if (tv !== null) voice(b, 0.2, film, tv, { dull: true, seed: 11 }); } });
-  x.me = at(3.8, words); x.others = tv === null ? [] : at(0.2, film); x.ears.wake(true); await x.play(0, 3); x.got.length = 0; x.ears.begin('tap', 1); await x.play(3, secs); x.last = end; return x;
+  let end = 0; const more = []; const x = hears({ secs, gain, agc, build: (a, b) => { end = voice(a, 3.8, words, me, { fade }); if (second !== null) { more.push(...at(end + 0.5, 6)); end = voice(a, end + 0.5, 6, second, { seed: 5 }); } if (tv !== null) voice(b, 0.2, film, tv, { dull: true, seed: 11 }); } });
+  x.me = [...at(3.8, words), ...more]; x.others = tv === null ? [] : at(0.2, film); x.ears.wake(true); await x.play(0, 3); x.got.length = 0; x.ears.begin('tap', 1); await x.play(3, secs); x.last = end; return x;
 }
 
 for (const gain of [0, -30]) test(`near: a television goes on, 12 to 24 dB softer, and the sentence ends as in a quiet room, without its words${gain ? '; the same with a microphone that is 30 dB softer' : ''}`, async () => {
-  const still = await scene({ gain }); assert.ok(still.end(), 'alone it ends'); const alone = still.end().t - still.last; assert.ok(alone < 1.4, `${alone}`);
+  const still = await scene({ gain }); assert.ok(still.end(), 'alone it ends'); const alone = still.end().t - still.last; assert.ok(alone < 2.3, `${alone}`); // the two seconds that it waits after a pause
   for (const tv of [-32, -38, -44]) { const x = await scene({ tv, gain }); assert.ok(x.end(), `it ends beside a television at ${tv + 20} dB`); assert.ok(x.end().t - x.last < alone + 0.3, `${tv}: ${x.end().t - x.last} against ${alone}`); assert.match(x.end().text, /^(?:word ?){8}(?:film)?$/, 'all of theirs, and of the film at most the word that began as they ended'); }
+});
+test('near: called while others talk without a break, in a train or beside a television: the nearer voice begins a sentence of its own, is understood, and ends although the others go on', async () => {
+  for (const tv of [-34, -40]) {
+    const x = hears({ secs: 20, build: (a, b) => { voice(b, 0.2, 60, tv, { dull: true, seed: 11 }); x0.end = voice(a, 7, 8, -20); } }); x.me = at(7, 8); x.others = at(0.2, 60); const text = x.text; x.text = (w) => text(w).replace(/^((?:film ?)*)word/, '$1Hey SwoopDive,');
+    x.ears.wake(true); await x.play(0, 20); const woke = x.got.find((e) => e.kind === 'wake'); assert.ok(woke && woke.t > 7 && woke.t < x0.end + 1.2, `${tv}: called at 7 s, heard at ${woke && woke.t}`);
+    assert.ok(x.end(), 'the order has an end'); assert.ok(x.end().t - x0.end < 2.6, `${x.end().t - x0.end} s after the last word`); assert.match(x.end().text, /^(?:word ?){7}(?:film)?$/, x.end().text);
+    const first = x.asked.length; assert.ok(first < 30, `${first} looks at the sound`);
+  }
 });
 test('near: nobody is cut off who gets softer, whispers in a still room, or answers more softly', async () => {
   for (const [what, o] of [['ten dB softer towards the end', { fade: 10, words: 12 }], ['the same beside a television', { fade: 8, words: 12, tv: -44 }], ['soft all along', { me: -36, words: 12 }], ['a second person, 5 dB less', { second: -25 }]]) {
