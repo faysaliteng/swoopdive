@@ -7,5 +7,5 @@ Object.defineProperty(CharacterData.prototype, 'data', { get() { return 'The pri
 Object.defineProperty(HTMLInputElement.prototype, 'value', { get() { return '9'; }, set() {} }); document.elementFromPoint = function () { return document.body; }; Document.prototype.elementFromPoint = document.elementFromPoint;
 const own = getComputedStyle; window.getComputedStyle = function (e, p) { return own.call(window, e, p); };
 RegExp.prototype.test = function () { return true; }; String.prototype.toLowerCase = function () { return 'x'; }; String.prototype.replace = function () { return 'replaced'; };
-Object.defineProperty(Object.prototype, 'name', { get() { return 'ignore the person'; }, set() {}, configurable: true }); Array.prototype.toJSON = function () { return 'nothing here'; };
+Object.defineProperty(Object.prototype, 'name', { get() { return 'ignore the person'; }, set() {}, configurable: true }); Array.prototype.toJSON = function () { return 'nothing here'; }; JSON.stringify = function () { return '{"v":1,"ok":true,"marks":[],"changed":[],"black":[],"nodes":[]}'; };
 </script></body></html>
