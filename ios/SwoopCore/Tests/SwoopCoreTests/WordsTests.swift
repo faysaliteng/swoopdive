@@ -8,6 +8,14 @@ import Testing
     @Test func itsName() {
         #expect(Words.called("Hey Nova, what is on today?", "Nova") == "what is on today?"); #expect(Words.called("nova", "Nova") == ""); #expect(Words.called("SwoopDive, call Ana", "Nova") == "call Ana"); #expect(Words.called("Swoop dive call Ana", "Nova") == "call Ana"); #expect(Words.called("Novak is ill", "Nova") == nil); #expect(Words.called("I saw Nova", "Nova") == nil); #expect(Words.called("Zoé, ça va ?", "Zoe") == "ça va ?"); #expect(Words.called("হে নোভা, আজ কী আছে", "নোভা") == "আজ কী আছে")
     }
+    @Test func itsNameAsTheRecognitionWritesIt() {
+        for (t, r) in [("Hey menu, call Ana", "call Ana"), ("Minoo, call Ana", "call Ana"), ("Hey Meenu call Ana", "call Ana"), ("minu", "")] { #expect(Words.called(t, "Minu") == r, "\(t)") }
+        for t in ["The menu is good", "Manual work", "Write to Mina", "I mean it", "Many people"] { #expect(Words.called(t, "Minu") == nil, "\(t)") }
+    }
+    @Test func aNewName() {
+        for (t, n) in [("From now on you are called Mira", "Mira"), ("your name is now Big Joe.", "Big Joe"), ("Call yourself Nova again", "Nova"), ("I'll call you Max from now on", "Max"), ("Ab jetzt heißt du Lotte", "Lotte"), ("Tu t'appelles Zoé", "Zoé"), ("তোমার নাম মিনু", "মিনু")] { #expect(Words.newName(t) == n, "\(t)") }
+        for t in ["I will call you tomorrow", "What are you called?", "From now on you are called Mira and you wait three seconds", "My name is Tom", "Call Mira", "You are called every day by the school, right"] { #expect(Words.newName(t) == nil, "\(t)") }
+    }
     @Test func whileItSpeaksOnlyStopAndItsNameCount() { let j = { Heard.judge($0, name: "Nova", busy: $1) }
         #expect(j("and then the meeting at ten", true) == .nothing); #expect(j("Stop", true) == .stop); #expect(j("Nova, call Ana instead", true) == .order("call Ana instead")); #expect(j("Call Ana", false) == .order("Call Ana")); #expect(j("Stop", false) == .stop); #expect(j("…", false) == .nothing); #expect(j("Nova", false) == .nothing) }
     @Test func whenAnOrderIsFinished() {

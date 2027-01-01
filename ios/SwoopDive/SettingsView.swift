@@ -79,7 +79,7 @@ struct PrivacyView: View {
         ("What stays on this iPhone", "Your voice: it is turned into words on the iPhone and not kept. Your talks, what SwoopDive remembers, your skills and settings: files of this app, which you can delete here. Your keys: in the iPhone's Keychain, only on this iPhone."),
         ("What goes to an AI service", "With Apple's model on the iPhone: nothing. With a service that you choose: what you say or type, the talk so far, what SwoopDive remembers, and what an order needs, for example calendar entries, contacts, pages or pictures. It goes directly from the iPhone to that service with your own key, after you have agreed. What the service does with it stands in its own terms."),
         ("What Akron Logic gets", "Nothing. There is no account, no advertising, no counting of what you do, and no server of ours in between."),
-        ("Permissions", "Calendar, reminders, contacts, microphone and camera are asked for when an order first needs them. You can take each one back in the iPhone's settings."),
+        ("Permissions", "Calendar, reminders, contacts, alarms, microphone and camera are asked for when an order first needs them. You can take each one back in the iPhone's settings."),
         ("Deleting", "Delete talks, memory, skills and keys in the app. Delete the app's keys before you delete the app: iOS may keep them in the Keychain."),
         ("Questions", "contact@akronlogic.com"),
     ]

@@ -21,6 +21,10 @@ public actor MadeUpPhone: Hands {
     public func note(_ id: String) async throws -> Note? { reminders.first { $0.id == id } }
     public func finish(_ id: String) async throws { ticked.append(id) }
     public func deleteNote(_ id: String) async throws { reminders.removeAll { $0.id == id } }
+    public private(set) var rings: [Bell] = []
+    public func ring(_ b: Bell) async throws -> Bell { var b = b; b.id = "A\(rings.count + 1)"; rings.append(b); return b }
+    public func bells() async throws -> [Bell] { rings }
+    public func silence(_ id: String) async throws { rings.removeAll { $0.id == id } }
     public func people(_ name: String) async throws -> [Person] { contacts.filter { Words.flat($0.name).contains(Words.flat(name)) } }
     public func message(to: String, text: String) async throws -> Sheet { try await nap(); sheets.append("message \(to): \(text)"); return answer }
     public func mail(to: String, subject: String, text: String) async throws -> Sheet { sheets.append("mail \(to) | \(subject) | \(text)"); return answer }

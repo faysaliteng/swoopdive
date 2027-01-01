@@ -6,6 +6,8 @@ import NaturalLanguage
 /** Apple's model on the phone itself: no key, no internet, nothing leaves the phone. Its memory is short, so it gets few steps and only the last words of the talk. */
 public struct AppleBrain: Brain {
     public init() {}
+    /** The likeliest word each time: less is invented. */
+    private static var calm: GenerationOptions { var o = GenerationOptions(); o.temperature = 0; return o }
     public var small: Bool { true }
 
     /** nil: it can be used. Otherwise why not, in words for people. */
@@ -26,7 +28,7 @@ public struct AppleBrain: Brain {
         while true {
             let session = LanguageModelSession(tools: hands, instructions: talk.system + (now.isEmpty ? "" : "\nIt is now \(now).") + Self.language(order) + Self.before(talk, keep)); var told = ""
             do {
-                for try await part in session.streamResponse(to: order, options: GenerationOptions(sampling: .greedy)) { try Task.checkCancellation(); if await !facts.all.isEmpty { break }; let t = part.content; if t.hasPrefix(told) { let w = String(t.dropFirst(told.count)); told = t; if !w.isEmpty { await words(w) } } }
+                for try await part in session.streamResponse(to: order, options: Self.calm) { try Task.checkCancellation(); if await !facts.all.isEmpty { break }; let t = part.content; if t.hasPrefix(told) { let w = String(t.dropFirst(told.count)); told = t; if !w.isEmpty { await words(w) } } }
                 try Task.checkCancellation(); var a = Answer(); a.text = told
                 let f = await facts.all; if !f.isEmpty { let w = await Self.translated(f.joined(separator: " "), Self.language(order)); await words((told.isEmpty ? "" : " ") + w); a.text += (told.isEmpty ? "" : " ") + w }
                 talk.add(a); return
@@ -46,7 +48,7 @@ public struct AppleBrain: Brain {
     /** And it falls back into English if it is not told. */
     static func language(_ order: String) -> String { let r = NLLanguageRecognizer(); r.processString(order); guard let l = r.dominantLanguage, l != .english, l != .undetermined, (r.languageHypotheses(withMaximum: 1)[l] ?? 0) > 0.6, let n = Locale(identifier: "en").localizedString(forLanguageCode: l.rawValue) else { return "" }; return "\nAnswer in \(n)." }
     /** What was sent and what was not is told by the app, not by the model; the model only translates it. */
-    static func translated(_ t: String, _ language: String) async -> String { guard !language.isEmpty else { return t }; let n = language.split(separator: " ").last?.dropLast() ?? ""; let r = try? await LanguageModelSession(instructions: "Translate into \(n). Answer with the translation only.").respond(to: t, options: GenerationOptions(sampling: .greedy)).content; return r.map { $0.count < t.count * 3 ? $0 : t } ?? t }
+    static func translated(_ t: String, _ language: String) async -> String { guard !language.isEmpty else { return t }; let n = language.split(separator: " ").last?.dropLast() ?? ""; let r = try? await LanguageModelSession(instructions: "Translate into \(n). Answer with the translation only.").respond(to: t, options: Self.calm).content; return r.map { $0.count < t.count * 3 ? $0 : t } ?? t }
     actor Facts { private(set) var all: [String] = []; func add(_ t: String) { all.append(t) } }
     /** The last words of the talk before this order. */
     static func before(_ talk: Talk, _ keep: Int) -> String {

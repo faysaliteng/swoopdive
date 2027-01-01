@@ -72,6 +72,7 @@ import UIKit
     @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
         if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; notice = nil
+        if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); _ = set("own_name", n); let a = "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.language = ""; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         if let m = missing { notice = m; return m }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
         if settings.service != "apple", !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
@@ -154,7 +155,7 @@ import UIKit
 /** What is being done, in words for people. */
 enum Steps {
     static func words(_ n: String, _ about: String) -> String {
-        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "contacts_look": "Looking in the contacts", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
+        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "alarm_set": "Setting an alarm", "alarms_look": "Looking at the alarms", "alarm_delete": "Taking an alarm away", "contacts_look": "Looking in the contacts", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
         return about.isEmpty || ["remember", "setting", "chat"].contains(n) ? w : "\(w): \(about)"
     }
 }

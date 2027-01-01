@@ -37,7 +37,7 @@ import XCTest
         give("Make room tomorrow"); wait(the("pause")); let t = Date(); answer("Deleted: Lunch with Lena"); let s = Date().timeIntervalSince(t); XCTAssert((2...6).contains(s), "\(s) s"); see("8 Deleted")
     }
     func testTruthNameAndMemory() {
-        begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest") // no message, no such app on the test device: it says so
+        begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest"); give("Wake me tomorrow at seven"); answer("Get up [id A", 25); see("9 Alarm") // no message, no such app on the test device: it says so
         give("From now on you are called Mira"); answer("I am Mira now"); XCTAssertEqual(app.staticTexts["called"].label, "Mira"); give("Remember that I drink my coffee black"); answer("Remembered")
         app.terminate(); app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); wait(app.staticTexts["called"], 10, "the first page came again"); XCTAssertEqual(app.staticTexts["called"].label, "Mira")
         give("Are you there?"); answer("You said: Are you there?"); let system = ((server.questions.last?["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""; XCTAssert(system.contains("Drinks coffee black") && system.contains("You are Mira"))

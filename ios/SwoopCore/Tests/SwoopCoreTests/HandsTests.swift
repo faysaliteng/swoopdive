@@ -3,7 +3,7 @@ import Testing
 @testable import SwoopCore
 
 @Suite struct HandsTests {
-    func run(_ phone: MadeUpPhone, _ name: String, _ args: JSONValue, own: (any Own)? = nil) async -> Result1 { await Doer(hands: phone, own: own ?? OwnShelf(shelf()), zone: UTC).run(Call(id: "1", name: name, args: args)) }
+    func run(_ phone: MadeUpPhone, _ name: String, _ args: JSONValue, own: (any Own)? = nil) async -> Result1 { await Doer(hands: phone, own: own ?? OwnShelf(shelf()), zone: UTC, now: { at("2027-01-01T09:00") }).run(Call(id: "1", name: name, args: args)) }
     let dentist = Happening(id: "E1", title: "Dentist, Dr. Moss", start: at("2027-01-02T10:00"), end: at("2027-01-02T10:45"), place: "High Street")
 
     @Test func calendar() async {
@@ -14,6 +14,10 @@ import Testing
         _ = await run(p, "calendar_change", ["id": "E1", "start": "2027-01-05T09:00"]); #expect(await p.calendar[0].end == at("2027-01-05T09:45"), "moved, it must stay as long as it was"); #expect(await p.calendar[0].place == "High Street")
         for (n, a) in [("calendar_add", ["title": "X"]), ("calendar_add", ["title": "X", "start": "someday"]), ("calendar_add", ["title": "X", "start": "2027-01-04T12:30", "end": "2027-01-04T11:00"]), ("calendar_delete", ["id": "nope"]), ("calendar_look", .null), ("fly", [:])] as [(String, JSONValue)] { #expect(await run(p, n, a).failed, "\(n) \(a)") }
         #expect(await p.calendar.count == 2)
+    }
+    @Test func alarms() async {
+        let p = MadeUpPhone(); #expect(await run(p, "alarm_set", ["minutes": 10, "title": "Tea"]).text == "The alarm is set: Friday 2027-01-01T09:10, Tea [id A1]"); _ = await run(p, "alarm_set", ["at": "tomorrow 7:00"]); #expect(await p.rings.map(\.at) == [at("2027-01-01T09:10"), at("2027-01-02T07:00")])
+        for a in [["minutes": 0], ["at": "2026-12-31T10:00"], ["title": "x"], ["at": "soon"]] as [JSONValue] { #expect(await run(p, "alarm_set", a).failed, "\(a)") }; #expect(await run(p, "alarms_look", [:]).text.contains("Tea [id A1]")); _ = await run(p, "alarm_delete", ["id": "A1"]); #expect(await p.rings.map(\.id) == ["A2"]); #expect(await run(p, "alarm_delete", ["id": "A9"]).failed)
     }
     @Test func theTruthAboutAMessage() async { // never "sent" when it was not
         for (s, t) in [(Sheet.sent, "is on its way"), (.closed, "was not sent"), (.saved, "not sent"), (.failed, "could not"), (.missing, "not set up")] { let p = MadeUpPhone(); await p.answers(s); let r = await run(p, "message_write", ["to": "+1 555", "text": "Hi"]); #expect(r.text.contains(t)); #expect(r.failed == (s == .failed || s == .missing)); #expect(r.plain?.contains(s == .sent ? "on its way" : s == .closed || s == .saved ? "not sent" : t) == true) }
@@ -49,7 +53,7 @@ import Testing
     }
     @Test func doItNow() async { let p = MadeUpPhone(calendar: [dentist]); let wire = Script([.init(lines: claude(step: ("t1", "calendar_delete", ["id": "E1"]))), .init(lines: claude("Done."))]); let d = desk(p); let t = ContinuousClock.now; _ = await d.order("Make room", brain: client("anthropic", wire)) { e in if case .pause = e { Task { try? await Task.sleep(for: .seconds(0.05)); await d.hurry() } } }; #expect(t.duration(to: .now) < .seconds(1)); #expect(await p.calendar.isEmpty) }
     /** Every step that the AI is told about is really there, and the small model gets few. */
-    @Test func everyToolIsThere() async { for t in Tool.all { let r = await run(MadeUpPhone(), t.name, .object(Dictionary(uniqueKeysWithValues: t.fields.map { f in (f.name, { switch f.kind { case .text: return JSONValue.string(f.name == "url" ? "example.com" : f.says.hasPrefix("like 2027") ? (f.name == "from" || f.name == "start" ? "2027-01-01T10:00" : "2027-01-01T11:00") : "x@example.com"); case .number: return 5; case .yes: return true; case .one(let c): return .string(c[0]) } }()) }))); #expect(!r.text.contains("There is no step called"), "\(t.name)"); #expect(!r.text.contains("is missing") && !r.text.contains("must be"), "\(t.name): \(r.text)") }; #expect(Tool.all.filter(\.small).count <= 13) }
+    @Test func everyToolIsThere() async { for t in Tool.all { let r = await run(MadeUpPhone(), t.name, .object(Dictionary(uniqueKeysWithValues: t.fields.map { f in (f.name, { switch f.kind { case .text: return JSONValue.string(f.name == "url" ? "example.com" : f.name == "at" ? "2027-01-02T10:00" : f.says.hasPrefix("like 2027") ? (f.name == "from" || f.name == "start" ? "2027-01-01T10:00" : "2027-01-01T11:00") : "x@example.com"); case .number: return 5; case .yes: return true; case .one(let c): return .string(c[0]) } }()) }))); #expect(!r.text.contains("There is no step called"), "\(t.name)"); #expect(!r.text.contains("is missing") && !r.text.contains("must be"), "\(t.name): \(r.text)") }; #expect(Tool.all.filter(\.small).count <= 14) }
 }
 actor Naps { private(set) var all: [Double] = []; func add(_ n: Double) { all.append(n) } }
 @Suite struct WhenTests { @Test func daysByTheirNames() { let now = at("2027-01-01T09:00"); func r(_ t: String) -> String? { When.read(t, zone: UTC, now: now).map { When.write($0, zone: UTC) } } // a Friday

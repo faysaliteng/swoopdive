@@ -3,6 +3,7 @@ import Foundation
 public struct Happening: Sendable, Equatable { public var id, title: String; public var start, end: Date; public var allDay: Bool; public var place, notes: String; public init(id: String, title: String, start: Date, end: Date, allDay: Bool = false, place: String = "", notes: String = "") { self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.place = place; self.notes = notes } }
 public struct Note: Sendable, Equatable { public var id, title: String; public var due: Date?; public var notes: String; public init(id: String, title: String, due: Date? = nil, notes: String = "") { self.id = id; self.title = title; self.due = due; self.notes = notes } }
 public struct Person: Sendable, Equatable { public var name: String; public var numbers, mails: [String]; public init(name: String, numbers: [String], mails: [String] = []) { self.name = name; self.numbers = numbers; self.mails = mails } }
+public struct Bell: Sendable, Equatable, Codable { public var id, title: String; public var at: Date; public init(id: String, title: String, at: Date) { self.id = id; self.title = title; self.at = at } }
 public enum Sheet: Sendable, Equatable { case sent, closed, saved, failed, opened, missing }
 public struct Change: Sendable, Equatable { public var title, place, notes: String?; public var start, end: Date?; public init() {} }
 
@@ -18,6 +19,9 @@ public protocol Hands: Sendable {
     func note(_ id: String) async throws -> Note?
     func finish(_ id: String) async throws
     func deleteNote(_ id: String) async throws
+    func ring(_ b: Bell) async throws -> Bell
+    func bells() async throws -> [Bell]
+    func silence(_ id: String) async throws
     func people(_ name: String) async throws -> [Person]
     func message(to: String, text: String) async throws -> Sheet
     func mail(to: String, subject: String, text: String) async throws -> Sheet
@@ -41,8 +45,8 @@ public protocol Own: Sendable {
 
 /** Carries out one step and tells in words what became of it: only what is true. */
 public struct Doer: Sendable {
-    let hands: any Hands; let own: any Own; let zone: TimeZone
-    public init(hands: any Hands, own: any Own, zone: TimeZone = .current) { self.hands = hands; self.own = own; self.zone = zone }
+    let hands: any Hands; let own: any Own; let zone: TimeZone; let now: @Sendable () -> Date
+    public init(hands: any Hands, own: any Own, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }) { self.hands = hands; self.own = own; self.zone = zone; self.now = now }
     struct No: LocalizedError { let words: String; init(_ w: String) { words = w }; var errorDescription: String? { words } }
 
     /** What a step is about, for the user's eyes: the title of the entry it deletes, for example. */
@@ -68,7 +72,7 @@ public struct Doer: Sendable {
         if c.name == "call" { return "Your iPhone asks you whether to call." }; if t.hasPrefix("The user pressed Send") { return "The \(what) is on its way." }; if t.contains("saved the") { return "The \(what) is saved as a draft. It was not sent." }
         return t.contains("is open in the other app") ? "The \(what) is open with the text in it. Press Send there if it is right." : "The \(what) was not sent."
     }
-    private func time(_ v: JSONValue, _ what: String) throws -> Date { guard let d = When.read(v.string ?? "", zone: zone) else { throw No("“\(what)” is no time. Write it like 2027-01-31T15:00.") }; return d }
+    private func time(_ v: JSONValue, _ what: String) throws -> Date { guard let d = When.read(v.string ?? "", zone: zone, now: now()) else { throw No("“\(what)” is no time. Write it like 2027-01-31T15:00.") }; return d }
     private func line(_ h: Happening) -> String { "\(h.title) — \(When.day(h.start, zone: zone)) to \(When.write(h.end, zone: zone))\(h.allDay ? ", all day" : "")\(h.place.isEmpty ? "" : ", at \(h.place)")\(h.notes.isEmpty ? "" : ", notes: \(h.notes.prefix(200))") [id \(h.id)]" }
     private func line(_ n: Note) -> String { "\(n.title)\(n.due.map { " — \(When.day($0, zone: zone))" } ?? "")\(n.notes.isEmpty ? "" : ", notes: \(n.notes.prefix(200))") [id \(n.id)]" }
     private func fits(_ t: String, _ words: String) -> Bool { let a = Words.flat(t); return Words.flat(words).split(separator: " ").allSatisfy { a.contains($0) } }
@@ -107,6 +111,11 @@ public struct Doer: Sendable {
         case "reminder_add": return ("The reminder is there: " + line(try await hands.add(Note(id: "", title: s("title"), due: s("due").isEmpty ? nil : try time(a["due"], "due"), notes: s("notes")))), nil)
         case "reminder_done": guard let n = try await hands.note(s("id")) else { throw No("There is no reminder with this id. Look for it again.") }; try await hands.finish(n.id); return ("Ticked off: \(n.title).", nil)
         case "reminder_delete": guard let n = try await hands.note(s("id")) else { throw No("There is no reminder with this id. Look for it again.") }; try await hands.deleteNote(n.id); return ("Deleted: \(n.title).", nil)
+        case "alarm_set":
+            let now = self.now(); let when: Date = if let m = a["minutes"].int, s("at").isEmpty { now.addingTimeInterval(Double(m) * 60) } else { try time(a["at"], "at") }; guard when > now else { throw No("This time is over already.") }
+            let b = try await hands.ring(Bell(id: "", title: s("title"), at: when)); return ("The alarm is set: \(When.day(b.at, zone: zone))\(b.title.isEmpty ? "" : ", \(b.title)") [id \(b.id)]", nil)
+        case "alarms_look": return (list(try await hands.bells().sorted { $0.at < $1.at }.map { "\(When.day($0.at, zone: zone))\($0.title.isEmpty ? "" : ", \($0.title)") [id \($0.id)]" }, none: "You have set none."), nil)
+        case "alarm_delete": guard let b = try await hands.bells().first(where: { $0.id == s("id") }) else { throw No("There is no alarm with this id. Look for it again.") }; try await hands.silence(b.id); return ("The alarm of \(When.day(b.at, zone: zone)) is gone.", nil)
         case "contacts_look": return (list(try await hands.people(s("name")).map { p in ([p.name] + p.numbers + p.mails).joined(separator: ", ") }, none: "Nobody in the contacts is called so."), nil)
         case "message_write":
             let to = s("to"), text = s("text")

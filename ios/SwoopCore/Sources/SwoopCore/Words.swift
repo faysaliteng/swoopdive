@@ -44,6 +44,42 @@ public enum Words {
             let plain = text.decomposedStringWithCanonicalMapping.replacingOccurrences(of: #"([A-Za-z])\p{M}+"#, with: "$1", options: .regularExpression).precomposedStringWithCanonicalMapping
             if let r = plain.range(of: p, options: [.regularExpression, .caseInsensitive]) { let used = plain.distance(from: plain.startIndex, to: r.upperBound); return String(text.dropFirst(min(used, text.count))) }
         }
+        return n == "swoopdive" ? nil : alike(text, n)
+    }
+
+    /** A name that the recognition does not know is written in its own way, "menu", "Minoo" for "Minu": what counts is how it sounds. The rule is that of the computer's app. */
+    static func alike(_ text: String, _ name: String) -> String? {
+        let hey = text.range(of: #"^\W*(?:hey|hi|hello|ok|okay|hallo|salut|hola|ciao|oi)\W+"#, options: [.regularExpression, .caseInsensitive]), from = hey?.upperBound ?? text.startIndex; let own = sound(name), many = name.split(separator: " ").count; guard own.count > 2 else { return nil }
+        let most = max(0.5, Double(own.count) * 0.2); var end = from, said = "", best: (Double, String.Index)?
+        for i in 0..<(many + 2) {
+            guard let m = text[end...].range(of: #"^[\s,.!-]*[\p{L}\p{M}\p{N}'’]+"#, options: .regularExpression) else { break }; if i > 0, text[m].contains(where: { ",.!".contains($0) }) { break }
+            said += text[m]; end = m.upperBound; let d = apart(sound(said), own) + (i >= many ? 0.2 : 0); if d <= most, d < best?.0 ?? 9 { best = (d, end) }
+        }
+        guard let b = best, hey != nil || b.0 <= 0.5 else { return nil }; let rest = text[b.1...]; guard hey != nil || rest.isEmpty || rest.first.map({ ",.!?:;".contains($0) }) == true || b.0 <= 0.2 else { return nil } // a word that only sounds alike, in the middle of talk, is no call
+        return String(rest.drop { !$0.isLetter && !$0.isNumber })
+    }
+    /** A word by its sound, roughly: one letter for each sound, no matter how it is spelled. */
+    static func sound(_ s: String) -> String {
+        var t = flat(s.applyingTransform(.toLatin, reverse: false) ?? s).filter { $0.isLetter || $0.isNumber }
+        for (a, b) in [("x", "ks"), ("ph", "f"), ("qu", "kv"), ("c(?=[eiy])|z", "s"), ("ck|[cq]", "k"), ("w(?=[aeiou])", "v"), ("^y(?=[aeiou])", "j"), ("ee|ea|ie|y", "i"), ("oo|ou|ew|ue|eu", "u"), ("ai|ei|ey", "e"), ("au|aw|oa|ow", "o"), ("h", ""), (#"(.)\1+"#, "$1"), ("(?<=.{2}[^aeiou])e$", "")] { t = t.replacingOccurrences(of: a, with: b, options: .regularExpression) }
+        return t
+    }
+    /** How far two sounds are apart: a vowel for another counts half, a consonant whole. */
+    static func apart(_ a: String, _ b: String) -> Double {
+        let y = Array(b), near: Set<String> = ["bp", "pb", "dt", "td", "gk", "kg", "vf", "fv", "mn", "nm", "sc", "cs"]; func vowel(_ c: Character) -> Bool { "aeiou".contains(c) }; func cost(_ c: Character) -> Double { vowel(c) ? 0.5 : 1 }
+        var row = y.reduce(into: [0.0]) { $0.append($0.last! + cost($1)) }
+        for c in a { let was = row; row = [was[0] + cost(c)]; for (j, d) in y.enumerated() { row.append(min(was[j + 1] + cost(c), row[j] + cost(d), was[j] + (c == d ? 0 : (vowel(c) && vowel(d)) || near.contains("\(c)\(d)") ? 0.5 : 1))) } }
+        return row[y.count]
+    }
+
+    /** "From now on you are called Mira" → "Mira". Done by the app itself: the same with every AI, and at once. */
+    public static func newName(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.hasSuffix("?") else { return nil }
+        for p in [#"(?:from now on[, ]+)?(?:you(?:'re|’re| are)(?: now)? (?:called|named)|your (?:new )?name is(?: now)?|(?:call|name) yourself) (.+?)(?: from now on| now| again)?"#, #"from now on[, ]+i(?:'ll|’ll| will)? call you (.+?)"#, #"i(?:'ll|’ll| will)? call you (.+?) from now on"#,
+            #"(?:ab jetzt |von jetzt an |ab sofort )?(?:heißt du|du heißt(?: jetzt| ab jetzt)?|dein (?:neuer )?name ist(?: jetzt)?|nenn(?:e)? dich) (.+?)"#, #"(?:a partir de ahora )?(?:te llamas|tu nombre es) (.+?)"#, #"(?:désormais,? |maintenant,? )?(?:tu t['’]appelles|ton nom est) (.+?)"#, #"(?:d['’]ora in poi )?(?:ti chiami|il tuo nome è) (.+?)"#, #"(?:a partir de agora )?(?:você se chama|o seu nome é|seu nome é) (.+?)"#, #"(?:od teraz )?(?:nazywasz się|masz na imię|twoje imię to) (.+?)"#, #"(?:теперь )?(?:тебя зовут|твоё имя) (.+?)"#, #"(?:এখন থেকে )?তোমার নাম (.+?)"#, #"(?:अब से )?(?:तुम्हारा|आपका) नाम (.+?)(?: है)?"#] {
+            guard let e = try? NSRegularExpression(pattern: "^(?:hey |ok(?:ay)?,? |please |bitte )?" + p + #"[\s.!।]*$"#, options: .caseInsensitive), let m = e.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)), let r = Range(m.range(at: 1), in: t) else { continue }
+            let n = t[r].trimmingCharacters(in: CharacterSet(charactersIn: " \"“”„‘’'.,!")); let w = flat(n).split(separator: " "); guard (1...3).contains(w.count), n.count <= 24, !w.contains(where: { ["and", "und", "et", "y", "e", "i", "not", "nicht", "what", "how", "a", "an", "the"].contains($0) }) else { continue }; return n
+        }
         return nil
     }
 

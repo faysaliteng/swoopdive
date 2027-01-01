@@ -1,7 +1,9 @@
+import AlarmKit
 import Contacts
 import EventKit
 import MessageUI
 import PhotosUI
+import SwiftUI
 import SwoopCore
 import UIKit
 
@@ -49,6 +51,19 @@ actor RealPhone: Hands {
     func note(_ id: String) async throws -> Note? { try await lists(); return reminder(id).map(read) }
     func finish(_ id: String) async throws { guard let r = reminder(id) else { throw No("The reminder is not there any more.") }; r.isCompleted = true; try store.save(r, commit: true) }
     func deleteNote(_ id: String) async throws { guard let r = reminder(id) else { throw No("The reminder is not there any more.") }; try store.remove(r, commit: true) }
+
+    // MARK: Alarms, with Apple's own alarm: it rings in silence and focus as well. Apple keeps no title we can read back, so a small file does.
+    struct Plain: AlarmMetadata {}
+    private static let file = URL.applicationSupportDirectory.appending(path: "SwoopDive/alarms.json")
+    private func kept() -> [Bell] { (try? JSONDecoder().decode([Bell].self, from: Data(contentsOf: Self.file))) ?? [] }
+    private func keep(_ b: [Bell]) { try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true); try? JSONEncoder().encode(b).write(to: Self.file, options: .atomic) }
+    func ring(_ b: Bell) async throws -> Bell {
+        let m = AlarmManager.shared; guard (try? await m.requestAuthorization()) == .authorized else { throw No("SwoopDive may not set alarms. The user can allow it in the iPhone's settings under SwoopDive.") }
+        let title = LocalizedStringResource(stringLiteral: b.title.isEmpty ? "Alarm" : b.title); let alert: AlarmPresentation.Alert = if #available(iOS 26.1, *) { .init(title: title) } else { .init(title: title, stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill")) }
+        let key = UUID(); _ = try await m.schedule(id: key, configuration: AlarmManager.AlarmConfiguration<Plain>.alarm(schedule: .fixed(b.at), attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: Ink.sea))); var b = b; b.id = key.uuidString; keep(kept().filter { $0.at > Date() } + [b]); b.id = id("A", b.id); return b
+    }
+    func bells() async throws -> [Bell] { let there = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id.uuidString)); return kept().filter { there.contains($0.id) }.map { Bell(id: id("A", $0.id), title: $0.title, at: $0.at) } }
+    func silence(_ id: String) async throws { guard let k = short[id], let u = UUID(uuidString: k) else { throw No("The alarm is not there any more.") }; try AlarmManager.shared.cancel(id: u); keep(kept().filter { $0.id != k }) }
 
     // MARK: Contacts
     func people(_ name: String) async throws -> [Person] {
