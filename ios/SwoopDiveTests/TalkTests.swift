@@ -21,5 +21,7 @@ import UIKit
             }
         }
         #expect(missed.isEmpty, "\(missed)")
+        w.frame.size.height = 360; m.new(); try await Task.sleep(for: .seconds(1)); let s = try #require(list(w).max { $0.contentSize.height < $1.contentSize.height }), top = s.contentOffset.y + s.adjustedContentInset.top
+        print("SCREEN: the start page begins \(Int(top)) points below its top, \(Int(s.contentSize.height)) high, \(Int(s.bounds.height)) shown"); #expect(s.contentSize.height > s.bounds.height, "the page must be too small for this check"); #expect(abs(top) < 5)
     }
 }
