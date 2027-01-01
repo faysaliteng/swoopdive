@@ -20,7 +20,8 @@ final class Server: @unchecked Sendable {
     func stop() { listener.cancel() }
     private func read(_ c: NWConnection, _ had: Data) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [weak self] d, _, end, _ in
-            guard let self else { return }; let all = had + (d ?? Data()); guard let cut = all.range(of: Data("\r\n\r\n".utf8)) else { if !end { self.read(c, all) }; return }
+            guard let self else { return }; let all = had + (d ?? Data()); if all.first == 0x16 { c.cancel(); return } // somebody wants to talk encrypted, this server cannot
+            guard let cut = all.range(of: Data("\r\n\r\n".utf8)) else { if !end { self.read(c, all) }; return }
             let head = String(decoding: all[..<cut.lowerBound], as: UTF8.self), body = all[cut.upperBound...]; let length = head.split(separator: "\r\n").first { $0.lowercased().hasPrefix("content-length:") }.flatMap { Int($0.split(separator: ":")[1].trimmingCharacters(in: .whitespaces)) } ?? 0
             if body.count < length { self.read(c, all) } else { self.answer(c, head, Data(body)) }
         }
@@ -48,7 +49,7 @@ final class Server: @unchecked Sendable {
         func give(_ type: String, _ body: String, _ more: String = "") { out(c, "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\(more)Connection: close\r\n\r\n\(body)", end: true) }
         func html(_ title: String, _ body: String) { give("text/html; charset=utf-8", "<!doctype html><html lang=en><head><title>\(title)</title><meta name=viewport content='width=device-width'><style>body{font:20px sans-serif}a,button{display:block;margin:14px 0;min-height:30px}</style></head><body><h1>\(title)</h1>\(body)</body></html>") }
         switch name {
-        case "start": html("Start", "<a href=next>Next page</a><a href=other target=_blank>In a new page</a><a href='tel:+15550100'>Call us</a><a href=invoice.pdf>Get the invoice</a><a href=song.mp3>Get the song</a><a href='http://127.0.0.2:\(port)/web/plain'>Without encryption</a><button onclick=\"document.getElementById('o').textContent = confirm('Are you sure?') ? 'You said yes' : 'You said no'\">Ask me</button><p id=o>Nothing yet</p>")
+        case "start": html("Start", "<a href=next>Next page</a><a href=other target=_blank>In a new page</a><a href='tel:+15550100'>Call us</a><a href=invoice.pdf>Get the invoice</a><a href=song.mp3>Get the song</a><a href='http://localhost:\(port)/web/plain'>Without encryption</a><button onclick=\"document.getElementById('o').textContent = confirm('Are you sure?') ? 'You said yes' : 'You said no'\">Ask me</button><p id=o>Nothing yet</p>")
         case "next": html("Second", "<p>This is the second page.</p>"); case "other": html("Other", "<p>This is another page.</p>")
         case "invoice.pdf": give("application/pdf", "%PDF-1.4 made up", "Content-Disposition: attachment; filename=\"invoice.pdf\"\r\n"); case "song.mp3": give("audio/mpeg", "made up", "Content-Disposition: attachment; filename=\"song.mp3\"\r\n")
         default: html("Not here", "")
