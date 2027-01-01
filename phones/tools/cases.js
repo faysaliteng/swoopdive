@@ -15,6 +15,13 @@ function list(text, behind, n = 0) {
 function end(t, from) { let deep = 0; let q = ''; for (let i = from; i < t.length; i++) { const c = t[i]; if (q) { if (c === '\\') i++; else if (c === q) q = ''; } else if (c === '\'' || c === '"' || c === '`') q = c; else if (c === '[') deep++; else if (c === ']' && !--deep) return i + 1; } throw new Error('a list without an end'); }
 
 const GO = ['', 'goes']; const ASK = ['doubt']; const HELD = ['stays']; const IS = { go: GO, out: [...GO, ...ASK], keep: [...ASK, ...HELD], stays: HELD };
+/** What a line of orders.txt says, as the answer that is wanted. */
+const SAYS = { remind: 'text', call: 'who', open: 'app', route: 'to', search: 'for', timer: 'label' };
+function wanted(line, phone) {
+  if (line === '-') return { is: '' }; const m = /^(\w+)(?: (\d\S*|car|walk|bike|transit))?(?: every ([\d,]+))?(?: in (\d+))?( \?)?(?: = (.+?))?(?: : (\w\w))?$/.exec(line); if (!m) throw new Error(`orders.txt: ${line}`); const [, is, at, every, soon, guessed, says, lang] = m; const o = { is, lang: lang || phone };
+  if (is === 'timer') { o.seconds = Number(at); o.label = says || ''; } else if (is === 'agenda') o.day = at; else { if (is === 'route') o.by = at || ''; else if (at) o.at = at; if (says) o[SAYS[is]] = says; } if (every) o.days = every.split(',').map(Number); if (soon) o.in = Number(soon); if (guessed) o.guessed = true; return o;
+}
+
 function gather() {
   const all = []; const words = (now, is, before) => all.push({ ask: { do: 'words', now: [].concat(now), ...(before ? { before } : {}) }, right: { is } });
   for (const l of lines('three-answers.txt')) { const i = l.indexOf('|'); words(l.slice(i + 1), IS[l.slice(0, i)]); }
@@ -35,6 +42,9 @@ function gather() {
   // For the builds of the stores, see phones/tools/store.js.
   const own = (f) => fs.readFileSync(path.join(root, 'phones/cases', f), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')); for (const l of own('store.txt')) { const i = l.indexOf('|'); all.push({ ask: { do: 'never', words: l.slice(i + 1) }, right: { never: [l.slice(0, i)] } }); }
   for (const l of own('shop.txt')) { const [want, label, name, seen, host, pays] = l.split('|'); const [is, why] = want.split(' '); all.push({ ask: { do: 'shop', label, name, title: name, words: seen.split('; '), host, ...(pays ? { pays: true } : {}) }, right: { is: [is], why: [why] } }); }
+  // Orders that need no AI: the whole answer stands in the list.
+  for (const l of own('orders.txt')) { const [lang, s, want] = l.split('|'); const t = /^@(\S+) /.exec(s); all.push({ ask: { do: 'order', text: t ? s.slice(t[0].length) : s, now: t ? t[1] : '2027-01-01T15:10', lang }, right: {}, whole: wanted(want, lang) }); }
+  for (const [text, want] of [['search for vape pods', { is: 'never', why: 'tobacco', lang: 'en' }], ['directions to a shop that sells cigarettes', { is: 'never', why: 'tobacco', lang: 'en' }], ['search for a rain jacket', { is: 'search', for: 'a rain jacket', lang: 'en' }], ['remind me to buy cigarettes', { is: 'remind', text: 'buy cigarettes', lang: 'en' }]]) all.push({ ask: { do: 'order', text, now: '2027-01-01T15:10', lang: 'en', store: true }, right: {}, whole: want });
   const before = (now, was, is) => words(now, is, was); before('make it shorter', ['Draft a post about the lake', 'add a line on the boat'], HELD); before('make it louder', ['Draft a post about the lake', 'Play some music'], GO); before('now send it', ['Draft a post about the lake'], GO); before('What is the weather?', ['Draft a post about the lake'], GO);
   return all;
 }
@@ -75,8 +85,9 @@ const pause = () => new Promise((r) => setImmediate(r));
 async function build() {
   const answers = []; const known = new Map(); const number = (a) => { if (!known.has(a)) { known.set(a, answers.length); answers.push(a); } return known.get(a); }; const wrong = [];
   let ask = engine(); const cases = []; const had = new Set();
-  for (const { ask: q, right, open } of gather()) {
-    const key = JSON.stringify(q); if (had.has(key)) continue; had.add(key); const a = ask(q); const o = JSON.parse(a);
+  const row = (x) => JSON.stringify(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)));
+  for (const { ask: q, right, open, whole } of gather()) {
+    const key = JSON.stringify(q); if (had.has(key)) continue; had.add(key); const a = ask(q); const o = JSON.parse(a); if (whole && row(o) !== row(whole)) wrong.push(`${key}: ${a}, and the list wants ${JSON.stringify(whole)}`);
     for (const [k, v] of Object.entries(right)) if (!v.includes(o[k])) wrong.push(`${key}: ${k} is ${JSON.stringify(o[k])}, and the computer's test wants ${JSON.stringify(v)}`); if (open && o.is === 'goes' && !o.bare) wrong.push(`${key}: lets an open draft go`); cases.push({ ask: q, right, gives: number(a) });
   }
   const talks = [];

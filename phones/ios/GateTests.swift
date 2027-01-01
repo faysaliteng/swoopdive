@@ -14,6 +14,14 @@ struct GateTests {
         for t in all["talks"] as! [[String: Any]] { let one = Gate(seconds: 60); for x in t["steps"] as! [[String: Any]] { await same(one, x) } }
         print("gate: \(n) answers, \(wrong.count) wrong, \(Int(took * 1000)) ms for the cases, the slowest \(Int(most * 1000)) ms"); #expect(n > 3000); #expect(wrong.isEmpty, "\(wrong.prefix(5))")
     }
+    @Test func `an order without an AI arrives with what it needs`() async {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Vienna")!; let now = c.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 15, minute: 10))!; let g = Gate(seconds: 60); func read(_ s: String, _ phone: String = "en", store: Bool = true) async -> Order? { await Order.read(s, now: now, calendar: c, phone: phone, store: store, gate: g) }
+        func at(_ d: Int, _ h: Int? = nil, _ m: Int? = nil) -> DateComponents { DateComponents(year: 2027, month: 1, day: d, hour: h, minute: m) }
+        #expect(await read("wake me at seven")?.what == .alarm(.init(at: at(2, 7, 0), timed: true, days: [], seconds: 0, guessed: true))); #expect(await read("wake me up in 20 minutes")?.what == .alarm(.init(at: at(1, 15, 30), timed: true, days: [], seconds: 1200, guessed: false)))
+        #expect(await read("set a 12-minute timer for the pasta")?.what == .timer(seconds: 720, label: "pasta")); #expect(await read("Remind me to buy milk")?.what == .remind("buy milk", nil)); #expect(await read("remind me to buy 2 lemons tomorrow")?.what == .remind("buy 2 lemons", .init(at: at(2), timed: false, days: [], seconds: 0, guessed: false)))
+        #expect(await read("Was steht morgen in meinem Kalender?") == Order(what: .agenda(at(2)), language: "de")); #expect(await read("Ruf Kim an")?.what == .call("Kim")); #expect(await read("Route nach Wien mit dem Auto", "de")?.what == .route(to: "Wien", by: "car")); #expect(await read("Ruf Kim nicht an", "de") == nil); #expect(await read("Call Kim and tell her I am late") == nil)
+        #expect(await read("search for vape pods")?.what == .never(why: "tobacco")); #expect(await read("search for vape pods", store: false)?.what == .search("vape pods")); #expect(await Order.read("Call Kim", now: now, calendar: c, phone: "en", gate: Gate(rules: "")) == nil)
+    }
     private let chat = Sight(app: "Chat", at: "chat.example", title: "Chat", to: "Kim", fields: [.init(label: "Message", text: "hello there Kim, I come at six")], buttons: ["Send"])
     @Test func `a file that is missing, broken or without an end lets nothing go out unasked`() async {
         for file in ["", "function swoopRules( {", "function swoopRules() { var n = 0; var end = Date.now() + 6000; while (Date.now() < end) n++; return '{}'; }"] {

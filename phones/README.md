@@ -6,7 +6,7 @@ SwoopDive for Android and for iPhone use three files from this folder, unchanged
 |---|---|
 | `page.js` | reads what is to be seen on a web page and tells it as plain JSON. It changes nothing there |
 | `act.js` | four small actions by script: scroll a part, pick from a list, put a text in, click |
-| `rules.js` | the computer's own rules for sending: may this text go out, was it really sent |
+| `rules.js` | the computer's own rules for sending: may this text go out, was it really sent. And the orders that need no AI (`orders.js`), so that both apps load only one file |
 
 None of them talks to the network or writes anything down. The reader keeps one thing in the page's own memory: which fields were once for a password (a list of fields, without a word in it); it goes with the page.
 
@@ -273,7 +273,32 @@ With `tell` in an answer: that is for the AI. The list is one file, `phones/tool
 
 ### The cases
 
-`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests and, for the stores, from `phones/cases/store.txt` and `shop.txt`: 3113 questions and 23 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.
+`phones/cases/cases.json` is made by `node phones/tools/cases.js` from the computer's own tests and, for the stores, from `phones/cases/store.txt` and `shop.txt`, and for part 4 from `orders.txt`: 3474 questions and 23 whole jobs, each with the exact answer. Node (`node phones/cases/run.js`), Apple's JavaScriptCore and Android's web view have to give every answer sign by sign.
+
+## 4. Orders without an AI
+
+`phones/orders.js` understands whole sentences of a known form, in English, German, French, Spanish, Portuguese, Italian, Hindi and Bengali: alarm, timer, reminder, the calendar of a day, a call, an app, a route, a search in the web. It is part of `rules.js`, so both apps have it with the gate. It only understands; the phone does.
+
+- Android: `Order.read(gate, text, LocalDateTime.now(), phone, store)` in `core/Orders.kt`. iPhone: `await Order.read(text, phone: "en", gate: gate)` in `Gate.swift`. null / nil: it is none of these, and the sentence goes to the AI as ever. Where no AI is set up, say so then.
+- Ask it after "stop", "pause" and the app's own words, and only when no job runs and no question to the person is open. "Call Kim" as an answer to a question is no new order.
+- The question behind it: `{"do":"order","text":"…","now":"2027-01-01T15:10","lang":"en","store":true}`. `now`: the phone's own clock. `lang`: the phone's language, tried first. No job has to have begun.
+
+| `is` | with | What the phone does |
+|---|---|---|
+| `""` | | none of these |
+| `alarm` | `at`, maybe `days`, `in`, `guessed` | sets it. Android's clock app knows only the time of the day: an alarm more than 24 hours away and without `days` is a reminder there |
+| `timer` | `seconds` (1 to 86400), `label` | starts it |
+| `remind` | `text`, maybe `at` (without a time of the day: only the day), `days`, `in`, `guessed` | writes it down. Without `at` no time was said: say that, or ask for it |
+| `agenda` | `day` | reads the calendar of that day |
+| `call` | `who`: a name as it was said, or a number | looks into the contacts. Exactly this name, and only one: then it calls, in the way of this phone. Otherwise it is **no** order: never the nearest name |
+| `open` | `app` | opens it when there is one of this name. Otherwise it is no order |
+| `route` | `to`, `by`: `car`, `walk`, `bike`, `transit` or `""` | opens the map |
+| `search` | `for` | opens the search |
+| `never` | `why` | only with `"store":true`: a search or a route to what part 3 does not help to get. Say why, and do nothing |
+
+In every answer `lang` is the language it was said in; answer in the same. `days`: every week on these, Monday is 1, and `at` is the first time. `in`: seconds from now ("in ten minutes"); count from the phone's own clock, not from `at`. `guessed`: morning or evening was not said, or only "tonight". **Always say the time in full before or while you do it** ("tomorrow at seven in the morning"), so that a wrong guess is heard.
+
+What is left over makes it none of these: "… and call Ben", "not", "later", "or", "when I get home", "in two days", "next Friday". Better an AI, or "I did not understand", than half an order. The sentences stand in `phones/cases/orders.txt`, each with its whole answer; whoever finds a wrong one writes it there first.
 
 ## How it is tested
 

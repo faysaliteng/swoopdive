@@ -1,0 +1,381 @@
+# Orders that need no AI (phones/orders.js). language of the phone|the sentence|what it is. Said on Friday, 1 January 2027, at 15:10, when no other time stands in front: @2027-01-01T22:37 …
+# What it is: kind, when, "every 1,2" (Monday is 1), "in 600" (seconds from now), "?" (something was guessed, so the app says it in full), then "= words". A single "-": no such order; an AI takes it.
+
+# Alarm
+en|Set an alarm for 7 am|alarm 2027-01-02T07:00
+en|set an alarm for seven|alarm 2027-01-02T07:00 ?
+en|Wake me up at half past six tomorrow.|alarm 2027-01-02T06:30 ?
+en|please wake me at 6:45 tomorrow morning|alarm 2027-01-02T06:45
+en|Can you wake me up at quarter to eight?|alarm 2027-01-02T07:45 ?
+en|set a 5 pm alarm|alarm 2027-01-01T17:00
+en|alarm at 17:30|alarm 2027-01-01T17:30
+en|alarm for 2 o'clock|alarm 2027-01-02T02:00 ?
+en|set an alarm for six thirty in the evening|alarm 2027-01-01T18:30
+en|set my alarm for 6 am every weekday|alarm 2027-01-04T06:00 every 1,2,3,4,5
+en|wake me up every day at 7 a.m.|alarm 2027-01-02T07:00 every 1,2,3,4,5,6,7
+en|wake me on Monday at 5 am|alarm 2027-01-04T05:00
+en|set an alarm for every Saturday and Sunday at 9 am|alarm 2027-01-02T09:00 every 6,7
+en|wake me up in 20 minutes|alarm 2027-01-01T15:30 in 1200
+en|set an alarm for noon|alarm 2027-01-02T12:00
+en|set an alarm for midnight|alarm 2027-01-02T00:00
+en|@2027-01-01T05:10 wake me at seven|alarm 2027-01-01T07:00 ?
+en|@2027-01-01T22:37 wake me tonight at 11|alarm 2027-01-01T23:00
+en|@2027-12-31T22:00 wake me at 7 am|alarm 2028-01-01T07:00
+de|Stell einen Wecker auf sieben|alarm 2027-01-02T07:00 ?
+de|Weck mich morgen um halb acht|alarm 2027-01-02T07:30 ?
+de|weck mich morgen früh um 6 Uhr 15 auf|alarm 2027-01-02T06:15
+de|Kannst du mich um 7 Uhr wecken?|alarm 2027-01-02T07:00 ?
+de|Stelle bitte den Wecker für Montag um 5 Uhr 30 morgens|alarm 2027-01-04T05:30
+de|Wecker auf viertel vor sieben stellen|alarm 2027-01-02T06:45 ?
+de|weck mich jeden Tag um 06:30|alarm 2027-01-02T06:30 every 1,2,3,4,5,6,7
+de|Wecker werktags um 6 Uhr morgens|alarm 2027-01-04T06:00 every 1,2,3,4,5
+de|Stell einen Wecker auf 18 Uhr|alarm 2027-01-01T18:00
+fr|Mets une alarme à 7h30|alarm 2027-01-02T07:30 ?
+fr|réveille-moi demain à sept heures et demie|alarm 2027-01-02T07:30 ?
+fr|Règle le réveil à 6 heures du matin|alarm 2027-01-02T06:00
+fr|mets l'alarme à huit heures moins le quart|alarm 2027-01-02T07:45 ?
+fr|réveille-moi tous les jours à 7 heures du matin|alarm 2027-01-02T07:00 every 1,2,3,4,5,6,7
+es|Pon una alarma a las siete y media|alarm 2027-01-02T07:30 ?
+es|despiértame mañana a las 6 de la mañana|alarm 2027-01-02T06:00
+es|pon el despertador a las ocho menos cuarto|alarm 2027-01-02T07:45 ?
+es|ponme una alarma para las 5 de la tarde|alarm 2027-01-01T17:00
+es|despiértame todos los días a las 7 de la mañana|alarm 2027-01-02T07:00 every 1,2,3,4,5,6,7
+pt|Coloque um alarme para as 7 da manhã|alarm 2027-01-02T07:00
+pt|me acorde amanhã às seis e meia|alarm 2027-01-02T06:30 ?
+pt|defina um alarme para as quinze para as oito|alarm 2027-01-02T07:45 ?
+pt|me acorde às 18 horas|alarm 2027-01-01T18:00
+it|Metti la sveglia alle sette e mezza|alarm 2027-01-02T07:30 ?
+it|svegliami domani alle 6 di mattina|alarm 2027-01-02T06:00
+it|imposta una sveglia per le otto meno un quarto|alarm 2027-01-02T07:45 ?
+it|svegliami ogni giorno alle 7 del mattino|alarm 2027-01-02T07:00 every 1,2,3,4,5,6,7
+hi|सुबह सात बजे का अलार्म लगाओ|alarm 2027-01-02T07:00
+hi|मुझे कल सुबह 6 बजे जगा देना|alarm 2027-01-02T06:00
+hi|साढ़े सात बजे का अलार्म लगा दो|alarm 2027-01-02T07:30 ?
+hi|शाम पाँच बजे का अलार्म सेट करो|alarm 2027-01-01T17:00
+bn|সকাল সাতটায় অ্যালার্ম দাও|alarm 2027-01-02T07:00
+bn|আমাকে কাল সকাল ৬টায় ডেকে দিও|alarm 2027-01-02T06:00
+bn|সাড়ে সাতটার অ্যালার্ম সেট করো|alarm 2027-01-02T07:30 ?
+bn|প্রতিদিন সকাল ৭টায় অ্যালার্ম দাও|alarm 2027-01-02T07:00 every 1,2,3,4,5,6,7
+
+# Timer
+en|Set a timer for ten minutes|timer 600
+en|set a 10 minute timer|timer 600
+en|timer 5 min|timer 300
+en|Start a timer for an hour and a half|timer 5400
+en|set a timer for one hour and twenty minutes|timer 4800
+en|set a timer for 90 seconds please|timer 90
+en|timer for half an hour|timer 1800
+en|set a timer for 1.5 hours|timer 5400
+en|set a 12-minute timer for the pasta|timer 720 = pasta
+en|Set a timer for 8 minutes for the eggs|timer 480 = eggs
+en|set a timer for twenty-five minutes|timer 1500
+de|Stell einen Timer auf zehn Minuten|timer 600
+de|Timer 5 Minuten|timer 300
+de|starte einen Timer für anderthalb Stunden|timer 5400
+de|Stell mir einen Timer auf eine halbe Stunde|timer 1800
+de|Kannst du einen Timer auf 12 Minuten stellen|timer 720
+de|Timer auf fünfundzwanzig Minuten für die Nudeln|timer 1500 = Nudeln
+fr|Mets un minuteur de dix minutes|timer 600
+fr|lance un minuteur de trois quarts d'heure|timer 2700
+fr|minuteur une demi-heure|timer 1800
+es|Pon un temporizador de diez minutos|timer 600
+es|temporizador de media hora|timer 1800
+es|pon un temporizador de una hora y media|timer 5400
+pt|Coloque um timer de dez minutos|timer 600
+pt|inicie um temporizador de meia hora|timer 1800
+pt|timer de uma hora e vinte minutos|timer 4800
+it|Metti un timer di dieci minuti|timer 600
+it|imposta un timer di mezz'ora|timer 1800
+it|timer di un'ora e mezza|timer 5400
+hi|दस मिनट का टाइमर लगाओ|timer 600
+hi|आधे घंटे का टाइमर शुरू करो|timer 1800
+hi|५ मिनट का टाइमर सेट करो|timer 300
+bn|দশ মিনিটের টাইমার দাও|timer 600
+bn|আধা ঘণ্টার টাইমার চালু করো|timer 1800
+bn|১৫ মিনিটের টাইমার সেট করো|timer 900
+
+# Reminder
+en|Remind me to call Kim at 8 pm|remind 2027-01-01T20:00 = call Kim
+en|remind me at eight to call Kim|remind 2027-01-01T20:00 ? = call Kim
+en|Remind me tomorrow at 9 am to take out the trash|remind 2027-01-02T09:00 = take out the trash
+en|remind me tomorrow to pay Ben at 3 pm|remind 2027-01-02T15:00 = pay Ben
+en|remind me in 10 minutes to check the oven|remind 2027-01-01T15:20 in 600 = check the oven
+en|remind me to check the oven in an hour|remind 2027-01-01T16:10 in 3600 = check the oven
+en|Remind me to buy milk|remind = buy milk
+en|remind me to buy 2 lemons tomorrow|remind 2027-01-02 = buy 2 lemons
+en|remind me to water the plants every Sunday at 10 am|remind 2027-01-03T10:00 every 7 = water the plants
+en|Remind me about the dentist on Monday at 11|remind 2027-01-04T11:00 ? = the dentist
+en|remind me that the bus leaves at nine|remind = the bus leaves at nine
+en|remind me tomorrow morning to water the plants|remind 2027-01-02T09:00 ? = water the plants
+en|set a reminder to ring Dr. Berg at 4 pm|remind 2027-01-01T16:00 = ring Dr. Berg
+en|remind me to watch Seven|remind = watch Seven
+de|Erinnere mich um 20 Uhr an den Müll|remind 2027-01-01T20:00 = den Müll
+de|erinnere mich morgen um neun Uhr morgens daran, Kim anzurufen|remind 2027-01-02T09:00 = Kim anzurufen
+de|Erinnere mich in zehn Minuten an den Ofen|remind 2027-01-01T15:20 in 600 = den Ofen
+de|erinner mich daran Milch zu kaufen|remind = Milch zu kaufen
+de|Erinnere mich am Montag um 8 Uhr morgens an den Zahnarzt|remind 2027-01-04T08:00 = den Zahnarzt
+fr|Rappelle-moi d'appeler Kim à 20 heures|remind 2027-01-01T20:00 = appeler Kim
+fr|rappelle-moi demain à 9h du matin de sortir la poubelle|remind 2027-01-02T09:00 = sortir la poubelle
+fr|rappelle-moi dans dix minutes de regarder le four|remind 2027-01-01T15:20 in 600 = regarder le four
+es|Recuérdame llamar a Kim a las 8 de la tarde|remind 2027-01-01T20:00 = llamar a Kim
+es|recuérdame mañana a las 9 de la mañana sacar la basura|remind 2027-01-02T09:00 = sacar la basura
+es|recuérdame en diez minutos mirar el horno|remind 2027-01-01T15:20 in 600 = mirar el horno
+pt|Me lembre de ligar para a Kim às 8 da noite|remind 2027-01-01T20:00 = ligar para a Kim
+pt|me lembre daqui a dez minutos de olhar o forno|remind 2027-01-01T15:20 in 600 = olhar o forno
+it|Ricordami di chiamare Kim alle 8 di sera|remind 2027-01-01T20:00 = chiamare Kim
+it|ricordami tra dieci minuti di guardare il forno|remind 2027-01-01T15:20 in 600 = guardare il forno
+hi|मुझे रात आठ बजे दवा लेने की याद दिलाना|remind 2027-01-01T20:00 = दवा लेने
+hi|मुझे दस मिनट में ओवन देखने की याद दिलाओ|remind 2027-01-01T15:20 in 600 = ओवन देखने
+bn|আমাকে রাত আটটায় ওষুধ খাওয়ার কথা মনে করিয়ে দিও|remind 2027-01-01T20:00 = ওষুধ খাওয়ার কথা
+bn|দশ মিনিট পরে আমাকে চুলা দেখার কথা মনে করিয়ে দাও|remind 2027-01-01T15:20 in 600 = চুলা দেখার কথা
+
+# The calendar of a day
+en|What's on my calendar today?|agenda 2027-01-01
+en|what do I have tomorrow|agenda 2027-01-02
+en|Do I have anything on Monday?|agenda 2027-01-04
+en|show me my schedule for the day after tomorrow|agenda 2027-01-03
+en|read my calendar|agenda 2027-01-01
+en|what’s on my agenda for Friday|agenda 2027-01-01
+de|Was steht heute an?|agenda 2027-01-01
+de|Was steht morgen in meinem Kalender?|agenda 2027-01-02
+de|welche Termine habe ich am Montag|agenda 2027-01-04
+de|Habe ich übermorgen Termine?|agenda 2027-01-03
+fr|Qu'est-ce que j'ai demain ?|agenda 2027-01-02
+fr|montre-moi mon agenda d'aujourd'hui|agenda 2027-01-01
+es|¿Qué tengo mañana?|agenda 2027-01-02
+es|muéstrame mi agenda del lunes|agenda 2027-01-04
+pt|O que eu tenho amanhã?|agenda 2027-01-02
+pt|mostre minha agenda de hoje|agenda 2027-01-01
+it|Che impegni ho domani?|agenda 2027-01-02
+it|cosa ho in agenda lunedì|agenda 2027-01-04
+hi|आज मेरे कैलेंडर में क्या है|agenda 2027-01-01
+hi|कल का मेरा शेड्यूल दिखाओ|agenda 2027-01-02
+bn|আজ আমার ক্যালেন্ডারে কী আছে|agenda 2027-01-01
+bn|আগামীকালের ক্যালেন্ডার দেখাও|agenda 2027-01-02
+
+# Call
+en|Call Kim|call = Kim
+en|please call my mother|call = mother
+en|Can you call Anna Berg?|call = Anna Berg
+en|call 555 0100|call = 555 0100
+en|dial +1 555 0100|call = +1 555 0100
+en|give Ben a ring|call = Ben
+de|Ruf Kim an|call = Kim
+de|Ruf bitte meine Mutter an|call = Mutter
+de|kannst du Anna Berg anrufen|call = Anna Berg
+fr|Appelle Kim|call = Kim
+fr|peux-tu appeler Anna|call = Anna
+es|Llama a Kim|call = Kim
+es|llama al doctor Ruiz|call = doctor Ruiz
+pt|Ligue para a Kim|call = Kim
+it|Chiama Kim|call = Kim
+hi|किम को कॉल करो|call = किम
+hi|माँ को फोन लगाओ|call = माँ
+bn|কিমকে কল করো|call = কিম
+bn|মাকে ফোন দাও|call = মা
+
+# Open an app
+en|Open Calculator|open = Calculator
+en|open the camera|open = camera
+en|launch Google Maps please|open = Google Maps
+de|Öffne den Kalender|open = Kalender
+de|mach die Kamera auf|open = Kamera
+fr|ouvre l'appareil photo|open = appareil photo
+es|abre la cámara|open = cámara
+pt|abra a câmera|open = câmera
+it|apri la fotocamera|open = fotocamera
+hi|कैमरा खोलो|open = कैमरा
+bn|ক্যামেরা খোলো|open = ক্যামেরা
+
+# Route
+en|Navigate to the Museum of Modern Art|route = the Museum of Modern Art
+en|directions to 12 Main Street|route = 12 Main Street
+en|How do I get to the airport by train?|route transit = the airport
+en|show me the way to Hyde Park on foot|route walk = Hyde Park
+en|drive me to Graz|route car = Graz
+de|Navigiere zum Bahnhof|route = Bahnhof
+de|Wie komme ich mit dem Fahrrad nach Graz?|route bike = Graz
+de|Route nach Wien mit dem Auto|route car = Wien
+fr|Itinéraire vers la gare|route = la gare
+fr|comment aller à Lyon en train|route transit = Lyon
+es|¿Cómo llego a la estación?|route = la estación
+es|llévame al aeropuerto en coche|route car = aeropuerto
+pt|Como chego ao aeroporto?|route = aeroporto
+pt|rota para Lisboa de carro|route car = Lisboa
+it|Portami alla stazione|route = stazione
+it|come arrivo a Milano in treno|route transit = Milano
+hi|स्टेशन का रास्ता दिखाओ|route = स्टेशन
+hi|दिल्ली कैसे जाऊँ|route = दिल्ली
+bn|স্টেশনে যাওয়ার রাস্তা দেখাও|route = স্টেশনে
+bn|ঢাকা কীভাবে যাব|route = ঢাকা
+
+# Search the web
+en|Search the web for cheap flights to Rome|search = cheap flights to Rome
+en|search for salt and pepper mills|search = salt and pepper mills
+en|google how tall is the Eiffel Tower|search = how tall is the Eiffel Tower
+en|look up ferry times on the internet|search = ferry times
+de|Suche im Internet nach günstigen Flügen|search = günstigen Flügen
+de|google mal Wetter in Graz|search = Wetter in Graz
+de|such nach Salz und Pfeffer|search = Salz und Pfeffer
+fr|Cherche des vols pas chers sur Internet|search = des vols pas chers
+fr|recherche les horaires du ferry|search = les horaires du ferry
+es|Busca vuelos baratos en internet|search = vuelos baratos
+pt|Pesquise voos baratos na internet|search = voos baratos
+it|Cerca voli economici su internet|search = voli economici
+hi|गूगल पर मौसम सर्च करो|search = मौसम
+bn|গুগলে আবহাওয়া সার্চ করো|search = আবহাওয়া
+
+# None of them: these wait for something, hold two orders, speak of another thing, or leave open what is meant.
+en|Call Kim and tell her I am late|-
+en|call Kim tomorrow at eight|-
+en|call her|-
+en|call me Tom|-
+en|call a taxi|-
+en|call it a day|-
+en|call Kim on WhatsApp|-
+en|Don't call Kim|-
+en|did you call Kim?|-
+en|Call Kim?|-
+en|I will call Kim|-
+en|Call Kim. Then open the calculator|-
+en|set an alarm|-
+en|set an alarm for 25 o'clock|-
+en|set an alarm for 7:75|-
+en|set an alarm for 7 and call Kim|-
+en|cancel the alarm for 7 am|-
+en|don't wake me at seven|-
+en|did you set an alarm for 7?|-
+en|set an alarm for next Friday at 7 am|-
+en|wake me when the download is done|-
+en|set an alarm for 7 am in Tokyo|-
+en|set a timer|-
+en|set a timer for 30 hours|-
+en|set a timer for zero minutes|-
+en|stop the timer|-
+en|set a timer for 10 minutes and play some music|-
+en|remind me|-
+en|remind me at eight|-
+en|remind Kim at eight to call me|-
+en|what do I have to do to get a passport|-
+en|what do I have|-
+en|what's on my calendar next week|-
+en|what's on television tonight|-
+en|open the last mail from Kim|-
+en|open Kim's message and answer it|-
+en|open example.com|-
+en|open Maps and search for pizza|-
+en|open the door for the cat|-
+en|directions|-
+en|directions from Graz to Vienna|-
+en|navigate to the settings and turn on Bluetooth|-
+en|search my mail for the invoice|-
+en|search for the invoice in my mail|-
+en|search YouTube for cat videos|-
+en|search for a hotel in Rome and book it|-
+en|search for the weather and tell me if it rains|-
+en|find my keys|-
+en|what time is it|-
+en|Write Kim: call me at eight|-
+en|Write a post about how to set an alarm for 7 am|-
+en|hello|-
+en|stop|-
+en|today at 2 pm|-
+en|set an alarm for today at 2 pm|-
+de|Ruf mich an|-
+de|Ruf Kim an und sag ihr, dass ich später komme|-
+de|ruf Kim morgen an|-
+de|Ruf ein Taxi an|-
+de|Weck mich nicht um sieben|-
+de|Lösch den Wecker um sieben|-
+de|Öffne die letzte Nachricht von Kim|-
+de|mach das Licht auf|open = Licht
+de|Suche in meinen Mails nach der Rechnung|-
+de|suche nach einem Hotel in Rom und buche es|-
+de|Erinnere mich|-
+fr|Appelle-moi Tom|-
+fr|appelle un taxi|-
+fr|rappelle-moi|-
+fr|appelle Kim et dis-lui que je suis en retard|-
+es|Llámame Tom|-
+es|llama a un taxi|-
+es|llama a Kim y dile que llego tarde|-
+pt|ligue a luz|-
+pt|ligue para a Kim e diga que estou atrasado|-
+it|chiamami Tom|-
+it|chiama Kim e dille che sono in ritardo|-
+hi|मुझे टॉम कहो|-
+hi|किम को कॉल करो और बोलो कि मैं देर से आऊँगा|-
+bn|কিমকে কল করে বলো আমি দেরিতে আসব|-
+
+# Another language than the phone's: it is understood, and the answer says in which language.
+de|set a timer for ten minutes|timer 600 : en
+en|Stell einen Timer auf zehn Minuten|timer 600 : de
+en|Ruf Kim an|call = Kim : de
+de|timer 10 min|timer 600
+fr|timer 10 min|timer 600
+
+# Found by sentences that the code had not seen. A "not", a "later" or a condition that is lost would do what nobody wanted.
+de|Ruf Kim nicht an|-
+de|Nicht Kim anrufen|-
+de|ich will Kim anrufen|-
+de|Ruf Kim oder Ben an|-
+de|Ruf Kim später an|-
+de|ruf doch mal Ben an|call = Ben
+fr|N'appelle pas Kim|-
+fr|appelle Kim plus tard|-
+es|No llames a Kim|-
+es|llama a Kim más tarde|-
+pt|não ligue para a Kim|-
+pt|ligue para a Kim depois|-
+it|non chiamare Kim|-
+it|chiama Kim dopo|-
+hi|किम को कॉल मत करो|-
+bn|কিমকে কল করো না|-
+en|Call Kim back|-
+en|Call Kim later|-
+en|call Ben right now|-
+en|Call Kim at work|-
+en|Call Kim or Ben|-
+en|Call Kim but not on her mobile|-
+en|remind me not to eat after eight|-
+en|remind me when I get home to feed the cat|-
+en|remind me to feed the cat when I get home|-
+en|remind me at the station to buy a ticket|-
+en|remind me in two days to call Kim|-
+en|remind me on 5 March to call Kim|-
+en|remind me next week to call Kim|-
+en|remind me at 8 and at 9 to drink|-
+en|remind me an hour before the meeting to print the plan|-
+en|remind me to call him at eight and send Ben a message that I will be late|-
+en|remind me what I said yesterday|-
+de|erinnere mich, wenn ich zu Hause bin, an die Milch|-
+de|Erinnere mich nächste Woche an Kim|-
+de|erinnere mich bis acht an Kim|-
+fr|rappelle-moi le nom de Kim|-
+fr|rappelle-moi de manger avant huit heures|-
+es|recuérdame el nombre de Kim|-
+es|recuérdame en dos días llamar a Kim|-
+pt|me lembre antes da reunião de imprimir o plano|-
+it|ricordami prima della riunione di stampare il piano|-
+hi|मुझे दो दिन बाद दवा लेने की याद दिलाना|-
+bn|দুই দিন পরে আমাকে ওষুধ খাওয়ার কথা মনে করিয়ে দিও|-
+en|how do I get to sleep|-
+en|how do I get to know Kim|-
+en|way to go|-
+en|navigate to home|-
+de|Wie komme ich zu Geld|-
+de|Bring mich nach Hause|-
+fr|va au diable|-
+es|cómo llego a fin de mes|-
+es|llévame a casa|-
+it|portami a casa|-
+en|google it|-
+de|Google das|-
+en|look up to the sky|-
+es|busca un hotel y resérvalo|-
+it|cerca un hotel a Roma e prenotalo|-
+es|abre la puerta|-
+hi|एक घंटे का टाइमर लगाओ|timer 3600
+en|set an alarm for 10 to 8 am|alarm 2027-01-02T07:50
+de|Weck mich um fünf vor halb acht|alarm 2027-01-02T07:25 ?
+it|svegliami all'una|alarm 2027-01-02T01:00 ?

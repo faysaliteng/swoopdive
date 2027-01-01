@@ -23,9 +23,9 @@ function taken(name, text) {
 
 function build() {
   const files = new Map(); const add = (name) => { if (files.has(name)) return; const text = read(name); const t = taken(name, text); files.set(name, { text, t }); for (const m of t.matchAll(/require\('([^']+)'\)/g)) { if (!/^\.\/[\w-]+$/.test(m[1])) throw new Error(`${name}.js needs ${m[1]}, which is not on a phone`); add(m[1].slice(2)); } };
-  ['sending', 'keeps', 'doubt', 'unsent'].forEach(add); const front = fs.readFileSync(path.join(__dirname, 'front.js'), 'utf8'); const store = fs.readFileSync(path.join(__dirname, 'store.js'), 'utf8');
-  const head = ['/* Made by phones/tools/rules.js from the files of the computer version. Not to be changed by hand.', ...[...files].map(([n, f]) => `   src/${n}.js ${mark(f.text)}${PARTS[n] ? `, of it ${PARTS[n].join(', ')}` : ''}`), `   phones/tools/store.js ${mark(store)}`, `   phones/tools/front.js ${mark(front)} */`].join('\n');
-  files.set('store', { t: store }); const part = ([n, f]) => `MADE[${JSON.stringify(n)}] = function (module, exports, require) {\n${f.t.trimEnd()}\n};\n`;
+  ['sending', 'keeps', 'doubt', 'unsent'].forEach(add); const orders = fs.readFileSync(path.join(root, 'phones/orders.js'), 'utf8'); const front = fs.readFileSync(path.join(__dirname, 'front.js'), 'utf8'); const store = fs.readFileSync(path.join(__dirname, 'store.js'), 'utf8');
+  const head = ['/* Made by phones/tools/rules.js from the files of the computer version. Not to be changed by hand.', ...[...files].map(([n, f]) => `   src/${n}.js ${mark(f.text)}${PARTS[n] ? `, of it ${PARTS[n].join(', ')}` : ''}`), `   phones/orders.js ${mark(orders)}`, `   phones/tools/store.js ${mark(store)}`, `   phones/tools/front.js ${mark(front)} */`].join('\n');
+  files.set('store', { t: store }); files.set('orders', { t: orders }); const part = ([n, f]) => `MADE[${JSON.stringify(n)}] = function (module, exports, require) {\n${f.t.trimEnd()}\n};\n`;
   return `${head}\nvar swoopRules = (function () {\n'use strict';\nvar MADE = {}; var HAD = {};\nfunction need(name) { var n = name.replace('./', ''); if (HAD[n]) return HAD[n].exports; var m = HAD[n] = { exports: {} }; MADE[n](m, m.exports, need); return m.exports; }\n${[...files].map(part).join('')}var module = { exports: null };\n${front.trimEnd()}\nreturn module.exports;\n})();\n`;
 }
 
