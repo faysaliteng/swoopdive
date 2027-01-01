@@ -183,7 +183,7 @@ function buildSnapshot(raw, o = {}) {
       placeholder: n.placeholder || '',
       ident: n.ident || '',
       frame: { x: Number(n.x), y: Number(n.y), w: Number(n.w), h: Number(n.h) },
-      center: partly(n) || center(n), ...(outside(n) ? { off: true } : {}),
+      center: partly(n) || center(n), ...(outside(n) ? { off: true } : win && hasFrame(win) && Number(n.y) < Number(win.y) - 1 ? { above: true } : {}), // `above`: it begins over the upper edge of its window, scrolled half away
       enabled: n.enabled !== false,
       focused: n.focused === true, ...(onTop(n) ? { over: true } : {}), ...(inPage(n) ? { page: true } : {}), ...(inCheck(n) ? { check: true } : {}),
       secure,

@@ -408,18 +408,30 @@ public static class Helper {
     static Dictionary<string, object> Flip() {
       string[] names = new string[] { "SystemGlobal", "UserGlobal", "ClassicGlobal" }; bool was = Page() != null; Process.Start(new ProcessStartInfo("ms-settings:privacy-microphone") { UseShellExecute = true }); AutomationElement page = null; long t = clock.ElapsedMilliseconds;
       while (clock.ElapsedMilliseconds - t < 15000) { page = Page(); if (page != null && Switch(page, names[1]) != null) break; Thread.Sleep(150); } if (page == null) return D("ok", false, "error", "the settings of Windows did not open");
-      List<string> done = new List<string>(), left = new List<string>(); foreach (string n in names) Turn(page, n, done, left);
-      foreach (AutomationElement e in page.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty, true))) { string n = ""; try { n = e.Current.Name; } catch (Exception) { } if (n.IndexOf("SwoopDive", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("WebView2", StringComparison.OrdinalIgnoreCase) >= 0) Press(e, n, done, left); }
+      List<string> done = new List<string>(), left = new List<string>(); bool master = false;
+      for (int round = 0; round < 4; round++) {
+        bool again = false;
+        foreach (string n in names) {
+          AutomationElement e = Switch(page, n); if (e == null || IsOn(e)) continue;
+          // The one for the whole PC was turned on a moment ago: those below it come back by themselves, and who presses them too early switches them off.
+          if (master && n != names[0]) { for (int i = 0; i < 40 && !IsOn(e); i++) { Thread.Sleep(100); e = Switch(page, n); if (e == null) break; } if (e == null || IsOn(e)) continue; }
+          string name = e.Current.Name; again = true; if (Press(e)) { if (!done.Contains(name)) done.Add(name); if (n == names[0]) master = true; }
+        }
+        if (!again) break; master = master && round == 0;
+      }
+      foreach (string n in names) { AutomationElement e = Switch(page, n); if (e != null && !IsOn(e)) left.Add(e.Current.Name); }
+      foreach (AutomationElement e in page.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsTogglePatternAvailableProperty, true))) { string n = ""; try { n = e.Current.Name; } catch (Exception) { } if (n.IndexOf("SwoopDive", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("WebView2", StringComparison.OrdinalIgnoreCase) >= 0) if (!IsOn(e)) { if (Press(e)) done.Add(n); else left.Add(n); } }
       if (!was && left.Count == 0) try { object w; if (page.TryGetCurrentPattern(WindowPattern.Pattern, out w)) ((WindowPattern)w).Close(); } catch (Exception) { }
       return D("ok", left.Count == 0, "done", done.ToArray(), "left", left.ToArray());
     }
     static AutomationElement Page() { foreach (AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "ApplicationFrameWindow"))) try { if (Switch(w, "UserGlobal") != null) return w; } catch (ElementNotAvailableException) { } return null; }
     static AutomationElement Switch(AutomationElement page, string n) { return page.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "SystemSettings_CapabilityAccess_Microphone_" + n + "_ToggleSwitch")); }
-    static void Turn(AutomationElement page, string n, List<string> done, List<string> left) { AutomationElement e = Switch(page, n); if (e != null) Press(e, e.Current.Name, done, left); }
-    static void Press(AutomationElement e, string name, List<string> done, List<string> left) {
-      object p; if (!e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) return; TogglePattern s = (TogglePattern)p; if (s.Current.ToggleState == ToggleState.On) return;
-      for (int i = 0; i < 20 && !e.Current.IsEnabled; i++) Thread.Sleep(100); // the one above it was turned on a moment ago
-      try { s.Toggle(); } catch (Exception) { left.Add(name); return; } for (int i = 0; i < 40 && s.Current.ToggleState != ToggleState.On; i++) Thread.Sleep(50); if (s.Current.ToggleState == ToggleState.On) done.Add(name); else left.Add(name);
+    static bool IsOn(AutomationElement e) { try { object p; return e.TryGetCurrentPattern(TogglePattern.Pattern, out p) && ((TogglePattern)p).Current.ToggleState == ToggleState.On; } catch (ElementNotAvailableException) { return false; } }
+    static bool Press(AutomationElement e) {
+      try {
+        object p; if (!e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) return false; for (int i = 0; i < 20 && !e.Current.IsEnabled; i++) Thread.Sleep(100); if (IsOn(e)) return true; // it came back while we waited
+        ((TogglePattern)p).Toggle(); for (int i = 0; i < 40 && !IsOn(e); i++) Thread.Sleep(50); return IsOn(e);
+      } catch (Exception) { return false; }
     }
     public static Dictionary<string, object> Do(Dictionary<string, object> r) {
       switch (Str(r, "do")) {

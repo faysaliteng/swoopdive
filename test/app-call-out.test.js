@@ -1,7 +1,7 @@
 'use strict';
 require('./helpers/seal');
 /** A call that SwoopDive was asked to make, and in which it speaks itself. Nothing here can be heard, and nobody is called. */
-const { test } = require('node:test'); const assert = require('node:assert'); const { createOutCall } = require('../app/lib/call-voice'); const words = require('../src/call-words'); const { readLine } = require('../src/hand-lines');
+const { test, describe } = require('node:test'); const assert = require('node:assert'); const { createOutCall } = require('../app/lib/call-voice'); const words = require('../src/call-words'); const { readLine } = require('../src/hand-lines');
 const rest = (ms) => new Promise((r) => { setTimeout(r, ms); });
 /** `theirs`: what the other side says after each of our sentences; `states`: what the screen shows, look by look (the last one stays). */
 function line({ theirs = [], states = ['on'], answers = [], able = true, lost = '', pause = 60 }) {
@@ -13,6 +13,8 @@ function line({ theirs = [], states = ['on'], answers = [], able = true, lost = 
   x.call = createOutCall({ speaker: x.speaker, ear: x.ear, hands: x.hands, pause, still: Math.max(400, pause * 6), rings: 1500, greet: 40, sleep: rest });
   x.run = (o = {}) => x.call.run({ place: { app: 'WhatsApp', page: '' }, person: { name: 'Hotel Seeblick' }, name: 'Alex', me: 'Nora', lang: 'en', ask: async (q) => { x.asked.push(q); await rest(o.slow || 5); const a = answers[k++]; if (a instanceof Error) throw a; return a; }, ...o }); return x;
 }
+// Each has a call of its own and mostly waits: side by side they take as long as the longest.
+describe('a call that the user asked for', { concurrency: 10 }, () => {
 test('it rings, somebody answers, it says who it is, talks until it is settled, says goodbye and hangs up', async () => {
   const x = line({ states: ['dials', 'on'], theirs: ['Yes, we have one for 120 euros. Which name?', 'Thank you, it is booked. Goodbye.'], answers: ['Hello, this is Alex, the AI assistant of Nora. Do you have a room for Friday?', 'Wonderful. Nora Weber, please.', 'Thank you, goodbye. GOODBYE'] });
   const r = await x.run(); assert.deepStrictEqual([r.answered, r.why], [true, 'over']); assert.deepStrictEqual(x.said, ['Hello, this is Alex, the AI assistant of Nora. Do you have a room for Friday?', 'Wonderful. Nora Weber, please.', 'Thank you, goodbye.']); assert.strictEqual(x.hung, 1);
@@ -90,4 +92,5 @@ test('who is called speaks first, and nobody is talked over', async () => {
 });
 test('the call is always ended: once more when it is still there, and also when the user stops it', async () => {
   const x = line({ theirs: ['Bye.'], answers: ['Hello.', 'Goodbye. GOODBYE', 'GOODBYE'] }); x.stuck = 1; const r = await x.run(); assert.strictEqual(x.hung, 2); assert.strictEqual(r.still, undefined); const y = line({ answers: ['Hello.'] }); const p = y.run(); while (!y.said.length) await rest(10); y.call.stop(); await p; assert.strictEqual(y.hung, 1);
+});
 });

@@ -19,12 +19,14 @@ const hello = (lang, name) => (HELLO[lang] || HELLO.en).replace(/\{name\}/g, nam
 /** Says things in a call or into the room, and knows when they are over. The next sentence is made while the one before is heard. */
 /** `aloud`: the user hears our voice too, in their headphones or from the loudspeaker. `plain`: the computer's own voice as sound (plain-voice.js), for a call when no natural voice can say it. */
 function createSpeaker({ make: natural, plain = null, emit, sleep = wait, line = null, heard = null, aloud = null }) {
-  let turn = 0; const make = async (x) => { const s = await natural(x); return s || !plain || !line || !line.on() ? s : plain(x).catch(() => null); }; const long = (s) => (s.samples.length / s.rate) * 1000;
+  let turn = 0; let kept = null; const make = async (x) => { const s = await natural(x); return s || !plain || !line || !line.on() ? s : plain(x).catch(() => null); }; const long = (s) => (s.samples.length / s.rate) * 1000;
   const play = async (s, mine) => { if (heard) heard(s); if (line && line.on()) { const r = await line.say(s); if (turn !== mine) { line.hush(); return false; } if (r.ok) { if (aloud) aloud.play(s); emit({ kind: 'talks', on: true }); await sleep(long(s)); return turn === mine; } } emit({ kind: 'sound', samples: s.samples, rate: s.rate, last: true, call: true }); await sleep(long(s)); return turn === mine; };
   return {
+    /** The first piece of what is said next is made already, while it still rings. */
+    ahead({ text, lang }) { const t = pieces(String(text || ''), true)[0]; if (t && !(kept && kept.text === t && kept.lang === lang)) kept = { text: t, lang, sound: make({ text: t, lang }).catch(() => null) }; },
     /** Resolves when it is said: true, or false when it was cut off. */
     async say({ text, lang, sound = null, more = null }) {
-      const mine = ++turn; if (sound) return play(sound, mine); const list = pieces(text, true); const made = []; const at = (i) => { if (i < list.length && !made[i]) made[i] = make({ text: list[i], lang }).catch(() => null); return made[i]; }; let on = 0; let open = !!more; at(0);
+      const mine = ++turn; if (sound) return play(sound, mine); const list = pieces(text, true); const made = []; const fresh = (t) => make({ text: t, lang }).catch(() => null); const at = (i) => { if (i < list.length && !made[i]) { const k = kept && kept.text === list[i] && kept.lang === lang ? kept : null; if (k) kept = null; made[i] = k ? k.sound.then((s) => s || fresh(list[i])) : fresh(list[i]); } return made[i]; }; let on = 0; let open = !!more; at(0);
       const rest = more ? Promise.resolve(more).then((t) => { if (t) list.push(...pieces(t)); }, () => {}).then(() => { open = false; if (turn === mine) at(on + 1); }) : null; // `more`: what is still being written while the beginning is heard
       for (let i = 0; i < list.length || open; i++) {
         if (i >= list.length) { await rest; if (turn !== mine) return false; if (i >= list.length) break; } on = i; const s = await at(i); if (turn !== mine) return false; if (!s) { if (open) await rest; const left = list.slice(i).join(' '); if (!left) return true; if (line && line.on()) await line.close(); /* the loudspeaker is heard by the user's own microphone, never by ours */ emit({ kind: 'speak', text: left, lang, call: true }); await sleep(1200 + left.length * 80); return turn === mine; } at(i + 1); if (!(await play(s, mine))) return false;
@@ -81,8 +83,9 @@ function createOutCall({ speaker, ear, hands, clear = () => false, now = Date.no
   let cut = false;
   return {
     stop() { cut = true; speaker.hush(); ear.close(); },
-    async run({ place, person, me = '', name = '', lang = 'en', ask, said = () => {}, ready = null, user = null, patience = 120000, soothe = 22000 }) {
-      cut = false; const heard = []; let queue = []; let quiet = now(); let speaks = 0; let deaf = ''; let tongue = lang; const t0 = now(); const theirs = () => speaks > 0 && now() - speaks < 60000;
+    /** `dial`: nobody has called yet; it starts the call, while the first words are thought of → { ok, why }. */
+    async run({ place, person, me = '', name = '', lang = 'en', ask, said = () => {}, ready = null, dial = null, user = null, patience = 120000, soothe = 22000 }) {
+      cut = false; const heard = []; let queue = []; let quiet = now(); let speaks = 0; let deaf = ''; let tongue = lang; let t0 = now(); const theirs = () => speaks > 0 && now() - speaks < 60000;
       if (!ear.able()) return { answered: false, heard, why: 'the other side cannot be heard, because no speech model is on this computer: it comes with the page Look and voice' };
       let soon = ''; // what they have said so far, written down while the piece is not finished
       const begun = ear.start({ language: '', quick: true, onPartial: (p) => { soon = String((p && p.pause && p.text) || '').trim(); }, onPiece: (p) => { soon = ''; const text = String((p && p.text) || '').trim(); if (text) queue.push(text); quiet = now(); }, onSpeech: (on) => { if (!on) speaks = 0; else if (!speaks) speaks = now(); quiet = now(); }, onLost: (e) => { deaf = String(e || 'no sound'); } }).then((r) => { if (!r.ok) deaf = r.error; }, (e) => { deaf = (e && e.message) || 'no sound'; });
@@ -115,7 +118,9 @@ function createOutCall({ speaker, ear, hands, clear = () => false, now = Date.no
         if (left++ || !text) return true; const t = now(); while (!cut && now() - t < 2200 && !theirs() && !queue.length) await sleep(60); return cut || !(theirs() || queue.length); // their goodbye is waited for, and ours is not said a second time
       };
       try {
-        const first = words({ heard, open: true }); let wrong = 0; let checked = !ready; /* does the program of the call listen to our voice? Asked while it rings, and once more when somebody has answered */ const way = async () => { const r = await ready(); if (r === true) checked = true; wrong = typeof r === 'string' ? wrong + 1 : 0; return r; }; let seen = false; let none = 0; let answered = false; let looked = 0;
+        const first = words({ heard, open: true }); if (speaker.ahead) first.then((w) => { if (w && w.text && !cut) speaker.ahead({ text: w.text, lang: langOf(w.text, tongue) || tongue }); });
+        if (dial) { const d = await dial(); if (cut) return { answered: false, heard, why: 'the user stopped it' }; if (!d || !d.ok) { kept = true; return { answered: false, undialled: true, ...(d && d.pressed ? { pressed: true } : {}), heard, why: (d && d.why) || 'the call could not be started' }; } queue = []; soon = ''; t0 = now(); }
+        let wrong = 0; let checked = !ready; /* does the program of the call listen to our voice? Asked while it rings, and once more when somebody has answered */ const way = async () => { const r = await ready(); if (r === true) checked = true; wrong = typeof r === 'string' ? wrong + 1 : 0; return r; }; let seen = false; let none = 0; let answered = false; let looked = 0;
         while (!cut && !answered) { // it rings until somebody speaks, or the clock of the call runs
           await sleep(150); if (queue.length) { answered = true; break; } /* words, not sounds: the ringing is none */ if (now() - t0 > rings) return { answered: false, heard, why: 'nobody answered' };
           if (now() - looked > 900) { looked = now(); if (!checked) { const r = await way(); if (typeof r === 'string' && wrong > 3) { kept = true; return { answered: false, open: true, heard, uses: r, why: 'the program of the call listens to another microphone' }; } } const s = await state(); if (s === 'on') { answered = true; seen = true; } else if (s) { seen = true; none = 0; } else if (s === '' && seen && ++none > 2) return { answered: false, heard, why: 'the call ended before anybody answered' }; }
