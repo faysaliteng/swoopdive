@@ -270,7 +270,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       async start({ onSnap, onLost = () => {} }) { if (closed || !s().voice) return { ok: false, error: 'the voice is turned off in SwoopDive (Look and voice)' }; const d = createSnaps({ emit: onSnap }); forSnap({ hear: (x) => d.hear(x), lost: onLost }); return { ok: true }; },
       stop() { forSnap(null); }, on: () => !!sharp,
     },
-    hear(samples) { if (sharp && samples instanceof Float32Array && samples.length && samples.length <= 16000) sharp.hear(samples); if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); if (engine) engine.sent += samples.length; heardAt = now(); flows = true; dead = 0; if (misses && ready && heardAt - since > STEADY) misses = 0; if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
+    hear(samples) { if (samples instanceof Float32Array) for (let i = 0; i < samples.length; i++) if (!(Math.abs(samples[i]) < 8)) samples[i] = 0; /* a broken driver may send what is no number, and the engine ends at once over that */ if (sharp && samples instanceof Float32Array && samples.length && samples.length <= 16000) sharp.hear(samples); if (micOn && samples instanceof Float32Array && samples.length && samples.length <= 16000) { post(samples); if (engine) engine.sent += samples.length; heardAt = now(); flows = true; dead = 0; if (misses && ready && heardAt - since > STEADY) misses = 0; if (turn && !turn.heard) { turn.heard = true; tell({}); } } },
     /** `tap` ends by itself, `hold` when let go. */
     begin({ mode = 'tap', from = '' } = {}) {
       if (!on()) return { ok: false, error: 'Voice is off. Turn it on under Look and voice.', off: true };

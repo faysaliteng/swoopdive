@@ -46,6 +46,13 @@ test('stop on a slow computer: one short word that sounds like it ends the job b
   const named = await slow('Alex, stop.', { name: 'Alex', now: (at) => (at > ms(5000) ? { begin: ms(900), end: ms(500) } : null) }); await named.say(0.3, 950); const over = named.at; await named.say(0, 640); assert.ok(named.of('stop'), named.kinds().join()); assert.ok(named.of('stop').at - over <= ms(400));
 }));
 
+test('stop among people who go on talking: one short word of somebody near, louder than they are, counts at once; what is as soft as they are makes no hand rest', back(async () => {
+  const loud = (s) => s.some((v) => Math.abs(v) > 0.2); const room = (o = {}) => ears({ heard: (s) => loud(s) || !!o.any, text: (s) => (loud(s) && s.filter((v) => Math.abs(v - 0.03) < 0.001).length < ms(300) ? 'Stop.' : 'There is nothing about a free election.'), ...o }); // with more than a moment of the others in it, the others are written down
+  const x = room(); await x.say(0.03, 96); await x.say(0.3, 400); const end = x.at; await x.say(0.03, 1200); assert.ok(x.of('stop'), x.kinds().join()); assert.ok(x.of('stop').at - end <= ms(260), `stopped after ${(x.of('stop').at - end) / 16} ms`); assert.ok(!x.kinds().slice(0, x.kinds().indexOf('stop')).includes('halt false'));
+  const long = room(); await long.say(0.03, 96); await long.say(0.3, 1600); await long.say(0.03, 1200); assert.ok(!long.of('stop'), 'a whole sentence of somebody near is no stop');
+  const far = room({ any: true }); far.ears.job(false); far.ears.begin('tap', 'a'); await far.say(0.3, 600); await far.say(0, 2600); assert.ok(far.of('final'), 'so loud are they when they speak'); far.ears.job(true); far.out.length = 0; await far.say(0.03, 3000); assert.ok(!far.kinds().includes('halt true'), far.kinds().join());
+}));
+
 test('the name: the window looks up at the pause, and it is awake as soon as that moment was read; a name that was none leaves nothing behind', back(async () => {
   const call = (at) => ({ begin: at - ms(600), end: at - ms(60) }); const x = ears({ text: () => 'Hey Diva.', now: call, job: false }); await x.say(0.3, 700); const end = x.at; await x.say(0, 400);
   assert.deepStrictEqual(x.kinds().slice(0, 2), ['maybe', 'wake']); assert.ok(x.of('maybe').at - end <= ms(64)); assert.ok(x.of('wake').at - end <= ms(130));
