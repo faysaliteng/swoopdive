@@ -42,12 +42,14 @@ struct TalkView: View {
             else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
-                if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { round("arrow.up", "Send", Ink.sea, send) }
-                Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.talking ? model.level : 0); if model.talking { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk")
+                if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } }
+                if written { round("arrow.up", "Send", Ink.sea, send) } // also while it works or speaks: the new order takes the old one's place
+                if !(busy && written) { Button { typing = false; model.toggle() } label: { ZStack { Sign(size: 50, level: model.talking ? model.level : 0); if model.talking { Circle().strokeBorder(Ink.good, lineWidth: 3).frame(width: 56, height: 56) } }.frame(width: 56, height: 56) }.accessibilityLabel(model.talking ? "Stop listening" : "Talk").accessibilityIdentifier("round-talk") }
             }
         }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 10)
     }
     private func round(_ n: String, _ l: String, _ c: Color, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.headline).foregroundStyle(Ink.onSea).frame(width: 50, height: 50).background(c, in: .circle) }.accessibilityLabel(l).accessibilityIdentifier("round-\(l.lowercased())").padding(.bottom, 3) }
+    private var written: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private func send() { let t = text; text = ""; Task { await model.order(t) } }
     private var status: String? { switch model.state { case .resting: nil; case .listening: model.hearing.isEmpty ? "I am listening." : model.hearing; case .thinking: "One moment."; case .doing(let w): w; case .speaking: "Say “stop” or my name to interrupt."; case .pausing(let w): w } }
 }

@@ -58,7 +58,9 @@ actor RealPhone: Hands {
     private func kept() -> [Bell] { (try? JSONDecoder().decode([Bell].self, from: Data(contentsOf: Self.file))) ?? [] }
     private func keep(_ b: [Bell]) { try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true); try? JSONEncoder().encode(b).write(to: Self.file, options: .atomic) }
     func ring(_ b: Bell) async throws -> Bell {
-        let m = AlarmManager.shared; guard (try? await m.requestAuthorization()) == .authorized else { throw No("SwoopDive may not set alarms. The user can allow it in the iPhone's settings under SwoopDive.") }
+        let m = AlarmManager.shared, may: AlarmManager.AuthorizationState
+        do { may = try await m.requestAuthorization() } catch { throw No("The iPhone did not let SwoopDive set an alarm: \(error.localizedDescription) (\(error))") }
+        guard may == .authorized else { throw No("SwoopDive may not set alarms. The user can allow it in the iPhone's settings under SwoopDive.") }
         let title = LocalizedStringResource(stringLiteral: b.title.isEmpty ? "Alarm" : b.title); let alert: AlarmPresentation.Alert = if #available(iOS 26.1, *) { .init(title: title) } else { .init(title: title, stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill")) }
         let key = UUID(); _ = try await m.schedule(id: key, configuration: AlarmManager.AlarmConfiguration<Plain>.alarm(schedule: .fixed(b.at), attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: Ink.sea))); var b = b; b.id = key.uuidString; keep(kept().filter { $0.at > Date() } + [b]); b.id = id("A", b.id); return b
     }
