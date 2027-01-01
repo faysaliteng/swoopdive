@@ -36,6 +36,7 @@ pub fn call(op: &str, a: &Value, body: &[u8]) -> Answer {
     let p = PathBuf::from(text(a, "p")); let mode = num(a, "mode").map(|m| m as u32);
     match op {
         "exists" => Ok((json!(p.exists()), vec![])),
+        "sizes" => Ok((Value::Array(a["all"].as_array().into_iter().flatten().map(|f| f.as_str().and_then(|f| std::fs::metadata(f).ok()).filter(|m| m.is_file()).map_or(json!(-1), |m| json!(m.len()))).collect()), vec![])),
         "first" => Ok((a["all"].as_array().into_iter().flatten().find(|f| f.as_str().is_some_and(|f| Path::new(f).is_file())).cloned().unwrap_or(json!("")), vec![])),
         "stat" => Ok((about(&fs::metadata(&p)?), vec![])),
         "lstat" => Ok((about(&fs::symlink_metadata(&p)?), vec![])),
