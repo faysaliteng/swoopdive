@@ -28,13 +28,14 @@ import XCTest
         give("Are you there?"); answer("You said: Are you there?")
     }
     func testTheWholeWay() {
-        see("1 First start"); begin(key: "wrong-key"); wait(the("wrong")); XCTAssert(the("wrong").label.contains("does not accept the key")); see("2 Wrong key"); let k = app.secureTextFields["key"]; k.tap(); if let v = k.value as? String { k.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; k.typeText("good-key"); app.buttons["use"].tap(); XCTAssert(the("wrong").waitForNonExistence(timeout: 8)); home(); XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 4), "iOS offers to store the key as a password"); see("2 Ready")
+        app.terminate(); app.launchEnvironment["SWOOP_SLOWER"] = "6"; app.launch(); see("1 First start"); begin(key: "wrong-key"); wait(the("wrong")); XCTAssert(the("wrong").label.contains("does not accept the key")); see("2 Wrong key"); let k = app.secureTextFields["key"]; k.tap(); if let v = k.value as? String { k.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)) }; k.typeText("good-key"); app.buttons["use"].tap(); XCTAssert(the("wrong").waitForNonExistence(timeout: 8)); home(); XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 4), "iOS offers to store the key as a password"); see("2 Ready")
         give("Put lunch with Lena into the calendar tomorrow at noon", agree: true); answer("It stands in the calendar: Lunch with Lena"); give("What is on tomorrow?"); answer("Tomorrow: Lunch with Lena"); see("6 Calendar")
         // three seconds before something goes that the order never named: stop
-        give("Make room tomorrow"); wait(the("pause")); XCTAssert(the("pause").label.contains("Lunch with Lena")); see("7 Three seconds"); app.buttons["round-stop"].firstMatch.tap(); sleep(4); give("What is on tomorrow?"); answer("Tomorrow: Lunch with Lena")
+        give("Make room tomorrow"); wait(the("pause")); XCTAssert(the("pause").label.contains("Lunch with Lena")); see("7 Three seconds"); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(the("pause").waitForNonExistence(timeout: 3)); sleep(18); give("What is on tomorrow?"); answer("Tomorrow: Lunch with Lena")
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Deleted'")).count, 0, "it was deleted after the stop")
-        // and once without a stop
-        give("Make room tomorrow"); wait(the("pause")); let t = Date(); answer("Deleted: Lunch with Lena"); let s = Date().timeIntervalSince(t); XCTAssert((2...6).contains(s), "\(s) s"); see("8 Deleted")
+        // and once without a stop, with the real three seconds
+        app.terminate(); app.launchEnvironment["SWOOP_SLOWER"] = "1"; app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch()
+        give("Make room tomorrow"); wait(the("pause")); let t = Date(); answer("Deleted: Lunch with Lena"); let s = Date().timeIntervalSince(t); XCTAssertLessThan(s, 8) /* that it is three seconds and not less is measured in StopTests */; see("8 Deleted")
     }
     func testTruthNameAndMemory() {
         begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest"); give("Wake me tomorrow at seven"); answer("Alarms:", 25); print("ALARM: \(app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label BEGINSWITH 'Alarms:'")).firstMatch.label)"); if #unavailable(iOS 27) { answer("Get up [id A") }; see("9 Alarm"); give("Remind me tomorrow evening to water the plants"); answer("Water the plants", 25) // no message, no such app on the test device: it says so

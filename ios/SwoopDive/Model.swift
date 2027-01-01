@@ -19,7 +19,13 @@ import UIKit
     @ObservationIgnored private let shelf: Shelf
     @ObservationIgnored private let mouth = Mouth()
     @ObservationIgnored private let mic = Mic()
-    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self)))
+    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self)), nap: { try await Task.sleep(for: .seconds($0 * Model.slower)) })
+    #if DEBUG
+    /** The test machines are slow: between seeing the three seconds and pressing Stop more than three can pass there. */
+    private nonisolated static let slower = Double(ProcessInfo.processInfo.environment["SWOOP_SLOWER"] ?? "") ?? 1
+    #else
+    private nonisolated static let slower = 1.0
+    #endif
     /** What a job needs while it runs, and nobody has to see. */
     private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, language = "", loudAt = 0.0, gap = false, aloud = true }
     @ObservationIgnored private var my = Inner()
