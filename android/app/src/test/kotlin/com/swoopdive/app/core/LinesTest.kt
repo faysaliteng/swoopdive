@@ -46,6 +46,10 @@ class LinesTest {
         val d = LineParser.read("done 7:30 AM | The alarm is set.")!!.end!!; assertTrue(d.done); assertEquals("7:30 AM", d.proof); assertEquals("The alarm is set.", d.say)
         val s = LineParser.read("stop It is sold out.")!!.end!!; assertFalse(s.done); assertEquals("It is sold out.", s.say)
     }
+    @Test fun `lines about SwoopDive itself`() {
+        fun own(t: String) = LineParser.read(t)?.own
+        assertEquals("mode" to "ask", own("own mode = ask")); assertEquals("speech" to "slower", own("own Speech = slower")); assertEquals("remember" to "Kim is my sister", own("remember Kim is my sister")); assertEquals("forget" to "the sister", own("forget the sister")); assertEquals("skill" to "Weekly report", own("skill Weekly report")); assertNull(own("click Own")); assertNull(own("own mode ="))
+    }
     @Test fun `conditions`() {
         val l = LineParser.read("if Not now: click Not now")!!; assertEquals(Cond(Cond.Kind.IF, "Not now"), l.cond); assertEquals(listOf(Step.Click(Aim.Name("Not now"))), l.steps)
         val u = LineParser.read("unless Total: scroll 20")!!; assertEquals(Cond(Cond.Kind.UNLESS, "Total"), u.cond)

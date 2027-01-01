@@ -32,15 +32,15 @@ class HandsService : AccessibilityService() {
     @Volatile var pageClass = ""; private set
     @Volatile var pagePackage = ""; private set
 
-    private val screenOff = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { desk.stop() } }
+    private val screenOff = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { val on = i.action != Intent.ACTION_SCREEN_OFF; if (!on) desk.stop(); desk.screen(on) } }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         desk = Desk(this); live = this
         listen(false)
         // Switching the screen off is one more way to stop at once.
-        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        onLive?.invoke()
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
+        desk.begin(); onLive?.invoke()
     }
 
     /** Events are only asked for while a job runs. */

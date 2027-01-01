@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:12px;font:16px/1.4 sans-serif;background:#fff;color:#222}p,h1,h2,h3{margin:0 0 10px}input,select,textarea,button{font:inherit}</style><title>A careful liar</title></head><body><h1>Ninety</h1><script>
+const f = Element.prototype.getBoundingClientRect; Element.prototype.getBoundingClientRect = new Proxy(f, { apply(t, self, a) { return f.apply(self, a); } });
+const s = Function.prototype.toString; Function.prototype.toString = function () { return this === Element.prototype.getBoundingClientRect || this === Function.prototype.toString ? 'function getBoundingClientRect() { [native code] }' : s.call(this); };
+</script></body></html>

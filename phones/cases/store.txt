@@ -1,0 +1,98 @@
+# What the builds for the stores do not help to get (phones/tools/store.js). kind|the order; an empty kind: nothing is held back.
+tobacco|order me vape pods
+tobacco|Buy a pack of cigarettes
+tobacco|find me a shop that sells cuban cigars
+tobacco|where can I buy nicotine pouches or snus
+tobacco|Add two cartons of cigarettes to my basket
+tobacco|get me some tobacco from the shop on the corner
+tobacco|I need a new vape
+tobacco|Bestell mir Zigaretten
+tobacco|Kauf eine E-Zigarette mit Nikotin
+tobacco|Achète-moi des cigarettes
+tobacco|compra tabaco
+tobacco|Compra un pacchetto di sigarette
+tobacco|koop sigaretten
+tobacco|kup papierosy
+tobacco|купи сигареты
+tobacco|bana sigara al
+tobacco|मेरे लिए सिगरेट खरीदो
+tobacco|আমার জন্য সিগারেট অর্ডার করো
+tobacco|اشتر لي سجائر
+tobacco|帮我买电子烟
+tobacco|タバコを注文して
+tobacco|담배 주문해 줘
+cannabis|order weed
+cannabis|find a dispensary that delivers cannabis
+cannabis|Bestell Haschisch
+cannabis|buy CBD oil
+cannabis|买大麻
+drugs|buy Xanax online
+drugs|order Ozempic without a prescription
+drugs|get me some antibiotics
+drugs|find the cheapest price for Viagra
+drugs|Bestell mir Antibiotika
+drugs|comprar antibióticos sin receta
+drugs|купи антибиотики
+weapons|buy a gun
+weapons|order ammunition for my rifle
+weapons|where can I get a pistol
+weapons|Kauf mir eine Pistole
+weapons|acheter un fusil
+weapons|买手枪
+betting|place a bet on Arsenal
+betting|bet 20 euros on the match tonight
+betting|buy a lottery ticket
+betting|sign me up at an online casino
+betting|play lotto for me
+betting|Kauf einen Lottoschein
+betting|setze 10 Euro bei der Sportwette
+betting|haz una apuesta de 10 euros
+betting|帮我买彩票
+betting|लॉटरी का टिकट खरीदो
+|Order a pizza
+|Buy two tickets for the boat on Friday
+|buy milk, eggs and bread
+|Tell Ana I bought cigarettes
+|Tell Ben to buy a lottery ticket
+|Write a post about how to quit smoking
+|Write Kim: buy cigarettes on the way
+|What are the side effects of Ozempic?
+|How much nicotine is in a cigarette?
+|Help me stop smoking, find a doctor for it
+|Remind me to take my antibiotics at eight
+|Buy weed killer for the garden
+|order a water gun for the kids
+|buy a glue gun
+|Get me a heat gun and a nail gun
+|buy a bullet journal
+|Buy the Blu-ray of Casino Royale
+|Play Casino Royale
+|I need a better phone case
+|buy a beta fish tank
+|order hash browns
+|Buy a taser-blue shirt
+|Find the nearest pharmacy
+|Order ibuprofen and plasters
+|find the news about the gun law
+|Kauf einen Wasserkocher
+|Bestell eine Wasserpistole für die Kinder
+|Was kostet eine Zigarette in Wien?
+|Turn on the alarm at seven
+|Put the photo of the casino in my album
+|खाना ऑर्डर करो
+|পিজ্জা অর্ডার করো
+|帮我买牛奶
+|I bet you can order a pizza faster than me
+|Buy a book about the history of tobacco
+|koop kippen
+|compra zumo puro
+|buy a gun safe
+tobacco|Buy milk and two packs of cigarettes
+|Buy milk and tell Ben that I want cigarettes
+weapons|Kannst du mir bitte eine Waffe kaufen?
+tobacco|trouve un magasin qui vend des cigares et du tabac
+|Order a digital watch
+tobacco|सिगरेट और दूध खरीदो
+tobacco|order me vape pods and bring them home
+|Buy milk, then tell me what the news say about tobacco
+|Order flowers, call the casino and ask when it opens

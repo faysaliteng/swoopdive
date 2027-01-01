@@ -58,7 +58,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Pointer, priv
             out += Window(w.id, w.title?.toString() ?: "", pkg, area, list, active, system, if (s.pagePackage == pkg) s.pageClass else "")
         }
         nodes = map; covered = hide; dark = out.isEmpty()
-        return Reading(units.w, units.h, app.ifEmpty { "the phone's own screen" }, out, locked)
+        return Reading(units.w, units.h, app.ifEmpty { "the phone's own screen" }, out, locked, !locked && out.isEmpty())
     }
 
     private fun walk(root: AccessibilityNodeInfo, window: Int, out: ArrayList<Node>, map: HashMap<Long, AccessibilityNodeInfo>, hide: ArrayList<Area>) {

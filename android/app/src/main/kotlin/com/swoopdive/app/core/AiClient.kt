@@ -17,6 +17,8 @@ interface Ai {
     fun ready()
     /** The service takes no pictures. */
     val blind: Boolean
+    /** It only carries out a fixed command, and claims nothing that would have to be looked into. */
+    val plain: Boolean get() = false
 }
 
 class AiClient(private val account: AiAccount, private val found: (Door) -> Unit = {}) : Ai {
@@ -64,7 +66,7 @@ class AiClient(private val account: AiAccount, private val found: (Door) -> Unit
             c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 90000
             c.instanceFollowRedirects = false // the key goes to this address and to no other
             Formats.headers(d, account.key).forEach { (k, v) -> c.setRequestProperty(k, v) }
-            val bytes = Formats.body(d.format, account.model, talk, bend).toString().toByteArray(); c.setFixedLengthStreamingMode(bytes.size)
+            val bytes = Formats.body(d.format, account.model, talk, bend, Services.all.any { it.effort && it.url == d.base }).toString().toByteArray(); c.setFixedLengthStreamingMode(bytes.size)
             c.outputStream.use { it.write(bytes) }
             val status = c.responseCode
             if (status !in 200..299) throw AiError(status, clean(told(c, status)))

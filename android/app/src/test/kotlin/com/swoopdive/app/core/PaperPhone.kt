@@ -10,7 +10,7 @@ class Page(val phone: PaperPhone, val t: Tree) {
     fun picture(s: String, area: Area) { t.node("android.widget.ImageView", area = area) { it.copy(desc = s) } }
     /** Rows of which a window shows only some. */
     fun list(rows: List<String>, seen: Int, f: (String) -> Unit) {
-        val box = t.node(area = Area(0, 300, t.w, t.h - 20)) { it.copy(scrollable = true, forward = phone.top + seen < rows.size, backward = phone.top > 0) }; phone.rows = rows.size - seen
+        val box = t.node(area = Area(0, 300, t.w, t.h - 20)) { it.copy(scrollable = true, forward = phone.liar || phone.top + seen < rows.size, backward = phone.top > 0 && !phone.liar) }; phone.rows = rows.size - seen
         rows.drop(phone.top).take(seen).forEachIndexed { i, r -> press[t.button(r, Area(20, 310 + i * 60, t.w - 20, 360 + i * 60), parent = box)] = { f(r) } }
     }
 }
@@ -29,6 +29,8 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     var slowFocus = 0; private var before: String? = null; private var turns = 0
     val named: String? get() = if (turns > 0) before else focus
     var onPath: (Pt, Pt) -> Unit = { _, _ -> }
+    /** The app always says that it goes on further down and never up, whatever is so. */
+    var liar = false
     var pictures = 0; var onRead: () -> Unit = {}
     private var page: Page? = null; private var read: Reading? = null
     fun focus(key: String) { before = focus; turns = if (focus == null || focus == key) 0 else slowFocus; focus = key }

@@ -7,17 +7,18 @@ While a job runs, these go to the address that you have set up, and to no other:
 • pictures of the screen, when words are not enough or the AI asks for one. You can turn pictures off. Password fields are blacked out in them;
 • what SwoopDive did, the date and time, and the language of the phone;
 • the names of your apps, when the AI looks for one that is not there;
-• your earlier jobs since you opened the box, in short. Closing the box forgets them.
+• what was said earlier in the same session, what you told SwoopDive to remember, the names of your skills, and the steps of those that fit the job.
 What the service keeps, and for how long, stands in its own privacy policy. With a model on your own computer none of this leaves your own network.
 
 What it does not read
 Without a job, SwoopDive reads nothing. What stands in a password field is not read. The windows of the password managers it knows are not read and are covered in pictures; an unknown one it may not recognise. Close what the AI must not see before you start a job.
 
 Your voice
-The microphone is on only after you press its button, and only until you stop speaking. The phone's own recognition turns the sound into text, on the phone. SwoopDive neither stores nor sends the sound.
+The microphone is on while the small box is on the screen and "Listen for my name" is ticked, or after you press the microphone button; never with the screen off or locked. Android shows its own sign for it. The phone's own recognition turns the sound into text, on the phone. What is not said to SwoopDive is thrown away at once. SwoopDive neither stores nor sends the sound. Only if your phone has no recognition of its own, and you allow it in the settings, the recognition of the phone's maker is used; that one may send the sound over the internet.
+Answers are spoken by the voice that is set up on your phone. Some voices of other makers use the internet.
 
 What stays on the phone
-Your settings and your key. The key is encrypted with the Android Keystore. Neither is part of a backup. SwoopDive keeps no history and no log of your jobs. Removing the app removes all of it.
+Your settings, your key, what you told it to remember, your skills, and your last sessions (what you said and what came out, not what stood on the screen). The key is encrypted with the Android Keystore. None of it is part of a backup. You can see and delete all of it in the app, and switch the keeping of sessions off. Removing the app removes everything.
 
 What it may do
-It taps, scrolls and types in your apps, only while a job of yours runs. A notice and the box show it. You stop it with Stop in the box or in the notice, by switching off the screen, or by switching off the service in Android's settings.
+It taps, scrolls and types in your apps, only while a job of yours runs. A notice and the box show it. You stop it by saying "stop", with Stop in the box or in the notice, by switching off the screen, or by switching off the service in Android's settings.
