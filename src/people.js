@@ -30,7 +30,9 @@ function under(elements) { const a = elements.filter((e) => e.frame && isField(e
 /** Two windows of one browser can lie on top of each other, and both are told with the same places on the screen: only what stands in the front one (it is told first) belongs to its page. Other apps show a chat or a call in a window of its own, so there all of them count. */
 function ofFront(elements, field = null) {
   const all = elements || []; const w = (field && field.windowIndex) || (all.find((e) => e && e.windowIndex) || {}).windowIndex; if (!w || !all.some((e) => e && e.windowIndex && e.windowIndex !== w)) return all;
-  const front = all.filter((e) => e && (!e.windowIndex || e.windowIndex === w)); return under(front) > -Infinity ? front : all;
+  const of = (n) => all.filter((e) => e && (!e.windowIndex || e.windowIndex === n)); const front = of(w); if (under(front) > -Infinity) return front;
+  // A page in a window of its own, as an installed one has it, and the browser behind it: the bars there, and what stands under them, have nothing to do with it.
+  if (!front.some((e) => e.page || e.kind === 'web area')) return all; const bars = new Set([...new Set(all.map((e) => e && e.windowIndex))].filter((n) => n && n !== w && under(all.filter((e) => e && e.windowIndex === n)) > -Infinity)); return bars.size ? all.filter((e) => e && !bars.has(e.windowIndex)) : all;
 }
 
 /** In a browser: only what belongs to the page. Its own sidebar can have a field to search in and entries with a person's name; those are none of the chat's. Where nothing is marked as the page's, all of it counts. */
