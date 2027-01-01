@@ -48,6 +48,16 @@ import XCTest
     }
     /** Not agreed: nothing may leave the phone. */
     func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
+    /** Only on the try branch: iOS 27.2 refuses alarms without asking. Does the same code set one when the permission is switched on in Settings? Then it is the question that is missing, not our call. */
+    func testZAlarmsAfterSettings() throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("only for iOS 27") }
+        begin(); home(); give("Wake me tomorrow at seven", agree: true); answer("Alarms:", 25); func said() -> String { app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label BEGINSWITH 'Alarms:'")).allElementsBoundByIndex.last?.label ?? "" }; print("ALARM: before: \(said())")
+        let s = XCUIApplication(bundleIdentifier: "com.apple.Preferences"); s.terminate(); s.launch(); sleep(2); func press(_ t: String) -> Bool { for _ in 0..<12 { let b = s.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND (elementType == 9 OR elementType == 75 OR elementType == 48)", t)).firstMatch; if b.exists, b.isHittable { b.tap(); sleep(1); return true }; s.swipeUp() }; return false }
+        let a = press("Apps"), b = press("SwoopDive"); see("30 Settings of SwoopDive"); let all = s.switches.allElementsBoundByIndex.map { "\($0.label)=\($0.value ?? "")" }; print("ALARM: settings \(a) \(b) switches \(all)"); if !a || !b { print("ALARM: tree \(s.debugDescription.prefix(6000))") }
+        let w = s.switches.matching(NSPredicate(format: "label CONTAINS[c] 'alarm'")).firstMatch; for _ in 0..<4 where !w.exists { s.swipeUp() }; guard w.exists else { print("ALARM: no switch for alarms"); return }
+        if (w.value as? String) != "1" { w.switches.firstMatch.exists ? w.switches.firstMatch.tap() : w.tap(); sleep(1); if (w.value as? String) != "1" { w.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap(); sleep(1) } }; print("ALARM: the switch is \(w.value ?? "")"); see("31 Alarms switched on")
+        app.activate(); wait(the("order")); give("Wake me tomorrow at seven"); sleep(8); print("ALARM: after: \(said())"); see("32 Alarm after Settings")
+    }
     /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
         app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)

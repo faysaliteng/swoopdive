@@ -4,7 +4,7 @@ import Synchronization
 import Testing
 @testable import SwoopDive
 
-/** The screen must never wait for the voice. On iOS 27.2 the first sentence held it for more than a minute. */
+/** The screen must never wait for the voice. On iOS 27.2 the first sentence held it for 58 and 84 seconds. */
 @Suite(.serialized, .timeLimit(.minutes(4))) struct ScreenTests {
     @Test @MainActor func theScreenNeverWaitsForTheVoice() async throws {
         let m = Model.shared, was = m.settings; defer { m.stop(); m.change { $0 = was }; m.new() }; m.change { $0.speak = true }
