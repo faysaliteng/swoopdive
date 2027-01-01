@@ -3,9 +3,12 @@ import Network
 
 /** An AI that reads from a script, on this device only (127.0.0.1): it speaks OpenAI's format like the real ones, so the app's whole way is real. */
 final class Server: @unchecked Sendable {
-    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0
+    private var listener: NWListener!; private let q = DispatchQueue(label: "server"); private let lock = NSLock(); private var log: [[String: Any]] = [], gone = 0, sent = 0, told: [[String: Any]] = []
     var port: UInt16 = 0
     var questions: [[String: Any]] { lock.withLock { log } }; var words: Int { lock.withLock { sent } }; var closed: Int { lock.withLock { gone } }
+
+    /** What was reported to this made-up server. */
+    var reports: [[String: Any]] { lock.withLock { told } }
 
     init() throws {
         let p = NWParameters.tcp; p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any); listener = try NWListener(using: p); let up = DispatchSemaphore(value: 0)
@@ -22,6 +25,7 @@ final class Server: @unchecked Sendable {
     }
     private func out(_ c: NWConnection, _ t: String, end: Bool) { c.send(content: Data(t.utf8), isComplete: end, completion: .contentProcessed { _ in if end { c.cancel() } }) }
     private func answer(_ c: NWConnection, _ head: String, _ body: Data) {
+        if head.hasPrefix("POST /report") { lock.withLock { told.append((try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]) }; out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"ok\":true,\"ref\":\"AKR-TEST2345\",\"stored\":true}", end: true); return }
         guard head.lowercased().contains("authorization: bearer good-key") else { out(c, "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"wrong key\"}}", end: true); return }
         if head.hasPrefix("GET") { out(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"data\":[{\"id\":\"script-1\"}]}", end: true); return }
         guard let j = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let m = j["messages"] as? [[String: Any]] else { c.cancel(); return }; lock.withLock { log.append(j) }

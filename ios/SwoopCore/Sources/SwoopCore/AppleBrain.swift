@@ -14,10 +14,10 @@ public struct AppleBrain: Brain {
     public static var missing: String? {
         switch SystemLanguageModel.default.availability {
         case .available: nil
-        case .unavailable(.deviceNotEligible): "This iPhone is not made for Apple's own model. Use a key of an AI service."
-        case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence is off. Turn it on in the iPhone's settings, or use a key of an AI service."
-        case .unavailable(.modelNotReady): "Apple's model is still being loaded onto the iPhone. Try again later, or use a key of an AI service."
-        case .unavailable: "Apple's model is not available right now. Use a key of an AI service."
+        case .unavailable(.deviceNotEligible): "This iPhone is not made for Apple's own model. Use your own account at an AI service."
+        case .unavailable(.appleIntelligenceNotEnabled): "Apple Intelligence is off. Turn it on in the iPhone's settings, or use your own account at an AI service."
+        case .unavailable(.modelNotReady): "Apple's model is still being loaded onto the iPhone. Try again later, or use your own account at an AI service."
+        case .unavailable: "Apple's model is not available right now. Use your own account at an AI service."
         }
     }
 
@@ -35,12 +35,12 @@ public struct AppleBrain: Brain {
             } catch let e as LanguageModelSession.GenerationError {
                 switch e {
                 case .exceededContextWindowSize where keep > 0 && told.isEmpty: keep = keep > 2 ? 2 : 0; continue
-                case .exceededContextWindowSize: throw Trouble("This is too long for the model on the iPhone. Begin a new talk, or use a key of an AI service.")
-                case .unsupportedLanguageOrLocale: throw Trouble("Apple's model does not speak this language yet. Use a key of an AI service.")
+                case .exceededContextWindowSize: throw Trouble("This is too long for the model on the iPhone. Begin a new talk, or use your own account at an AI service.")
+                case .unsupportedLanguageOrLocale: throw Trouble("Apple's model does not speak this language yet. Use your own account at an AI service.")
                 case .guardrailViolation, .refusal: throw Trouble("Apple's model does not want to help with this.")
                 default: throw Trouble("Apple's model could not answer this.")
                 }
-            } catch let e as LanguageModelSession.ToolCallError { if let h = e.underlyingError as? Halted { throw h }; if e.underlyingError is CancellationError { throw CancellationError() }; throw Trouble(e.underlyingError.localizedDescription) } catch let e as Trouble { throw e } catch { if Task.isCancelled || error is CancellationError { throw CancellationError() }; throw Trouble("Apple's model could not answer this.") }
+            } catch let e as LanguageModelSession.ToolCallError { if let h = e.underlyingError as? Halted { throw h }; if e.underlyingError is CancellationError { throw CancellationError() }; throw (e.underlyingError as? Trouble) ?? Trouble("A step did not work. Please say it once more.") } catch let e as Trouble { throw e } catch { if Task.isCancelled || error is CancellationError { throw CancellationError() }; throw Trouble("Apple's model could not answer this.") }
         }
     }
     /** "[Friday 2027-01-01T09:00, Europe/Berlin]\norder" → the time, which a small model would repeat, and the order. */

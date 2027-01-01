@@ -2,19 +2,21 @@ import SwiftUI
 import SwoopCore
 
 struct TalkView: View {
-    @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @FocusState private var typing: Bool
+    @Environment(Model.self) private var model; @State private var text = ""; @State private var page: Page?; @State private var report: Line?; @FocusState private var typing: Bool
     enum Page: String, Identifiable { case settings, talks, service; var id: String { rawValue } }
     private var busy: Bool { switch model.state { case .thinking, .doing, .pausing, .speaking: true; default: false } }
+    private var writing: Bool { busy && model.state != .speaking }
 
     var body: some View {
         @Bindable var model = model
         ZStack { Ground(); VStack(spacing: 0) { head; talk; foot } }
             .alert("To talk with me I need the microphone", isPresented: $model.needsMicrophone) { Button("Open Settings", action: openSettings); Button("Type instead", role: .cancel) { typing = true } } message: { Text("The iPhone does not let me hear you yet. You can change that in its settings. Everything else works by typing, too.") }
             .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
+            .sheet(item: $report) { l in ReportView(report: ReportView.of(l, in: model.chat)).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
             .alert("Load Apple's files for hearing \(model.needsFiles ?? "")?", isPresented: .init(get: { model.needsFiles != nil }, set: { if !$0 { model.needsFiles = nil } })) { Button("Load") { Task { await model.talk(load: true) } }; Button("Not now", role: .cancel) {} } message: { Text("They turn your voice into words on this iPhone. They are loaded from Apple once. Until then you can type.") }
             .alert("May your words go to \(model.asksConsent?.who ?? "")?", isPresented: .init(get: { model.asksConsent != nil }, set: { if !$0, model.asksConsent != nil { model.agree(false) } })) {
                 Button("Agree") { model.agree(true) }; Button("Not now", role: .cancel) { model.agree(false) }
-            } message: { Text("To answer, SwoopDive sends \(model.asksConsent?.who ?? "") what you say or type, and what an order needs: for example the calendar entries, contacts or pictures you ask about, and what it remembers of you. It goes there directly with your own key. Your voice itself stays on this iPhone.") }
+            } message: { Text(Agreement.question(model.asksConsent?.who ?? "")) }
     }
 
     private func openSettings() { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
@@ -32,7 +34,7 @@ struct TalkView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if model.chat.lines.isEmpty { Empty(say: { t in Task { await model.order(t) } }, service: { page = .service }) }
-                    ForEach(model.chat.lines) { l in Bubble(line: l) }
+                    ForEach(model.chat.lines) { l in Bubble(line: l, report: l.mine || l.text.isEmpty || writing && l.id == model.chat.lines.last?.id ? nil : { report = l }) }
                     if let n = model.notice { Text(n).font(.subheadline).foregroundStyle(Ink.ask).padding(14).frame(maxWidth: .infinity, alignment: .leading).pane(16).accessibilityIdentifier("notice") }
                     if model.missing != nil, !model.chat.lines.isEmpty || model.notice != nil { Button("Choose an AI") { page = .service }.buttonStyle(Quiet()) }
                     Color.clear.frame(height: 1).id("end")
@@ -60,8 +62,14 @@ struct TalkView: View {
 }
 
 struct Bubble: View {
-    let line: Line
+    let line: Line; var report: (() -> Void)?
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            words
+            if let report { Menu { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }; Button("Report this answer", systemImage: "flag", action: report) } label: { Image(systemName: "ellipsis").font(.footnote.weight(.semibold)).foregroundStyle(Ink.soft).frame(width: 44, height: 44) }.accessibilityLabel("More about this answer").accessibilityIdentifier("answer-more") }
+        }
+    }
+    private var words: some View {
         Text((try? AttributedString(markdown: line.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(line.text)).font(.body).foregroundStyle(line.mine ? Ink.onSea : Ink.ink).textSelection(.enabled).padding(.horizontal, 16).padding(.vertical, 11)
             .background { if line.mine { RoundedRectangle(cornerRadius: 20).fill(Ink.go) } }.modifier(Maybe(on: !line.mine)).frame(maxWidth: .infinity, alignment: line.mine ? .trailing : .leading).padding(line.mine ? .leading : .trailing, 34).accessibilityIdentifier(line.mine ? "mine" : "answer")
     }
@@ -79,6 +87,11 @@ struct Empty: View {
             Text(Limits.short).font(.footnote).foregroundStyle(Ink.soft)
         }.padding(.top, 24)
     }
+}
+
+/** What is asked before the first word goes to an AI service of somebody else (App Review 5.1.2), the same on every page. */
+enum Agreement {
+    static func question(_ who: String) -> String { "To answer, SwoopDive sends \(who) what you say or type, this talk so far, what it remembers of you, your skills, and what an order needs: calendar entries, reminders, contacts, web pages or pictures. It goes straight to \(who) with your own key. \(who)'s own terms say what happens to it there. Your voice itself stays on this iPhone. You can take this back in Settings, under AI." }
 }
 
 enum Limits {

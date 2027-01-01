@@ -32,13 +32,21 @@ import Testing
         #expect(wire.bodies[0]["reasoning_effort"] == "low"); #expect(wire.bodies[1]["reasoning_effort"].isNull)
         let busy = Script([no("slow down", 429), no("", 529), .init(lines: claude("Yes."))]); #expect(await desk().order("x", brain: client("anthropic", busy)) { _ in } == .done("Yes."))
         for (r, w) in [(no("bad test-key-123 key", 401), "does not accept the key"), (no("no such model", 404), "does not know the model"), (no("insufficient_quota", 429), "used up")] {
-            let s = Script([r, r, r]); guard case .failed(let t) = await ask(client("deepseek", s)) else { Issue.record("no mistake"); continue }; #expect(t.contains(w)); #expect(!t.contains("test-key-123"), "the key stands in a message")
+            let s = Script([r, r, r]); guard case .failed(let t) = await ask(client("deepseek", s)) else { Issue.record("no mistake"); continue }; #expect(t.contains(w)); #expect(!t.contains("test-key-123"), "the key stands in a message"); #expect(!t.contains("It says") && !t.contains("insufficient") && !t.contains("bad "), "the raw words of the service: \(t)")
         }
         let long = Script([no("prompt is too long: 210000 tokens > 200000 maximum"), .init(lines: claude("Yes."))]); let d = desk(); await d.begin(system: "S", lines: (0..<20).flatMap { [(true, "q\($0) " + String(repeating: "x", count: 500)), (false, "a\($0)")] })
         #expect(await d.order("x", brain: client("anthropic", long)) { _ in } == .done("Yes.")); #expect(long.bodies[1]["messages"].array.count < long.bodies[0]["messages"].array.count); #expect(long.bodies[1]["messages"][0]["role"] == "user")
     }
     @Test func aStreamThatBreaksOffIsNoAnswer() async {
-        let s = Script([.init(lines: Array(claude("Half an", thought: nil).prefix(3)) + [data(["type": "error", "error": ["type": "api_error", "message": "Broken"]])])]); guard case .failed(let t) = await ask(client("anthropic", s)) else { Issue.record("taken for an answer"); return }; #expect(t.contains("Broken"))
+        let s = Script([.init(lines: Array(claude("Half an", thought: nil).prefix(3)) + [data(["type": "error", "error": ["type": "api_error", "message": "Broken"]])])]); guard case .failed(let t) = await ask(client("anthropic", s)) else { Issue.record("taken for an answer"); return }; #expect(t == "Claude broke off its answer. Please ask again.")
+    }
+    /** No answer of a service comes to the person in its own raw words, whatever it says. */
+    @Test(arguments: [400, 401, 402, 403, 404, 409, 413, 418, 429, 500, 529]) func nothingRaw(_ status: Int) async {
+        let raw = #"{"error":{"type":"invalid_request_error","message":"RAW messages.0.content: Input should be a valid list <html>"}}"#, s = Script((0..<4).map { _ in .init(status: status, lines: [raw]) })
+        guard case .failed(let t) = await ask(client("openai", s)) else { Issue.record("no mistake"); return }; #expect(!t.contains("RAW") && !t.contains("invalid_request") && !t.contains("<") && !t.contains("{"), "\(t)"); #expect(t.hasPrefix("GPT ") || t.hasPrefix("The limit") || t.hasPrefix("There is no credit"), "\(t)")
+    }
+    @Test func nothingRawInTheMiddle() async {
+        for (raw, w) in [("RAW overloaded", "too many questions"), ("RAW billing hard limit", "used up"), ("RAW x", "broke off")] { let s = Script((0..<3).map { _ in .init(lines: [data(["error": ["message": .string(raw)]])]) }); guard case .failed(let t) = await ask(client("openai", s)) else { Issue.record("taken for an answer"); continue }; #expect(t.contains(w) && !t.contains("RAW"), "\(t)") }
     }
     @Test func aTalkFromBeforeIsKnown() async {
         let wire = Script([.init(lines: claude("Blue."))]); let d = desk(); await d.begin(system: "S", lines: [(true, "My colour is blue"), (false, "Nice.")]); _ = await d.order("Which?", brain: client("anthropic", wire)) { _ in }; #expect(wire.bodies[0].text.contains("My colour is blue"))

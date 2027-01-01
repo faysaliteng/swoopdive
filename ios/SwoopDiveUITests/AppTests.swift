@@ -3,7 +3,7 @@ import XCTest
 /** The whole app, by finger and eye, with an AI that reads from a script. */
 @MainActor final class AppTests: XCTestCase {
     private var app: XCUIApplication!, server: Server!; nonisolated private let springboard = "com.apple.springboard"
-    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launch() }
+    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launchEnvironment["SWOOP_REPORT"] = "http://127.0.0.1:\(server.port)/report"; app.launch() }
     override func tearDown() async throws { server.stop(); app.terminate() }
 
     private func see(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
@@ -61,6 +61,19 @@ import XCTest
         app.terminate(); app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); wait(app.staticTexts["called"], 10, "the first page came again"); XCTAssertEqual(app.staticTexts["called"].label, "Mira")
         give("Are you there?"); answer("You said: Are you there?"); let system = ((server.questions.last?["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""; XCTAssert(system.contains("Drinks coffee black") && system.contains("You are Mira"))
         app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("Remembered"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
+    }
+    /** The agreement is taken back: the next order asks again, and until then the service sees nothing. */
+    func testTheAgreementCanBeTakenBack() {
+        begin(); home(); give("Are you there?", agree: true); answer("You said: Are you there?"); let n = server.questions.count; XCTAssertEqual(n, 1)
+        app.buttons["Settings"].tap(); the("ai").tap(); let b = app.buttons["take-back"]; for _ in 0..<4 where !(b.exists && b.isHittable) { app.swipeUp() }; wait(b); see("27 Taking the agreement back"); XCTAssert(the("their-privacy").exists || app.buttons["take-back"].exists); b.tap(); XCTAssert(b.waitForNonExistence(timeout: 5)); home()
+        give("My secret is blue"); let no = app.alerts.buttons["Not now"]; wait(no); XCTAssertEqual(server.questions.count, n, "sent without an agreement"); no.tap(); wait(the("notice")); XCTAssertEqual(server.questions.count, n); give("Are you still there?", agree: true); answer("You said: Are you still there?"); XCTAssertEqual(server.questions.count, n + 1)
+    }
+    /** A bad answer is reported: every word is to be seen before, and only Send sends it. */
+    func testReportAnAnswer() {
+        begin(); home(); give("Are you there?", agree: true); answer("You said: Are you there?"); func open() { let m = app.buttons["answer-more"].firstMatch; wait(m, 15); m.tap(); let r = app.buttons["Report this answer"]; wait(r); r.tap() }
+        open(); let t = app.textViews["report"]; wait(t); let words = t.value as? String ?? ""; XCTAssertEqual(words, "Order:\nAre you there?\n\nAnswer:\nYou said: Are you there?"); see("28 Report"); app.buttons["Do not send"].tap(); XCTAssert(t.waitForNonExistence(timeout: 5)); XCTAssert(server.reports.isEmpty, "sent without Send")
+        open(); let s = app.buttons["report-send"]; for _ in 0..<3 where !(s.exists && s.isHittable) { app.swipeUp() }; s.tap(); wait(app.staticTexts["Thank you. Your report has arrived."]); XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'AKR-TEST2345' OR value CONTAINS 'AKR-TEST2345'")).firstMatch.exists); see("29 Report arrived")
+        XCTAssertEqual(server.reports.count, 1); let r = server.reports[0]; XCTAssertEqual(Set(r.keys), ["kind", "source", "type", "appVersion", "os", "summary"]); XCTAssertEqual(r["summary"] as? String, words); XCTAssertEqual((r["os"] as? [String: String])?["platform"], "ios")
     }
     /** Not agreed: nothing may leave the phone. */
     func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }

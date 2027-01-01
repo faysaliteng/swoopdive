@@ -7,20 +7,20 @@ public struct Service: Sendable, Equatable, Identifiable {
     public let id, name, maker, url: String; public let format: Format
     /** How its keys begin: a key put into the wrong place is noticed before it goes anywhere. */
     public let begins: [String]
-    /** Where a person gets a key. */
-    public let keys: String
+    /** What the service itself says about people's data. */
+    public let privacy: String
     /** The model that is suggested, and what its name must not hold. */
     let wanted: [String]
 }
 
 public enum Services {
     public static let all: [Service] = [
-        Service(id: "anthropic", name: "Claude", maker: "Anthropic", url: "https://api.anthropic.com/v1", format: .anthropic, begins: ["sk-ant-"], keys: "https://platform.claude.com/settings/keys", wanted: ["claude-sonnet", "claude-opus", "claude"]),
-        Service(id: "openai", name: "GPT", maker: "OpenAI", url: "https://api.openai.com/v1", format: .openai, begins: ["sk-"], keys: "https://platform.openai.com/api-keys", wanted: ["gpt-"]),
-        Service(id: "xai", name: "Grok", maker: "xAI", url: "https://api.x.ai/v1", format: .openai, begins: ["xai-"], keys: "https://console.x.ai", wanted: ["grok-"]),
-        Service(id: "deepseek", name: "DeepSeek", maker: "DeepSeek", url: "https://api.deepseek.com/v1", format: .openai, begins: ["sk-"], keys: "https://platform.deepseek.com/api_keys", wanted: ["deepseek-flash", "deepseek-v", "deepseek"]),
-        Service(id: "perplexity", name: "Perplexity", maker: "Perplexity", url: "https://api.perplexity.ai/orchestrator/v1", format: .openai, begins: ["pplx-"], keys: "https://console.perplexity.ai", wanted: []),
-        Service(id: "other", name: "Another service", maker: "", url: "", format: .openai, begins: [], keys: "", wanted: []),
+        Service(id: "anthropic", name: "Claude", maker: "Anthropic", url: "https://api.anthropic.com/v1", format: .anthropic, begins: ["sk-ant-"], privacy: "https://www.anthropic.com/legal/privacy", wanted: ["claude-sonnet", "claude-opus", "claude"]),
+        Service(id: "openai", name: "GPT", maker: "OpenAI", url: "https://api.openai.com/v1", format: .openai, begins: ["sk-"], privacy: "https://openai.com/policies/privacy-policy/", wanted: ["gpt-"]),
+        Service(id: "xai", name: "Grok", maker: "xAI", url: "https://api.x.ai/v1", format: .openai, begins: ["xai-"], privacy: "https://x.ai/legal/privacy-policy", wanted: ["grok-"]),
+        Service(id: "deepseek", name: "DeepSeek", maker: "DeepSeek", url: "https://api.deepseek.com/v1", format: .openai, begins: ["sk-"], privacy: "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html", wanted: ["deepseek-flash", "deepseek-v", "deepseek"]),
+        Service(id: "perplexity", name: "Perplexity", maker: "Perplexity", url: "https://api.perplexity.ai/orchestrator/v1", format: .openai, begins: ["pplx-"], privacy: "https://www.perplexity.ai/hub/legal/privacy-notice", wanted: []),
+        Service(id: "other", name: "Another service", maker: "", url: "", format: .openai, begins: [], privacy: "", wanted: []),
     ]
     public static func named(_ id: String) -> Service? { all.first { $0.id == id } }
 

@@ -89,7 +89,9 @@ import UIKit
     private(set) var models: [String] = []
     func loadModels() async { guard settings.service != "apple", missing == nil || settings.service == "other", let c = try? Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: "") else { models = []; return }; models = ((try? await c.models()) ?? []).sorted() }
     func hasKey(_ id: String) -> Bool { Keys.read(id) != nil }
-    func forgetKey(_ id: String) { try? Keys.write(id, ""); change { if $0.service == id { $0.service = "apple" } } }
+    func forgetKey(_ id: String) { takeBack(id); try? Keys.write(id, ""); change { if $0.service == id { $0.service = "apple" } } }
+    /** Nothing more goes to this service: what runs there is ended at once, and the next order asks again. */
+    func takeBack(_ id: String) { if settings.service == id, busy || asksConsent != nil { stop() }; change { $0.takeBack(id) } }
 
     // MARK: Orders
     /** One order from beginning to end → the answer. */
