@@ -38,11 +38,11 @@ class Desk(private val s: HandsService) : BoxTalk {
     companion object { var watch: Watch? = null }
 
     fun open() { prefs.boxOn = true; box.mode(prefs.mode); box.show(); settle(); ears() }
-    fun close() { stop(); tick(false); voice.stop(); mouth.close(); box.remove(); pointer.remove(); Notice.remove(s) }
+    fun close() { stop(); tick(false); main.removeCallbacks(earAgain); voice.stop(); mouth.close(); box.remove(); pointer.remove(); Notice.remove(s) }
 
     /** Everything that the person may have changed in the settings. */
     fun settle() {
-        hearing.ear = NameEar(prefs.name) { latin.transliterate(it) }
+        gone = 0; toldGone = 0; hearing.ear = NameEar(prefs.name) { latin.transliterate(it) }
         val names = listOf("SwoopDive", prefs.name).filter { it.isNotEmpty() }; val anew = names != voice.names || prefs.languages != voice.languages
         voice.names = names; voice.languages = prefs.languages; voice.far = prefs.far; if (anew) voice.anew()
         mouth.rate = prefs.rate; mouth.loud = prefs.loud; store.sessions.keeps = prefs.history; box.named(prefs.name); if (box.shown) { box.mode(prefs.mode); ears() }
@@ -177,15 +177,18 @@ class Desk(private val s: HandsService) : BoxTalk {
         if (hearing.isOpen && voice.listening) { hearing.close(); return ears() }
         if (!Voice.there(s) && !prefs.far) return answer(s.getString(if (Voice.far(s)) R.string.no_voice_near else R.string.no_voice))
         if (!Voice.allowed(s)) return s.startActivity(Intent(s, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.MIC, true))
-        mouth.hush(); mouth.warm(); hearing.open(Hearing.ANSWER_MS); ears()
+        gone = 0; toldGone = 0; mouth.hush(); mouth.warm(); hearing.open(Hearing.ANSWER_MS); ears()
     }
 
     // --- The ear
 
+    /** Why the ear gave up, or 0. It says so once: to say it after every job would hide what came out. It tries again every minute, except where Android forbids it, and when somebody asks for it. */
+    private var gone = 0; private var toldGone = 0
+    private val earAgain = Runnable { gone = 0; ears() }
     private var off = false; private var ticking = false; private var turn = 0
     /** Listens as long as there is a reason to: the box is there and waits for its name, or somebody was asked something. */
     private fun ears() {
-        val on = box.shown && !off && Voice.allowed(s) && (Voice.there(s) || prefs.far) && (prefs.standby || hearing.isOpen)
+        val on = box.shown && !off && gone == 0 && Voice.allowed(s) && (Voice.there(s) || prefs.far) && (prefs.standby || hearing.isOpen)
         if (on) { voice.start(); mouth.warm() } else voice.stop()
         tick(on); box.listening(if (!on) Box.Ear.OFF else if (hearing.isOpen || working) Box.Ear.OPEN else Box.Ear.NAME)
     }
@@ -218,8 +221,10 @@ class Desk(private val s: HandsService) : BoxTalk {
     }
     /** The ear gave up. */
     private fun deaf(e: Int) {
-        hearing.close(); tick(false); box.listening(Box.Ear.OFF)
-        box.say(when (e) { SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> R.string.no_voice_language; Voice.NO_RECOGNITION -> R.string.no_voice; else -> R.string.no_voice_now })
+        gone = e; hearing.close(); tick(false); box.listening(Box.Ear.OFF)
+        main.removeCallbacks(earAgain); if (e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) main.postDelayed(earAgain, 60_000)
+        if (e == toldGone) return; toldGone = e
+        box.say(when (e) { SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> R.string.no_voice_language; Voice.NO_RECOGNITION -> R.string.no_voice; SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> if (Voice.allowed(s)) R.string.no_voice_behind else R.string.no_voice_now; else -> R.string.no_voice_now })
     }
     private fun Box.say(id: Int) { if (working) control?.tells(s.getString(id)) else note(s.getString(id)) }
 }

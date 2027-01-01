@@ -98,6 +98,10 @@ job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calc
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }
 voice() { echo "$1"; m=$((m + 1)); order mark "$m" > /dev/null; }
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order auto > /dev/null; order account > /dev/null; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then
+# Android 11 gives the microphone only to an app that is in front itself, and has no recognition of its own either.
+echo "No voice on this Android"; order nodes > /dev/null; sleep 1; if adb logcat -d -s SwoopDiveNodes | grep -q 'does not let me hear you'; then ok "the box says so"; else no "the box says so"; fi
+else
 voice "Talk in the room"; spoken "what a nice day, open the window"; sleep 3; hasnt "nothing of it is taken" '^heard: |^AI is told'; hasnt "and it was heard" 'nobody listens'
 voice "An order with the name"; part "Hey SwoopDive do"; sleep 0.3; spoken "Hey SwoopDive, do done | It is four."; until_log 15 '^end: '; has "the AI gets it without the name" '^AI is told: The job: do done \| It is four'; has "it is carried out" '^end: done=true'; until_log 5 '^says aloud'; has "and answered aloud" '^says aloud: It is four'
 voice "A pause to think"; spoken "Hey SwoopDive, do done | It is five and"; sleep 3; hasnt "half of it is not sent" '^heard: Order'; spoken "a half."; until_log 15 '^end: '; has "then all of it in one" '^end: done=true .* It is five and a half'
@@ -111,6 +115,7 @@ has "what is remembered goes with the job" '^AI is told: - my sister is called K
 voice "Small talk"; spoken "Hey SwoopDive, what time is it?"; until_log 6 '^says aloud'; has "the time" '^says aloud: .*[0-9]+:[0-9]{2}'; hasnt "the AI is not asked" '^AI is told'
 adb shell input keyevent SLEEP; sleep 2; voice "The screen is off"; spoken "Hey SwoopDive, open Settings"; sleep 3; has "nobody listens" 'nobody listens'; adb shell input keyevent WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
 voice "And on again"; spoken "Hey SwoopDive, are you there?"; until_log 6 '^says aloud'; has "it listens again" '^says aloud: Yes, I am here'
+fi
 
 # How fast the hands are: from the look at the screen before a step to its end, as the app measures it. The AI's own time is not in it.
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"

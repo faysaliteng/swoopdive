@@ -42,6 +42,7 @@
     <string name="no_voice">This phone has no speech recognition, so please type. On many phones it comes with “Speech Services” in the app store.</string>
     <string name="no_voice_near">This phone cannot recognise speech by itself. In my settings you can allow the recognition that may use the internet.</string>
     <string name="no_voice_now">I cannot hear you at the moment: the phone\'s speech recognition does not answer. Press the microphone to try again, or type.</string>
+    <string name="no_voice_behind">This Android does not let me hear you while another app is in front. Please type to me here.</string>
     <string name="no_voice_language">The phone\'s own speech recognition does not have your language yet. You can add it in the settings of Android under speech recognition.</string>
 
     <!-- What it says about itself -->
@@ -68,7 +69,7 @@
     <string name="own_deaf">I no longer listen for my name. Press the microphone to talk to me.</string>
     <string name="own_pictures">I may take pictures of the screen when words are not enough.</string>
     <string name="own_no_pictures">I take no pictures of the screen.</string>
-    <string name="own_answers">I answer what the phone asks during a job, such as whether an app may use the camera.</string>
+    <string name="own_answers">I answer what the phone asks during a job, such as whether an app may use the camera. From Android 14 on, Android shows such a question only to you; then I wait for you.</string>
     <string name="own_leaves">What the phone asks during a job, I leave to you.</string>
     <string name="own_pay_ask">I wait for your yes before every payment.</string>
     <string name="own_pay_seconds">What you tell me to buy is paid after three seconds in which you can say no.</string>
@@ -144,7 +145,7 @@
     <string name="auto_text">Auto: what you tell me to send, post or delete is done without another question. Drafts stay drafts.</string>
     <string name="both_text">Before something is paid that you told me to buy, you have three seconds to say no. Anything else that costs money waits for your yes.</string>
     <string name="pay_always">Wait for my yes before every payment</string>
-    <string name="answers">Answer what the phone asks during a job, such as whether an app may use the camera</string>
+    <string name="answers">Answer what the phone asks during a job, such as whether an app may use the camera. From Android 14 on, Android shows such a question only to you; then SwoopDive waits for you</string>
     <string name="pictures">Pictures of the screen, when words are not enough</string>
     <string name="mic_title">Your voice</string>
     <string name="mic_text">Say “Hey %1$s” and what you want. While the small box is on the screen, the microphone is on and listens for this name; the phone itself turns what it hears into text. What is not said to me is thrown away at once. Close the box, switch the screen off or untick it, and the microphone is off.</string>

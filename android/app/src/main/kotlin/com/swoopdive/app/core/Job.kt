@@ -135,7 +135,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             val mine = calm + minOf(ms(b), LOOK_MS) + 120; waited += mine
             if (s.print != last) { last = s.print; still = 0 } else still += mine
             // A page may still be on its way. One that stands still and goes on further down is looked through sooner.
-            // What was only just opened and is still nearly empty is on its way: a page that comes over the network.
+            // A page that was only just opened and is still nearly empty is on its way: it comes over the network.
             val comes = openedAt != 0L && ms(openedAt) < COMES_MS && s.main == null && s.things.size < 12
             if (waited > WAIT_MS && !comes || s.main != null && still > CALM_MS || ms(from) > MOST_MS) break
             control.nap(120)
@@ -278,7 +278,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         val s = screen(); if (rules.zone(s) is Zone.System) systemFirst()
         if (s.locked) throw Fail(LOCKED)
         hands.open(c.app)?.let { throw Fail(it) }
-        openedAt = System.nanoTime()
+        openedAt = if (PAGE.containsMatchIn(c.app)) System.nanoTime() else 0L
         control.nap(250); hands.calm(1500)
         for (i in 1..20) { val n = screen(); if (n.pkg != s.pkg || n.print != s.print) break; if (i > 3 && n.pkg == s.pkg && i > 6) break; control.nap(150) }
         hands.calm(700)
@@ -348,6 +348,7 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
     companion object {
         const val WAIT_MS = 2500L
         const val COMES_MS = 9000L
+        private val PAGE = Regex("^\\s*https?://", RegexOption.IGNORE_CASE)
         const val CALM_MS = 600L
         /** So much of one look counts as waiting. */
         const val LOOK_MS = 250L

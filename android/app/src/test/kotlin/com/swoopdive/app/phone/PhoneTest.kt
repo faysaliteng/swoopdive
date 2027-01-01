@@ -185,7 +185,11 @@ class PhoneTest {
         for (r in listOf(secret, vault, unknown)) assertTrue("$r is to be seen", light(r) < 25)
         assertTrue(light(wifiAt) > 230); assertTrue(asked[1].take(300), asked[1].contains("data:image/jpeg;base64,") || asked[1].contains("image_url")); assertFalse("the password was read", asked.any { it.contains("hunter2") })
     }
-    @Test(timeout = 60000) fun `there is no picture of a screen nobody can read`() { s.camera = { fail("a picture was taken"); null }; answers = listOf("stop Nothing here."); Phone.now = emptyList(); s.desk.start("x", AiAccount("http://127.0.0.1:${server.address.port}/v1", "script", "x")); val e = System.currentTimeMillis() + 20000; while (end == null && System.currentTimeMillis() < e) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10)); Thread.sleep(3) }; assertNotNull(end); assertFalse(asked[0].contains("image_url")) }
+    @Test(timeout = 60000) fun `a screen that shows nothing to an app is the person's, and there is no picture of it`() {
+        s.camera = { fail("a picture was taken"); null }; answers = listOf("stop Nothing here."); Phone.now = emptyList(); s.desk.start("x", AiAccount("http://127.0.0.1:${server.address.port}/v1", "script", "x"))
+        val e = System.currentTimeMillis() + 20000; while (shown.lastOrNull()?.phase != Phase.SYSTEM && System.currentTimeMillis() < e) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10)); Thread.sleep(3) }
+        assertEquals(Phase.SYSTEM, shown.lastOrNull()?.phase); assertTrue(words(), words().contains("only you see and press")); assertTrue("$asked", asked.isEmpty()); until("the end") { end != null }; assertEquals("Nothing here.", end!!.say); assertFalse(asked[0].contains("image_url"))
+    }
     @Test(timeout = 60000) fun `a question of the system is left to the person`() {
         s.desk.prefs.answers = false; pkg = "com.google.android.permissioncontroller"; job("x", "done Kim | Done."); until("the wait") { shown.lastOrNull()?.phase == Phase.SYSTEM }; repeat(60) { turn() }; assertTrue(taps.isEmpty()); assertTrue(asked.isEmpty()); picture("box-system"); pkg = "com.example.chat"; until("the end") { end != null }; assertTrue(end!!.done)
     }
@@ -193,6 +197,14 @@ class PhoneTest {
         assertTrue("on from the start", s.desk.prefs.answers); s.desk.mode(Mode.AUTO); pkg = "com.google.android.permissioncontroller"; job("x", "on Wi-Fi\ndone Kim | Done."); until("the end") { end != null }; assertTrue(end!!.say, end!!.done); assertTrue(wifi); assertTrue(shown.none { it.phase == Phase.SYSTEM })
     }
     @Test(timeout = 60000) fun `auto is how it begins`() { s.getSharedPreferences("settings", 0).edit().clear().commit(); assertEquals(Mode.AUTO, Prefs(s).mode); assertFalse(Prefs(s).payAsk); assertTrue(Prefs(s).standby) }
+    @Test(timeout = 60000) fun `an ear that Android closes says so once and does not hide the answers`() {
+        shadowOf(s.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO); Voice.own = android.content.ComponentName(s, "com.swoopdive.app.Ears")
+        try {
+            account(); answers = listOf("done Kim | A chat with Kim."); s.desk.open(); world(); val voice = s.desk.javaClass.getDeclaredField("voice").apply { isAccessible = true }.get(s.desk) as Voice; assertTrue("it listens", voice.listening)
+            voice.stop(); s.desk.javaClass.getDeclaredMethod("deaf", Int::class.java).apply { isAccessible = true }.invoke(s.desk, 9); assertTrue(words(), words().contains("does not let me hear you"))
+            s.desk.said("Who is this?"); until("the end") { end != null }; repeat(3) { turn() }; assertFalse("it tries again by itself", voice.listening); assertTrue(words(), words().contains("A chat with Kim.")); press("Speak"); assertTrue("asked for it, it tries again", voice.listening)
+        } finally { Voice.own = null }
+    }
     @Test(timeout = 60000) fun `a spoken order is carried out and answered aloud, a typed one in writing`() {
         account(); answers = listOf("done Kim | A chat with Kim.", "done Kim | The same."); s.desk.open(); world()
         ear.part("it is raining today"); ear.whole("it is raining today"); pass(3000); assertTrue("$asked", asked.isEmpty()); assertNull(end)

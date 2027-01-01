@@ -130,8 +130,8 @@ class JobTest {
         val o = Job("Look", hands, ai, rules, c).run(); assertTrue(o.say, o.done); assertEquals("a moment without a window is no question: $told", 1, told.size); assertTrue(told[0], told[0].contains("only you"))
     }
     @Test(timeout = 30000) fun `a page that comes slowly is waited for`() {
-        val from = System.currentTimeMillis(); var at = 0L; val slow = PaperPhone(mapOf("Web" to ("com.example.web" to { p: Page -> if (at == 0L) at = System.currentTimeMillis(); p.text("Address"); if (System.currentTimeMillis() - at > 5000) p.field("Full name", "n") })))
-        val ai = ScriptAi("open Web\nfill Full name = Kim\ndone Full name | Written."); val o = Job("Write Kim", slow, ai, rules, Control(Mode.AUTO)).run(); assertTrue(o.say, o.done); assertEquals("Kim", slow.texts["n"]); assertEquals(1, ai.asked.size); assertTrue(System.currentTimeMillis() - from < 15000)
+        val from = System.currentTimeMillis(); var at = 0L; val slow = PaperPhone(mapOf("https://example.com/form" to ("com.example.web" to { p: Page -> if (at == 0L) at = System.currentTimeMillis(); p.text("Address"); if (System.currentTimeMillis() - at > 5000) p.field("Full name", "n") })))
+        val ai = ScriptAi("open https://example.com/form\nfill Full name = Kim\ndone Full name | Written."); val o = Job("Write Kim", slow, ai, rules, Control(Mode.AUTO)).run(); assertTrue(o.say, o.done); assertEquals("Kim", slow.texts["n"]); assertEquals(1, ai.asked.size); assertTrue(System.currentTimeMillis() - from < 15000)
     }
     @Test(timeout = 20000) fun `their turn waits for them`() {
         val c = person { if (it.phase == Phase.THEIRS) { assertEquals("Which name?", it.told); say("Kim") } }; val ai = ScriptAi("open Contacts\nyours Which name?", "fill First name = Kim\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.")
