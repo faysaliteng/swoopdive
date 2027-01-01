@@ -140,13 +140,15 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
             if (waited > WAIT_MS && !comes || s.main != null && still > CALM_MS || ms(from) > MOST_MS) break
             control.nap(120)
         }
+        // Now and then a browser says "it goes on further down" at the very end of a page, and nothing of up. Who was wrong about the one is not believed about the other.
+        var wrong = false
         for (down in listOf(true, false)) for (i in 1..12) {
             control.gate()
             val m = s.main ?: break
-            if (!m.upright || !(if (down) m.forward else m.backward)) break
+            if (!m.upright || !(if (down) m.forward else m.backward || wrong)) break
             val was = s.print; s = swipe(s, m.area, if (down) Way.DOWN else Way.UP, 0.7)
             hit(s, name, want)?.let { t -> return whole(s, t, name, want) }
-            if (s.print == was) break
+            if (s.print == was) { if (down) wrong = true; break }
         }
         val near = s.things.filter { it.control && it.name.isNotEmpty() && Names.norm(name).split(' ').any { w -> w.length > 2 && Names.norm(it.words).contains(w) } }.take(4)
         throw Fail(if (field) "no field here is called \"$name\"" + s.things.filter { it.field }.take(6).joinToString("; ") { it.line }.let { if (it.isEmpty()) "; there is no field on this page" else "; the fields are: $it" }

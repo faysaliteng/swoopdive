@@ -86,6 +86,9 @@ class JobTest {
         p.onRead = { if (p.app == "Shop" && ++looks in 2..5) Thread.sleep(1100) }
         assertTrue(Job("x", p, ScriptAi("open Shop\nclick Add\ndone Add | Done."), rules, Control(Mode.AUTO)).run().done); assertEquals("added", saved)
     }
+    @Test(timeout = 20000) fun `a page that is wrong about its end is looked through upwards too`() {
+        phone.liar = true; val ai = ScriptAi("open Settings\nscroll 4\nclick Entry 11\ndone Entry 11 | Chosen."); val o = run("Choose entry 11", ai, Mode.AUTO); assertTrue("${o.say} ${ai.asked.lastOrNull()}", o.done); assertEquals("Entry 11", saved)
+    }
     @Test(timeout = 20000) fun `a name that is not there is said soon`() {
         val from = System.nanoTime(); val ai = ScriptAi("open Contacts\nclick Nowhere", "stop It is not there."); assertFalse(run("x", ai).done); val ms = (System.nanoTime() - from) / 1_000_000; assertTrue("$ms ms", ms < 5000)
     }

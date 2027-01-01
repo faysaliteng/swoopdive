@@ -9,7 +9,7 @@ You say or type what you want, and it does it in the apps on your phone. It work
 - **Yours.** It remembers what you tell it to, learns skills in your own words, and keeps your last sessions on the phone until you delete them.
 - **Your AI.** Your own key for OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others, or a model on a computer in your network.
 
-**Tested** on 1 January 2027 on emulators, by `device-test.sh`: Android 11: 45 of 45 checks (without the voice), Android 12 and 13: 64 of 64, Android 14 and 16: 66 of 66. Among the checks: a form, a drag, scrolling, a contact, the questions before sending, deleting and paying, a draft that stays one, an order by voice with and without a pause, a spoken yes, memory, a skill, and the screen switched off. A spoken "stop" holds the hands within a few milliseconds and ends the job after about half a second. On top of that 154 tests without a phone.
+**Tested** on 1 January 2027 on emulators, by `device-test.sh`: Android 11: 45 of 45 checks (without the voice), Android 12 and 13: 64 of 64, Android 14 and 16: 66 of 66. Among the checks: a form, a drag, scrolling, a contact, the questions before sending, deleting and paying, a draft that stays one, an order by voice with and without a pause, a spoken yes, memory, a skill, and the screen switched off. A spoken "stop" holds the hands within a few milliseconds and ends the job after about half a second. On top of that 155 tests without a phone.
 
 In these tests the steps came from a script instead of an AI, and the words reached SwoopDive through Android's speech interface in writing, without sound.
 
