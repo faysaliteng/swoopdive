@@ -2,7 +2,7 @@ name: iPhone
 # Builds the app for iPhone and tests it in Apple's simulator, without signing. Nothing is published here, and no key is needed: the AI of these tests reads from a script.
 on:
   push:
-    branches: [main, ios]
+    branches: [main, ios, ios-try]
     paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
   pull_request:
     paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
