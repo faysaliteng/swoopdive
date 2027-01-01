@@ -4,7 +4,7 @@ import Testing
 import UIKit
 @testable import SwoopDive
 
-/** A talk that is opened stands at its end, however long its answers are. On iOS 26 an old talk once opened in the middle. */
+/** A talk that is opened stands at its end, and stays there when the keyboard takes its part of the page. */
 @Suite(.serialized, .timeLimit(.minutes(3))) struct TalkPageTests {
     @Test @MainActor func anOldTalkOpensAtItsEnd() async throws {
         let m = Model.shared; defer { m.new() }; let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

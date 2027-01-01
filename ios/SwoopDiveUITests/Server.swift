@@ -77,6 +77,9 @@ enum Script {
         if has("Wake me") { return steps == 0 ? .step("alarm_set", ["at": "tomorrow 7:00", "title": "Get up"]) : steps == 1 && result!.contains("is set") ? .step("alarms_look", [:]) : .say("Alarms: \(result!)") }
         if has("rent") { return steps == 0 ? .step("shortcut_run", ["name": "Pay the rent"]) : .say(result!) }
         if has("Remind me") { return steps == 0 ? .step("reminder_add", ["title": "Water the plants", "due": day(1, 20)]) : .say(result!) }
+        if has("I meet Lena") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!.hasPrefix("It stands") ? "Done. Lunch with Lena is in your calendar, tomorrow at noon." : result!) } // these two and the next speak as an AI would: for the pictures of the store
+        if has("remind me at eight") { return steps == 0 ? .step("reminder_add", ["title": "Water the plants", "due": day(0, 20)]) : .say(result!.hasPrefix("The reminder is there") ? "I will remind you at eight this evening to water the plants." : result!) }
+        if has("How does my day") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say(result!.contains("Lunch with Lena") ? "You have lunch with Lena at noon. The rest of the day is free." : result!) }
         if has("Put lunch") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!) }
         if has("What is on tomorrow") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say("Tomorrow: \(result!)") }
         if has("Make room") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0), "words": "Lunch"]) : steps == 1 ? .step("calendar_delete", ["id": id(result!)]) : .say(result!) }
