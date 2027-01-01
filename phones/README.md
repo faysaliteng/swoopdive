@@ -1,13 +1,14 @@
 # What both phones share
 
-SwoopDive for Android and for iPhone use two files from this folder, unchanged:
+SwoopDive for Android and for iPhone use three files from this folder, unchanged:
 
 | File | What it does |
 |---|---|
-| `page.js` | reads what is to be seen on a web page and tells it as plain JSON |
+| `page.js` | reads what is to be seen on a web page and tells it as plain JSON. It changes nothing there |
+| `act.js` | four small actions by script: scroll a part, pick from a list, put a text in, click |
 | `rules.js` | the computer's own rules for sending: may this text go out, was it really sent |
 
-Neither file talks to the network, keeps anything or changes anything on a page.
+None of them talks to the network or keeps anything.
 
 ## 1. `page.js`: a page as JSON (version 1)
 
@@ -125,3 +126,39 @@ On the whole page (`marks` at the top):
 | `cut` | more stands here than `most` nodes or the time allowed; what was left out lies lower down |
 
 **What a script cannot know.** On Android it runs in the page's own world. A page made on purpose against SwoopDive can get round every check in there; on the iPhone it runs in a world of its own. Words in a canvas, in a closed part, in a font whose letters were exchanged, and a closed part without any sign of itself are only in the picture. So: a picture beside the reading wherever something is sent, paid or deleted.
+
+## 2. `act.js`: four actions by script (version 1)
+
+For what a finger cannot do. On Android a real touch and the real keyboard come first, and these are the second way; `pick` is the first way there, because the phone's own list is no part of the page. On the iPhone there is no touch from an app, so there they are the only way.
+
+### How it is called
+
+It is one function as well, and takes `page.js` as its first argument: `"(" + actJs + ")(" + pageJs + "," + ask + ")"`, called and unpacked like `page.js`, on the iPhone in the same world. It asks nobody: **the app has asked its rules and the gate before** it calls `press`, `pick` or `write`.
+
+Each `ask` has `do`, `world`, `ref`, and the `kind` and `name` that the last reading gave for it. When another thing stands there now, nothing is done.
+
+| `ask.do` | More in `ask` | What it does | Answer, when it was done |
+|---|---|---|---|
+| `roll` | `way`: `down`, `up`, `left`, `right`; `by`: CSS pixels, left out: four fifths of the part | scrolls a node that has `scroll`. `ref` `""` is the page itself. `left` and `right` are the sides of the screen, in every language | `"moved"`: how far, `"scroll"`: where it is now |
+| `pick` | `value`: the words of the choice, as in `options`; or `n`: which one, from 0 | chooses it in a `pick` and tells the page | `"value"`: what is chosen now |
+| `write` | `text`; `add`: true to put it behind what stands there | puts a text into a `field` in place of what stands there, and tells the page. No Enter is pressed, a line break in a field of one line becomes a space | `"value"`: what stands there now |
+| `press` | | clicks once, in the middle or at the free place | `"at"`: where |
+
+Done: `{"v":1,"ok":true,…}`. Not done: `{"v":1,"ok":false,"why":"…"}`, and then **nothing** was changed, except after `kept`.
+
+| `why` | Meaning |
+|---|---|
+| `gone` | nothing stands at this `ref` any more |
+| `other` | another thing stands there now: its kind or its name is not the one from the reading. Read again |
+| `hidden` | it is there, but not in the visible piece, or nobody can see it. Scroll first |
+| `covered` | something lies on it |
+| `unsure` | no clean functions of the browser could be had, so nobody knows what would happen |
+| `off` | it is greyed out, or can only be read |
+| `secret` | a field for a password, card or PIN. These are never filled in by script |
+| `theirs` | a robot check, or a part of another site: the person's |
+| `wrong kind` | `write` on something that is no field, `pick` on something that is no list, and the like |
+| `no choice` | the list has no such entry, or several with the same words; then `n` is needed |
+| `end` | `roll`: it goes no further that way |
+| `kept` | it was done, and the page did not take it: `value` says what stands there now |
+
+`ok` after `press` says only that the click was given. A page can tell a click by script from a finger and may leave it alone. So read again, and when nothing is different: "Your turn: press this one." It is never pressed a second time by itself: the first one may still be on its way.
