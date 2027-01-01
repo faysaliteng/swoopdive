@@ -4,6 +4,7 @@ import Contacts
 import EventKit
 import Foundation
 import SwoopCore
+import Synchronization
 import Testing
 @testable import SwoopDive
 
@@ -41,8 +42,16 @@ import Testing
         try Keys.write("test", ""); #expect(Keys.read("test") == nil)
     }
     @Test @MainActor func theVoiceStopsAtOnce() async throws {
-        let m = Mouth(); m.say("This is a long sentence that takes quite some time to be read aloud from its beginning to its end.", language: "en-US", chosen: "", speed: 1); m.say("And one more.", language: "en-US", chosen: "", speed: 1); #expect(m.speaking)
-        try await Task.sleep(for: .seconds(1)); m.stop(); #expect(!m.speaking); try await Task.sleep(for: .seconds(0.5)); #expect(!m.speaking && m.now.isEmpty, "the next sentence came after the stop")
+        let m = Mouth(); m.say("This is a long sentence that takes quite some time to be read aloud from its beginning to its end.", or: "en-US", chosen: "", speed: 1); m.say("And one more.", or: "en-US", chosen: "", speed: 1); #expect(m.speaking)
+        for _ in 0..<300 where m.now.isEmpty { try await Task.sleep(for: .milliseconds(50)) }; #expect(m.now.hasPrefix("This is a long sentence"), "it never began")
+        m.stop(); #expect(!m.speaking && m.now.isEmpty); let t = Date(); var still = await m.sounds(); while still, Date().timeIntervalSince(t) < 3 { try await Task.sleep(for: .milliseconds(10)); still = await m.sounds() }; let s = Date().timeIntervalSince(t); print("VOICE: silent \(s) s after the stop"); #expect(!still && s < 0.5)
+        try await Task.sleep(for: .seconds(0.5)); #expect(!m.speaking && m.now.isEmpty, "the next sentence came after the stop"); #expect(await m.sounds() == false)
+        m.say("Two.", or: "en-US", chosen: "", speed: 1.5); for _ in 0..<300 where m.speaking { try await Task.sleep(for: .milliseconds(50)) }; #expect(!m.speaking && m.last == "Two.", "the end of a sentence was not noticed") // and after a stop it can speak again
+    }
+    /** The list of voices comes from workers of the system, and one of them may want the main thread first: so nobody may wait for the list there. */
+    @Test @MainActor func voicesThatWaitForTheMainThread() async throws {
+        let came = Mutex(false); let m = Mouth(Throat(read: { let s = DispatchSemaphore(value: 0); DispatchQueue.global().async { DispatchQueue.main.sync {}; s.signal() }; let ok = s.wait(timeout: .now() + 10) == .success; came.withLock { $0 = ok }; return [] }))
+        m.say("Still here.", or: "en-US", chosen: "", speed: 1); #expect(await m.voices().isEmpty); #expect(came.withLock { $0 }, "the main thread was held while the voices were read"); m.stop()
     }
     @Test func onlyTheAnswerOfOurOwnShortcutCounts() async { await MainActor.run { for u in ["swoopdive://back/123/success?result=x", "swoopdive://ask?text=delete", "https://example.com"] { Front.shared.came(URL(string: u)!) } } } // nothing waits: nothing may happen
     @Test @MainActor func siriWithoutAnAI() async throws { let m = Model.shared; let was = m.settings; defer { m.change { $0 = was } }; m.change { $0.service = "anthropic" }; try Keys.write("anthropic", ""); let i = AskIntent(); i.order = "What is on today?"; let r = try await i.perform(); #expect(r.value == "The key for Claude is missing."); _ = try await StopIntent().perform(); #expect(m.state == .resting) }
