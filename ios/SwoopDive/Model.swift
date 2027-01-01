@@ -83,13 +83,17 @@ import UIKit
         false
         #endif
     }
+    /** Fixed orders without any AI. */
+    var demo: Bool { settings.service == Demo.id }
+    /** Nothing of a talk leaves the iPhone for an AI. */
+    var local: Bool { demo || settings.service == "apple" }
     /** What is still missing before an order can be given; nil: nothing. */
     var missing: String? {
-        if settings.service == "apple" { return AppleBrain.missing }
+        if demo { return nil }; if settings.service == "apple" { return AppleBrain.missing }
         if settings.service == "other" { return settings.address.isEmpty ? "The address of the AI service is missing." : (settings.models["other"] ?? "").isEmpty ? "Choose a model of the AI service." : nil }
         return Keys.read(settings.service) == nil ? "The key for \(service.name) is missing." : nil
     }
-    private func brain() throws -> any Brain { if settings.service == "apple" { return AppleBrain() }; return try Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: settings.models[settings.service] ?? "") }
+    private func brain() throws -> any Brain { if demo { return Demo() }; if settings.service == "apple" { return AppleBrain() }; return try Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: settings.models[settings.service] ?? "") }
     /** Tries a key and takes the service: the models come from the service itself. Returns what went wrong. */
     func connect(_ s: Service, key: String, address: String) async -> String? {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines); if let n = Services.noKey(key) { return n }; if let o = Services.belongsElsewhere(key, to: s.id) { return "This looks like a key of \(Services.offered(waiting: Self.waiting).contains(o) ? o.maker : "another service"). It was not sent to \(s.maker)." }
@@ -99,7 +103,7 @@ import UIKit
         } catch { return error.localizedDescription }
     }
     private(set) var models: [String] = []
-    func loadModels() async { guard settings.service != "apple", missing == nil || settings.service == "other", let c = try? Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: "") else { models = []; return }; models = ((try? await c.models()) ?? []).sorted() }
+    func loadModels() async { guard !local, missing == nil || settings.service == "other", let c = try? Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: "") else { models = []; return }; models = ((try? await c.models()) ?? []).sorted() }
     func hasKey(_ id: String) -> Bool { Keys.read(id) != nil }
     func forgetKey(_ id: String) { takeBack(id); try? Keys.write(id, ""); change { if $0.service == id { $0.service = "apple" } } }
     /** Nothing more goes to this service: what runs there is ended at once, and the next order asks again. */
@@ -114,7 +118,7 @@ import UIKit
         if let m = missing { notice = m; return m }
         let more = More(); defer { more.end() }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
-        if settings.service != "apple", !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
+        if !local, !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
 
         mouth.stop(); my.work += 1; let mine = my.work; my.aloud = aloud; my.sentences = Sentences(); my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
         do { brain = try self.brain() } catch { my.work = 0; look(); notice = error.localizedDescription; return error.localizedDescription }

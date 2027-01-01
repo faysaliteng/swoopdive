@@ -10,7 +10,7 @@ struct TalkView: View {
 
     var body: some View {
         @Bindable var model = model
-        ZStack { Ground(); VStack(spacing: 0) { head; AI(); talk; foot } }
+        ZStack { Ground(); VStack(spacing: 0) { head; AI(demo: model.demo); talk; foot } }
             .alert("To talk with me I need the microphone", isPresented: $model.needsMicrophone) { Button("Open Settings", action: openSettings); Button("Type instead", role: .cancel) { typing = true } } message: { Text("The iPhone does not let me hear you yet. You can change that in its settings. Everything else works by typing, too.") }
             .sheet(item: $page) { p in Group { switch p { case .settings: SettingsView(); case .talks: TalksView(); case .service: NavigationStack { ServiceView(done: { page = nil }) } } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).presentationBackground(.ultraThinMaterial) }
             .fullScreenCover(isPresented: .init(get: { browser.shown }, set: { browser.shown = $0 })) { BrowserView().tint(Ink.sea).preferredColorScheme(.dark) }
@@ -52,6 +52,7 @@ struct TalkView: View {
             else if case .asking(let w) = model.state {
                 VStack(alignment: .leading, spacing: 10) { ScrollView { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true); HStack { Button("No") { model.answer(false) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Spacer(); Button("Yes") { model.answer(true) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") } }.padding(12).pane(18)
             } else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }
+            if model.demo, !busy, !model.chat.lines.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(Demo.orders, id: \.self) { o in Button(o) { Task { await model.order(o) } }.buttonStyle(Quiet()).fixedSize() } } }.accessibilityIdentifier("demo-orders") }
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("", text: $text, prompt: Text("Say it or type it").foregroundStyle(Ink.soft.opacity(0.75)), axis: .vertical).lineLimit(1...5).foregroundStyle(Ink.ink).focused($typing).submitLabel(.send).padding(.horizontal, 16).padding(.vertical, 13).pane(24, fill: Ink.field).accessibilityIdentifier("order").onChange(of: text) { if text.hasSuffix("\n") { text.removeLast(); send() } }
                 if busy { round("stop.fill", "Stop", Ink.bad) { model.stop() } }
@@ -69,7 +70,8 @@ struct TalkView: View {
 /** It always stands above the talk, also for VoiceOver: who is speaking here, and that it can be wrong. */
 struct AI: View {
     static let words = "You are talking to an AI. It can be wrong: check what matters."
-    var body: some View { Text(Self.words).font(.caption).foregroundStyle(Ink.soft).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.bottom, 6).accessibilityIdentifier("ai-line") }
+    var demo = false
+    var body: some View { Text(demo ? Demo.line : Self.words).font(.caption).foregroundStyle(Ink.soft).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.bottom, 6).accessibilityIdentifier("ai-line") }
 }
 
 struct Bubble: View {
@@ -93,8 +95,8 @@ struct Empty: View {
     private let ideas = ["What is on today?", "Remind me at eight this evening to water the plants", "Write a message that I am ten minutes late", "Remember that I drink my coffee black"]
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let m = model.missing { Text("I need an AI to think with").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); Text(m).font(.subheadline).foregroundStyle(Ink.soft); Button("Choose an AI", action: service).buttonStyle(Go()).accessibilityIdentifier("choose") }
-            else { Text("What shall I do?").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); ForEach(ideas, id: \.self) { i in Button { say(i) } label: { Text(i).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12) }.buttonStyle(Quiet()) } }
+            if let m = model.missing { Text("I need an AI to think with").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); Text(m).font(.subheadline).foregroundStyle(Ink.soft); Button("Choose an AI", action: service).buttonStyle(Go()).accessibilityIdentifier("choose"); Button("Try the demo, without an AI") { model.change { $0.service = Demo.id } }.buttonStyle(Quiet()).accessibilityIdentifier("try-demo") }
+            else { Text("What shall I do?").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); ForEach(model.demo ? Demo.orders : ideas, id: \.self) { i in Button { say(i) } label: { Text(i).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12) }.buttonStyle(Quiet()) } }
             Text(Limits.short).font(.footnote).foregroundStyle(Ink.soft)
         }.padding(.top, 24)
     }
