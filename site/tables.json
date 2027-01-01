@@ -396,7 +396,7 @@
    [
     "“Make it warmer”, “add my brother”",
     "changes what is open and asks again",
-    "the same, then sends it"
+    "changes what is open and leaves it open until you say “send it”"
    ],
    [
     "“Order two packets of tea”",
@@ -406,7 +406,7 @@
    [
     "“Yes”, “send it”, “buy it”, or the button in the bar",
     "does it",
-    "needs none"
+    "needed only for what is still open"
    ]
   ]
  },
