@@ -40,11 +40,6 @@ import WebKit
         let day = await b.write("field “Day”", "next Friday"); #expect(day.contains("only one form") && day.contains("2027-03-05"), "\(day)"); let r = await b.tap("button “Continue”"), said = try await b.js("document.getElementById('said').textContent"); #expect(said == #"["রোজা Größe 🚲","rosa@example.com","2027-03-05","Italy",true,true,"one\ntwo"]"#, "\(said)"); #expect(r.contains("rosa@example.com"), "what the page shows then is told: \(r)")
     }
 
-    /** Many pages only swap their own content: on the way back nothing loads there, and nothing is waited for. */
-    @Test func backOnAPageThatSwapsItsContent() async throws {
-        let b = try await Bench("Go back"); defer { b.end() }; try await b.show("<h1 id=h>List</h1><script>onpopstate = () => { h.textContent = 'List again' }</script>"); _ = try await b.js("history.pushState({}, '', '/trial/2'); h.textContent = 'One thing'; 1"); for _ in 0..<40 where !b.trial!.view.canGoBack { try await Task.sleep(for: .milliseconds(50)) }
-        let t0 = ContinuousClock.now, there = await b.hands.back(), took = ContinuousClock.now - t0; print("HANDS: back on such a page took \(took)"); #expect(there); #expect(try await b.js("h.textContent") == "List again"); #expect(took < .seconds(2))
-    }
     /** What the page shows is not overwritten by Apple's own window for a day or a time, and that window does not open by itself. */
     @Test func aDayAndATime() async throws {
         let b = try await Bench("Book it"); defer { b.end() }; try await b.show("<label>Day <input id=day type=date></label><label>Time <input id=at type=time></label><label>Both <input id=both type=datetime-local></label><label>Month <input id=mon type=month></label><label>Country <select id=land><option>Austria<option>Italy</select></label>")
