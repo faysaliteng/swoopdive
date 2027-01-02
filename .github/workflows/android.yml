@@ -150,6 +150,9 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > emulator.log 2>&1 &
           for i in $(seq 330); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "ready after $((i * 2)) s" && exit 0; sleep 2; done
           tail -40 emulator.log; adb devices; exit 1
+      # "Pixel Launcher isn't responding" stood over everything for a whole run on a slow machine. Android ends such an app by itself then; whether ours was among them the tests look up in its log.
+      - name: No questions about other apps that hang
+        run: adb shell settings put global hide_error_dialogs 1
       # Chrome greets a new phone with pages of its own; on this throw-away one it does not.
       - name: A browser without its first pages
         if: contains(matrix.image, 'google_apis') && matrix.what == 'hands'

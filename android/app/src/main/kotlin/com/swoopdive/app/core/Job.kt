@@ -31,6 +31,8 @@ interface Hands {
     val topLoads: Boolean get() = false
     fun press(key: Key): Boolean
     fun setTo(t: Thing, value: Float): Boolean
+    /** What was refused in this job beside its lines, by the person or by SwoopDive, like a file that is not saved: the last of it, in a sentence. */
+    val refused: String get() = ""
     /** Told after every line that was carried out, and how long it took from the look at the screen to its end. */
     fun did(line: String, ms: Long) {}
 }
@@ -422,7 +424,7 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
     private val doer = Doer(hands, rules, control, sending) { Given(listOf(order) + control.saidSoFar(), before, sending) }
     private val rules0 = rules
     private val screens = ScreenTalk()
-    private val notes = ArrayList<String>()
+    private val notes = ArrayList<String>(); private var heard = ""
     private var mode = control.mode
     private val talk = Talk(Prompt.system(mode, pictures, rules.answers))
     var asked = 0; private set
@@ -462,7 +464,10 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
                 val enough = say.isNotEmpty() && (there || r.acts == 0 && sure && (e.proof.isEmpty() || e.say.isEmpty()))
                 val end = if (enough) say else if (++proofs >= 3) (say.ifEmpty { "Done." } + if (there) "" else " (I could not check it on the screen.)") else null
                 if (end != null) { // "It is sent", and nothing was pressed: then the AI hears that once, and after that the person hears the truth
-                    if (ai.plain) return Outcome(true, end); val x = sending.ends(end, e.proof, doer.free()) { control.nap(200); doer.free() }; if (x.tell == null) return Outcome(x.done, x.say); open = x.tell
+                    if (ai.plain) return Outcome(true, end); val now = doer.free(); val no = hands.refused
+                    // A no that came while it was writing this: its sentence does not know of it yet.
+                    if (no.isNotEmpty() && no !in heard) open = "Meanwhile something came in between: $no Write done once more with a sentence that fits it."
+                    else { val x = sending.ends(end, e.proof, now) { control.nap(200); doer.free() }; if (x.tell == null) return Outcome(x.done, x.say); open = x.tell }
                 } else open = if (there) "\"${e.proof}\" stands on the screen. Now write done once more with a sentence for the person, and in it the answer they want: done ${e.proof} | the sentence."
                     else if (e.proof.isEmpty() || e.say.isEmpty()) "Look whether the screen proves it. If so, write done with both parts: done words that stand on the screen | the sentence for the person."
                     else "You wrote done, but \"${e.proof}\" does not stand on the screen. Finish what is missing, or write done with words that do stand there."
@@ -489,7 +494,7 @@ class Job(private val order: String, private val hands: Hands, private val ai: A
 
     /** The next message to the AI: what became of its lines, the screen, a picture when it is needed, and the person's words. */
     private fun next(said: String, words: List<String>): Screen {
-        val s = doer.free(); val z = rules0.zone(s)
+        val s = doer.free(); heard = "${s.more} $said"; val z = rules0.zone(s)
         if (talk.long && talk.cut()) screens.anew()
         val told = when (z) {
             is Zone.Passwords -> { screens.anew(); "In front is ${z.name}. It is hidden from you. ${Only.AWAY}." }

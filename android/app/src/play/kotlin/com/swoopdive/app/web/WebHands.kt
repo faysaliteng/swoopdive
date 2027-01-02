@@ -39,9 +39,10 @@ class WebHands(private val r: Room, private val pointer: Dot, private val rules:
         var yes = false; var a: Reply? = null
         web.does { r.lift() }; if (r.want !== w) return // they have answered it meanwhile
         try { a = control.ask(Question(Verdict.Why.ALLOW, w.text, "")); yes = a == Reply.Yes } finally { web.does { r.decide(w, yes) } }
-        (a as? Reply.Words)?.let { r.news = "The person was asked: “${w.text}” They say: ${it.words}" }
+        (a as? Reply.Words)?.let { r.news = "The person was asked: “${w.text}” They say: ${it.words}"; r.refused = r.news }
     }
 
+    override val refused get() = r.refused
     override fun read(): Reading = timed("read") {
         control.check(); r.want?.let { allow(it) }; if (web.width > 0 && web.height > 0) units = Units(web.width, web.height)
         val p = list?.takeIf { card == null }?.let { over = null; page(it) } ?: page(); looks.addFirst(p); while (looks.size > 8) looks.removeLast()

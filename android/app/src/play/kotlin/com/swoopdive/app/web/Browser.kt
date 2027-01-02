@@ -264,15 +264,15 @@ class Room(a: Activity) : Sheets {
     /** On the main thread. */
     fun decide(w: Want, yes: Boolean) { if (want !== w) return; want = null; w.done(yes) }
     /** What happened beside the page, for the AI: it stands over each screen until another page is opened. */
-    @Volatile var news = ""
-    private fun tell(t: String) { if (!desk.working) return bar.note(t); news = t; if (!desk.busy) android.widget.Toast.makeText(context, t, android.widget.Toast.LENGTH_LONG).show() } // in the person's turn it is they who did it
+    @Volatile var news = ""; @Volatile var refused = ""
+    private fun tell(t: String, no: Boolean = true) { if (!desk.working) return bar.note(t); news = t; if (no) refused = t; if (!desk.busy) android.widget.Toast.makeText(context, t, android.widget.Toast.LENGTH_LONG).show() } // in the person's turn it is they who did it
 
     private fun load(t: Tab, u: String, browser: String?, says: String?, type: String?, size: Long) {
         if (t.host == null && t.opener != null) shut(t) // a window that was only opened for this
         val a = Address.read(u); if (a.url == null) return tell(context.getString(R.string.no_downloads))
         val n = Downloads.name(u, says, type); if (Downloads.program(n, type) || Downloads.program(Uri.parse(u).lastPathSegment.orEmpty(), type)) return tell(context.getString(R.string.no_programs, n))
         wants(context.getString(R.string.ask_save, "“$n”" + Downloads.size(size).let { if (it.isEmpty()) "" else " ($it)" }, a.host)) { y ->
-            if (!y) tell(context.getString(R.string.not_saved, n)) else { tell(context.getString(R.string.saving, n)); Downloads.save(context.applicationContext, a.url, n, type, browser) { good -> main.post { tell(context.getString(if (good) R.string.saved else R.string.save_failed, n)) } } }
+            if (!y) tell(context.getString(R.string.not_saved, n)) else { tell(context.getString(R.string.saving, n), false); Downloads.save(context.applicationContext, a.url, n, type, browser) { good -> main.post { tell(context.getString(if (good) R.string.saved else R.string.save_failed, n), !good) } } }
         }
     }
     /** A link into another app. It opens only after the person's yes, and never one that a page follows by itself. */
@@ -290,7 +290,7 @@ class Room(a: Activity) : Sheets {
     // --- The job and the person
 
     /** A job begins, or is over. */
-    fun works(on: Boolean) { busy = on; if (on) news = ""; if (on) lift() else if (want != null && card == null) stands(); fit(); if (on) main.post { if (!seen) away() } } // one that begins while nobody sees this window waits for them
+    fun works(on: Boolean) { busy = on; if (on) { news = ""; refused = "" }; if (on) lift() else if (want != null && card == null) stands(); fit(); if (on) main.post { if (!seen) away() } } // one that begins while nobody sees this window waits for them
     fun keyboard(away: Boolean) { hidden = away && !writes; if (hidden) web.keyboardAway(); fit() }
     private val writes: Boolean get() = bar.writes || address.hasFocus()
     private var touches = false

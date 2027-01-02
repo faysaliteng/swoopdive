@@ -38,6 +38,14 @@ class JobTest {
         val c = person { if (it.phase == Phase.ASKING) answer(false) }; val ai = ScriptAi("open Chat\nclick Send\ndone Sent at | Sent.", "stop You did not want it sent.")
         val o = run("Tell Kim hello", ai, control = c); assertFalse(o.done); assertFalse(sent); assertTrue(ai.asked[1], ai.asked[1].contains("said no"))
     }
+    @Test(timeout = 20000) fun `a no that comes while it writes done is heard before that counts`() {
+        for (no in listOf("", "“invoice.pdf” is not saved.")) { // without one the first done is enough
+            var came = ""; val ai = ScriptAi("open Contacts", "done | Your invoice is saved.", "done | You did not want it saved.")
+            val h = object : Hands by phone { override val refused get() = came; override fun read(): Reading { if (ai.asked.size == 2) came = no; return phone.read().copy(more = came) } }
+            val o = Job("Save my invoice", h, ai, rules, Control(Mode.AUTO), gate = NodeGate).run(); assertTrue("${o.say} / ${ai.asked.joinToString(" // ")}", o.done)
+            assertEquals(if (no.isEmpty()) "Your invoice is saved." else "You did not want it saved.", o.say); if (no.isNotEmpty()) assertTrue(ai.asked[2], ai.asked[2].contains(no))
+        }
+    }
     @Test(timeout = 20000) fun `other words instead of a yes go to the AI`() {
         val c = person { if (it.phase == Phase.ASKING) say("write good morning instead") }; val ai = ScriptAi("open Chat\nclick Send", "stop ok"); run("Tell Kim hello", ai, control = c); assertFalse(sent); assertTrue(ai.asked[1].contains("write good morning instead"))
     }
