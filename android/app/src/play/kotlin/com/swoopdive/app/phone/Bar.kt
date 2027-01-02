@@ -43,11 +43,11 @@ class Bar(c: Context, private val talk: BoxTalk) : Box(c, talk) {
     /** The person is through with writing here. */
     fun away() = focus(false)
 
-    private fun under(l: List<Float>): Boolean { if (!on || l.isEmpty()) return false; val o = IntArray(2); root.getLocationOnScreen(o); val gap = dp(14f); return l.any { it >= o[1] - gap && it <= o[1] + root.height + gap } }
+    private fun under(l: List<Float>): Boolean { if (!on || l.isEmpty()) return false; val o = IntArray(2); root.getLocationOnScreen(o); val gap = dp(CLEAR); return l.any { it >= o[1] - gap && it <= o[1] + root.height + gap } }
     private fun at(edge: Int) { val p = root.layoutParams as? FrameLayout.LayoutParams ?: return; if (p.gravity != edge) { p.gravity = edge; root.layoutParams = p } }
     /** To the other edge, if that is any better. */
     private fun aside() {
-        val p = root.layoutParams as? FrameLayout.LayoutParams ?: return; val whole = root.parent as? View ?: return; val o = IntArray(2); whole.getLocationOnScreen(o); val gap = dp(14f); val up = p.gravity != Gravity.TOP
+        val p = root.layoutParams as? FrameLayout.LayoutParams ?: return; val whole = root.parent as? View ?: return; val o = IntArray(2); whole.getLocationOnScreen(o); val gap = dp(CLEAR); val up = p.gravity != Gravity.TOP
         val from = if (up) o[1] + whole.paddingTop + p.topMargin else o[1] + whole.height - whole.paddingBottom - p.bottomMargin - root.height
         if (spot.none { it >= from - gap && it <= from + root.height + gap }) at(if (up) Gravity.TOP else Gravity.BOTTOM)
     }
@@ -57,4 +57,7 @@ class Bar(c: Context, private val talk: BoxTalk) : Box(c, talk) {
     fun hide(yes: Boolean) = wait { root.alpha = if (yes) 0f else 1f }
     /** Makes room when one of these places lies under the bar. */
     fun leave(l: List<Float>) { spot = l; if (!under(l)) return; wait { aside() }; SystemClock.sleep(70) }
+
+    /** So much stays free above and below the middle of what is pressed: a button is to be seen whole while the person is asked about it. */
+    private companion object { const val CLEAR = 30f }
 }

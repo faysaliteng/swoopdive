@@ -54,7 +54,7 @@ if reads "18 or older"; then ok "and who it is for, whose account it uses, and t
 press "I am 18 or older"; sleep 1; if reads "Now the AI that thinks for me"; then ok "only the yes leads on, to the key"; else no "only the yes leads on, to the key"; fi; shot key
 if reads "None of them is connected with SwoopDive"; then ok "the list of services says whose they are"; else no "the list of services says whose they are"; fi
 adb shell input swipe 500 700 500 1700 300; sleep 1; press "I know it by the key"; sleep 1; if reads "Google Gemini"; then ok "the services stand there by name"; else no "the services stand there by name"; fi; shot services; press "Google Gemini"; sleep 1
-press "Save and try"; sleep 1; if reads "Before you use Google Gemini"; then ok "Gemini gets nothing before its terms are confirmed"; else no "Gemini gets nothing before its terms are confirmed"; fi; shot gemini; press "Cancel"; sleep 1
+press "Save and try"; sleep 1; if reads "Before you use Google Gemini"; then ok "Gemini gets nothing before its terms are confirmed"; else no "Gemini gets nothing before its terms are confirmed"; fi; shot gemini; press "[Cc][Aa][Nn][Cc][Ee][Ll]"; sleep 1 # Android 11 writes it in capitals
 echo "The demo, without a key"; press "Try the demo"; for i in $(seq 40); do order open | grep -q ready && break; sleep 1; done; sleep 3; shot demo
 if front web.Browser; then ok "it opens the browser"; else no "it opens the browser"; fi; stands "This is the demo. No AI answers in it" "the bar says that it is one"
 say() { echo "$1"; mark; order say "$1" > /dev/null; }
@@ -64,7 +64,7 @@ say "Order the lamp"; if until_log 60 '^box: THEIRS'; then ok "the payment is th
 say "Show me how to stop you"; until_log 60 'I wait for twenty seconds'; sleep 1; order stop > /dev/null; until_log 5 '^end: '; has "Stop ends it" '^end: done=false stopped=true'
 say "Write me a poem about the sea"; until_log 30 '^end: '; has "for everything else it says what it is" '^end: .*no AI answers in it'
 if adb logcat -d -v raw -s "$TAG:I" | grep -q '^AI is told'; then no "no AI was asked in all this"; else ok "no AI was asked in all this"; fi
-order account > /dev/null
+order account > /dev/null; for i in $(seq 12); do front web.Browser || break; adb shell input keyevent BACK; sleep 1; done # out of the browser, so that the next one begins without a page
 adb shell input keyevent HOME; sleep 1; browser; for i in $(seq 40); do order open | grep -q ready && on=1 && break; sleep 1; done
 [ "${on:-}" ] || { echo "The browser does not open."; shot none; adb logcat -d -s AndroidRuntime:E | tail -40; kill $logs; exit 1; }
 sleep 1; shot empty

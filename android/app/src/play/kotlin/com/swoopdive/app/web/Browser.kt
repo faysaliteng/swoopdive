@@ -191,5 +191,5 @@ class Room(a: Activity) : Sheets {
     override fun put(v: View) { v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }
     override fun take(v: View) = root.removeView(v)
 
-    private companion object { const val TOP = 48f; /** So tall is the bar when it has nothing to say. */ const val REST = 158f }
+    private companion object { const val TOP = 48f; /** So tall is the bar when it has nothing to say. */ const val REST = 180f }
 }
