@@ -46,6 +46,7 @@ import Testing
         }
         let (o, p) = await ask("shortcut_run", ["name": "Pay the rent"], true); #expect(o == .done("Said."), "the yes was lost, and the question stood there for ever"); #expect(await p.shortcuts == ["Pay the rent"])
         let (q, r) = await ask("shortcut_run", ["name": "Pay the rent"], false); #expect(q == .done("Said."), "the no was lost"); #expect(await r.shortcuts.isEmpty)
+        let both = MadeUpPhone(), d = desk(both, nap: { _ in }), e = await d.order("Go on", brain: client("anthropic", Script([.init(lines: claude(step: ("t1", "shortcut_run", ["name": "Pay the rent"]))), .init(lines: claude("Said."))]))) { e in if case .pause = e { await d.answer(false); await d.answer(true) } }; #expect(e == .done("Said.")); #expect(await both.shortcuts.isEmpty, "after a no nothing makes a yes of it")
         let (s, c) = await ask("calendar_delete", ["id": "E1"], false); #expect(s == .done("Said.")); #expect(await c.calendar.count == 1, "deleted after a no")
     }
     @Test func silenceIsNoYes() async { let (_, ran, _) = await shortcut("Pay the rent", "Run Pay the rent") { d in try? await Task.sleep(for: .milliseconds(400)); await d.stop() }; #expect(ran.isEmpty, "the made-up clock lets three seconds pass at once; a question must not use it") }
