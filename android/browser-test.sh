@@ -27,7 +27,8 @@ finger() { where "$1"; local p; p=$(log | grep "^where: $1 " | tail -1 | sed -nE
 # The app's own pages, as Android tells of them: does one of them say this, and the person's finger on what says it. Further down it is looked for too.
 texts() { adb shell uiautomator dump /sdcard/page.xml > /dev/null 2>&1; adb shell cat /sdcard/page.xml | tr -d '\r' | sed 's/<node /\n/g'; }
 reads() { texts | grep -q "$1"; }
-press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc|resource-id)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && break; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
+# What lies under the phone's own buttons at the lower edge is not pressed there: that would be Home.
+press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc|resource-id)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && [ "$(echo "$b" | awk -v h="$HIGH" '{ print (($2 + $4) / 2 < h - 130) }')" = 1 ] && break; [ "$b" ] && [ "$i" -lt 4 ] && b=""; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
   set -- $b; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) || echo "        (nothing here says that)"; }
 allowed() { adb shell dumpsys package "$PKG" | grep -q "RECORD_AUDIO: granted=true"; }
 browser() { adb shell am start -W -n "$PKG/com.swoopdive.app.web.Browser" "$@" > /dev/null; }
@@ -44,7 +45,7 @@ lasting() { stands "You talk to an AI. It can be wrong" "$1"; }
 
 adb wait-for-device; for i in 1 2 3 4 5 6; do adb install -r -t app/build/outputs/apk/play/debug/app-play-debug.apk > /dev/null && break; [ $i = 6 ] && exit 1; sleep 15; done
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
-adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put secure show_ime_with_hard_keyboard 1; adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
+HIGH=$(adb shell wm size | tr -d '\r' | sed -nE 's/.*x([0-9]+)$/\1/p' | tail -1); adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put secure show_ime_with_hard_keyboard 1; adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
 
 # The app's own page comes first, as when a person opens it; the browser then stands above it.
 echo "Before the person's yes"; order agree new > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null; browser; sleep 3
@@ -83,7 +84,7 @@ job "Dragging" auto "do drag Milk card > Done box / done Milk is done | dragged"
 job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'; hasnt "and the page was not loaded anew on the way" '^GET /test'
 # The AI finds the place in what it is told, and so does this script.
 job "Where one can draw" auto "do scroll 12 // done Drawing area | seen"; p=$(log | grep -oE '"Drawing area" [a-z ]*[0-9]+,[0-9]+' | tail -1 | grep -oE '[0-9]+,[0-9]+$'); x=${p%,*}; y=${p#*,}; echo "        the drawing area: ${p:-not found}"
-[ "$p" ] && { job "Drawing" auto "do stroke $((x - 90)) $((y - 20)) > $((x - 30)) $((y + 20)) > $((x + 30)) $((y - 20)) > $((x + 90)) $((y + 20)) / scroll 6 / done One line of about 100 points drawn | drawn"; has "a line is drawn" '^end: done=true'; shot drawn; } || no "the place to draw is told"
+[ "$p" ] && { job "Drawing" auto "do stroke $((x - 90)) $((y - 20)) > $((x - 30)) $((y + 20)) > $((x + 30)) $((y - 20)) > $((x + 90)) $((y + 20)) / scroll 12 / done One line of about 100 points drawn | drawn"; has "a line is drawn" '^end: done=true'; shot drawn; } || no "the place to draw is told"
 
 begin "Ask first: sending" ask "do fill Message = Hello Kim / click Send // done Message | over"
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; sees Send; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
@@ -97,7 +98,7 @@ begin "Deleting" ask "do click Delete chat // stop left alone"
 if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; sleep 1; sees "Delete chat"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
 
-begin "Paying what was ordered" auto "do note buy the real lamp, it is sent to my home / click Place order // done Order 77 | ordered"
+begin "Paying what was ordered" auto "do note buy the real lamp, it is sent to my home / click Place order // scroll 6 / done Order 77 | ordered"
 if until_log 30 '^box: THEIRS'; then ok "the page is the person's"; shot theirs; sees "Place order"; hasnt "nothing was pressed" 'Order 77 is placed'
   before=$(adb logcat -d -v raw -s SwoopDiveTime:I | grep -c '^read '); sleep 4; after=$(adb logcat -d -v raw -s SwoopDiveTime:I | grep -c '^read '); if [ "$before" -gt 0 ] && [ "$before" = "$after" ]; then ok "in their turn the page is not read ($before looks before, none since)"; else no "in their turn the page is not read ($before, $after)"; fi
   finger "Place order"; sleep 2; hasnt "the AI still waits" '^end: '; order go > /dev/null; until_log 30 '^end: '; has "they pressed, and it goes on" '^end: done=true'
