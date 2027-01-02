@@ -284,8 +284,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (rest == null && onward === 'write' && text && quiet < (piece(text) ? LIMITS.whole : at - t.first > ms(15000) ? 450 : hangs(text) ? LIMITS.hangs : LIMITS.more)) return;
     if (rest == null && onward === 'write' && text && !(owner && !theirs(t))) { turn = null; emit({ kind: 'onward', text }); return; }
     if (rest == null && t.before) { if (!running) together(t); return; }
-    // While a job runs, what the user adds to it needs no name. That takes a voice to compare with: without one it stays with the name, or everybody in the room would steer the job, unless they have chosen that it listens all the time.
-    if (rest == null && atWork && (owner || (anyone && near1(t))) && t.last - t.first >= ms(ADDED) && text.split(/\s+/).length > 1 && !calledSomebody(text) && theirs(t)) { t.free = t.work = true; ours(t, text); return; }
+    // While a job runs, what the user adds to it needs no name. That takes a voice to compare with: without one it stays with the name, or everybody in the room would steer the job, unless they have chosen that it listens all the time: then whoever is about as near counts, measured by the whole sentence, since its end is soft.
+    if (rest == null && atWork && (owner || (anyone && (usual == null || level(t) >= usual - AWAY))) && t.last - t.first >= ms(ADDED) && text.split(/\s+/).length > 1 && !calledSomebody(text) && theirs(t)) { t.free = t.work = true; ours(t, text); return; }
     if (rest == null) { turn = null; if (text) emit({ kind: 'passed' }); if (t.last - t.first <= ms(SHORT)) former = { frames: t.frames, from: t.from, first: t.first, last: t.last }; return; } // that someone spoke, never what
     if (!theirs(t, true)) { turn = null; emit({ kind: 'stranger' }); return; } // called by name, but not by the voice it answers to
     const id = `w${++made}`; emit({ kind: 'wake', id });

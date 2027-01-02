@@ -159,7 +159,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
     if (m.kind === 'alive') { lives(m); return; }
     if (m.kind === 'ready') { ready = true; lived = now(); if (turn) tell({ ready: true }); return; }
     if (m.kind === 'broken') { const was = turn; note('The part that listens does not start', m.text); quit(); over(); broke(`The speech engine does not start: ${m.text}`, was); return; }
-    if (m.kind === 'stop') { const leaves = keeps() && !isBusy() && !speaking; if (m.id !== undefined && turn && turn.id === m.id) { const { from } = turn; over(); tell({ text: m.text, final: true, was: from }); if (!isBusy()) minds(false); } const word = called(m.text) || m.text; /* "Alex, stop." is heard with the name in front of it */ if (isBusy() || nearlyStop(word)) quiet(); if (isBusy() && (aloneStop(word) || (service.means && isStop(service.means(word))))) stop(word); else if (leaves) leave(m.text, ''); return; }
+    if (m.kind === 'stop') { const leaves = keeps() && !isBusy() && !speaking; if (m.id !== undefined && turn && turn.id === m.id) { const { from } = turn; over(); tell({ text: m.text, final: true, was: from }); if (!isBusy()) minds(false); } const word = called(m.text) || m.text; /* "Alex, stop." is heard with the name in front of it */ if (isBusy() || nearlyStop(word)) quiet(); if (isBusy() && (aloneStop(word) || (service.means && isStop(service.means(word))))) { stop(word); if (turn && turn.next && keeps()) { turn.spoke = false; tell({}); } /* the word was for the job: it is ready for the next sentence */ } else if (leaves) leave(m.text, ''); return; }
     if (m.kind === 'halt') { if (isBusy() || !m.on) minds(!!m.on); return; } // it sounded like "stop": the hands rest until it has been read
     if (m.kind === 'maybe') { emit({ kind: 'voice_maybe' }); return; } // it sounded like its name: the window looks up at once
     if (m.kind === 'onward') { if (goesOn()) service.say(m.text, { spoken: true }).then((r) => emit({ kind: 'voice_did', from: 'name', ...r, text: m.text })).catch(() => {}); return; }
@@ -208,7 +208,7 @@ function createVoice({ store, service, models, spawn, emit, mic, show = () => {}
       if (from === 'card' && !(a && a.is === 'stop') && !isBusy()) { forCard(); if (!a || !a.more) return { did: 'nothing' }; }
     }
     owed = ''; asked = false; place = from === 'win' ? 'win' : 'next';
-    const bare = called(text) || text; if (keeps() && (isLeave(bare, isBusy()) || (!isBusy() && isStop(bare)))) return leave(text, from);
+    const bare = called(text) || text; if ((stays() && isLeave(bare, isBusy())) || (keeps() && !isBusy() && isStop(bare))) return leave(text, from);
     if (keeps() && !isBusy() && again && isBye(text)) { owed = place; next(); return { did: 'nothing' }; } // a “thank you” ends no listening that is to go on
     if (!isBusy() && again && (isBye(text) || isStop(text))) { emit({ kind: 'voice_did', did: 'bye', ok: true, text, from }); return { did: 'bye' }; }
     if (isBusy() && nearlyStop(text)) return stop(text, from);
