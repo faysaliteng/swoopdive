@@ -87,9 +87,9 @@ public struct Order: Sendable, Equatable {
 /** What the hands see of a page or an app, as far as sending is concerned. No passwords in it. */
 public struct Sight: Sendable {
     public struct Field: Sendable { public var label: String; public var text: String; public init(label: String = "", text: String) { self.label = label; self.text = text } }
-    /** `app`: its name; `at`: always the same way to name the place, of a web page its host; `title`: for the person; `to`: for whom it is, where the page says so beside no field (the name at the top of a chat); `buttons`: the names of what can be pressed; `fields`: all that are in sight, the empty ones too, so that a text that has gone is not taken for one that is out of sight; `hand`: has the person touched the page in this job? */
-    public var app: String; public var at: String; public var title: String; public var to: String; public var fields: [Field]; public var buttons: [String]; public var hand: Bool
-    public init(app: String = "", at: String = "", title: String = "", to: String = "", fields: [Field] = [], buttons: [String] = [], hand: Bool = false) { self.app = app; self.at = at; self.title = title; self.to = to; self.fields = fields; self.buttons = buttons; self.hand = hand }
+    /** `app`: its name; `at`: always the same way to name the place, of a web page its host; `title`: for the person; `to`: for whom it is, where the page says so beside no field (the name at the top of a chat); `buttons`: the names of what can be pressed; `words`: all else that can be read; `fields`: all that are in sight, the empty ones too, so that a text that has gone is not taken for one that is out of sight; `hand`: has the person touched the page in this job? */
+    public var app: String; public var at: String; public var title: String; public var to: String; public var fields: [Field]; public var buttons: [String]; public var words: [String]; public var hand: Bool
+    public init(app: String = "", at: String = "", title: String = "", to: String = "", fields: [Field] = [], buttons: [String] = [], words: [String] = [], hand: Bool = false) { self.app = app; self.at = at; self.title = title; self.to = to; self.fields = fields; self.buttons = buttons; self.words = words; self.hand = hand }
     var texts: [Field] { fields.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
 }
 

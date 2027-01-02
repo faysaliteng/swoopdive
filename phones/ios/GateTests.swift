@@ -58,6 +58,13 @@ struct GateTests {
         }
         if case .held = await later(look("hello there Kim, I come at six")) {} else { Issue.record("in sight") }; if case .held = await later(look(nil)) {} else { Issue.record("out of sight") }; #expect(await later(look("")) == .goes)
     }
+    @Test func `words that prove nothing do not make it sent`() async {
+        let news = "hello there Kim, I come at six"; func web(_ text: String?, _ got: String? = nil) -> Sight { var s = chat; s.fields = [.init(label: "Search", text: "blue jacket")] + (text.map { [.init(label: "Message", text: $0)] } ?? []); s.words = ["Shop", "Message"] + (got.map { [$0] } ?? []); return s }
+        func written(press: Bool, hand: Bool = false) async -> Sending { let s = Sending(store: false); await s.begins(order: "Tell Kim that I come at six"); await s.wrote(news, label: "Message", many: true, beside: true, in: web("")); if press { await s.pressed("Send", sends: true, in: web(news)) }; return s }
+        func plain(_ s: Sending, _ proof: String, _ now: Sight) async -> Bool { var e = await s.ends("The message is sent.", proof: proof, now: now) { now }; if e.tell != nil { e = await s.ends("The message is sent.", proof: proof, now: now) { now } }; return e == .init(tell: nil, say: "The message is sent.", done: true) }
+        for now in [web(news), web(""), web(nil)] { for proof in ["Message", "Shop", "Order total", ""] { #expect(await !plain(written(press: false), proof, now), "\(proof)") } }
+        var hers = web("", "Kim got it"); hers.hand = true; #expect(await plain(written(press: false), "Kim got it", hers)); #expect(await !plain(written(press: true), "Message", web(news))); #expect(await plain(written(press: true), "Kim got it", web(news, "Kim got it"))); #expect(await plain(written(press: true), "Message", web(""))); #expect(await plain(written(press: true), "Message", web(nil)))
+    }
     @Test func `sent is not said when nothing was pressed`() async {
         let s = Sending(); await s.begins(order: "Tell Kim that I come at six"); await s.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); let see = chat
         let one = await s.ends("The message is sent.", now: see) { see }; #expect(one.tell?.contains("Not the end yet") == true); let two = await s.ends("The message is sent.", now: see) { see }; #expect(two.tell == nil); #expect(!two.done); #expect(two.say.contains("not sent"))
