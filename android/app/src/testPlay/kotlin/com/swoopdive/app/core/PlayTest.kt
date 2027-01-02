@@ -120,6 +120,7 @@ class PlayTest {
     @Test fun `what is saved has a clean name, and programs are refused`() {
         assertEquals("invoice.pdf", Downloads.clean("invoice.pdf")); assertEquals("_.._etc_passwd", Downloads.clean("/../etc/passwd")); assertEquals("file", Downloads.clean(" .. ")); assertEquals("a_gpj.apk", Downloads.clean("a\u202egpj.apk")); assertEquals(100, Downloads.clean("x".repeat(300) + ".pdf").length); assertTrue(Downloads.clean("x".repeat(300) + ".pdf").endsWith(".pdf"))
         for (n in listOf("game.apk", "Game.APK", "x.xapk", "y.apks", "z.aab")) assertTrue(n, Downloads.program(n, null)); assertTrue(Downloads.program("invoice.pdf", "application/vnd.android.package-archive")); assertFalse(Downloads.program("invoice.pdf", "application/pdf")); assertFalse(Downloads.program("apk.txt", null))
+        for ((says, name) in listOf("attachment; filename=\"game.apk\"" to "game.apk", "attachment; filename=game.apk; size=3" to "game.apk", "attachment; filename=\"x.bin\"; filename*=UTF-8''%E2%82%AC%20rates.pdf" to "€ rates.pdf", "attachment; filename=\"a \\\"b\\\".pdf\"" to "a \"b\".pdf", "inline" to null, "attachment; filename=\"noending\"" to null, null to null)) assertEquals(says, name, Downloads.given(says))
         assertEquals(listOf("", "900 bytes", "240 KB", "1.0 MB", "12.3 MB"), listOf(-1L, 900L, 240_100L, 999_600L, 12_345_678L).map { Downloads.size(it) })
     }
     @Test fun `what happened beside the page is told, and can be waited for`() {

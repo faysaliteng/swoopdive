@@ -92,7 +92,10 @@ class Room(a: Activity) : Sheets {
     private fun file(f: String) = context.assets.open(f).bufferedReader().use { it.readText() }
 
     val root = FrameLayout(context).apply { background = Glass.Pane(0f, true); clipToPadding = false }
-    private val hold = FrameLayout(context); private val empty = TextView(context).apply { setText(R.string.open_box_text); textSize = 16f; setTextColor(Glass.SOFT); gravity = Gravity.CENTER; setPadding(dp(28f), 0, dp(28f), 0) }
+    /** Where the page and what asks over it lie. It takes the cursor when one of them goes: else Android gives it to the address above, and that looks as if the person were writing there. */
+    private val hold = FrameLayout(context).apply { isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false }
+    private fun gone(v: View) { if (v.hasFocus()) hold.requestFocus() }
+    private val empty = TextView(context).apply { setText(R.string.open_box_text); textSize = 16f; setTextColor(Glass.SOFT); gravity = Gravity.CENTER; setPadding(dp(28f), 0, dp(28f), 0) }
     private val address: EditText = EditText(context).apply {
         setHint(R.string.address_web); setHintTextColor(Glass.SOFT); setTextColor(Glass.INK); textSize = 14.5f; background = Glass.field(context); setPadding(dp(12f), dp(7f), dp(12f), dp(7f)); maxLines = 1; isSingleLine = true
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -158,6 +161,7 @@ class Room(a: Activity) : Sheets {
     /** What stands around the page goes by the tab in front. */
     private fun looks() {
         val u = front.url; if (!address.hasFocus()) address.setText(if (host == null) "" else u.orEmpty().removePrefix("https://").removeSuffix("/"))
+        for (t in tabs) if (t !== front) gone(t.web)
         for (t in tabs) t.web.visibility = if (t !== front) View.GONE else if (host == null) View.INVISIBLE else View.VISIBLE; empty.visibility = if (host == null) View.VISIBLE else View.GONE
         count.text = tabs.size.toString(); count.contentDescription = context.getString(R.string.tabs_open, tabs.size)
     }
@@ -168,7 +172,7 @@ class Room(a: Activity) : Sheets {
     fun show(t: Tab) { if (t !in tabs) return; if (t !== front) { drop(false); front.web.onPause(); front = t; if (seen) t.web.onResume() }; t.later?.let { t.later = null; open(Address.read(it), t) }; looks(); fit() }
     /** One more, if there is room: each of them costs the phone memory. */
     fun more(opener: Tab? = null): Tab? { if (tabs.size >= MOST) { tell(context.getString(R.string.tabs_full, MOST)); return null }; return Tab(opener).also { tabs += it; show(it) } }
-    fun shut(t: Tab) { val i = tabs.indexOf(t); if (i < 0) return; if (t === front) { drop(false); if (tabs.size == 1) tabs += Tab(); tabs -= t; show(t.opener?.takeIf { it in tabs } ?: tabs[minOf(i, tabs.size - 1)]) } else tabs -= t; hold.removeView(t.web); t.web.destroy(); looks() }
+    fun shut(t: Tab) { val i = tabs.indexOf(t); if (i < 0) return; if (t === front) { drop(false); if (tabs.size == 1) tabs += Tab(); tabs -= t; show(t.opener?.takeIf { it in tabs } ?: tabs[minOf(i, tabs.size - 1)]) } else tabs -= t; gone(t.web); hold.removeView(t.web); t.web.destroy(); looks() }
     private fun piles() {
         lateinit var d: android.app.AlertDialog; val l = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14f), dp(8f), dp(8f), 0) }
         for (t in tabs.toList()) l.addView(LinearLayout(context).apply {
@@ -210,7 +214,7 @@ class Room(a: Activity) : Sheets {
         @SuppressLint("WebViewClientOnReceivedSslError") override fun onReceivedSslError(v: WebView, h: SslErrorHandler, e: SslError) { h.cancel(); if (t.goes > 0) { t.failed = "its certificate is not valid"; t.goes = 0; at(t, e.url) } }
         /** The engine broke down under a page. That page is opened once more, and the app lives on. */
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
-            val u = t.url; hold.removeView(v); v.destroy(); if (v !== t.web || t !in tabs) return true; if (t === front) drop(false); t.web = fresh(t); val now = SystemClock.uptimeMillis(); val again = now - t.broke > 20_000; t.broke = now
+            val u = t.url; gone(v); hold.removeView(v); v.destroy(); if (v !== t.web || t !in tabs) return true; if (t === front) drop(false); t.web = fresh(t); val now = SystemClock.uptimeMillis(); val again = now - t.broke > 20_000; t.broke = now
             if (u != null) { at(t, u); if (!again) { t.failed = "the browser breaks down on it"; t.goes = 0 } else if (t === front) open(Address.read(u), t) else t.later = u }; return true
         }
     }
@@ -249,14 +253,14 @@ class Room(a: Activity) : Sheets {
     @Volatile var card: Card? = null; private set
     private fun put(c: Card) { drop(false); card = c; hold.addView(c, FrameLayout.LayoutParams(-1, -1)) }
     /** [of]: the one that is meant; another one that has taken its place meanwhile is not answered. */
-    fun drop(yes: Boolean, of: Card? = card) { val c = card ?: return; if (c !== of) return; card = null; hold.removeView(c); c.answer(yes) }
+    fun drop(yes: Boolean, of: Card? = card) { val c = card ?: return; if (c !== of) return; card = null; gone(c); hold.removeView(c); c.answer(yes) }
     /** Something only the person allows. While a job runs the hands ask it like every other question, by the bar and aloud; else it stands over the page. */
     class Want(val text: String, val done: (Boolean) -> Unit)
     @Volatile var want: Want? = null; private set
     private fun wants(text: String, done: (Boolean) -> Unit) { want?.let { it.done(false) }; want = Want(text, done); if (!desk.busy) stands() }
     private fun stands() { val w = want ?: return; put(Card(context, false, w.text, null, context.getString(R.string.yes), context.getString(R.string.no)) { y, _ -> decide(w, y) }) }
     /** Away with the question over the page, without an answer: it is put in another way now. */
-    fun lift() { val c = card ?: return; if (c.page) return; card = null; hold.removeView(c) }
+    fun lift() { val c = card ?: return; if (c.page) return; card = null; gone(c); hold.removeView(c) }
     /** On the main thread. */
     fun decide(w: Want, yes: Boolean) { if (want !== w) return; want = null; w.done(yes) }
     /** What happened beside the page, for the AI: it stands over each screen until another page is opened. */
@@ -266,8 +270,8 @@ class Room(a: Activity) : Sheets {
     private fun load(t: Tab, u: String, browser: String?, says: String?, type: String?, size: Long) {
         if (t.host == null && t.opener != null) shut(t) // a window that was only opened for this
         val a = Address.read(u); if (a.url == null) return tell(context.getString(R.string.no_downloads))
-        val n = Downloads.name(u, says, type); if (Downloads.program(n, type)) return tell(context.getString(R.string.no_programs, n))
-        wants(context.getString(R.string.ask_save, listOf("“$n”", Downloads.size(size)).filter { it.isNotEmpty() }.joinToString(", "), a.host)) { y ->
+        val n = Downloads.name(u, says, type); if (Downloads.program(n, type) || Downloads.program(Uri.parse(u).lastPathSegment.orEmpty(), type)) return tell(context.getString(R.string.no_programs, n))
+        wants(context.getString(R.string.ask_save, "“$n”" + Downloads.size(size).let { if (it.isEmpty()) "" else " ($it)" }, a.host)) { y ->
             if (!y) tell(context.getString(R.string.not_saved, n)) else { tell(context.getString(R.string.saving, n)); Downloads.save(context.applicationContext, a.url, n, type, browser) { good -> main.post { tell(context.getString(if (good) R.string.saved else R.string.save_failed, n)) } } }
         }
     }
