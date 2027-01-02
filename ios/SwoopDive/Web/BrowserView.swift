@@ -38,7 +38,7 @@ struct BrowserView: View {
     @ViewBuilder private var page: some View { if let t = browser.tab { Shown(tab: t).id(ObjectIdentifier(t)).opacity(t.address.isEmpty ? 0 : 1).overlay { if t.address.isEmpty { Text("Type an address, or what you are looking for.").foregroundStyle(Ink.soft).padding(30) } } } else { Spacer() } }
     private var foot: some View {
         HStack {
-            icon("chevron.backward", "Back", "web-back", browser.tab?.back == true) { browser.tab?.view.goBack() }; Spacer(); icon("chevron.forward", "Forward", "web-forward", browser.tab?.forward == true) { browser.tab?.view.goForward() }; Spacer()
+            icon("chevron.backward", "Back", "web-back", browser.tab?.back == true) { browser.tab?.goBack() }; Spacer(); icon("chevron.forward", "Forward", "web-forward", browser.tab?.forward == true) { browser.tab?.view.goForward() }; Spacer()
             if browser.tab?.loading == true { icon("xmark", "Stop loading", "web-stop", true) { browser.tab?.view.stopLoading() } } else { icon("arrow.clockwise", "Load again", "web-again", browser.tab?.address.isEmpty == false) { browser.said = nil; browser.tab?.view.reload() } }; Spacer()
             if let u = browser.tab.flatMap({ URL(string: $0.address) }), u.host() != nil { ShareLink(item: u) { Image(systemName: "square.and.arrow.up").foregroundStyle(Ink.ink).frame(width: 44, height: 44) }.accessibilityLabel("Share this page") } else { icon("square.and.arrow.up", "Share this page", "web-share", false) {} }; Spacer()
             Menu {

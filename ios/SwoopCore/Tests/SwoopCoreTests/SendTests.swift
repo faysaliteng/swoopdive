@@ -38,6 +38,32 @@ import Testing
     @Test func aButtonWithoutWordsBesideAText() async { let me = Person([.no]), (p, s) = await Self.job([W.page([Self.to, Self.text("I come at six, see you then"), W.node(3, "button", "")].joined(separator: ","))], me), (_, n) = await Self.sends(s, p); #expect(n == 0); #expect(await me.asked.first?.contains("the button without words") == true) }
     /** A page can build its button as a link. */
     @Test func aLinkThatSends() async { let me = Person([.no]), (p, s) = await Self.job([W.page([Self.to, Self.text("I come at six, see you then"), W.node(3, "link", "Send")].joined(separator: ","))], me), (_, n) = await Self.sends(s, p); #expect(n == 0); #expect(await me.asked.count == 1) }
+    /** The shared rules get the whole page: every field that is in sight, the empty ones too, and all else that can be read. What a secret field holds is not among it. */
+    @Test func theRulesSeeTheWholePage() throws {
+        let many = (10..<700).map { W.node($0, "text", "line \($0)") }, r = try #require(Reading(W.page(([W.node(1, "field", "Message", #""value":"","hint":"Write to Kim""#), W.node(2, "field", "Search", #""value":"tea""#), W.node(3, "secret", "Password", #""secret":"password","filled":true"#), W.node(4, "pick", "State", #""value":"Delivered","options":["Open","Delivered"]"#), W.node(5, "button", "Send", #""marks":["covered"]"#), W.node(6, "link", "Sent mail"), W.node(7, "image", "", #""says":"A tick: read""#), W.node(8, "heading", "Kim")] + many).joined(separator: ",")))), s = r.sight(hand: false)
+        #expect(s.fields.map(\.label) == ["Message", "Search"]); #expect(s.fields.map(\.text) == ["", "tea"]); #expect(s.buttons == ["Send"], "\(s.buttons)")
+        for w in ["Kim", "Sent mail", "Delivered", "State", "A tick: read", "Write to Kim", "Password", "line 10", "line 699"] { #expect(s.words.contains(w), "\(w) is missing") }
+    }
+    /** Nothing was pressed, so nothing was sent, whatever the AI says and whatever words stand there. */
+    @Test func sentIsNotSaidWithoutAPress() async {
+        let page = W.page([Self.to, Self.text("I come at six, see you then"), Self.send, W.node(4, "text", "Message sent")].joined(separator: ",")), (_, s) = await Self.job([page], Person([])); _ = await W.trouble(s, "web_look"); _ = await W.trouble(s, "web_type", Self.wrote)
+        let e = await s.ends("The message is sent."); #expect(e != nil && (e?.tell != nil || e?.done == false), "\(String(describing: e))"); let f = await s.ends("The message is sent."); #expect(f?.done == false || f?.say != "The message is sent.", "\(String(describing: f))")
+    }
+    /** Scrolled away the text is still there: the draft stays one, and the next "yes, send it" is for it. It is over when it was sent after a yes. */
+    @Test func aDraftThatIsOutOfSightStaysOne() async {
+        let away = W.page([W.node(1, "field", "Search", #""value":"blue jacket""#), W.node(2, "heading", "Inbox")].joined(separator: ","))
+        for finger in [false, true] {
+            let (p, s) = await Self.job([Self.mail()], Person([]), order: "Write Kim that I come at six, but let me see it first"); _ = await W.trouble(s, "web_look"); _ = await W.trouble(s, "web_type", Self.wrote); await p.turn(away); if finger { await p.touch() }; _ = await W.trouble(s, "web_look")
+            let l = await s.left("Here it is.", done: true); #expect(l?.open?.kept.contains(#""open":true"#) == true, "the draft was forgotten, finger \(finger)")
+        }
+        let (p, s) = await Self.job([Self.mail()], Person([.yes])), (t, n) = await Self.sends(s, p); #expect(n == 1, "\(t)"); await p.turn(W.page([Self.to, W.node(2, "field", "Message", #""value":"""#), Self.send, W.node(4, "text", "Message sent")].joined(separator: ","), url: "https://mail.example/new").replacingOccurrences(of: #""host":"example.com""#, with: #""host":"mail.example""#))
+        let e = await s.ends("The message is sent."); #expect(e?.tell == nil && e?.done == true, "\(String(describing: e))"); let l = await s.left("The message is sent.", done: true); #expect(l != nil && l?.open?.kept.contains(#""open":true"#) != true, "\(l?.open?.kept ?? "")")
+    }
+    /** Something lies over "Send" now: the text is still a message, and that it has not gone is said. */
+    @Test func aCoveredButtonIsStillThere() async {
+        let covered = W.page([Self.to, Self.text("I come at six, see you then"), W.node(3, "button", "Send", #""marks":["covered"]"#), W.node(4, "button", "Close")].joined(separator: ",")); var all: [String] = []
+        for first in [Self.mail(), covered] { let (p, s) = await Self.job([first], Person([])); _ = await W.trouble(s, "web_look"); _ = await W.trouble(s, "web_type", Self.wrote); await p.turn(covered); let e = await s.ends("The message is sent."); all.append("\(String(describing: e))"); #expect(e?.tell != nil || e?.done == false, "\(all)") }
+    }
     /** When the rules are broken or hang, nothing goes out unasked. */
     @Test func withoutTheRulesThePersonIsAsked() async { for f in ["", "function swoopRules( {"] { let me = Person([.no, .yes]), (p, s) = await Self.job([Self.mail()], me, gate: Gate(rules: f)); #expect(await Self.sends(s, p).1 == 0); #expect(await me.asked.count == 1); _ = await W.trouble(s, "web_look"); _ = await W.trouble(s, "web_tap", ["number": 3]); #expect(await p.acts.filter { $0["do"] == "press" }.count == 1) } }
 

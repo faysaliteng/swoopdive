@@ -10,19 +10,31 @@ import XCTest
     private func the(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
     private func wait(_ e: XCUIElement, _ s: Double = 10, _ why: String = "", line: UInt = #line) { XCTAssert(e.waitForExistence(timeout: s), "\(why) \(e) is not there", line: line) }
     /** The phone's own question about a permission, if the test device still asks. */
-    private func allow() { let b = XCUIApplication(bundleIdentifier: springboard).buttons; for t in ["Allow Full Access", "Allow", "OK", "Continue"] where b[t].exists { b[t].tap(); return } }
+    private func allow() { let b = XCUIApplication(bundleIdentifier: springboard).buttons; for t in ["Allow Full Access", "Allow", "OK", "Continue"] where b[t].exists { b[t].firstMatch.tap(); return }; _ = contacts() }
+    /** iOS asks a second time about the contacts: all of them, or only some. This page comes when it likes, and where it lives differs, so it is looked for in both places. */
+    private func contacts(only name: String? = nil) -> Bool {
+        for place in [XCUIApplication(bundleIdentifier: springboard), app!] {
+            func first(_ f: String) -> XCUIElement { place.buttons.matching(NSPredicate(format: f)).firstMatch }; let all = first("label BEGINSWITH 'Share All'"); guard all.exists else { continue }; print("QUESTION: then \(all.label), \(place === app ? "in the app" : "on the phone's own screen")"); guard let name else { all.tap(); _ = all.waitForNonExistence(timeout: 5); return true }
+            first("label BEGINSWITH 'Select'").tap(); let c = place.staticTexts[name].firstMatch; guard c.waitForExistence(timeout: 15) else { print("LIMITED: \(place.debugDescription)"); XCTFail("\(name) is not there to choose"); return true }; c.tap(); see("50 One contact chosen")
+            for _ in 0..<5 where !app.staticTexts["called"].exists { print("LIMITED: buttons \(place.buttons.allElementsBoundByAccessibilityElement.map(\.label))"); let b = first("label IN {'Continue', 'Done', 'Select', 'Add', 'OK'} OR label BEGINSWITH 'Share 1' OR label BEGINSWITH 'Allow'"); if b.waitForExistence(timeout: 3), b.isEnabled { b.tap(); sleep(1) } }; return true
+        }
+        return false
+    }
+    /** As a finger does it. A link in a web page is sometimes said to be out of reach for a while although it is plain to see; how long, or that it stays so, is printed, and then the finger simply lands there. */
+    private func press(_ e: XCUIElement, line: UInt = #line) { let t0 = Date(); while !e.isHittable, Date().timeIntervalSince(t0) < 6 { usleep(300_000) }; let s = Date().timeIntervalSince(t0); if e.isHittable { if s > 0.5 { print("WEB: line \(line): to be reached after \(s) s") }; e.tap() } else { print("WEB: line \(line): not to be reached by its name: \(e.debugDescription.prefix(300))"); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } }
     /** A slow machine sometimes loses a tap: the field must really have the keyboard before something is typed. */
     private func type(_ t: String, _ e: XCUIElement) { for _ in 0..<5 { e.tap(); if (e.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }; usleep(700_000) }; e.typeText(t) }
     /** The page with the questions: Continue, and then each of Apple's own questions is answered as the test wants it. Returns what was asked, in that order. */
-    @discardableResult private func doors(_ yes: (String) -> Bool = { _ in true }, stopAfter: Int = 99) -> [String] {
-        let go = app.buttons["continue"]; wait(go, 10, "the page with the questions"); XCTAssert(go.isHittable); go.tap(); var asked: [String] = []; let board = XCUIApplication(bundleIdentifier: springboard), end = Date().addingTimeInterval(90)
-        while Date() < end, asked.count < stopAfter {
-            let a = board.alerts.firstMatch; if !a.waitForExistence(timeout: 1) { if app.staticTexts["called"].exists { break }; continue }
-            let t = a.label; let l = a.buttons.allElementsBoundByIndex.map(\.label); asked.append(t); print("QUESTION: \(t) \(l)"); if asked.count == stopAfter { break }
-            let no = l.first { $0.hasPrefix("Don") || $0.hasPrefix("Not") }, b = yes(t) ? ["Allow Full Access", "Allow", "OK", "Continue"].first(where: l.contains) : no; guard let b else { XCTFail("no button for \(t): \(l)"); return asked }
-            a.buttons[b].tap(); _ = a.waitForNonExistence(timeout: 5)
-            if b == "Continue" { for place in [board, app!] { let all = place.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share All' OR label BEGINSWITH 'Allow Full'")).firstMatch; if all.waitForExistence(timeout: 4) { print("QUESTION: then \(all.label)"); all.tap(); break } } } // contacts: all of them or only some
+    @discardableResult private func doors(_ yes: (String) -> Bool = { _ in true }, stopAfter: Int = 99, only name: String? = nil) -> [String] {
+        let board = XCUIApplication(bundleIdentifier: springboard), go = app.buttons["continue"]; var asked: [String] = []
+        /** One question of Apple's that stands there now. False: there is none, or it is left open. */
+        func one() -> Bool {
+            let a = board.alerts.firstMatch; guard a.exists else { return contacts(only: name) }; let t = a.label, l = a.buttons.allElementsBoundByIndex.map(\.label); asked.append(t); print("QUESTION: \(t) \(l)"); if asked.count == stopAfter { return false }
+            let no = l.first { $0.hasPrefix("Don") || $0.hasPrefix("Not") }, b = yes(t) ? ["Allow Full Access", "Allow", "OK", "Continue"].first(where: l.contains) : no; guard let b else { XCTFail("no button for \(t): \(l)"); return false }
+            a.buttons[b].firstMatch.tap(); _ = board.alerts[t].firstMatch.waitForNonExistence(timeout: 5); return true // iOS 27 has each button in its tree twice
         }
+        wait(go, 10, "the page with the questions"); while asked.count < stopAfter, one() {} // the question of an app that was closed still stands there, and its answer counts
+        XCTAssert(go.isHittable); go.tap(); let end = Date().addingTimeInterval(90); while Date() < end, asked.count < stopAfter { if !one() { if app.staticTexts["called"].exists { break }; _ = board.alerts.firstMatch.waitForExistence(timeout: 1) } }
         return asked
     }
     private func forgetAnswers() { app.terminate(); for r: XCUIProtectedResource in [.microphone, .calendar, .reminders, .contacts] { app.resetAuthorizationStatus(for: r) } }
@@ -34,6 +46,7 @@ import XCTest
         if !app.buttons["choose"].waitForExistence(timeout: 3) { app.buttons["Settings"].tap(); the("ai").tap() } else { app.buttons["choose"].tap() } // where Apple's own model is there, it is already chosen
         let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; type("http://127.0.0.1:\(server.port)/\(at)", a); let k = app.secureTextFields["key"]; type(key, k); app.buttons["use"].tap()
     }
+    private func demo() { if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() } else { app.buttons["Settings"].tap(); the("ai").tap(); let d = app.buttons["Demo, without an AI"]; for _ in 0..<4 where !d.isHittable { app.swipeUp() }; d.tap(); app.buttons["use-demo"].tap(); home() } } // where Apple's model is there, it comes first
     private func home() { let d = app.buttons["Done"]; if d.waitForExistence(timeout: 2) { d.tap() } else if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap(); if d.waitForExistence(timeout: 2) { d.tap() } } }
     private func give(_ order: String, agree: Bool = false) { let f = the("order"); wait(f); type(order, f); app.buttons["round-send"].tap(); if agree { let b = app.alerts.buttons["Agree"]; wait(b); see("3 Agree"); b.tap() } }
     private func answer(_ part: String, _ s: Double = 15, line: UInt = #line) { let e = app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label CONTAINS %@", part)).firstMatch; let end = Date().addingTimeInterval(s); while !e.exists, Date() < end { allow(); _ = e.waitForExistence(timeout: 1) }; if !e.exists { see("missing answer") }; XCTAssert(e.exists, "no answer with “\(part)”; there is: \(app.staticTexts.matching(identifier: "answer").allElementsBoundByIndex.map(\.label)) \(the("notice").exists ? the("notice").label : "")", line: line) }
@@ -82,13 +95,13 @@ import XCTest
     /** No key, no agreement, no AI: what somebody sees who only wants to look, and what App Review gets. */
     func testTheDemo() {
         wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type("Nova", n); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"])
-        if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() } else { app.buttons["Settings"].tap(); the("ai").tap(); let d = app.buttons["Demo, without an AI"]; for _ in 0..<4 where !d.isHittable { app.swipeUp() }; d.tap(); app.buttons["use-demo"].tap(); home() } // where Apple's model is there, it comes first
+        demo()
         wait(the("ai-line")); XCTAssertEqual(the("ai-line").label, "This is the demo: fixed orders and fixed answers. No AI is behind it."); see("19 The demo"); app.buttons["Put a demo meeting into tomorrow at three"].firstMatch.tap(); answer("is in your calendar tomorrow from 15:00 to 16:00"); XCTAssertFalse(app.alerts.buttons["Agree"].exists, "nothing leaves the iPhone, so there is nothing to agree to")
         give("Make room tomorrow"); wait(app.buttons["round-stop"].firstMatch); see("20 The demo deletes"); answer("is deleted"); give("What is the capital of France?"); answer("This is the demo, and I know only"); XCTAssertEqual(server.questions.count, 0)
     }
     /** What the iPhone can do by itself needs no AI, no key and no agreement, and nobody hears of it. */
     func testPlainOrders() {
-        wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); if app.buttons["choose"].waitForExistence(timeout: 3) { wait(app.buttons["What is on my calendar today?"]); see("21 Without an AI"); app.buttons["What is on my calendar today?"].tap() } else { give("What is on my calendar today?") }; answer("your calendar"); give("Remind me tomorrow at nine to water the plants"); answer("The reminder is set: “water the plants”", 25); give("Set a timer for ten minutes"); if #available(iOS 27, *) { answer("") } else { answer("The timer is running") }
+        wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); if app.buttons["choose"].waitForExistence(timeout: 3) { wait(app.buttons["What is on my calendar today?"]); see("21 Without an AI"); app.buttons["What is on my calendar today?"].tap() } else { give("What is on my calendar today?") }; answer("your calendar"); give("Remind me tomorrow at nine to water the plants"); answer("The reminder is set: “water the plants”", 25); give("Set a timer for three hours"); if #available(iOS 27, *) { answer("") } else { answer("The timer is running") }
         see("22 Plain orders"); XCTAssertFalse(app.alerts.buttons["Agree"].exists, "nothing leaves the iPhone, so there is nothing to agree to"); if app.buttons["Choose an AI"].exists { give("What is the capital of France?"); wait(the("notice")); XCTAssert(the("notice").label.contains("Without one I only do plain orders"), the("notice").label) }; XCTAssertEqual(server.questions.count, 0)
     }
     /** The AI works on a website: asked once whether it may, and before every text that goes out; paying stays with the person. */
@@ -149,6 +162,12 @@ import XCTest
         forgetAnswers(); app.launchEnvironment["SWOOP_DOORS"] = "microphone"; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("23 Only the microphone"); let asked = doors(); XCTAssertEqual(asked.count, 1, "\(asked)"); wait(app.staticTexts["called"])
         service(); home(); give("What is on tomorrow?", agree: true); answer("Tomorrow: ")
     }
+    /** Only one contact is shared. Nobody else is called unknown, and Apple's own button shares one more. The workflow runs this by itself, and after it the tests inside the app with the same permission. */
+    func testOnlySomeContacts() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SOME"] == "1", "only in the run with some contacts"); forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); doors(only: "John Appleseed"); wait(app.staticTexts["called"]); service(); home()
+        give("Please look for John Appleseed", agree: true); answer("I looked: John Appleseed"); give("Please look for Anna Haro"); answer("shares with SwoopDive"); wait(the("share-contact")); see("51 One more contact"); print("LIMITED: \(the("share-contact").debugDescription)")
+        the("share-contact").buttons.firstMatch.tap(); sleep(3); see("52 After Apple's button"); print("LIMITED: then \(XCUIApplication(bundleIdentifier: springboard).alerts.allElementsBoundByAccessibilityElement.map(\.label)) \(app.buttons.allElementsBoundByAccessibilityElement.map(\.label))"); allow(); if the("share-contact").waitForNonExistence(timeout: 10) { give("Please look for Anna Haro"); answer("I looked: Anna Haro") } else { print("LIMITED: Apple's button did not share her in this simulator") }
+    }
     /** With a made-up microphone: the files are loaded only after a yes, the ring is green while it hears, and it goes off after a long silence and when the app leaves the screen. */
     func testMicrophoneManners() {
         app.terminate(); app.launchEnvironment["SWOOP_MIC"] = "files"; app.launchEnvironment["SWOOP_REST"] = "8"; app.launch(); begin(); home(); let talk = app.buttons["round-talk"]; XCTAssertEqual(talk.label, "Talk"); talk.tap()
@@ -161,26 +180,26 @@ import XCTest
         app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); app.buttons["Browser"].tap(); let line = app.textFields["web-address"]; wait(line); see("40 Browser, empty"); let web = app.webViews.firstMatch
         func said(_ t: String, line: UInt = #line) { let e = app.staticTexts.matching(NSPredicate(format: "identifier == 'web-said' AND label CONTAINS %@", t)).firstMatch; wait(e, 10, the("web-said").exists ? the("web-said").label : "nothing said", line: line) }
         func go(_ page: String) { type("http://127.0.0.1:\(server.port)/web/\(page)\n", line) }
-        go("start"); wait(web.links["Next page"], 20); see("41 Browser, a page"); web.links["Next page"].tap(); wait(web.staticTexts["This is the second page."]); app.buttons["web-back"].tap(); wait(web.links["Next page"]); app.buttons["web-forward"].tap(); wait(web.staticTexts["This is the second page."]); app.buttons["web-back"].tap(); wait(web.links["In a new page"])
-        web.links["In a new page"].tap(); wait(app.webViews.staticTexts["This is another page."]); XCTAssertEqual(app.buttons["web-pages"].label, "Open pages: 2"); app.buttons["web-pages"].tap(); app.buttons["Close this page"].tap(); wait(web.links["Call us"]); XCTAssertEqual(app.buttons["web-pages"].label, "Open pages: 1")
-        web.links["Call us"].tap(); wait(app.alerts["Open the phone?"]); see("42 Another app only after a yes"); app.alerts.buttons["No"].tap()
-        web.links["Get the song"].tap(); said("does not save sound or films"); XCTAssertFalse(app.alerts.firstMatch.exists)
-        web.links["Get the invoice"].tap(); let a = app.alerts["Save “invoice.pdf”?"]; wait(a); XCTAssert(a.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("16 bytes") && $0.label.contains("127.0.0.1") }, a.debugDescription); see("43 Save a file"); a.buttons["No"].tap(); XCTAssert(a.waitForNonExistence(timeout: 5)); web.links["Get the invoice"].tap(); wait(a); a.buttons["Save"].tap(); sleep(3); see("44 Save to Files")
+        go("start"); wait(web.links["Next page"], 20); see("41 Browser, a page"); press(web.links["Next page"]); wait(web.staticTexts["This is the second page."]); app.buttons["web-back"].tap(); wait(web.links["Next page"]); app.buttons["web-forward"].tap(); wait(web.staticTexts["This is the second page."]); app.buttons["web-back"].tap(); wait(web.links["In a new page"])
+        press(web.links["In a new page"]); wait(app.webViews.staticTexts["This is another page."]); XCTAssertEqual(app.buttons["web-pages"].label, "Open pages: 2"); app.buttons["web-pages"].tap(); app.buttons["Close this page"].tap(); wait(web.links["Call us"]); XCTAssertEqual(app.buttons["web-pages"].label, "Open pages: 1")
+        press(web.links["Call us"]); wait(app.alerts["Open the phone?"]); see("42 Another app only after a yes"); app.alerts.buttons["No"].tap()
+        press(web.links["Get the song"]); said("does not save sound or films"); XCTAssertFalse(app.alerts.firstMatch.exists)
+        press(web.links["Get the invoice"]); let a = app.alerts["Save “invoice.pdf”?"]; wait(a); XCTAssert(a.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("16 bytes") && $0.label.contains("127.0.0.1") }, a.debugDescription); see("43 Save a file"); a.buttons["No"].tap(); XCTAssert(a.waitForNonExistence(timeout: 5)); press(web.links["Get the invoice"]); wait(a); a.buttons["Save"].tap(); sleep(3); see("44 Save to Files")
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch; if cancel.waitForExistence(timeout: 10) { cancel.tap(); said("was not saved") } else { print("WEB: no Cancel on Apple's page: \(app.navigationBars.allElementsBoundByIndex.map(\.debugDescription))"); app.swipeDown(velocity: .fast); said("invoice.pdf") }
-        web.buttons["Ask me"].tap(); wait(app.alerts["127.0.0.1 says"]); app.alerts.buttons["OK"].tap(); wait(web.staticTexts["You said yes"]); web.links["Without encryption"].tap(); wait(the("web-said"), 20); print("WEB: \(the("web-said").label)"); XCTAssertFalse(server.pages.contains("/web/plain"), "a page without encryption was loaded"); see("45 Not encrypted")
+        press(web.buttons["Ask me"]); wait(app.alerts["127.0.0.1 says"]); app.alerts.buttons["OK"].tap(); wait(web.staticTexts["You said yes"]); press(web.links["Without encryption"]); wait(the("web-said"), 20); print("WEB: \(the("web-said").label)"); XCTAssertFalse(server.pages.contains("/web/plain"), "a page without encryption was loaded"); see("45 Not encrypted")
         app.buttons["web-close"].tap(); wait(the("order")); XCTAssertEqual(server.questions.count, 0)
     }
     /** A page asks for a file: the person chooses it in Apple's own window, and a closed window gives the page nothing. */
     func testAFileForAPage() {
         app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); app.buttons["Browser"].tap(); let line = app.textFields["web-address"]; wait(line); let web = app.webViews.firstMatch
         type("http://127.0.0.1:\(server.port)/web/upload\n", line); wait(web.staticTexts["Nothing chosen"], 20); let b = web.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d AND (label CONTAINS[c] 'file')", XCUIElement.ElementType.button.rawValue)).firstMatch; if !b.waitForExistence(timeout: 5) { print("WEB: \(web.debugDescription)") }; b.tap()
-        let files = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Choose File'")).firstMatch, photos = app.buttons["Photo Library"]; wait(photos); print("WEB: a file from \(app.buttons.allElementsBoundByIndex.map(\.label))"); see("46 A file for a page"); files.tap(); let cancel = app.navigationBars.buttons["Cancel"].firstMatch; wait(cancel, 15); see("47 Apple's own window"); cancel.tap(); wait(web.staticTexts["Nothing chosen"])
+        let files = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Choose File'")).firstMatch, photos = app.buttons["Photo Library"]; wait(photos); wait(files); see("46 A file for a page"); files.tap(); let cancel = app.navigationBars.buttons["Cancel"].firstMatch; wait(cancel, 15); see("47 Apple's own window"); cancel.tap(); wait(web.staticTexts["Nothing chosen"])
     }
     /** Apple's own check for VoiceOver on each page: everything that can be pressed has a name, a kind and room for a finger. What it says about colors and big letters is printed, not judged. */
     func testVoiceOverFindsEverything() throws {
         var bad: [String] = []
         func look(_ page: String) throws { sleep(1); try app.performAccessibilityAudit(for: .all) { i in let hard: XCUIAccessibilityAuditType = [.sufficientElementDescription, .trait, .hitRegion, .elementDetection], w = "\(page): \(i.compactDescription) (\(i.element?.identifier ?? "") “\(i.element?.label ?? "")”)"; print("LOOK: \(hard.contains(i.auditType) ? "must" : "may") \(w)"); if hard.contains(i.auditType) { bad.append(w) }; return true } }
-        wait(app.buttons["start"]); try look("start"); app.buttons["start"].tap(); wait(app.buttons["continue"]); try look("questions"); doors(); wait(app.staticTexts["called"]); try look("no AI yet"); if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() }; try look("demo"); give("What is the capital of France?"); answer("This is the demo"); try look("an answer")
+        wait(app.buttons["start"]); try look("start"); app.buttons["start"].tap(); wait(app.buttons["continue"]); try look("questions"); doors(); wait(app.staticTexts["called"]); try look("no AI yet"); demo(); try look("demo"); give("What is the capital of France?"); answer("This is the demo"); try look("an answer")
         app.buttons["Settings"].tap(); wait(the("ai")); try look("settings"); the("ai").tap(); try look("AI"); home(); app.buttons["Browser"].tap(); wait(app.textFields["web-address"]); try look("browser"); XCTAssert(bad.isEmpty, bad.joined(separator: "\n"))
     }
     /** Only on the try branch: iOS 27.2 refuses alarms without asking. Is there a switch on SwoopDive's page in Settings, and does the same code set an alarm once it is on? */

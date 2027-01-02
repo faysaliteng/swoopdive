@@ -107,17 +107,17 @@ jobs:
         timeout-minutes: 12
         run: *run
         env: { WHAT: SwoopDiveTests }
-      # A person may share only some contacts. A change of this permission ends the app, so these tests get a run of their own; without their words in the log they did not run.
+      # A person may share only some contacts. A test chooses one contact in Apple's own window, as a finger does, and the tests inside the app then run with this permission; without their words in the log they did not run.
       - name: With only some contacts shared
         if: ${{ !cancelled() }}
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
-          xcrun simctl privacy "$UDID" revoke contacts com.swoopdive.app; xcrun simctl privacy "$UDID" grant contacts-limited com.swoopdive.app; r=0
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath limited.xcresult -parallel-testing-enabled NO -only-testing:SwoopDiveTests/LimitedTests > Limited.log 2>&1 || r=$?
-          grep -E "✔|✘|error|LIMITED:|\*\* TEST" Limited.log || true; test "$(grep -c 'LIMITED:' Limited.log || true)" -ge 2 || { echo "These tests did not run."; exit 1; }; exit $r
+          r=0; go() { xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$1.xcresult" -parallel-testing-enabled NO -only-testing:"$2" > "$1.log" 2>&1 || r=$?; grep -E "✔|✘|error:|QUESTION:|LIMITED:|Test Case.*(passed|failed|skipped)|\*\* TEST" "$1.log" | cut -c1-900 || true; }
+          TEST_RUNNER_SOME=1 go some SwoopDiveUITests/AppTests/testOnlySomeContacts; go limited SwoopDiveTests/LimitedTests
+          test "$(grep -c 'LIMITED:' limited.log || true)" -ge 2 || { echo "The tests inside the app did not run."; exit 1; }; exit $r
       - name: Pictures
         if: always()
-        run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; cp busy-*.txt pictures/ 2>/dev/null || true; ls pictures | wc -l
+        run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; xcrun xcresulttool export attachments --path some.xcresult --output-path pictures/some || true; cp *.log pictures/; cp busy-*.txt pictures/ 2>/dev/null || true; ls pictures | wc -l
       - uses: actions/upload-artifact@v4
         if: always()
         with:

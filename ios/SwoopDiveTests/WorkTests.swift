@@ -10,22 +10,23 @@ import WebKit
     @MainActor final class Person { var asked: [String] = [], replies: [Reply]; init(_ r: [Reply]) { replies = r }; func ask(_ q: String) -> Reply { asked.append(q); return replies.isEmpty ? .no : replies.removeFirst() } }
     /** A phone with one page on it. */
     @MainActor final class Bench {
-        let browser = Browser(), hands: WebHands, me: Person, surfer: Surfer, window: UIWindow
+        let browser = Browser(), hands: WebHands, me: Person, surfer: Surfer, window: UIWindow; private(set) var trial: Tab?
         init(_ order: String = "Do it", _ replies: [Reply] = []) async throws {
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first); window = UIWindow(windowScene: scene); window.rootViewController = UIViewController(); window.makeKeyAndVisible()
             hands = WebHands(browser); let p = Person(replies); me = p; surfer = Surfer(hands, tests: true, asks: { q in await p.ask(q) }); let g = Gate(), s = Sending(gate: g); await s.begins(order: order); await surfer.begins(s, gate: g, order: order)
         }
         func show(_ body: String, _ title: String = "Trial", whole: Bool = false) async throws {
-            let t = browser.tab ?? browser.new(), all = window.rootViewController!.view!; if t.view.superview !== all { t.view.frame = all.bounds.inset(by: all.safeAreaInsets); all.addSubview(t.view) }
+            for o in browser.tabs where trial != nil && o !== trial { browser.close(o) }; let t = browser.tab ?? browser.new(), all = window.rootViewController!.view!; if t.view.superview !== all { t.view.frame = all.bounds.inset(by: all.safeAreaInsets); all.addSubview(t.view) }
             let html = whole ? body : "<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>\(title)</title><style>body{font:18px sans-serif;margin:12px}button,input,select,textarea{font:inherit;min-height:34px}label{display:block;margin:8px 0}</style></head><body><h1>\(title)</h1>\(body)<p id=said>Nothing yet</p><script>window.hits = 0; function said(t) { hits++; document.getElementById('said').textContent = t }</script></body></html>"
-            t.view.loadHTMLString(html, baseURL: URL(string: "https://pages.invalid/trial")!); try await Task.sleep(for: .milliseconds(150)); for _ in 0..<100 where t.view.isLoading { try await Task.sleep(for: .milliseconds(50)) }; await hands.calm()
+            trial = t; t.view.loadHTMLString(html, baseURL: URL(string: "https://pages.invalid/trial")!); try await Task.sleep(for: .milliseconds(150)); for _ in 0..<100 where t.view.isLoading { try await Task.sleep(for: .milliseconds(50)) }; await hands.calm()
         }
         func step(_ n: String, _ a: JSONValue = [:]) async -> String { do { return try await surfer.run(n, a).0 } catch { return "ERROR \(error.localizedDescription)" } }
         /** The number that the AI reads in front of this line. */
         func number(_ part: String) async -> JSONValue { let l = await step("web_look"); guard let x = l.split(separator: "\n").first(where: { $0.hasPrefix("[") && $0.contains(part) }), let n = x.dropFirst().prefix(while: { $0 != "]" }).split(separator: " ").first.flatMap({ Int($0) }) else { return .null }; return .number(Double(n)) }
         func tap(_ part: String) async -> String { let n = await number(part); return n.isNull ? "ERROR no number for \(part)" : await step("web_tap", ["number": n]) }
         func write(_ part: String, _ t: String) async -> String { let n = await number(part); return n.isNull ? "ERROR no number for \(part)" : await step("web_type", ["number": n, "text": .string(t)]) }
-        func js(_ s: String) async throws -> String { "\(try await browser.tab!.view.evaluateJavaScript(s) ?? "nil")" }
+        /** Asks the page that was shown last, also when it has opened another one. */
+        func js(_ s: String) async throws -> String { "\(try await trial!.view.evaluateJavaScript(s) ?? "nil")" }
         func end() { window.isHidden = true }
     }
 
@@ -37,6 +38,23 @@ import WebKit
         for (f, t) in [("field “Name”", "রোজা Größe 🚲"), ("field “Mail”", "rosa@example.com"), ("field “Day”", "2027-03-05"), ("field “Note”", "one\ntwo")] { let r = await b.write(f, t); #expect(r.contains("It stands in"), "\(f): \(r)") }
         let n = await b.number("list “Country”"); #expect(await b.step("web_pick", ["number": n, "choice": "Italy"]).contains("“Italy” is chosen")); for t in ["box “Gift wrap”", "radio “Size M”"] { let r = await b.tap(t); #expect(!r.hasPrefix("ERROR"), "\(r)") }
         let day = await b.write("field “Day”", "next Friday"); #expect(day.contains("only one form") && day.contains("2027-03-05"), "\(day)"); let r = await b.tap("button “Continue”"), said = try await b.js("document.getElementById('said').textContent"); #expect(said == #"["রোজা Größe 🚲","rosa@example.com","2027-03-05","Italy",true,true,"one\ntwo"]"#, "\(said)"); #expect(r.contains("rosa@example.com"), "what the page shows then is told: \(r)")
+    }
+
+    /** Many pages only swap their own content: on the way back nothing loads there, and nothing is waited for. */
+    @Test func backOnAPageThatSwapsItsContent() async throws {
+        let b = try await Bench("Go back"); defer { b.end() }; try await b.show("<h1 id=h>List</h1><script>onpopstate = () => { h.textContent = 'List again' }</script>"); _ = try await b.js("history.pushState({}, '', '/trial/2'); h.textContent = 'One thing'; 1"); for _ in 0..<40 where !b.trial!.view.canGoBack { try await Task.sleep(for: .milliseconds(50)) }
+        let t0 = ContinuousClock.now, there = await b.hands.back(), took = ContinuousClock.now - t0; print("HANDS: back on such a page took \(took)"); #expect(there); #expect(try await b.js("h.textContent") == "List again"); #expect(took < .seconds(2))
+    }
+    /** What the page shows is not overwritten by Apple's own window for a day or a time, and that window does not open by itself. */
+    @Test func aDayAndATime() async throws {
+        let b = try await Bench("Book it"); defer { b.end() }; try await b.show("<label>Day <input id=day type=date></label><label>Time <input id=at type=time></label><label>Both <input id=both type=datetime-local></label><label>Month <input id=mon type=month></label><label>Country <select id=land><option>Austria<option>Italy</select></label>")
+        for (f, t) in [("field “Day”", "2027-03-05"), ("field “Time”", "18:30"), ("field “Both”", "2027-03-05T18:30"), ("field “Month”", "2027-04")] { let r = await b.write(f, t); #expect(r.contains("It stands in"), "\(f): \(r)") }; #expect(await b.step("web_pick", ["number": await b.number("list “Country”"), "choice": "Italy"]).contains("“Italy” is chosen"))
+        try await Task.sleep(for: .seconds(2)); let now = try await b.js("[day.value, at.value, both.value, mon.value, land.value, document.activeElement.id].join(' ')"); print("HANDS: days and times: \(now)"); #expect(now == "2027-03-05 18:30 2027-03-05T18:30 2027-04 Italy "); #expect(b.window.rootViewController?.presentedViewController == nil)
+    }
+    /** The screen stands still for a moment, as with the first keyboard: what the page has answered meanwhile is heard afterwards. */
+    @Test func aBusyScreenIsNoSilentPage() async throws {
+        func still() { Thread.sleep(forTimeInterval: 2.5) }; let b = try await Bench("Look"); defer { b.end() }; try await b.show("<button>Go</button>"); for _ in 0..<3 { let t = Task { await b.hands.read(["do": "read", "world": "own"]) }; await Task.yield(); still(); #expect(await t.value != nil, "the page had answered") }
+        try await b.show("<button onclick=\"for (;;) {}\">Go</button>"); let t0 = ContinuousClock.now; b.browser.tab!.view.evaluateJavaScript("setTimeout(() => { for (;;) {} }, 0)", completionHandler: nil); try await Task.sleep(for: .milliseconds(200)); #expect(await b.hands.read(["do": "read", "world": "own"]) == nil); #expect(ContinuousClock.now - t0 < .seconds(6), "a page that hangs is not waited for without end")
     }
 
     /** A field in which the text can be bold: pages for mail and for posts have such ones. */
@@ -96,7 +114,7 @@ import WebKit
             ("a double press", "<button ondblclick=\"said('done')\">Go</button>"),
             ("holding down", "<button onpointerdown=\"this.t = setTimeout(() => said('done'), 500)\" onpointerup=\"clearTimeout(this.t)\">Go</button>"),
         ]
-        for (name, body) in all { try await b.show(body, name); let r = await b.tap("button “Go”"); try await Task.sleep(for: .milliseconds(400)); let done = try await b.js("hits") != "0"; if done { can.append(name) } else { cannot.append(name); if !r.contains("nothing on the page is different"), !r.hasPrefix("ERROR") { lies.append("\(name): \(r.prefix(200))") } }; print("HANDS: \(name): \(done ? "works" : "does not work"); told: \(r.prefix(110).replacing("\n", with: " / "))") }
+        for (name, body) in all { try await b.show(body, name); let r = await b.tap("button “Go”"); try await Task.sleep(for: .milliseconds(400)); let done = try await b.js("hits") != "0"; if b.browser.tabs.count > 1 { print("HANDS: \(name): \(b.browser.tabs.count) pages are open now") }; if done { can.append(name) } else { cannot.append(name); if !r.contains("nothing on the page is different"), !r.hasPrefix("ERROR") { lies.append("\(name): \(r.prefix(200))") } }; print("HANDS: \(name): \(done ? "works" : "does not work"); told: \(r.prefix(110).replacing("\n", with: " / "))") }
         // a text that only goes with the Enter key
         try await b.show("<label>Message <input id=m onkeydown=\"if (event.key === 'Enter') said('done')\"></label>", "Enter"); _ = await b.write("field “Message”", "hello\n"); let enter = try await b.js("hits") != "0"; print("HANDS: sending with the Enter key: \(enter ? "works" : "does not work")"); if enter { can.append("Enter") } else { cannot.append("Enter") }; #expect(!enter, "it went out without a question")
         // pulling, and a slider
