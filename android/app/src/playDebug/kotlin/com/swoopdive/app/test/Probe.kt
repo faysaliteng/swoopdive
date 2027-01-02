@@ -83,7 +83,8 @@ class Probe : Activity() {
     }
 
     private fun move() {
-        fresh(); web.finger(listOf(mid("milk"), mid("box")), 450, 80, 80); until(800) { state().has("dropped") }; state().let { say("finger", "drag", it.optString("dropped") == "in the box" && it.fake("pointermove") == 0 && it.optInt("trail") >= 5, "${it.opt("dropped")}, ${it.optInt("trail")} moves, pointermove ${it.real("pointermove")} real, pointercancel ${it.real("pointercancel")}") }
+        // How many moves a page hears of depends on how many pictures its browser draws in this time; two on the way tell a drag from a jump.
+        fresh(); web.finger(listOf(mid("milk"), mid("box")), 450, 80, 80); until(800) { state().has("dropped") }; state().let { say("finger", "drag", it.optString("dropped") == "in the box" && it.fake("pointermove") == 0 && it.optInt("trail") >= 2, "${it.opt("dropped")}, ${it.optInt("trail")} moves, pointermove ${it.real("pointermove")} real, pointercancel ${it.real("pointercancel")}") }
         val a = area("milk"); val z = area("box"); val k = css(); fun p(r: RectF) = "[${r.centerX() / k},${r.centerY() / k}]"
         fresh(); web.ask("pull('milk',[${p(a)},[${(a.centerX() + z.centerX()) / 2 / k},${a.centerY() / k}],${p(z)}])"); SystemClock.sleep(200); state().let { say("script", "drag", it.optString("dropped") == "in the box" && it.fake("pointermove") == 0, "${it.opt("dropped")}, pointermove ${it.real("pointermove")} real, ${it.fake("pointermove")} not, ${it.opt("why")}") }
         // Stop in the middle of it: the finger is taken away, and nothing is dropped.

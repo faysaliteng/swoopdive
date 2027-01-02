@@ -132,7 +132,12 @@ voice "And on again"; spoken "Hey SwoopDive, are you there?"; until_log 6 '^says
 hard=$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\r'); adb shell settings put secure show_ime_with_hard_keyboard 1 # an emulator says that it has real keys
 page; begin "The keyboard is up when the yes comes" ask "do fill Message = Keys up / click Send / scroll 30 / done Kim got: Keys up | sent"
 if until_log 40 '^box: ASKING .*SEND'; then
-  for i in 1 2 3 4 5 6 7 8 9 10; do keys=$(adb shell dumpsys input_method | grep -o 'mInputShown=true' | head -1); [ "$keys" ] && break; sleep 0.3; done; shot keyboard; [ "$keys" ] || echo "  ----  the keyboard did not come, so this proves nothing of it"
+  # On newer Androids it comes only when the person touches a field while they are asked.
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    keys=$(adb shell dumpsys input_method | grep -o 'mInputShown=true' | head -1); [ "$keys" ] && break
+    if [ $i = 3 ]; then order nodes > /dev/null; sleep 1; set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep 'hint=Message' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); fi
+    sleep 0.3
+  done; shot keyboard; if [ "$keys" ]; then ok "the keyboard is up"; else no "the keyboard is up"; fi
   order yes > /dev/null; until_log 30 '^end: '; has "the button is hit, and none of the keys" '^end: done=true'
 else no "it asks before it sends"; order stop > /dev/null; fi
 if [ "$hard" = null ]; then adb shell settings delete secure show_ime_with_hard_keyboard > /dev/null; else adb shell settings put secure show_ime_with_hard_keyboard "$hard"; fi
