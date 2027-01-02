@@ -33,8 +33,8 @@ interface Gate {
 /** What the person said: [now] in this job, [before] in the jobs before it in the same talk. */
 class Given(val now: List<String>, val before: List<String> = emptyList(), val sending: Sending = Sending(Gate.None)) { private val orders by lazy { sending.orders(now, before) }; val buys get() = orders.first; val wipes get() = orders.second }
 
-/** What a job left open, and what the person was told at its end. Kept in memory only, and after twelve hours nobody means it any more. */
-class Left(val kept: String, val answer: String, val done: Boolean, private val at: Long = System.currentTimeMillis()) { val fresh get() = System.currentTimeMillis() - at in 0..43_200_000L }
+/** What a job left open, and what the person was told at its end. [fields]: where its texts were written, as name and text. Kept in memory only, and after twelve hours nobody means it any more. */
+class Left(val kept: String, val answer: String, val done: Boolean, private val at: Long = System.currentTimeMillis(), val fields: List<Pair<String, String>> = emptyList()) { val fresh get() = System.currentTimeMillis() - at in 0..43_200_000L }
 
 /**
  * The rules for sending during one job, asked of the [gate]: may this text go out, and did it? [store]: a build for Google Play, where nothing goes out before the person has said yes
@@ -45,6 +45,8 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     var hand = false
     /** Has a text been written in this job, or was one left open before it? */
     private var open = false
+    /** The fields that were written in, in this job or before it where that is still open: name and text. */
+    private var fields = listOf<Pair<String, String>>()
     /** What the person was asked about last, and what they said yes to: text, place and button. Kept here too, for a gate that was late has forgotten it. */
     private var asked = ""; private var agreed = ""
 
@@ -53,7 +55,7 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     private fun ask(what: String, vararg more: Pair<String, Any?>): JSONObject? = try { gate.ask(question(what, *more))?.let { JSONObject(it) }?.takeIf { !it.has("error") } } catch (_: JSONException) { null }
 
     fun begins(order: String, before: List<String> = emptyList(), was: Left? = null) {
-        val left = was?.takeIf { it.fresh }; open = left != null
+        val left = was?.takeIf { it.fresh }; open = left != null; fields = left?.fields.orEmpty()
         tell("begin", "order" to order, "before" to JSONArray(before), "left" to left?.let { JSONObject(it.kept) }, "answer" to left?.answer, "done" to left?.done, "store" to store)
     }
     /** What the person's own words order: something to be bought, something to be deleted. No answer: neither, so they are asked. */
@@ -103,14 +105,17 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
 
     /** A text was written into this field. Nothing is told of a password. */
     fun wrote(text: String, t: Thing?, s: Screen, beside: Boolean) {
-        if (t?.kind == Kind.PASSWORD) return did(false); open = true
+        if (t?.kind == Kind.PASSWORD) return did(false); open = true; if (text.isNotBlank()) fields = (fields + ((t?.name ?: "") to flat(text))).takeLast(12)
         tell("wrote", "text" to text, "at" to at(s), "app" to "${s.app} ${s.pkg}", "field" to JSONObject().put("label", t?.name ?: "").put("many", t != null && t.area.h > s.h / 9), "beside" to beside)
     }
     /** Something was pressed that is no field: a button of this name, or Enter without one. */
     fun pressed(label: String, s: Screen, sends: Boolean) = tell("pressed", "label" to label, "at" to at(s), "sends" to sends)
     fun did(changed: Boolean) = tell("did", "changed" to changed)
 
-    private fun view(s: Screen) = JSONObject().put("app", "${s.app} ${s.pkg}").put("at", at(s)).put("fields", JSONArray(texts(s).map { it.value })).put("buttons", JSONArray(s.things.filter { it.control && !it.field && it.name.isNotEmpty() }.take(80).map { it.name })).put("hand", hand)
+    private fun flat(t: String) = t.trim().replace(SPACES, " ")
+    /** A phone shows only a piece of a page. While no field that was written in is in sight, the others (the address of the page, a search) say nothing of the text; then none is told, and that means "I cannot see it" and not "it has gone". */
+    private fun seen(s: Screen): List<String> { val near = fields.isEmpty() || s.things.any { t -> t.field && fields.any { (name, text) -> (name.isNotEmpty() && name == t.name) || flat(t.value).contains(text) } }; return if (near) texts(s).map { it.value } else emptyList() }
+    private fun view(s: Screen) = JSONObject().put("app", "${s.app} ${s.pkg}").put("at", at(s)).put("fields", JSONArray(seen(s))).put("buttons", JSONArray(s.things.filter { it.control && !it.field && it.name.isNotEmpty() }.take(80).map { it.name })).put("hand", hand)
     /** An answer for which the hands may have to look again: a text that was sent leaves its field only after a moment. */
     private fun slowly(first: JSONObject?, look: () -> Screen): JSONObject? { var a = first; for (i in 1..40) { a = if (a == null) return null else if (a.optBoolean("later")) ask("more") else if (a.optBoolean("look")) ask("more", "view" to view(look())) else return a }; return null }
 
@@ -123,7 +128,9 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
         return if (a.has("status")) End(null, a.optString("message"), a.optString("status") == "done") else End(null, say, true)
     }
     /** At the end of a job, for the next one. [last]: what the hands saw last. */
-    fun left(answer: String, done: Boolean, last: Screen): Left? = slowly(ask("left", "answer" to answer, "view" to view(last))) { last }?.optJSONObject("left")?.takeIf { it.optBoolean("open") || it.optBoolean("out") }?.let { Left(it.toString(), answer, done) }
+    fun left(answer: String, done: Boolean, last: Screen): Left? = slowly(ask("left", "answer" to answer, "view" to view(last))) { last }?.optJSONObject("left")?.takeIf { it.optBoolean("open") || it.optBoolean("out") }?.let { Left(it.toString(), answer, done, fields = fields) }
+
+    private companion object { val SPACES = Regex("\\s+") }
 }
 
 /**

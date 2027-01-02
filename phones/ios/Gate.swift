@@ -87,14 +87,14 @@ public struct Order: Sendable, Equatable {
 /** What the hands see of a page or an app, as far as sending is concerned. No passwords in it. */
 public struct Sight: Sendable {
     public struct Field: Sendable { public var label: String; public var text: String; public init(label: String = "", text: String) { self.label = label; self.text = text } }
-    /** `app`: its name; `at`: always the same way to name the place, of a web page its host; `title`: for the person; `to`: for whom it is, where the page says so beside no field (the name at the top of a chat); `buttons`: the names of what can be pressed; `hand`: has the person touched the page in this job? */
+    /** `app`: its name; `at`: always the same way to name the place, of a web page its host; `title`: for the person; `to`: for whom it is, where the page says so beside no field (the name at the top of a chat); `buttons`: the names of what can be pressed; `fields`: all that are in sight, the empty ones too, so that a text that has gone is not taken for one that is out of sight; `hand`: has the person touched the page in this job? */
     public var app: String; public var at: String; public var title: String; public var to: String; public var fields: [Field]; public var buttons: [String]; public var hand: Bool
     public init(app: String = "", at: String = "", title: String = "", to: String = "", fields: [Field] = [], buttons: [String] = [], hand: Bool = false) { self.app = app; self.at = at; self.title = title; self.to = to; self.fields = fields; self.buttons = buttons; self.hand = hand }
     var texts: [Field] { fields.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
 }
 
 /** What a job left open, and what the person was told at its end. Kept in memory only; after twelve hours nobody means it any more. */
-public struct Left: Sendable { let kept: String; let answer: String; let done: Bool; let at: Date; public var fresh: Bool { (0...43_200).contains(Date().timeIntervalSince(at)) } }
+public struct Left: Sendable { let kept: String; let answer: String; let done: Bool; let at: Date; let fields: [Sight.Field]; public var fresh: Bool { (0...43_200).contains(Date().timeIntervalSince(at)) } }
 
 /**
  * The rules for sending during one job. `store` is the way of the builds for a store, and on an iPhone there is no other: nothing goes out before the person has said yes to this very text
@@ -116,7 +116,7 @@ public actor Sending {
         /** `why`: tobacco, cannabis, drugs, weapons or betting. */
         case never(why: String, tell: String)
     }
-    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
+    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var fields: [Sight.Field] = [] /* where was written, in this job or before it where that is still open */; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
     public init(gate: Gate = Gate(), store: Bool = true) { self.gate = gate; self.store = store }
 
     private func question(_ what: String, _ more: [String: Any]) -> String { var q = more; q["do"] = what; q["said"] = said; return (try? JSONSerialization.data(withJSONObject: q)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
@@ -125,7 +125,7 @@ public actor Sending {
 
     /** `before`: the orders before this one in the same talk. */
     public func begins(order: String, before: [String] = [], was: Left? = nil) {
-        var q: [String: Any] = ["order": order, "before": before, "store": store]; let old = was.flatMap { $0.fresh ? $0 : nil }; open = old != nil
+        var q: [String: Any] = ["order": order, "before": before, "store": store]; let old = was.flatMap { $0.fresh ? $0 : nil }; open = old != nil; fields = old?.fields ?? []
         if let old, let kept = try? JSONSerialization.jsonObject(with: Data(old.kept.utf8)) { q["left"] = kept; q["answer"] = old.answer; q["done"] = old.done }; tell("begin", q)
     }
     /** Everything the person has said since the order. */
@@ -164,13 +164,16 @@ public actor Sending {
     }
 
     /** A text was written. Never called for a password or a card. `many`: the field has room for many lines; `beside`: a button that sends stands there too. */
-    public func wrote(_ text: String, label: String, hint: String = "", many: Bool, beside: Bool, in s: Sight) { open = true; tell("wrote", ["text": text, "at": s.at, "app": s.app, "field": ["label": label, "hint": hint, "many": many] as [String: Any], "beside": beside]) }
+    public func wrote(_ text: String, label: String, hint: String = "", many: Bool, beside: Bool, in s: Sight) { open = true; if !flat(text).isEmpty { fields = Array((fields + [.init(label: label, text: flat(text))]).suffix(12)) }; tell("wrote", ["text": text, "at": s.at, "app": s.app, "field": ["label": label, "hint": hint, "many": many] as [String: Any], "beside": beside]) }
     /** Something was pressed that is no field: a button of this name, or Enter without one. */
     public func pressed(_ label: String, sends: Bool, in s: Sight) { tell("pressed", ["label": label, "at": s.at, "sends": sends]) }
     /** Something else was done. `changed`: it can have changed what stands in a text. */
     public func did(changed: Bool) { tell("did", ["changed": changed]) }
 
-    private func view(_ s: Sight) -> [String: Any] { ["app": s.app, "at": s.at, "fields": s.texts.map(\.text), "buttons": Array(s.buttons.prefix(80)), "hand": s.hand] }
+    private func flat(_ t: String) -> String { t.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    /** A phone shows only a piece of a page. While no field that was written in is in sight, the others (a search, another form) say nothing of the text; then none is told, and that means "I cannot see it" and not "it has gone". */
+    private func seen(_ s: Sight) -> [String] { let near = fields.isEmpty || s.fields.contains { f in fields.contains { (!$0.label.isEmpty && $0.label == f.label) || flat(f.text).contains($0.text) } }; return near ? s.texts.map(\.text) : [] }
+    private func view(_ s: Sight) -> [String: Any] { ["app": s.app, "at": s.at, "fields": seen(s), "buttons": Array(s.buttons.prefix(80)), "hand": s.hand] }
     /** An answer for which the hands may have to look again: a text that was sent leaves its field only after a moment. */
     private func slowly(_ first: [String: Any]?, _ look: @Sendable () async -> Sight) async -> [String: Any]? {
         var a = first
@@ -188,6 +191,6 @@ public actor Sending {
     /** At the end of every job, for the next one. */
     public func left(answer: String, done: Bool, last: Sight) async -> Left? {
         guard let l = await slowly(ask("left", ["answer": answer, "view": view(last)]), { last })?["left"] as? [String: Any], l["open"] as? Bool == true || l["out"] as? Bool == true, let d = try? JSONSerialization.data(withJSONObject: l), let t = String(data: d, encoding: .utf8) else { return nil }
-        return Left(kept: t, answer: answer, done: done, at: Date())
+        return Left(kept: t, answer: answer, done: done, at: Date(), fields: fields)
     }
 }
