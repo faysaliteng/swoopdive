@@ -64,4 +64,8 @@ class SendingTest {
         fun pressed(): Sending { val s = written(); s.pressed("Send", web(news), true); return s }
         assertFalse("its label", true1(end(pressed(), "Message", web(news)))); assertTrue("new words", true1(end(pressed(), "Kim got it", web(news, "Kim got it")))); assertTrue("it has gone", true1(end(pressed(), "Message", web("")))); assertTrue("out of sight", true1(end(pressed(), "Message", web(null))))
     }
+    @Test fun `a draft from before is not forgotten when the rules do not answer at the end`() {
+        val a = Sending(NodeGate); a.begins("Write Kim: $news, but let me see it first"); val c = web(news); a.wrote(news, c.things.first { it.name == "Message" && it.field }, c, true); val one = a.left("It is written and not sent yet.", true, c)
+        val b = Sending(Late(setOf("left1"))); b.begins("what is the total?", was = one); val d = Sending(NodeGate); d.begins("what is the name of the shop?", was = b.left("24 euros", true, c)); assertTrue(press(d, c) is Verdict.No)
+    }
 }

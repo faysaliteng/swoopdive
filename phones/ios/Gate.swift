@@ -116,7 +116,7 @@ public actor Sending {
         /** `why`: tobacco, cannabis, drugs, weapons or betting. */
         case never(why: String, tell: String)
     }
-    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var fields: [Sight.Field] = [] /* where was written, in this job or before it where that is still open */; private var pressed = false; private var stood: [String] = [] /* was something pressed since a text was written, and the words right before the last writing or press that sends */; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
+    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var old: Left?; private var fields: [Sight.Field] = [] /* where was written, in this job or before it where that is still open */; private var pressed = false; private var stood: [String] = [] /* was something pressed since a text was written, and the words right before the last writing or press that sends */; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
     public init(gate: Gate = Gate(), store: Bool = true) { self.gate = gate; self.store = store }
 
     private func question(_ what: String, _ more: [String: Any]) -> String { var q = more; q["do"] = what; q["said"] = said; return (try? JSONSerialization.data(withJSONObject: q)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
@@ -125,7 +125,7 @@ public actor Sending {
 
     /** `before`: the orders before this one in the same talk. */
     public func begins(order: String, before: [String] = [], was: Left? = nil) {
-        var q: [String: Any] = ["order": order, "before": before, "store": store]; let old = was.flatMap { $0.fresh ? $0 : nil }; open = old != nil; fields = old?.fields ?? []
+        var q: [String: Any] = ["order": order, "before": before, "store": store]; let old = was.flatMap { $0.fresh ? $0 : nil }; open = old != nil; self.old = old; fields = old?.fields ?? []
         if let old, let kept = try? JSONSerialization.jsonObject(with: Data(old.kept.utf8)) { q["left"] = kept; q["answer"] = old.answer; q["done"] = old.done }; tell("begin", q)
     }
     /** Everything the person has said since the order. */
@@ -191,9 +191,10 @@ public actor Sending {
         if let t = a["tell"] as? String { return End(tell: t, say: say, done: true) }
         return End(tell: nil, say: a["message"] as? String ?? say, done: a["status"] as? String ?? "done" == "done")
     }
-    /** At the end of every job, for the next one. */
+    /** At the end of every job, for the next one. No answer: then what was open before counts as open still. */
     public func left(answer: String, done: Bool, last: Sight) async -> Left? {
-        guard let l = await slowly(ask("left", ["answer": answer, "view": view(last)]), { last })?["left"] as? [String: Any], l["open"] as? Bool == true || l["out"] as? Bool == true, let d = try? JSONSerialization.data(withJSONObject: l), let t = String(data: d, encoding: .utf8) else { return nil }
+        guard let a = await slowly(ask("left", ["answer": answer, "view": view(last)]), { last }) else { return old }
+        guard let l = a["left"] as? [String: Any], l["open"] as? Bool == true || l["out"] as? Bool == true, let d = try? JSONSerialization.data(withJSONObject: l), let t = String(data: d, encoding: .utf8) else { return nil }
         return Left(kept: t, answer: answer, done: done, at: Date(), fields: fields)
     }
 }
