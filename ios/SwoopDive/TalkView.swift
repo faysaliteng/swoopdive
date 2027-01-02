@@ -54,9 +54,9 @@ struct TalkView: View {
 
     private var foot: some View {
         VStack(spacing: 12) {
-            if case .pausing(let w) = model.state { HStack(spacing: 10) { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("pause"); Button("Do it now") { model.hurry() }.buttonStyle(Quiet()) }.padding(12).pane(18) }
+            if case .pausing(let w) = model.state { HStack(spacing: 10) { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("pause"); Button("Do it now") { model.hurry(w) }.buttonStyle(Quiet()) }.padding(12).pane(18) }
             else if case .asking(let w) = model.state {
-                VStack(alignment: .leading, spacing: 10) { ScrollView { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true); HStack { Button("No") { model.answer(false) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Spacer(); Button("Yes") { model.answer(true) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") } }.padding(12).pane(18)
+                VStack(alignment: .leading, spacing: 10) { ScrollView { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true); HStack { Button("No") { model.answer(false, to: w) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Spacer(); Button("Yes") { model.answer(true, to: w) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") } }.padding(12).pane(18)
             } else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }
             if model.demo, !busy, !model.chat.lines.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(Demo.orders, id: \.self) { o in Button(o) { Task { await model.order(o) } }.buttonStyle(Quiet()).fixedSize() } } }.accessibilityIdentifier("demo-orders") }
             HStack(alignment: .bottom, spacing: 10) {

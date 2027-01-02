@@ -5,6 +5,16 @@ import os
  * `seconds` nil: a question. It has no clock, and only the user's yes goes on. Silence is no yes, and nothing that an AI or a page says is one. */
 public struct Pause: Sendable, Equatable { public let words: String; public let seconds: Double?; public init(words: String, seconds: Double?) { self.words = words; self.seconds = seconds } }
 
+/** The question that stands on the screen, and whether an answer can be meant for it. Two steps in one answer of an AI ask one right after the other, in the same place: the second tap of a double tap, or a word that was said before the question stood there, is no yes to it. A no counts at once. */
+public struct Standing: Sendable {
+    /** Nobody reads a question and answers it in less. */
+    public static let READ = 0.6
+    private var words = "", since = -Double.infinity; public init() {}
+    public mutating func asks(_ w: String, at: Double) { words = w; since = at }
+    /** `to`: the words that stood beside the button. `at`: when it was pressed, or when the last word was said. */
+    public func counts(_ yes: Bool, to w: String? = nil, at: Double) -> Bool { (w == nil || w == words) && (!yes || at - since >= Self.READ) }
+}
+
 public enum Rules {
     public static let seconds = 3.0
     static let PAYS = words(#"pay|pays|payment|buy|purchase|order|checkout|transfer|send money|donate|bezahl\p{L}*|zahl\p{L}*|kauf\p{L}*|überweis\p{L}*|pagar|pago|comprar|payer|paiement|acheter|paga|płac\p{L}*|zapłać|kup|оплат\p{L}*|купи\p{L}*|"# + MORE, SIGNS)

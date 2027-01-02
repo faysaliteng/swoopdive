@@ -49,6 +49,17 @@ import Testing
         let both = MadeUpPhone(), d = desk(both, nap: { _ in }), e = await d.order("Go on", brain: client("anthropic", Script([.init(lines: claude(step: ("t1", "shortcut_run", ["name": "Pay the rent"]))), .init(lines: claude("Said."))]))) { e in if case .pause = e { await d.answer(false); await d.answer(true) } }; #expect(e == .done("Said.")); #expect(await both.shortcuts.isEmpty, "after a no nothing makes a yes of it")
         let (s, c) = await ask("calendar_delete", ["id": "E1"], false); #expect(s == .done("Said.")); #expect(await c.calendar.count == 1, "deleted after a no")
     }
+    /** Two steps in one answer of an AI ask one right after the other, in the same place. A yes to the first is none to the second. */
+    @Test func aYesIsOnlyForItsOwnQuestion() async {
+        let p = MadeUpPhone(), wire = Script([.init(lines: chat(steps: [("t1", "shortcut_run", #"{"name": "Pay the rent"}"#), ("t2", "shortcut_run", #"{"name": "Pay the gardener"}"#)])), .init(lines: chat("Said."))]), d = desk(p, nap: { _ in }), log = Log()
+        let first = "Shall I run “Pay the rent”? It may pay something.", o = await d.order("Go on", brain: client("other", wire)) { e in await log.add(e); if case .pause(let q) = e { await d.answer(true, to: first); if q.words != first { Task { try? await Task.sleep(for: .milliseconds(50)); await d.answer(true, to: first); await d.answer(false, to: q.words) } } } }
+        #expect(o == .done("Said.")); #expect(await p.shortcuts == ["Pay the rent"]); #expect(await log.events.filter { if case .pause = $0 { true } else { false } }.count == 2)
+    }
+    @Test func theSecondTapOfADoubleTap() {
+        var s = Standing(); #expect(s.counts(true, at: 5)); s.asks("Run A?", at: 10); #expect(!s.counts(true, to: "Run A?", at: 10.2)); #expect(s.counts(false, to: "Run A?", at: 10.01), "a no counts at once"); #expect(s.counts(true, to: "Run A?", at: 11))
+        s.asks("Run B?", at: 11.05); #expect(!s.counts(true, to: "Run B?", at: 11.2), "the second tap"); #expect(!s.counts(true, to: "Run A?", at: 13), "the button of the question before"); #expect(!s.counts(false, to: "Run A?", at: 13)); #expect(s.counts(true, to: "Run B?", at: 11.8))
+        s.asks("Run B?", at: 12); #expect(!s.counts(true, to: "Run B?", at: 12.1), "the same words, asked again"); #expect(!s.counts(true, at: 13.9 - 1.5), "said one and a half seconds ago"); #expect(s.counts(true, at: 14.5 - 1.5))
+    }
     @Test func silenceIsNoYes() async { let (_, ran, _) = await shortcut("Pay the rent", "Run Pay the rent") { d in try? await Task.sleep(for: .milliseconds(400)); await d.stop() }; #expect(ran.isEmpty, "the made-up clock lets three seconds pass at once; a question must not use it") }
     @Test func whatIsAYes() {
         for t in ["Yes", "yes, please", "Ja!", "OK", "Nova, yes", "হ্যাঁ", "はい"] { #expect(Words.answer(t, name: "Nova") == true, "\(t)") }; for t in ["No", "no thanks", "Nein", "нет"] { #expect(Words.answer(t, name: "Nova") == false, "\(t)") }; for t in ["", "yes but change the text", "What is the time?", "yesterday", "no idea what this is", "stop"] { #expect(Words.answer(t, name: "Nova") == nil, "\(t)") }

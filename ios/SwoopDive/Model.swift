@@ -44,6 +44,7 @@ import UIKit
     /** Something runs that a stop ends. */
     var works: Bool { switch state { case .thinking, .doing, .pausing, .asking, .speaking: true; default: false } }
     @ObservationIgnored private var sure: CheckedContinuation<Reply, Never>?
+    @ObservationIgnored private var stands = Standing()
 
     init(mic: (any Hearer)? = nil) {
         #if DEBUG
@@ -116,7 +117,7 @@ import UIKit
     /** One order from beginning to end → the answer. */
     @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
-        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; if case .asking = state, await answered(t) { return "" }; notice = nil; unshared = nil; Browser.shared.told = nil
+        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; if case .asking = state, await answered(t, spoken) { return "" }; notice = nil; unshared = nil; Browser.shared.told = nil
         if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); let r = set("own_name", n), a = r.hasPrefix("Not changed") ? r.replacingOccurrences(of: "Not changed: ", with: "") : "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         let more = More(); defer { more.end() }; var plain: Plain?
         if !busy, !(demo && Demo.knows(t)) { my.work += 1; let mine = my.work; mouth.stop(); state = .thinking; plain = await desk.plain(t, phone: String(listens.prefix(2)), alone: missing != nil || demo); guard mine == my.work else { return "Stopped." }; my.work = 0; look() } // what the phone can do by itself needs no AI, and nothing leaves it
@@ -144,12 +145,14 @@ import UIKit
         mouth.stop(); my.work = 0; asksConsent = nil; if let s = sure { sure = nil; s.resume(returning: .no) }; my.ears.clear(); hearing = ""; Task { await desk.stop() }
         switch state { case .pausing, .asking: notice = "Stopped before it was done."; default: break }; keep(); look()
     }
-    func hurry() { Task { await desk.hurry() } }
-    /** The yes or no to a question that stands there. */
-    func answer(_ yes: Bool) { mouth.stop(); state = .thinking; if let s = sure { sure = nil; s.resume(returning: yes ? .yes : .no) } else { Task { await desk.answer(yes) } } }
+    /** “Do it now”. */
+    func hurry(_ q: String) { guard stands.counts(true, to: q, at: clock) else { return }; Task { await desk.answer(true, to: q) } }
+    /** The yes or no to a question that stands there; `q`: to this one. */
+    func answer(_ yes: Bool, to q: String? = nil) { guard stands.counts(yes, to: q, at: clock) else { return }; mouth.stop(); state = .thinking; if let s = sure { sure = nil; s.resume(returning: yes ? .yes : .no) } else { Task { await desk.answer(yes, to: q) } } }
     /** Words instead of a button. Whether they are a yes is decided by the shared rules; before a page sends something, other words go to the AI in the same job and nothing goes out. False: they are no answer at all, but a new order. */
-    private func answered(_ t: String) async -> Bool {
-        let short = Words.answer(t, name: settings.name); guard let s = sure else { if let short { answer(short); return true }; guard await desk.isYes(t), case .asking = state else { return false }; answer(true); return true }
+    private func answered(_ t: String, _ spoken: Bool) async -> Bool {
+        let short = Words.answer(t, name: settings.name); if short != false, !stands.counts(true, at: clock - (spoken ? settings.pause : 0)) { if short == true { return true }; return await desk.isYes(t) } // said before the question stood there: a yes is none to this one, which stays, and anything else is a new order
+        guard let s = sure else { if let short { answer(short); return true }; let q = state; guard case .asking(let w) = q, await desk.isYes(t), state == q else { return false }; answer(true, to: w); return true }
         sure = nil; mouth.stop(); state = .thinking; if short == nil { chat.lines.append(Line(mine: true, text: t)) }; s.resume(returning: short == false ? .no : .said(Words.called(t, settings.name) ?? t)); return true
     }
     /** The same question in the middle of a step, before something is sent, accepted or deleted on a web page. */
@@ -160,14 +163,14 @@ import UIKit
         let a = await confirm(Services.browsing(who)); var yes = a == .yes; if case .said(let w) = a { yes = await desk.isYes(w) }; if yes { change { $0.browses.append(id) } }; return yes
     }
     /** A question that nobody can see gets no yes: the app comes to the front for it, or the answer is no. */
-    private func ask(_ words: String) { state = .asking(words); say(words); if UIApplication.shared.applicationState == .background { Task { do { guard let f = Front.shared.forward else { throw CancellationError() }; try await f() } catch { answer(false) } } } }
+    private func ask(_ words: String) { stands.asks(words, at: clock); state = .asking(words); say(words); if UIApplication.shared.applicationState == .background { Task { do { guard let f = Front.shared.forward else { throw CancellationError() }; try await f() } catch { answer(false, to: words) } } } }
 
     private func happened(_ e: Event, _ mine: Int) {
         guard mine == my.work else { return }
         switch e {
         case .words(let w): write(w); for s in my.sentences.add(w) { say(s) }
         case .step(let n, let about): if let r = my.sentences.finish() { say(r) }; my.gap = true; state = .doing(Steps.words(n, about))
-        case .pause(let p): if p.seconds == nil { ask(p.words) } else { state = .pausing(p.words); say(p.words) }
+        case .pause(let p): if p.seconds == nil { ask(p.words) } else { stands.asks(p.words, at: clock); state = .pausing(p.words); say(p.words) }
         case .go, .did: state = .thinking
         }
     }
