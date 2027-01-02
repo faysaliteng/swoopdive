@@ -112,7 +112,7 @@ voice() { echo "$1"; mark; }
 allowed() { adb shell dumpsys package "$PKG" | grep "RECORD_AUDIO: granted=true" | grep -v ONE_TIME > /dev/null; }
 # The person answers Android's own question: with a finger where the phone says that the button is, and from Android 14 on, where only the person sees it, with the keys for its first button. Only "While using the app" counts.
 echo "The microphone, for the first time"; order auto > /dev/null; order account > /dev/null; order close > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" --ez microphone true > /dev/null; sleep 3; shot microphone; order nodes > /dev/null; sleep 1
-set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep -i 'text=While using the app' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); if [ $# = 4 ]; then adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); else adb shell input keyevent TAB; sleep 1; shot microphone-key; adb shell input keyevent ENTER; fi; sleep 2
+set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep -i 'text=While using the app' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); if [ $# = 4 ]; then adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); else for i in 1 2 3; do adb shell dumpsys window | grep mCurrentFocus | grep -i permission > /dev/null || break; adb shell input keyevent TAB; sleep 1; shot microphone-key; adb shell input keyevent ENTER; sleep 2; done; fi; sleep 2 # the first Tab may only wake the focus; a pressed button ends the question
 if allowed; then ok "Android asks, and the person allows it"; else no "Android asks, and the person allows it"; adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; fi
 echo "        the microphone: $(adb shell appops get "$PKG" RECORD_AUDIO | tr -d '\r' | tr '\n' ' ')"; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
 voice "Talk in the room"; spoken "what a nice day, open the window"; sleep 3; hasnt "nothing of it is taken" '^heard: |^AI is told'; hasnt "and it was heard" 'nobody listens'
@@ -129,11 +129,13 @@ voice "Small talk"; spoken "Hey SwoopDive, what time is it?"; until_log 6 '^says
 adb shell input keyevent SLEEP; sleep 2; voice "The screen is off"; spoken "Hey SwoopDive, open Settings"; sleep 3; has "nobody listens" 'nobody listens'; adb shell input keyevent WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
 voice "And on again"; spoken "Hey SwoopDive, are you there?"; until_log 6 '^says aloud'; has "it listens again" '^says aloud: Yes, I am here'
 
+hard=$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\r'); adb shell settings put secure show_ime_with_hard_keyboard 1 # an emulator says that it has real keys
 page; begin "The keyboard is up when the yes comes" ask "do fill Message = Keys up / click Send / scroll 30 / done Kim got: Keys up | sent"
 if until_log 40 '^box: ASKING .*SEND'; then
   for i in 1 2 3 4 5 6 7 8 9 10; do keys=$(adb shell dumpsys input_method | grep -o 'mInputShown=true' | head -1); [ "$keys" ] && break; sleep 0.3; done; shot keyboard; [ "$keys" ] || echo "  ----  the keyboard did not come, so this proves nothing of it"
   order yes > /dev/null; until_log 30 '^end: '; has "the button is hit, and none of the keys" '^end: done=true'
 else no "it asks before it sends"; order stop > /dev/null; fi
+if [ "$hard" = null ]; then adb shell settings delete secure show_ime_with_hard_keyboard > /dev/null; else adb shell settings put secure show_ime_with_hard_keyboard "$hard"; fi
 
 # How fast the hands are: from the look at the screen before a step to its end, as the app measures it. The AI's own time is not in it.
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"
