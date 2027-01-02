@@ -3,7 +3,7 @@ import XCTest
 /** The whole app, by finger and eye, with an AI that reads from a script. */
 @MainActor final class AppTests: XCTestCase {
     private var app: XCUIApplication!, server: Server!; nonisolated private let springboard = "com.apple.springboard"
-    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launch() }
+    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launchEnvironment["SWOOP_BEAT"] = "1"; app.launch() }
     override func tearDown() async throws { server.stop(); app.terminate() }
 
     private func see(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
@@ -38,7 +38,7 @@ import XCTest
     func testWhoReadsFurtherUpStaysThere() {
         begin(); home(); give("Tell me a long story", agree: true); answer("word250", 60); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 5)); let order = app.staticTexts["mine"].firstMatch, more = app.buttons["answer-more"].firstMatch; func place(_ e: XCUIElement) -> Double { e.exists ? e.frame.midY : -1 }
         app.scrollViews.firstMatch.swipeUp(); sleep(1); the("order").tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10); sleep(1); let end = app.staticTexts.matching(identifier: "answer").firstMatch.frame.maxY, line = the("order").frame.minY; print("SCREEN: at the end, with a keyboard: the answer ends at \(end), the field begins at \(line), “more” \(place(more))"); XCTAssertLessThan(end, line, "the end went behind the field")
-        for _ in 0..<8 where !(order.exists && order.isHittable && place(order) > 150) { app.scrollViews.firstMatch.swipeDown() }; sleep(1); XCTAssertFalse(app.keyboards.firstMatch.exists, "the finger did not put the keyboard away"); let was = place(order); XCTAssert(order.isHittable); the("order").tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10)); sleep(1); print("SCREEN: further up: the order stood at \(was), with a keyboard at \(place(order))"); XCTAssert(order.exists && order.isHittable, "the reader was pulled down"); XCTAssertEqual(place(order), was, accuracy: 60); see("5 Reading further up")
+        let talk = app.scrollViews.firstMatch; talk.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))) /* down into the keyboard, as one puts it away */; XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the finger did not put the keyboard away"); for _ in 0..<12 where !(order.exists && order.isHittable && place(order) > 150) { talk.swipeDown() }; sleep(1); let was = place(order); XCTAssert(order.isHittable); the("order").tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10)); sleep(1); print("SCREEN: further up: the order stood at \(was), with a keyboard at \(place(order))"); XCTAssert(order.exists && order.isHittable, "the reader was pulled down"); XCTAssertEqual(place(order), was, accuracy: 60); see("5 Reading further up")
     }
     /** Who leaves the page while the key is still tried must not be offered to save it as a password: from there it would go to the person's other devices. */
     func testTheKeyIsNoPassword() {
