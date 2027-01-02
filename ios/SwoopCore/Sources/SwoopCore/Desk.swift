@@ -72,7 +72,7 @@ public actor Desk {
     /** “Do it now” instead of waiting, and the yes to a question. */
     public func hurry() { answer(true) }
     /** The user's yes or no to what stands there now. */
-    public func answer(_ yes: Bool) { let e = early; early = nil; e?.go.resume(returning: yes) }
+    public func answer(_ yes: Bool) { if let e = early { early = nil; e.go.resume(returning: yes) } else if announced { reply = yes && reply != false } }
 
     public func order(_ text: String, pictures: [Picture] = [], brain: any Brain, tell: @escaping @Sendable (Event) async -> Void) async -> Outcome {
         let asked = stops; if let r = running { r.cancel(); answer(false); _ = await r.value; if stops != asked { return .stopped("") } } // a stop meanwhile is meant for the waiting order as well
@@ -93,7 +93,7 @@ public actor Desk {
                     if Task.isCancelled { throw Halted(begun: false) }; let w = await held.take(); if !w.isEmpty { await said.add(w); await tell(.words(w)) }; await said.part(); let thing = await doer.thing(c); await tell(.step(c.name, thing.isEmpty ? Self.about(c) : thing))
                     guard let why = await promptly({ await drafts.hold(c, gate, rules) ?? "" }) else { throw Halted(begun: false) }; if !why.isEmpty { await tell(.did(c.name, false)); return Result1(id: c.id, name: c.name, text: why, failed: true, plain: why) }
                     if let p = Rules.pause(c, thing: thing, order: text) {
-                        await tell(.pause(p)); let yes = await self.wait(p.seconds); if Task.isCancelled { throw Halted(begun: false) }; await tell(.go)
+                        await self.announce(); await tell(.pause(p)); let yes = await self.wait(p.seconds); if Task.isCancelled { throw Halted(begun: false) }; await tell(.go)
                         if !yes { await tell(.did(c.name, false)); return Result1(id: c.id, name: c.name, text: "Not done: the user said no. Do not try it in another way; ask them what they want instead.", failed: true) }
                     }
                     if Task.isCancelled { throw Halted(begun: false) }
@@ -119,11 +119,14 @@ public actor Desk {
     /** Words that answer "Send it?" or another question, decided by the shared rules. */
     public func isYes(_ words: String) async -> Bool { await Spare.shared.gate.yes(words, to: "ask") }
 
+    /** From here on an answer counts, also one that comes before the question has begun to wait for it. */
+    private func announce() { announced = true; reply = nil }
+    private var announced = false, reply: Bool?
     /** True: the time is over, or the user said yes. Without a time only a yes ends it well. */
     private func wait(_ seconds: Double?) async -> Bool {
         let nap = self.nap; tickets += 1; let ticket = tickets
         return await withTaskCancellationHandler { await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            if Task.isCancelled { c.resume(returning: false); return }
+            announced = false; if Task.isCancelled { c.resume(returning: false); return }; if let r = reply { reply = nil; c.resume(returning: r); return }
             early = (ticket, c); if let seconds { Task { try? await nap(seconds); self.over(ticket, true) } }
         } } onCancel: { Task { await self.over(ticket, false) } }
     }

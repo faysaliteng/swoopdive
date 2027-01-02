@@ -39,6 +39,15 @@ import Testing
         let (o, no, l) = await shortcut("Send my place", "Run Send my place") { await $0.answer(false) }; #expect(no.isEmpty && o == .done("Said.") && l.contains(.did("shortcut_run", false)))
         let (s, none, _) = await shortcut("Pay the rent", "Run Pay the rent") { await $0.stop() }; #expect(none.isEmpty); if case .stopped = s {} else { Issue.record("\(s)") }
     }
+    /** An answer that comes in the very moment in which the question is asked, before anybody waits for it, counts like every other. The app gives one itself: a question that nobody can see gets a no. */
+    @Test func anAnswerInTheSameMoment() async {
+        func ask(_ name: String, _ args: JSONValue, _ answer: Bool) async -> (Outcome, MadeUpPhone) {
+            let p = MadeUpPhone(calendar: [HandsTests().dentist]), wire = Script([.init(lines: claude(step: ("t1", name, args))), .init(lines: claude("Said."))]), d = desk(p, nap: { _ in try await Task.sleep(for: .milliseconds(300)) }); let t = Task { await d.order("Go on", brain: client("anthropic", wire)) { e in if case .pause = e { await d.answer(answer) } } }, end = Task { try await Task.sleep(for: .seconds(3)); await d.stop() }; let o = await t.value; end.cancel(); return (o, p)
+        }
+        let (o, p) = await ask("shortcut_run", ["name": "Pay the rent"], true); #expect(o == .done("Said."), "the yes was lost, and the question stood there for ever"); #expect(await p.shortcuts == ["Pay the rent"])
+        let (q, r) = await ask("shortcut_run", ["name": "Pay the rent"], false); #expect(q == .done("Said."), "the no was lost"); #expect(await r.shortcuts.isEmpty)
+        let (s, c) = await ask("calendar_delete", ["id": "E1"], false); #expect(s == .done("Said.")); #expect(await c.calendar.count == 1, "deleted after a no")
+    }
     @Test func silenceIsNoYes() async { let (_, ran, _) = await shortcut("Pay the rent", "Run Pay the rent") { d in try? await Task.sleep(for: .milliseconds(400)); await d.stop() }; #expect(ran.isEmpty, "the made-up clock lets three seconds pass at once; a question must not use it") }
     @Test func whatIsAYes() {
         for t in ["Yes", "yes, please", "Ja!", "OK", "Nova, yes", "হ্যাঁ", "はい"] { #expect(Words.answer(t, name: "Nova") == true, "\(t)") }; for t in ["No", "no thanks", "Nein", "нет"] { #expect(Words.answer(t, name: "Nova") == false, "\(t)") }; for t in ["", "yes but change the text", "What is the time?", "yesterday", "no idea what this is", "stop"] { #expect(Words.answer(t, name: "Nova") == nil, "\(t)") }
