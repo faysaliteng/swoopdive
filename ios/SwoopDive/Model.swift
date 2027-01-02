@@ -38,9 +38,11 @@ import UIKit
     private static let rest = Listening.REST
     #endif
     /** What a job needs while it runs, and nobody has to see. */
-    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, after: String?, loudAt = 0.0, gap = false, aloud = true, away = false, talks = 0, watch: [any NSObjectProtocol] = [] }
+    private struct Inner { var sentences = Sentences(), ears = Listening(), ticks: Task<Void, Never>?, work = 0, works = 0, after: String?, loudAt = 0.0, gap = false, aloud = true, away = false, talks = 0, watch: [any NSObjectProtocol] = [] }
     @ObservationIgnored private var my = Inner()
     private var busy: Bool { my.work != 0 }
+    /** Every order gets a number that was never given before: what one that was stopped still says must not be taken for the next one. */
+    private func begin() -> Int { my.works += 1; my.work = my.works; return my.works }
     /** Something runs that a stop ends. */
     var works: Bool { switch state { case .thinking, .doing, .pausing, .asking, .speaking: true; default: false } }
     @ObservationIgnored private var sure: CheckedContinuation<Reply, Never>?
@@ -120,12 +122,12 @@ import UIKit
         if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; if case .asking = state, await answered(t, spoken) { return "" }; notice = nil; unshared = nil; Browser.shared.told = nil
         if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); let r = set("own_name", n), a = r.hasPrefix("Not changed") ? r.replacingOccurrences(of: "Not changed: ", with: "") : "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
         let more = More(); defer { more.end() }; var plain: Plain?
-        if !busy, !(demo && Demo.knows(t)) { my.work += 1; let mine = my.work; mouth.stop(); state = .thinking; plain = await desk.plain(t, phone: String(listens.prefix(2)), alone: missing != nil || demo); guard mine == my.work else { return "Stopped." }; my.work = 0; look() } // what the phone can do by itself needs no AI, and nothing leaves it
+        if !busy, !(demo && Demo.knows(t)) { let mine = begin(); mouth.stop(); state = .thinking; plain = await desk.plain(t, phone: String(listens.prefix(2)), alone: missing != nil || demo); guard mine == my.work else { return "Stopped." }; my.work = 0; look() } // what the phone can do by itself needs no AI, and nothing leaves it
         if plain == nil, let m = missing { notice = "\(m) Without one I only do plain orders, such as “\(Plain.ideas[1])” or “\(Plain.ideas[2])”."; return m }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
         if plain == nil, !local, !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
 
-        mouth.stop(); my.work += 1; let mine = my.work; my.aloud = aloud; my.sentences = Sentences(); my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
+        mouth.stop(); let mine = begin(); my.aloud = aloud; my.sentences = Sentences(); my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
         do { brain = try plain ?? self.brain() } catch { my.work = 0; look(); notice = error.localizedDescription; return error.localizedDescription }
         await desk.change(system: Prompt.system(settings, memory: memory, skills: skills, small: brain.small, web: WebHands.there))
         let o = await desk.order(t, brain: brain) { [weak self] e in await self?.happened(e, mine) }
