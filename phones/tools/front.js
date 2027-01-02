@@ -10,8 +10,8 @@ const ours = (t) => t.replace('; where you write lines, begin with this one, the
 let un = null; let job = null;
 const words = () => [job.order, ...job.said]; const hear = (q) => { if (!un) throw new Error('no job has begun'); if (q.said) job.said = list(q.said); };
 
-/** What the hands see now, as unsent.js wants it: { app, at, fields: the texts in the fields, buttons: the names of what can be pressed, hand: has the person touched the screen since the text was written }. */
-const seen = (v) => { if (!v) return null; const t = list(v.buttons); const sends = chats(v) || t.some(sends1); return { at: text(v.at), fields: list(v.fields), names: t, button: sends || t.some(sending.replies), sends, hand: !!v.hand, chat: chats(v) }; };
+/** What the hands see now, as unsent.js wants it: { app, at, fields: the texts in the fields, buttons: the names of what can be pressed, hand: has the person touched the screen since the text was written, piece: no field that was written in is in sight, so nobody knows what stands beside it }. A phone shows a piece of a page: a button that sends, once seen beside the text, is still there when it is covered or scrolled away. */
+const seen = (v) => { if (!v) return null; const t = list(v.buttons); const sends = chats(v) || t.some(sends1) || (!!job && job.near !== null && job.near === text(v.at)); return { at: text(v.at), fields: list(v.fields), names: t, button: sends || t.some(sending.replies) || (v.piece === true ? null : false), sends, hand: !!v.hand, chat: chats(v) }; };
 const chats = (q) => need('gate').isChatApp({ name: text(q.app) });
 /** Words as in a text, and not the name of a town in a field (live-loop.js); and a field to search with. */
 const prose = (s) => (/\s/.test(s) && (s.length >= 20 || s.split(/\s+/).length >= 4)) || /[\u3040-\u30ff\u3400-\u9fff]{6}/.test(s); const SEEKS = /search|find|address|url|suche|buscar|recherch|cerca|szukaj|поиск|搜|検索|검색|بحث|खोज|খুঁজ/i;
@@ -49,11 +49,11 @@ const DO = {
   begin(q) {
     const order = text(q.order); const old = q.left || null; const answer = text(q.answer); const waits1 = answer ? sending.waitsFor({ said: answer, wipes: true }) : ''; const bids = !!still(old) && !['pay', 'delete', 'send'].includes(waits1) && sending.bids(order);
     const open1 = bids || ((!waits1 || waits1 === 'ask') && !!old && !!old.waits && (q.done !== false || !!old.owed) && !sending.asks(sending.unquoted(answer)) && !sending.lauds(order) && (!old.by || !!old.owed) && !!sending.lets(order, { waits: 'send' }) && !sending.lets(order, { waits: '' }));
-    const waits = open1 ? 'send' : waits1; const yes = waits === 'send' && !!sending.lets(order, { waits }); job = { order, said: list(q.said), settled: [], typed: '', before: old ? [] : list(q.before), store: !!q.store, asked: '', agreed: '' }; un = createUnsent(); open = null; un.begin({ order, said: () => job.said, before: old, yes, asked: waits1 === 'send' }); return { yes };
+    const waits = open1 ? 'send' : waits1; const yes = waits === 'send' && !!sending.lets(order, { waits }); job = { order, said: list(q.said), settled: [], typed: '', before: old ? [] : list(q.before), store: !!q.store, asked: '', agreed: '', near: null }; un = createUnsent(); open = null; un.begin({ order, said: () => job.said, before: old, yes, asked: waits1 === 'send' }); return { yes };
   },
   /** A text was written. `field`: { label, hint, many: has it room for many lines }, `beside`: does a button that sends stand there too. Of a password nothing is told. */
   wrote(q) {
-    hear(q); const t = text(q.text).trim(); const f = q.field || {}; const e = { kind: f.many ? 'text area' : 'text field', label: text(f.label), placeholder: text(f.hint) };
+    hear(q); if (q.beside) job.near = text(q.at); else if (job.near !== text(q.at)) job.near = null; const t = text(q.text).trim(); const f = q.field || {}; const e = { kind: f.many ? 'text area' : 'text field', label: text(f.label), placeholder: text(f.hint) };
     if (t && !SEEKS.test(`${e.label} ${e.placeholder}`) && (f.many || prose(t) || (field.said(t) && (q.beside || chats(q) || field.writesIn(e))))) { job.typed = t.slice(0, 300); un.wrote(job.typed, text(q.at), !chats(q) && field.plain(e, !prose(t))); }
     un.acted(); un.touched(/[\p{L}\p{N}]/u.test(t)); return {};
   },

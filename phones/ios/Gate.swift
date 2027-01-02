@@ -172,8 +172,8 @@ public actor Sending {
 
     private func flat(_ t: String) -> String { t.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     /** A phone shows only a piece of a page. While no field that was written in is in sight, the others (a search, another form) say nothing of the text; then none is told, and that means "I cannot see it" and not "it has gone". */
-    private func seen(_ s: Sight) -> [String] { let near = fields.isEmpty || s.fields.contains { f in fields.contains { (!$0.label.isEmpty && $0.label == f.label) || flat(f.text).contains($0.text) } }; return near ? s.texts.map(\.text) : [] }
-    private func view(_ s: Sight) -> [String: Any] { ["app": s.app, "at": s.at, "fields": seen(s), "buttons": Array(s.buttons.prefix(80)), "hand": s.hand] }
+    private func near(_ s: Sight) -> Bool { fields.isEmpty || s.fields.contains { f in fields.contains { (!$0.label.isEmpty && $0.label == f.label) || flat(f.text).contains($0.text) } } }
+    private func view(_ s: Sight) -> [String: Any] { ["app": s.app, "at": s.at, "fields": near(s) ? s.texts.map(\.text) : [], "piece": !near(s), "buttons": Array(s.buttons.prefix(80)), "hand": s.hand] }
     /** An answer for which the hands may have to look again: a text that was sent leaves its field only after a moment. */
     private func slowly(_ first: [String: Any]?, _ look: @Sendable () async -> Sight) async -> [String: Any]? {
         var a = first

@@ -116,8 +116,8 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
 
     private fun flat(t: String) = t.trim().replace(SPACES, " ")
     /** A phone shows only a piece of a page. While no field that was written in is in sight, the others (the address of the page, a search) say nothing of the text; then none is told, and that means "I cannot see it" and not "it has gone". */
-    private fun seen(s: Screen): List<String> { val near = fields.isEmpty() || s.things.any { t -> t.field && fields.any { (name, text) -> (name.isNotEmpty() && name == t.name) || flat(t.value).contains(text) } }; return if (near) texts(s).map { it.value } else emptyList() }
-    private fun view(s: Screen) = JSONObject().put("app", "${s.app} ${s.pkg}").put("at", at(s)).put("fields", JSONArray(seen(s))).put("buttons", JSONArray(s.things.filter { it.control && !it.field && it.name.isNotEmpty() }.take(80).map { it.name })).put("hand", hand)
+    private fun near(s: Screen) = fields.isEmpty() || s.things.any { t -> t.field && fields.any { (name, text) -> (name.isNotEmpty() && name == t.name) || flat(t.value).contains(text) } }
+    private fun view(s: Screen) = JSONObject().put("app", "${s.app} ${s.pkg}").put("at", at(s)).put("fields", JSONArray(if (near(s)) texts(s).map { it.value } else emptyList())).put("piece", !near(s)).put("buttons", JSONArray(s.things.filter { it.control && !it.field && it.name.isNotEmpty() }.take(80).map { it.name })).put("hand", hand)
     /** An answer for which the hands may have to look again: a text that was sent leaves its field only after a moment. */
     private fun slowly(first: JSONObject?, look: () -> Screen): JSONObject? { var a = first; for (i in 1..40) { a = if (a == null) return null else if (a.optBoolean("later")) ask("more") else if (a.optBoolean("look")) ask("more", "view" to view(look())) else return a }; return null }
 

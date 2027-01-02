@@ -238,7 +238,7 @@ The file sets one function, `swoopRules(text)`. Text in is JSON, text out is JSO
 | `doubt` | it does not press, and tells the AI `tell`. The same press a second time gets `""`: the AI has decided |
 | no answer | it asks the person |
 
-`VIEW` is what the hands see now: `{"app":"name package","at":"…","fields":[texts in the fields, no passwords],"buttons":[names of what can be pressed],"hand":has the person touched the screen in this job}`.
+`VIEW` is what the hands see now: `{"app":"name package","at":"…","fields":[texts in the fields, no passwords],"buttons":[names of what can be pressed],"hand":has the person touched the screen in this job,"piece":true when no field that was written in is in sight}`.
 
 `ends` and `left` may have to look again, because a text that was sent leaves its field only after a moment. After `{"later":true}` ask `{"do":"more"}` in a **new** call into the engine (what waits inside it goes on between two calls). After `{"look":true}` wait 200 ms, look at the screen and ask `{"do":"more","view":VIEW}`. At most five looks follow. In the end `ends` gives
 
