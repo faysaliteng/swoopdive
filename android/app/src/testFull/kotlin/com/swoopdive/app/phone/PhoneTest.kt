@@ -79,11 +79,15 @@ class PhoneTest {
         while (done < g.size) {
             val d = g[done++]; val at = FloatArray(2); PathMeasure(android.graphics.Path(d.description().getStroke(0).path).apply { lineTo(-1f, -1f) }, false).getPosTan(0f, at, null); val x = at[0].toInt(); val y = at[1].toInt(); taps += x to y
             if (inWay > 0) { inWay--; touch(find(box()) { it is android.widget.EditText }!!, at[0], at[1]); d.callback()?.onCompleted(d.description()); continue }
+            if (keysFor > 0 && y >= 1400) { keysHit++; d.callback()?.onCompleted(d.description()); continue }
             if (fieldAt.contains(x, y)) focused = true else if (sendAt.contains(x, y)) sent = true else if (wifiAt.contains(x, y)) wifi = !wifi
             d.callback()?.onCompleted(d.description())
         }
-        Phone.now = listOf(app()) + besides()
+        if (keysFor > 0 && shown.lastOrNull()?.phase == Phase.WORKING) keysFor--
+        Phone.now = listOf(app()) + besides() + if (keysFor > 0) listOf(window(9, Rect(0, 1400, 1080, 2400), null).also { shadowOf(it).setType(AccessibilityWindowInfo.TYPE_INPUT_METHOD) }) else emptyList()
     }
+    /** So many turns long the phone's keyboard still lies over the lower part of the screen after SwoopDive works again, and so many fingers came down on it. */
+    private var keysFor = 0; private var keysHit = 0
     private fun turn(ms: Long = 10) { world(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); Thread.sleep(3) }
     private fun until(what: String, most: Long = 20000, f: () -> Boolean) { val e = System.currentTimeMillis() + most; while (!f()) { turn(); assertTrue("never: $what; the box: ${shown.lastOrNull()}; the end: $end; the AI was told: $asked", System.currentTimeMillis() < e) } }
 
@@ -174,6 +178,14 @@ class PhoneTest {
     }
     @Test(timeout = 60000) fun `the switch in the box`() { s.desk.open(); turn(); press("Auto"); assertEquals(Mode.AUTO, s.desk.prefs.mode); press("Ask first"); assertEquals(Mode.ASK, s.desk.prefs.mode); picture("box-idle") }
     @Test(timeout = 60000) fun `the window of a password manager is not read`() { pkg = "com.x8bit.bitwarden"; job("Copy my password", "stop I cannot see it."); until("the end") { end != null }; assertTrue(asked[0], asked[0].contains("hidden from you")); assertFalse(asked[0].contains("Wi-Fi")) }
+    @Test(timeout = 60000) fun `after the yes the finger waits until the keyboard is away`() {
+        job("Tell Kim hello", "fill Message = Hello Kim\nclick Send\ndone Sent at | Kim has your message."); until("the question") { shown.any { it.phase == Phase.ASKING } }; keysFor = 40; turn(); press("Yes, send"); until("the end") { end != null }; turn()
+        assertEquals("fingers on the keyboard", 0, keysHit); assertEquals(0, keysFor); assertTrue(end!!.say, end!!.done); assertTrue(sent)
+    }
+    @Test(timeout = 60000) fun `a keyboard that stays is never pressed, and the AI is told`() {
+        job("Tell Kim hello", "fill Message = Hello Kim\nclick Send\ndone Sent at | Kim has your message."); until("the question") { shown.any { it.phase == Phase.ASKING } }; keysFor = 1000000; turn(); press("Yes, send"); until("the end") { end != null }; turn()
+        assertEquals("fingers on the keyboard", 0, keysHit); assertFalse(sent); assertFalse(end!!.done); assertTrue("$asked", asked.any { it.contains("the phone did not take the click") })
+    }
     @Test(timeout = 60000) fun `passwords, password managers and windows nobody can read are black in a picture`() {
         val secret = Rect(40, 900, 1040, 1040); val vault = Rect(0, 1700, 1080, 2000); val unknown = Rect(0, 2050, 1080, 2300); val pictures = ArrayList<ByteArray>()
         besides = { listOf(

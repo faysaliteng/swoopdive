@@ -129,6 +129,12 @@ voice "Small talk"; spoken "Hey SwoopDive, what time is it?"; until_log 6 '^says
 adb shell input keyevent SLEEP; sleep 2; voice "The screen is off"; spoken "Hey SwoopDive, open Settings"; sleep 3; has "nobody listens" 'nobody listens'; adb shell input keyevent WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
 voice "And on again"; spoken "Hey SwoopDive, are you there?"; until_log 6 '^says aloud'; has "it listens again" '^says aloud: Yes, I am here'
 
+page; begin "The keyboard is up when the yes comes" ask "do fill Message = Keys up / click Send / scroll 30 / done Kim got: Keys up | sent"
+if until_log 40 '^box: ASKING .*SEND'; then
+  for i in 1 2 3 4 5 6 7 8 9 10; do keys=$(adb shell dumpsys input_method | grep -o 'mInputShown=true' | head -1); [ "$keys" ] && break; sleep 0.3; done; shot keyboard; [ "$keys" ] || echo "  ----  the keyboard did not come, so this proves nothing of it"
+  order yes > /dev/null; until_log 30 '^end: '; has "the button is hit, and none of the keys" '^end: done=true'
+else no "it asks before it sends"; order stop > /dev/null; fi
+
 # How fast the hands are: from the look at the screen before a step to its end, as the app measures it. The AI's own time is not in it.
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"
 has "ten steps in a row" '^end: done=true'
