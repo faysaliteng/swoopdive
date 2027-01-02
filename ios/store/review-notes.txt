@@ -1,8 +1,9 @@
 WHAT IT IS
-SwoopDive is a voice assistant for adults. You say or type an order; it answers aloud and does what iOS allows: calendar, reminders, alarms, looking up a contact, preparing a message (the person presses Send in Apple's own sheet), calls, opening apps, a small browser that the person uses by hand. It is free. No account, no ads, no in-app purchase. The source is open (MIT): https://github.com/faysaliteng/swoopdive
+SwoopDive is a voice assistant for adults. You say or type an order; it answers aloud and does what iOS allows: calendar, reminders, alarms, looking up a contact, preparing a message (the person presses Send in Apple's own sheet), calls, opening apps, and working on websites in its own browser (WKWebView). It is free. No account, no ads, no in-app purchase. The source is open (MIT): https://github.com/faysaliteng/swoopdive
 
 HOW TO SEE EVERYTHING WITHOUT A KEY
 We give you no key: the makers of the AI services do not let us pass one on. You do not need one.
+0. On every device plain orders work at once, without any AI: "Set a timer for ten minutes", "Remind me tomorrow at nine to water the plants", "What is on my calendar today?", "Show me the way to Central Park".
 1. On an iPhone with Apple Intelligence, Apple's on-device model is already chosen. Say or type any order from PLEASE TRY.
 2. On every other device, the page after the name offers "Try the demo, without an AI". It is also in Settings (gear) > AI > "Demo, without an AI". The demo is named as a demo on the screen. It does real things with fifteen fixed orders and uses no AI service. For "Run my shortcut Pay the demo", first make a shortcut with that name.
 [APPLE'S ANSWER ABOUT THE DEMO MODE, 2.1(a): DATE AND CASE NUMBER]
@@ -29,7 +30,7 @@ Alarms: AlarmKit, only for alarms the person orders.
 Camera: one photo, asked for with the first photo.
 
 WHAT IT DOES NOT DO
-It sends no message by itself, does not pay, does not read other apps and does not run in the background.
+It sends no message by itself, does not pay, does not read other apps and does not run in the background. In its browser the AI may work only after the person has agreed to that once. Before a page sends, accepts or deletes something, the person sees the text and the receiver and says yes. The button that pays, passwords, cards and codes are always left to the person. It does not help to buy tobacco, vapes, cannabis, prescription medicine or weapons, nor to bet. Files are saved only after a yes, never sound or films.
 
 SAFETY
 The "..." menu under each answer has "Report this answer". The person sees what is sent before it goes. Instructions in the app forbid sexual content, help with self-harm, and firm medical, legal or financial advice. A line on the screen says that an AI answers and can be wrong.

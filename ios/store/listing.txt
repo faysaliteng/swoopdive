@@ -16,7 +16,7 @@ DESCRIPTION (at most 4000 characters)
 Talk to your iPhone in plain sentences, and SwoopDive does what iOS allows an app to do.
 
 WHAT IT NEEDS
-On iPhones with Apple Intelligence it works without a key, with Apple's model on the iPhone. On other iPhones you need a key from your own account with an AI service. Without either you can look at the demo with fixed orders. SwoopDive is for people of 18 and over.
+Plain orders, such as an alarm, a timer, a reminder, a call, the way to a place or what is in your calendar, work at once on every iPhone, without an AI and without a key. For free sentences it needs an AI: Apple's model on iPhones with Apple Intelligence, or a service where you have an account and a key of your own. There is also a demo with fixed orders. SwoopDive is for people of 18 and over.
 
 WHAT IT DOES
 - Calendar: says what is on, adds, moves and deletes entries.
@@ -24,7 +24,7 @@ WHAT IT DOES
 - Finds a person in your contacts and starts a call. Your iPhone asks once more before it calls.
 - Writes a message or a mail. You read it and press Send yourself.
 - Shows the way, opens apps it knows, runs your own shortcuts.
-- Reads a web page to you, and has a small browser that you use by hand.
+- Works on websites in its own browser: reads, fills in forms, presses buttons. You can also use it by hand.
 - Looks at a photo that you choose, if your AI can.
 - Remembers what you tell it to remember, and forgets it again.
 - Starts with Siri: "Talk to SwoopDive."
@@ -32,7 +32,8 @@ WHAT IT DOES
 YOU STAY IN CHARGE
 - "Stop" ends everything at once, in the middle of a word.
 - Before it deletes something you did not name, it waits three seconds.
-- It does not pay. A shortcut that may pay or send something waits for your yes.
+- Before a website sends, accepts or deletes something, you see what it is, and only your yes lets it go. A shortcut that may pay or send something waits for your yes, too.
+- It never presses the button that pays, and never fills in passwords, cards or codes.
 - Its microphone is on only while SwoopDive is on the screen.
 
 YOUR DATA
