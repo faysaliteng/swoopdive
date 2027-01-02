@@ -44,7 +44,7 @@ struct TalkView: View {
                     if model.missing != nil, !model.chat.lines.isEmpty || model.notice != nil { Button("Choose an AI") { page = .service }.buttonStyle(Quiet()) }
                     Color.clear.frame(height: 1).id("end")
                 }.padding(16)
-            }.scrollDismissesKeyboard(.interactively).onChange(of: model.chat.lines.last?.text) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.notice) { r.scrollTo("end", anchor: .bottom) }
+            }.scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.always).simultaneousGesture(TapGesture().onEnded { typing = false }, including: typing ? .all : .subviews) /* a talk that fits on the page could not be pulled, and the keyboard stayed for good; a touch beside the field puts it away too */.onChange(of: model.chat.lines.last?.text) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.notice) { r.scrollTo("end", anchor: .bottom) }.onChange(of: model.unshared) { r.scrollTo("end", anchor: .bottom) }
             // Each talk has a page of its own that begins at its end, an empty one at its top. Who stands at the end stays there when the keyboard comes: without this it pushed the last 250 to 600 points out of sight, and with Apple's own anchor for it still up to 584.
             .defaultScrollAnchor(model.chat.lines.isEmpty ? .top : .bottom, for: .initialOffset)
             .onScrollGeometryChange(for: Room.self) { Room(high: $0.containerSize.height, all: $0.contentSize.height, at: $0.contentOffset.y, left: $0.contentSize.height + $0.contentInsets.bottom - $0.contentOffset.y - $0.containerSize.height) } action: { old, new in if new.high != old.high, old.left < 60, !new.wentUp(from: old), !model.chat.lines.isEmpty { r.scrollTo("end", anchor: .bottom) } }
@@ -54,7 +54,7 @@ struct TalkView: View {
 
     private var foot: some View {
         VStack(spacing: 12) {
-            if case .pausing(let w) = model.state { HStack(spacing: 10) { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("pause"); Button("Do it now") { model.hurry(w) }.buttonStyle(Quiet()) }.padding(12).pane(18) }
+            if case .pausing(let w) = model.state { HStack(spacing: 10) { ScrollView { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("pause") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true) /* never cut: on the small screen of an iPhone Duo it ended in the middle of the name of what is deleted */; Button("Do it now") { model.hurry(w) }.buttonStyle(Quiet()) }.padding(12).pane(18) }
             else if case .asking(let w) = model.state {
                 VStack(alignment: .leading, spacing: 10) { ScrollView { Text(w).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true); HStack { Button("No") { model.answer(false, to: w) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Spacer(); Button("Yes") { model.answer(true, to: w) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") } }.padding(12).pane(18)
             } else if let s = status { Text(s).font(.subheadline).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).contentTransition(.opacity).accessibilityIdentifier("status") }

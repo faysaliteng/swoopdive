@@ -1,6 +1,6 @@
 # SwoopDive for iPhone, in the making
 
-There is nothing to install yet. This is the source of version 0.1, for people who want to look or build it.
+There is nothing to install yet. This is the source of version 1.0, for people who want to look or build it.
 
 You say or type what you want; it answers aloud, in your language, and does what an iPhone lets an app do. "Stop" ends everything at once. The first start asks only what you want to call it.
 

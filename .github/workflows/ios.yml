@@ -32,7 +32,8 @@ jobs:
       - name: The shared rules and the shared reader of pages, which need the whole machine
         if: ${{ !cancelled() }}
         working-directory: ios/SwoopCore
-        run: swift test --no-parallel --filter 'GateTests|ReaderTests'
+        run: | # the reader gives up a page after half a second, so it goes first and alone: after the gate's engines it once did not get to the end of the long page here
+          r=0; swift test --no-parallel --filter ReaderTests || r=$?; swift test --no-parallel --filter GateTests || r=$?; exit $r
       - name: The shared parts are the shared ones
         if: ${{ !cancelled() }}
         run: |

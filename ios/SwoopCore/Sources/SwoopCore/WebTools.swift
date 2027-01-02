@@ -173,7 +173,7 @@ public actor Surfer {
 
     private func label(_ t: Reading.Thing) -> String { Reading.flat(t.name.isEmpty ? t.says.isEmpty ? t.hint.isEmpty ? t.kind : t.hint : t.says : t.name, 80) }
     private func look() async throws -> Reading {
-        last = nil; for n in 0..<2 { if let a = await page.read(["do": "read", "world": "own"]), let r = Reading(a) { if !r.ready, n == 0 { await page.calm(); continue }; if !tests, !r.host.isEmpty, Web.isPrivate(r.host) { throw No(Web.HOME) }; last = r; seen = r; return r }; try Task.checkCancellation(); await page.calm() }
+        last = nil; for n in 0..<2 { if let a = await page.read(["do": "read", "world": "own", "ms": 500]), let r = Reading(a) { if !r.ready, n == 0 { await page.calm(); continue }; if !tests, !r.host.isEmpty, Web.isPrivate(r.host) { throw No(Web.HOME) }; last = r; seen = r; return r }; try Task.checkCancellation(); await page.calm() }
         throw No("The page could not be read.")
     }
     private func thing(_ n: Int?) throws -> (Reading.Thing, Reading) {

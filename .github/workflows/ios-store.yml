@@ -29,7 +29,7 @@ jobs:
           id=; for r in $rs; do if id=$(xcrun simctl create "store $1" "com.apple.CoreSimulator.SimDeviceType.$1" "$r"); then echo "$1 on $r" >&2; break; else id=; echo "$1 not on $r" >&2; fi; done; [ -n "$id" ]; xcrun simctl bootstatus "$id" -b > /dev/null; xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/SwoopDive.app
           for what in calendar reminders contacts microphone; do xcrun simctl privacy "$id" grant $what com.swoopdive.app; done
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 > /dev/null || true
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState discharging --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 > /dev/null || true
           echo "$id"
           SH
       - name: Pictures on three phones
