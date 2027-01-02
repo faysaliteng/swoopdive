@@ -61,12 +61,14 @@ if until_log 30 '^box: ASKING .*PAY'; then ok "it asks all the same"; shot pays;
 begin "Auto: paying what was ordered, and a no in the three seconds" auto "do note buy it / click Place order // stop not paid"
 if until_log 30 '^box: ASKING .*PAY'; then ok "it says so first"; order say "no" > /dev/null; until_log 30 '^end: '; has "the AI hears the no" 'the person was asked and said no'; hasnt "nothing is ordered" '"Order 77'; else no "it says so first"; order stop > /dev/null; fi
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
-job "Auto: paying what was ordered" auto "do note buy it / click Place order / scroll 20 / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
+job "Auto: paying what was ordered" auto "do note buy it / click Place order / scroll 20 / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; has "the rules are ready when the job begins" '^rules: \{"do":"words".* in [0-9]{1,3} ms$'; page
 
 job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boat leaves at nine on Sunday / done Message | The message is sent. // done Message | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears the truth" '^end: .*It is not sent( yet|: nothing was pressed)'
+# The same when the text is out of sight, and the AI takes any words of the page for a proof.
+job "Sent, says the AI, and the text is out of sight" auto "do fill Message = The boat leaves at ten on Sunday / scroll -60 / done Full name | The message is sent. // done Full name | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears that nothing was pressed" '^end: .*[Nn]othing was pressed|^end: .*It is not sent yet'; hasnt "and not that it is sent" '^end: done=true .*The message is sent\.$'
 # The computer's rules for sending in this phone's own web view: every case of phones/cases, and what happens when the file is not there or hangs.
 echo "The rules for sending"; mark; order gate > /dev/null; until_log 300 '^gate: through' || no "it comes to an end"; log | grep '^gate: ' | sed 's/^/        /'; has "every answer is the computer's" '^gate: [0-9]{4} answers, 0 wrong'
-for w in empty broken "without an end"; do has "with a file that is $w the person is asked" "^gate: with a file that is $w: the person is asked"; done; has "a request made by hand is seen" '^GET /by-hand'; hasnt "the web view makes none" '^GET /went-out'
+for w in empty broken "without an end"; do has "with a file that is $w the person is asked" "^gate: with a file that is $w: the person is asked"; done; has "a slow start is not begun anew" '^gate: with a slow start: .* the second is there$'; has "a request made by hand is seen" '^GET /by-hand'; hasnt "the web view makes none" '^GET /went-out'
 echo "The reader of web pages in this phone's own web view"; mark; order pages > /dev/null; until_log 120 '^pages: through' || no "it comes to an end"; log | grep '^pages: ' | sed 's/^/        /'; has "every page is read as on the computer" '^pages: [0-9]+ things, 0 wrong'
 order gate off > /dev/null; begin "Auto without the rules: sending" auto "do fill Message = Hello all / click Send // done Message | over"
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks all the same"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no nothing is sent" '"Kim got: Hello all'; else no "it asks all the same"; order stop > /dev/null; fi; order gate on > /dev/null; page
@@ -133,12 +135,17 @@ hard=$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\r'); 
 page; begin "The keyboard is up when the yes comes" ask "do fill Message = Keys up / click Send / scroll 30 / done Kim got: Keys up | sent"
 if until_log 40 '^box: ASKING .*SEND'; then
   # On newer Androids it comes only when the person touches a field while they are asked.
+  keys() { adb shell dumpsys input_method | grep 'mInputShown=true' > /dev/null; }
+  touches() { [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }; aside() { [ $# = 4 ] && adb shell input tap $(($1 + 60)) $(($2 - 150)); sleep 0.5; } # beside the field stands the headline
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    keys=$(adb shell dumpsys input_method | grep -o 'mInputShown=true' | head -1); [ "$keys" ] && break
-    if [ $i = 3 ]; then order nodes > /dev/null; sleep 1; set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep 'hint=Message' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); fi
+    keys && break
+    if [ $i = 3 ]; then order nodes > /dev/null; sleep 1; set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep 'hint=Message' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); touches "$@"; fi
+    if [ $i = 6 ]; then aside "$@"; touches "$@"; fi # Android 16: the browser takes it for shown already, until the field is left
     sleep 0.3
-  done; shot keyboard; if [ "$keys" ]; then ok "the keyboard is up"; else no "the keyboard is up"; fi
+  done; shot keyboard; if keys; then ok "the keyboard is up"; else no "the keyboard is up"; fi
   order yes > /dev/null; until_log 30 '^end: '; has "the button is hit, and none of the keys" '^end: done=true'
+  order nodes > /dev/null; sleep 1; set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep 'hint=Message' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p')
+  touches "$@"; sleep 2; if keys; then echo "  ----  after the job the keyboard comes at the first touch of a field"; else aside "$@"; touches "$@"; sleep 2; if keys; then echo "  ----  after the job the keyboard comes only at the second touch of a field"; else echo "  ----  after the job the keyboard does not come"; fi; shot keyboard-after; fi; adb shell input keyevent HOME; sleep 1
 else no "it asks before it sends"; order stop > /dev/null; fi
 if [ "$hard" = null ]; then adb shell settings delete secure show_ime_with_hard_keyboard > /dev/null; else adb shell settings put secure show_ime_with_hard_keyboard "$hard"; fi
 

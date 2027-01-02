@@ -50,6 +50,25 @@ struct GateTests {
         let l = await s.left(answer: "It is written and not sent yet. Shall I send it?", done: true, last: chat); #expect(l != nil)
         let next = Sending(); await next.begins(order: "yes", was: l); guard case .ask = await next.may(chat, label: "Send", sends: true) else { Issue.record("in a store build it is shown once more"); return }
     }
+    @Test func `a draft that is only out of sight is not forgotten, and one that is gone is`() async {
+        func look(_ text: String?) -> Sight { var s = chat; s.fields = [.init(label: "Search", text: "blue jacket")] + (text.map { [.init(label: "Message", text: $0)] } ?? []); return s }
+        func later(_ between: Sight) async -> Sending.May {
+            let c = look("hello there Kim, I come at six"); let a = Sending(store: false); await a.begins(order: "Write Kim that I come at six, but let me see it first"); await a.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: c); let one = await a.left(answer: "It is written and not sent yet.", done: true, last: c)
+            let b = Sending(store: false); await b.begins(order: "what is the total?", was: one); let two = await b.left(answer: "24 euros", done: true, last: between); let d = Sending(store: false); await d.begins(order: "what is the name of the shop?", was: two); return await d.may(c, label: "Send", sends: true)
+        }
+        if case .held = await later(look("hello there Kim, I come at six")) {} else { Issue.record("in sight") }; if case .held = await later(look(nil)) {} else { Issue.record("out of sight") }; #expect(await later(look("")) == .goes)
+    }
+    @Test func `words that prove nothing do not make it sent`() async {
+        let news = "hello there Kim, I come at six"; func web(_ text: String?, _ got: String? = nil) -> Sight { var s = chat; s.fields = [.init(label: "Search", text: "blue jacket")] + (text.map { [.init(label: "Message", text: $0)] } ?? []); s.words = ["Shop", "Message"] + (got.map { [$0] } ?? []); if text == nil { s.buttons = ["Order"] }; return s }
+        func written(press: Bool, hand: Bool = false) async -> Sending { let s = Sending(store: false); await s.begins(order: "Tell Kim: \(news)"); await s.wrote(news, label: "Message", many: true, beside: true, in: web("")); if press { await s.pressed("Send", sends: true, in: web(news)) }; return s }
+        func plain(_ s: Sending, _ proof: String, _ now: Sight) async -> Bool { var e = await s.ends("The message is sent.", proof: proof, now: now) { now }; if e.tell != nil { e = await s.ends("The message is sent.", proof: proof, now: now) { now } }; return e == .init(tell: nil, say: "The message is sent.", done: true) }
+        for now in [web(news), web(""), web(nil)] { for proof in ["Message", "Shop", "Order total", ""] { #expect(await !plain(written(press: false), proof, now), "\(proof)") } }
+        var hers = web("", "Kim got it"); hers.hand = true; #expect(await plain(written(press: false), "Kim got it", hers)); #expect(await !plain(written(press: true), "Message", web(news))); #expect(await plain(written(press: true), "Kim got it", web(news, "Kim got it"))); #expect(await plain(written(press: true), "Message", web(""))); #expect(await plain(written(press: true), "Message", web(nil)))
+    }
+    @Test func `a draft from before is not forgotten when the rules do not answer at the end`() async {
+        let a = Sending(store: false); await a.begins(order: "Write Kim that I come at six, but let me see it first"); await a.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); let one = await a.left(answer: "It is written and not sent yet.", done: true, last: chat)
+        let b = Sending(gate: late([0], dead: true), store: false); await b.begins(order: "what is the total?", was: one); let two = await b.left(answer: "24 euros", done: true, last: chat); let d = Sending(store: false); await d.begins(order: "what is the name of the shop?", was: two); guard case .held = await d.may(chat, label: "Send", sends: true) else { Issue.record("it was forgotten"); return }
+    }
     @Test func `sent is not said when nothing was pressed`() async {
         let s = Sending(); await s.begins(order: "Tell Kim that I come at six"); await s.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); let see = chat
         let one = await s.ends("The message is sent.", now: see) { see }; #expect(one.tell?.contains("Not the end yet") == true); let two = await s.ends("The message is sent.", now: see) { see }; #expect(two.tell == nil); #expect(!two.done); #expect(two.say.contains("not sent"))

@@ -46,8 +46,8 @@ class Desk(private val g: Ground) : BoxTalk {
         fun gone(d: Desk) { if (live !== d) return; live = null; d.close(); onLive?.invoke() }
     }
 
-    fun open() { prefs.boxOn = true; box.mode(prefs.mode); box.show(); settle(); ears() }
-    fun close() { stop(); tick(false); main.removeCallbacks(earAgain); voice.stop(); mouth.close(); box.remove(); pointer.remove(); Notice.remove(s) }
+    fun open() { prefs.boxOn = true; box.mode(prefs.mode); box.show(); settle(); ears(); Ahead.ready(s, gates) }
+    fun close() { stop(); Ahead.drop(); tick(false); main.removeCallbacks(earAgain); voice.stop(); mouth.close(); box.remove(); pointer.remove(); Notice.remove(s) }
 
     /** Everything that the person may have changed in the settings. */
     fun settle() {
@@ -71,7 +71,7 @@ class Desk(private val g: Ground) : BoxTalk {
         val rules = Rules(s.packageName, s.getString(R.string.app_name), Only.ANSWERS.isNotEmpty() && prefs.answers, prefs.payAsk); val a = account ?: prefs.account()
         val real = if (account != null || prefs.ready) AiClient(a) { d -> if (account == null) prefs.door = d } else null
         val ai = if (plan != null) QuickAi(plan.lines, Quick.says(plan, language(order)), real) else real!!
-        val lines = ArrayList<String>(); lastLines = lines; val gate = gates(s); if (plan == null) gate.warm()
+        val lines = ArrayList<String>(); lastLines = lines; val gate = if (plan == null) Ahead.take(s, gates).also { it.warm() } else gates(s)
         val inner = g.hands(rules, c); val hands = object : Hands by inner { override fun did(line: String, ms: Long) { steps++; synchronized(lines) { lines += line }; inner.did(line, ms) } }
         val about = listOf(store.memory.told(), store.skills.told(order)).filter { it.isNotEmpty() }.joinToString("\n\n")
         val job = Job(order.trim(), hands, ai, rules, c, prefs.pictures, store.sessions.talk(), "Now it is ${java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())}. The phone is set to ${Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)}; the person is answered in the language of their job.", about, self, gate, left, Only.STORE)
@@ -79,7 +79,7 @@ class Desk(private val g: Ground) : BoxTalk {
         g.listen(true); pointer.show(); box.begins(); Notice.show(s); keyboard(Phase.WORKING); ears()
         Thread({
             val o = try { job.run() } catch (e: Exception) { Outcome(false, s.getString(R.string.broke, e.javaClass.simpleName)) }
-            main.post { over(order, c, o) }; val l = job.left(o); main.post { left = l }; gate.close()
+            main.post { over(order, c, o) }; val l = job.left(o); gate.close(); main.post { left = l; if (box.shown) Ahead.ready(s, gates) }
         }, "swoopdive-job").start()
     }
     private fun language(t: String) = Mouth.byScript(t) ?: Locale.getDefault().language
@@ -213,7 +213,7 @@ class Desk(private val g: Ground) : BoxTalk {
         ears()
     }
     /** Its ground is there: the app was opened, or the service began after the phone was switched on or after an update. */
-    fun begin() { if (prefs.agreed && prefs.ready && prefs.boxOn) { box.show(); settle(); hidden = true; screen(true) } }
+    fun begin() { if (prefs.agreed && prefs.ready && prefs.boxOn) { box.show(); settle(); hidden = true; screen(true); Ahead.ready(s, gates) } }
 
     private fun heard(h: Heard) {
         watch?.heard(h); val c = control
