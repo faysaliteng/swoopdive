@@ -187,10 +187,14 @@ class WebGate(private val context: Context, private val waitMs: Long = 2000, pri
     }
     private fun begin(w: WebView) {
         val file = try { rules() } catch (_: java.io.IOException) { "" }; begun = true
-        w.evaluateJavascript(file) { if (w === web) { ready = true; told.forEach { run(it) {} }; waiting.forEach { (q, back) -> run(q, back) }; waiting.clear() } }
+        w.evaluateJavascript(file) { if (w === web) { ready = true; if (told.isEmpty() && waiting.isEmpty()) PRACTICE.forEach { run(it) {} }; told.forEach { run(it) {} }; waiting.forEach { (q, back) -> run(q, back) }; waiting.clear() } }
     }
     private fun fell() { falls++; drop() }
     private fun drop() { val w = web; web = null; begun = false; ready = false; waiting.forEach { (_, back) -> back(null) }; waiting.clear(); w?.destroy() }
 
-    private companion object { const val PAGE = "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\"><title>rules</title>" }
+    private companion object {
+        /** Started ahead, it answers these while nobody waits. The first question of all costs a slow phone a second, for only then the long patterns are made ready. They leave nothing behind: no job begins with them. */
+        val PRACTICE = listOf("{\"do\":\"words\",\"now\":[\"write Kim that I come, and buy it\"],\"before\":[\"draft a mail\"]}", "{\"do\":\"claims\",\"say\":\"The message is sent.\"}", "{\"do\":\"waits\",\"say\":\"Shall I send it?\"}", "{\"do\":\"yes\",\"to\":\"send\",\"words\":\"yes, send it\"}")
+        const val PAGE = "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\"><title>rules</title>"
+    }
 }
