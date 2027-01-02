@@ -54,7 +54,8 @@ import Testing
         var told = 0; let m = Mouth(Throat(read: { Thread.sleep(forTimeInterval: 3); return Throat.apple() }), patience: 1); m.late = { told += 1 }; let t = Date(); m.say("One.", or: "en-US", chosen: "", speed: 1); #expect(m.speaking); m.stop(); #expect(!m.speaking); m.say("Two.", or: "en-US", chosen: "", speed: 1); #expect(Date().timeIntervalSince(t) < 0.3)
         for _ in 0..<100 where m.speaking { try await Task.sleep(for: .milliseconds(20)) }; #expect(!m.speaking && told == 1); #expect(Date().timeIntervalSince(t) < 2.5, "it waited for the list"); m.say("Three.", or: "en-US", chosen: "", speed: 1); #expect(!m.speaking && told == 1, "the rest of the same answer")
         _ = await m.voices(); try await Task.sleep(for: .seconds(1)); #expect(m.last.isEmpty, "“\(m.last)” was read aloud too late"); #expect(await m.sounds() == false)
-        m.say("Four.", or: "en-US", chosen: "", speed: 1.5); for _ in 0..<300 where m.speaking { try await Task.sleep(for: .milliseconds(50)) }; #expect(m.last == "Four.", "the voice did not come back")
+        // The one second was for the made-up list. Apple's own voice has as long as in the app: on a busy machine it once began after more than a second, and was rightly given up.
+        m.patience = Mouth().patience; let f = Date(); m.say("Four.", or: "en-US", chosen: "", speed: 1.5); while m.speaking, m.now.isEmpty { try await Task.sleep(for: .milliseconds(20)) }; print("VOICE: after the late list it began within \(Date().timeIntervalSince(f)) s"); while m.speaking, Date().timeIntervalSince(f) < 15 { try await Task.sleep(for: .milliseconds(50)) }; #expect(m.last == "Four." && !m.speaking && told == 1, "the voice did not come back")
     }
     /** The list of voices comes from workers of the system, and one of them may want the main thread first: so nobody may wait for the list there. */
     @Test @MainActor func voicesThatWaitForTheMainThread() async throws {

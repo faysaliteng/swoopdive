@@ -5,7 +5,7 @@ import SwoopCore
 
 /** Reads the answer aloud, sentence by sentence, with the best voice the iPhone has for its language. Here is only what the screen has to know; the work is done in the Throat. */
 @MainActor final class Mouth {
-    private let throat: Throat; private var waiting = 0 { didSet { if (waiting > 0) != (oldValue > 0) { Sound.speaks(waiting > 0) } } }; private var turn = 0, begun = false, tooLate = false; private let patience: Double
+    private let throat: Throat; private var waiting = 0 { didSet { if (waiting > 0) != (oldValue > 0) { Sound.speaks(waiting > 0) } } }; private var turn = 0, begun = false, tooLate = false; var patience: Double
     /** The sentence that is being spoken: what the microphone hears of it is not taken for an order. */
     private(set) var now = "" { didSet { if !now.isEmpty { last = now } else if !oldValue.isEmpty { ended = ProcessInfo.processInfo.systemUptime } } }
     /** What was said last, and when it ended: the recognition is a little behind. */
