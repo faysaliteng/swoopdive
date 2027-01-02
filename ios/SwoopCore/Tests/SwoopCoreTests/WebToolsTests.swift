@@ -12,13 +12,14 @@ actor MadeUpPage: Surface {
     func read(_ ask: JSONValue) async -> String? { read += 1; return answers.count > 1 ? answers.removeFirst() : answers.first }
     func act(_ ask: JSONValue) async -> String? { acts.append(ask); return reply }
     func picture(black: [Reading.Box], of width: Double) async throws -> Picture { painted.append(black); return Picture(data: Data([1])) }
+    var finger = 0; func touch() { finger += 1 }; func touches() async -> Int { finger }
     func yours(_ why: String) async -> Bool { asked = why; return await withCheckedContinuation { go = $0 } }
 }
 
 @Suite struct WebToolsTests {
     static func page(_ nodes: String, marks: String = "", black: String = "[]", url: String = "https://example.com/basket?session=abc#x") -> String { #"{"v":1,"ok":true,"url":"\#(url)","host":"example.com","title":"Your basket","ready":"complete","w":400,"h":800,"x":0,"y":0,"pageW":400,"pageH":2000,"marks":[\#(marks)],"changed":[],"unseen":0,"ms":3,"black":\#(black),"nodes":[{"id":0,"up":-1,"kind":"page","l":0,"t":0,"r":400,"b":800,"ref":"","scroll":{"x":0,"mostX":0,"y":0,"mostY":1200}},\#(nodes)]}"# }
     static func node(_ id: Int, _ kind: String, _ name: String, _ more: String = "") -> String { #"{"id":\#(id),"up":0,"kind":"\#(kind)","name":"\#(name)","l":0,"t":0,"r":9,"b":9,"ref":"1.\#(id)"\#(more.isEmpty ? "" : ",")\#(more)}"# }
-    static func surfer(_ p: MadeUpPage, may: @escaping Surfer.May = { _, _, _ in nil }) -> Surfer { Surfer(p, may: may) }
+    static func surfer(_ p: MadeUpPage, asks: @escaping Surfer.Asks = { _ in .no }) -> Surfer { Surfer(p, asks: asks) }
     static func trouble(_ s: Surfer, _ n: String, _ a: JSONValue = [:]) async -> String { do { let r = try await s.run(n, a); return "DONE: \(r.0)" } catch { return error.localizedDescription } }
 
     @Test func whatTheAIIsTold() throws {
@@ -45,8 +46,8 @@ actor MadeUpPage: Surface {
     }
     /** The rules are asked before, and a no is a no. */
     @Test func theRulesComeFirst() async {
-        let p = MadeUpPage([Self.page([Self.node(1, "button", "Send"), Self.node(2, "field", "Text"), Self.node(3, "pick", "Size", #""options":["S"]"#)].joined(separator: ","))]), s = Self.surfer(p) { d, t, r in d == .press && t?.name == "Send" && r != nil ? "Not without a yes." : d == .write("x") || d == .pick("S") ? "Neither." : nil }
-        _ = await Self.trouble(s, "web_look"); #expect(await Self.trouble(s, "web_tap", ["number": 1]) == "Not without a yes."); #expect(await Self.trouble(s, "web_type", ["number": 2, "text": "x"]) == "Neither."); #expect(await Self.trouble(s, "web_pick", ["number": 3, "choice": "S"]) == "Neither."); #expect(await p.acts.isEmpty)
+        let p = MadeUpPage([Self.page([Self.node(1, "button", "Send"), Self.node(2, "field", "Text"), Self.node(3, "pick", "Size", #""options":["S"]"#)].joined(separator: ","))]), s = Self.surfer(p)
+        _ = await Self.trouble(s, "web_look"); #expect(await Self.trouble(s, "web_tap", ["number": 1]).contains("The user said no")); #expect(await p.acts.isEmpty)
         #expect(await Self.trouble(s, "web_type", ["number": 2, "text": "hello"]).hasPrefix("DONE")); #expect(await p.acts.last?["text"] == "hello")
     }
     @Test func picturesHideWhatIsSecret() async {

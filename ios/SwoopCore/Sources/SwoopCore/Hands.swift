@@ -1,7 +1,8 @@
 import Foundation
 
 public struct Happening: Sendable, Equatable { public var id, title: String; public var start, end: Date; public var allDay: Bool; public var place, notes: String; public init(id: String, title: String, start: Date, end: Date, allDay: Bool = false, place: String = "", notes: String = "") { self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.place = place; self.notes = notes } }
-public struct Note: Sendable, Equatable { public var id, title: String; public var due: Date?; public var notes: String; public init(id: String, title: String, due: Date? = nil, notes: String = "") { self.id = id; self.title = title; self.due = due; self.notes = notes } }
+/** `allDay`: only a day was said, no time. `days`: every week on these, Monday is 1. */
+public struct Note: Sendable, Equatable { public var id, title: String; public var due: Date?; public var notes: String; public var allDay: Bool; public var days: [Int]; public init(id: String, title: String, due: Date? = nil, notes: String = "", allDay: Bool = false, days: [Int] = []) { self.id = id; self.title = title; self.due = due; self.notes = notes; self.allDay = allDay; self.days = days } }
 /** A number or a mail address, and what the contacts call it: "mobile", "work". */
 public struct Way: Sendable, Equatable, ExpressibleByStringInterpolation { public var value, label: String; public init(_ value: String, _ label: String = "") { self.value = value; self.label = label }; public init(stringLiteral v: String) { self.init(v) }; var isMail: Bool { value.contains("@") } }
 public struct Person: Sendable, Equatable { public var name: String; public var numbers, mails: [Way]; public init(name: String, numbers: [Way], mails: [Way] = []) { self.name = name; self.numbers = numbers; self.mails = mails } }
@@ -14,7 +15,8 @@ actor Book {
     static func number(_ t: String) -> Int? { guard let r = t.range(of: #"^\W*[Pp]\d{1,5}\W*$"#, options: .regularExpression) else { return nil }; return Int(t[r].filter(\.isNumber)) }
     func find(_ t: String) throws -> (who: String, way: Way)? { guard let n = Self.number(t) else { return nil }; guard all.indices.contains(n - 1) else { throw Doer.No("Nobody has the mark \(t). Look for the person again with contacts_look.") }; return all[n - 1] }
 }
-public struct Bell: Sendable, Equatable, Codable { public var id, title: String; public var at: Date; public init(id: String, title: String, at: Date) { self.id = id; self.title = title; self.at = at } }
+/** `days`: every week on these, Monday is 1; `at` is the first time. */
+public struct Bell: Sendable, Equatable, Codable { public var id, title: String; public var at: Date; public var days: [Int]?; public init(id: String, title: String, at: Date, days: [Int]? = nil) { self.id = id; self.title = title; self.at = at; self.days = days } }
 public enum Sheet: Sendable, Equatable { case sent, closed, saved, failed, opened, missing }
 public struct Change: Sendable, Equatable { public var title, place, notes: String?; public var start, end: Date?; public init() {} }
 
@@ -89,7 +91,9 @@ public struct Doer: Sendable {
     }
     private func time(_ v: JSONValue, _ what: String) throws -> Date { guard let d = When.read(v.string ?? "", zone: zone, now: now()) else { throw No("“\(what)” is no time. Write it like 2027-01-31T15:00.") }; return d }
     private func line(_ h: Happening) -> String { "\(h.title) — \(When.day(h.start, zone: zone)) to \(When.write(h.end, zone: zone))\(h.allDay ? ", all day" : "")\(h.place.isEmpty ? "" : ", at \(h.place)")\(h.notes.isEmpty ? "" : ", notes: \(h.notes.prefix(200))") [id \(h.id)]" }
-    private func line(_ n: Note) -> String { "\(n.title)\(n.due.map { " — \(When.day($0, zone: zone))" } ?? "")\(n.notes.isEmpty ? "" : ", notes: \(n.notes.prefix(200))") [id \(n.id)]" }
+    private func line(_ n: Note) -> String { "\(n.title)\(n.due.map { " — \(n.allDay ? String(When.day($0, zone: zone).split(separator: "T").first ?? "") : When.day($0, zone: zone))" } ?? "")\(n.days.isEmpty ? "" : ", every week on \(Week.write(n.days))")\(n.notes.isEmpty ? "" : ", notes: \(n.notes.prefix(200))") [id \(n.id)]" }
+    private func line(_ b: Bell) -> String { "\(When.day(b.at, zone: zone))\((b.days ?? []).isEmpty ? "" : ", every week on \(Week.write(b.days ?? []))")\(b.title.isEmpty ? "" : ", \(b.title)") [id \(b.id)]" }
+    private func days(_ v: JSONValue) throws -> [Int] { guard let t = v.string, !t.isEmpty else { return [] }; guard let d = Week.read(t) else { throw No("“\(t)” are no days of the week. Write them like “mon, wed”.") }; return d }
     private func fits(_ t: String, _ words: String) -> Bool { let a = Words.flat(t); return Words.flat(words).split(separator: " ").allSatisfy { a.contains($0) } }
     private func list(_ l: [String], none: String) -> String { l.isEmpty ? none : l.prefix(60).joined(separator: "\n") + (l.count > 60 ? "\n… and \(l.count - 60) more" : "") }
     private func opened(_ address: String) async -> Bool { guard let u = URL(string: address) else { return false }; return await hands.open(u) }
@@ -126,13 +130,13 @@ public struct Doer: Sendable {
             return ("Changed: " + line(try await hands.change(s("id"), c)), nil)
         case "calendar_delete": guard let h = try await hands.happening(s("id")) else { throw No("There is no entry with this id. Look for it again.") }; try await hands.deleteHappening(h.id); return ("Deleted: \(h.title), \(When.day(h.start, zone: zone)).", nil)
         case "reminders_look": return (list(try await hands.notes(done: a["done"].bool ?? false).filter { fits("\($0.title) \($0.notes)", s("words")) }.map(line), none: "There are none."), nil)
-        case "reminder_add": return ("The reminder is there: " + line(try await hands.add(Note(id: "", title: s("title"), due: s("due").isEmpty ? nil : try time(a["due"], "due"), notes: s("notes")))), nil)
+        case "reminder_add": let d = try days(a["days"]), due = s("due").isEmpty ? nil : try time(a["due"], "due"); guard d.isEmpty || due != nil else { throw No("When it comes back every week it needs the first day: “due” is missing.") }; return ("The reminder is there: " + line(try await hands.add(Note(id: "", title: s("title"), due: due, notes: s("notes"), allDay: due != nil && s("due").range(of: #"\d{1,2}:\d\d| \d{1,2}$"#, options: .regularExpression) == nil, days: d))), nil)
         case "reminder_done": guard let n = try await hands.note(s("id")) else { throw No("There is no reminder with this id. Look for it again.") }; try await hands.finish(n.id); return ("Ticked off: \(n.title).", nil)
         case "reminder_delete": guard let n = try await hands.note(s("id")) else { throw No("There is no reminder with this id. Look for it again.") }; try await hands.deleteNote(n.id); return ("Deleted: \(n.title).", nil)
         case "alarm_set":
-            let now = self.now(); let when: Date = if let m = a["minutes"].int, s("at").isEmpty { now.addingTimeInterval(Double(m) * 60) } else { try time(a["at"], "at") }; guard when > now else { throw No("This time is over already.") }
-            let b = try await hands.ring(Bell(id: "", title: s("title"), at: when)); return ("The alarm is set: \(When.day(b.at, zone: zone))\(b.title.isEmpty ? "" : ", \(b.title)") [id \(b.id)]", nil)
-        case "alarms_look": return (list(try await hands.bells().sorted { $0.at < $1.at }.map { "\(When.day($0.at, zone: zone))\($0.title.isEmpty ? "" : ", \($0.title)") [id \($0.id)]" }, none: "You have set none."), nil)
+            let now = self.now(); let d = try days(a["days"]), when: Date = if s("at").isEmpty, a["minutes"].int != nil || a["seconds"].int != nil { now.addingTimeInterval(Double((a["minutes"].int ?? 0) * 60 + (a["seconds"].int ?? 0))) } else { try time(a["at"], "at") }; guard when > now else { throw No("This time is over already.") }
+            let b = try await hands.ring(Bell(id: "", title: s("title"), at: when, days: d.isEmpty ? nil : d)); return ("The alarm is set: \(line(b))", nil)
+        case "alarms_look": return (list(try await hands.bells().sorted { $0.at < $1.at }.map(line), none: "You have set none."), nil)
         case "alarm_delete": guard let b = try await hands.bells().first(where: { $0.id == s("id") }) else { throw No("There is no alarm with this id. Look for it again.") }; try await hands.silence(b.id); return ("The alarm of \(When.day(b.at, zone: zone)) is gone.", nil)
         case "contacts_look":
             let found = try await hands.people(s("name")); var l: [String] = []

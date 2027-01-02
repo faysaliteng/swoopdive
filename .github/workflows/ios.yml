@@ -24,7 +24,11 @@ jobs:
         run: node ios/tools/words.js --check
       - name: Unit tests
         working-directory: ios/SwoopCore
-        run: swift test
+        run: swift test --skip 'GateTests|ReaderTests'
+      - name: The shared rules and the shared reader of pages, which need the whole machine
+        if: ${{ !cancelled() }}
+        working-directory: ios/SwoopCore
+        run: swift test --filter 'GateTests|ReaderTests'
       - name: The shared parts are the shared ones
         if: ${{ !cancelled() }}
         run: |

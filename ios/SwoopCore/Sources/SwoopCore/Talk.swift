@@ -18,6 +18,11 @@ public struct Talk: Sendable, Equatable {
     public mutating func add(_ a: Answer) { if !a.text.isEmpty || !a.calls.isEmpty { entries.append(.model(a)) } }
     public mutating func add(_ r: [Result1]) { if !r.isEmpty { entries.append(.results(r)) } }
 
+    /** The user's orders so far, without the line of the app above each. */
+    var orders: [String] { entries.compactMap { guard case .user(let t, _) = $0, !t.hasPrefix("[From SwoopDive") else { return nil }; return AppleBrain.parts(t).1 } }
+    /** The person heard something else than the last answer. */
+    mutating func say(_ t: String) { if case .model(var a)? = entries.last, a.calls.isEmpty { a.text = t; a.raw = nil; entries[entries.count - 1] = .model(a) } }
+
     /** Every step that was asked for needs an answer, or the service refuses the next question: after a stop, it says what did not happen. */
     public mutating func close(_ why: String) { if case .model(let a)? = entries.last, !a.calls.isEmpty { entries.append(.results(a.calls.map { Result1(id: $0.id, name: $0.name, text: "Not done. \(why)", failed: true) })) } }
 

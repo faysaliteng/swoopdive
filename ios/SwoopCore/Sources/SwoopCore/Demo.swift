@@ -6,7 +6,7 @@ public struct Demo: Brain {
     public static let id = "demo", name = "Demo, without an AI"
     /** Stands above the talk instead of the line about the AI. */
     public static let line = "This is the demo: fixed orders and fixed answers. No AI is behind it."
-    public var small: Bool { false }
+    public var small: Bool { false }; public var fixed: Bool { true }
     let now: @Sendable () -> Date; let zone: TimeZone
     public init(now: @escaping @Sendable () -> Date = { Date() }, zone: TimeZone = .current) { self.now = now; self.zone = zone }
 

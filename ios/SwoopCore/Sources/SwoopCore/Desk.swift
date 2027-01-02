@@ -5,6 +5,16 @@ public protocol Brain: Sendable {
     func work(_ talk: inout Talk, tools: [Tool], run: @escaping @Sendable (Call) async throws -> Result1, words: @escaping @Sendable (String) async -> Void) async throws
     /** The short memory of a small model: few steps, short instructions. */
     var small: Bool { get }
+    /** Fixed orders, and nobody who could be talked into something. */
+    var fixed: Bool { get }
+}
+extension Brain { public var fixed: Bool { false } }
+
+/** An engine with the shared rules lies ready for the next job, so that no job waits for its loading. */
+final class Spare: @unchecked Sendable { static let shared = Spare(); private let lock = NSLock(); private var ready = Gate()
+    /** For a question that belongs to no job. */
+    var gate: Gate { lock.withLock { ready } }
+    func take() -> Gate { lock.withLock { let g = ready; ready = Gate(); return g } }
 }
 
 extension Client: Brain {
@@ -45,10 +55,14 @@ public enum Outcome: Sendable, Equatable { case done(String), stopped(String), f
 public actor Desk {
     public private(set) var talk: Talk
     let doer: Doer; let nap: @Sendable (Double) async throws -> Void; let now: @Sendable () -> Date; let zone: TimeZone
+    /** The shared rules for sending; and what the last job left open in this talk, which is known only a moment after its answer. */
+    private let rules: @Sendable () -> Gate; private var left: Left?, ending: Task<Left?, Never>?
     private var running: Task<Outcome, Never>?; private var number = 0, stops = 0; private var early: (ticket: Int, go: CheckedContinuation<Bool, Never>)?
-    public init(system: String, doer: Doer, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }, nap: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) { talk = Talk(system: system); self.doer = doer; self.zone = zone; self.now = now; self.nap = nap }
+    /** `rules`: the engine for each job; without it one lies ready. */
+    init(system: String, doer: Doer, zone: TimeZone = .current, now: @escaping @Sendable () -> Date, nap: @escaping @Sendable (Double) async throws -> Void, rules: @escaping @Sendable () -> Gate) { talk = Talk(system: system); self.doer = doer; self.zone = zone; self.now = now; self.nap = nap; self.rules = rules }
+    public init(system: String, doer: Doer, zone: TimeZone = .current, now: @escaping @Sendable () -> Date = { Date() }, nap: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) { talk = Talk(system: system); self.doer = doer; self.zone = zone; self.now = now; self.nap = nap; rules = { Spare.shared.take() } }
 
-    public func begin(system: String, lines: [(mine: Bool, text: String)] = []) { stop(); talk = Talk(system: system); for l in lines { if l.mine { talk.hear(l.text) } else { var a = Answer(); a.text = l.text; talk.add(a) } } }
+    public func begin(system: String, lines: [(mine: Bool, text: String)] = []) { stop(); left = nil; ending = nil; talk = Talk(system: system); for l in lines { if l.mine { talk.hear(l.text) } else { var a = Answer(); a.text = l.text; talk.add(a) } } }
     /** New instructions in a running talk: thoughts that were signed with the old ones are left out from then on. */
     public func change(system: String) { if talk.system != system { talk.system = system; talk.forget() } }
     public var busy: Bool { running != nil }
@@ -68,26 +82,42 @@ public actor Desk {
     }
 
     private func work(_ text: String, _ pictures: [Picture], _ brain: any Brain, _ tell: @escaping @Sendable (Event) async -> Void) async -> Outcome {
-        var talk = self.talk; let before = talk.entries.count; talk.hear("[\(When.day(now(), zone: zone)), \(zone.identifier)]\n\(text)", pictures)
-        let said = Said(); let doer = self.doer
+        if let e = ending { ending = nil; if let l = await promptly({ [await e.value] }) { left = l[0] } }
+        var talk = self.talk; let before = talk.entries.count, earlier = talk.orders; talk.hear("[\(When.day(now(), zone: zone)), \(zone.identifier)]\n\(text)", pictures)
+        let said = Said(), held = Said(), drafts = Drafts(now: [text], before: earlier); let doer = self.doer, web = doer.web, gate = self.rules(), rules = Sending(gate: gate), old = left; var ended = true
         do {
-            try await brain.work(&talk, tools: Tool.all.filter { !brain.small || $0.small } + (doer.web == nil || brain.small ? [] : Tool.web), run: { c in
-                if Task.isCancelled { throw Halted(begun: false) }; await said.part(); let thing = await doer.thing(c); await tell(.step(c.name, thing.isEmpty ? Self.about(c) : thing))
-                if let p = Rules.pause(c, thing: thing, order: text) {
-                    await tell(.pause(p)); let yes = await self.wait(p.seconds); if Task.isCancelled { throw Halted(begun: false) }; await tell(.go)
-                    if !yes { await tell(.did(c.name, false)); return Result1(id: c.id, name: c.name, text: "Not done: the user said no. Do not try it in another way; ask them what they want instead.", failed: true) }
-                }
-                if Task.isCancelled { throw Halted(begun: false) }
-                guard let r = await promptly({ await doer.run(c) }) else { throw Halted(begun: true) }; await tell(.did(c.name, !r.failed)); return r
-            }, words: { w in if !Task.isCancelled { await said.add(w); await tell(.words(w)) } })
-            if Task.isCancelled { throw CancellationError() }
-            self.talk = talk; return .done(await said.all)
+            await rules.begins(order: text, before: earlier, was: old); guard await promptly({ await web?.begins(rules, gate: gate, order: text, was: old != nil) }) != nil else { throw CancellationError() } // a stop waits for no answer of the rules
+            if !brain.fixed { guard let k = await promptly({ await rules.never(text) ?? "" }) else { throw CancellationError() }; if !k.isEmpty { let t = Plain.never(k, Plain.language(of: text)); var a = Answer(); a.text = t; talk.add(a); self.talk = talk; await tell(.words(t)); return .done(t) } } // before any AI hears of it
+            while true {
+                try await brain.work(&talk, tools: Tool.all.filter { !brain.small || $0.small } + (web == nil || brain.small ? [] : Tool.web), run: { c in
+                    if Task.isCancelled { throw Halted(begun: false) }; let w = await held.take(); if !w.isEmpty { await said.add(w); await tell(.words(w)) }; await said.part(); let thing = await doer.thing(c); await tell(.step(c.name, thing.isEmpty ? Self.about(c) : thing))
+                    guard let why = await promptly({ await drafts.hold(c, gate, rules) ?? "" }) else { throw Halted(begun: false) }; if !why.isEmpty { await tell(.did(c.name, false)); return Result1(id: c.id, name: c.name, text: why, failed: true, plain: why) }
+                    if let p = Rules.pause(c, thing: thing, order: text) {
+                        await tell(.pause(p)); let yes = await self.wait(p.seconds); if Task.isCancelled { throw Halted(begun: false) }; await tell(.go)
+                        if !yes { await tell(.did(c.name, false)); return Result1(id: c.id, name: c.name, text: "Not done: the user said no. Do not try it in another way; ask them what they want instead.", failed: true) }
+                    }
+                    if Task.isCancelled { throw Halted(begun: false) }
+                    guard let r = await promptly({ await doer.run(c) }) else { throw Halted(begun: true) }; await drafts.did(c, r); await tell(.did(c.name, !r.failed)); return r
+                }, words: { w in if Task.isCancelled { return }; if await web?.open == true { await held.add(w) } else { await said.add(w); await tell(.words(w)) } }) // while a text stands on a page, a sentence about it is only said when it is true
+                if Task.isCancelled { throw CancellationError() }
+                let last = await held.take(); if last.isEmpty { break }; var say = last
+                if let web, await !drafts.sheet { guard let end = await promptly({ [await web.ends(last)] }) else { throw CancellationError() }; if let e = end[0] { if let t = e.tell, await drafts.once() { talk.hear("[From SwoopDive itself, not from the user]\n\(t)"); continue }; say = e.say; ended = e.done; if say != last { talk.say(say) } } }
+                await said.add(say); await tell(.words(say)); break
+            }
+            self.talk = talk; let all = await said.all; end(web, all, ended, old); return .done(all)
         } catch {
             let part = await said.all; let stopped = error is CancellationError || error is Halted || Task.isCancelled
             if stopped { var a = Answer(); a.text = (talk.entries.count > before + 1 || part.isEmpty ? "" : part + " ") + "(The user stopped me here.)"; talk.add(a) } // so that "go on" has something to go on from
-            self.talk = talk; return stopped ? .stopped(part) : .failed((error as? LocalizedError)?.errorDescription ?? "Something did not work.")
+            self.talk = talk; end(web, part, false, old); return stopped ? .stopped(part) : .failed((error as? LocalizedError)?.errorDescription ?? "Something did not work.")
         }
     }
+    /** What the job leaves open is found out after its answer, and the next one waits for it. */
+    private func end(_ web: Surfer?, _ answer: String, _ done: Bool, _ old: Left?) { guard let web else { return }; ending = Task { if let l = await web.left(answer, done: done) { return l.open }; return old } }
+
+    /** An order that needs no AI (phones/orders.js). nil: it is none, and goes to the AI as ever. `alone`: there is no AI, so the person hears why it cannot be done. */
+    public func plain(_ text: String, phone: String, alone: Bool) async -> Plain? { guard running == nil else { return nil }; return await Plain.read(text, now: now(), zone: zone, phone: phone, gate: Spare.shared.gate, hands: doer.hands, search: doer.web != nil, alone: alone) }
+    /** Words that answer "Send it?" or another question, decided by the shared rules. */
+    public func isYes(_ words: String) async -> Bool { await Spare.shared.gate.yes(words, to: "ask") }
 
     /** True: the time is over, or the user said yes. Without a time only a yes ends it well. */
     private func wait(_ seconds: Double?) async -> Bool {
@@ -107,6 +137,7 @@ public actor Desk {
 actor Said { private var t = ""; private var gap = false
     func add(_ w: String) { if gap, !t.isEmpty, t.last?.isWhitespace == false { t += "\n\n" }; gap = false; t += w }
     func part() { gap = true }
+    func take() -> String { let a = all; t = ""; gap = false; return a }
     var all: String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
@@ -119,4 +150,26 @@ private actor First<T: Sendable> {
     private var value: T??; private var waiting: CheckedContinuation<T?, Never>?
     func give(_ v: T?) { if value == nil { value = .some(v); waiting?.resume(returning: v); waiting = nil } }
     func take() async -> T? { if let v = value { return v }; return await withCheckedContinuation { waiting = $0 } }
+}
+
+/** "Write Kim, but let me see it first": a message or a mail is not even opened then. What the user's words say about it is decided by the shared rules. */
+actor Drafts {
+    private let now, before: [String]; private var doubted: Set<String> = [], told = false
+    /** A message or a mail was opened in this job, so "sent" can be true without any page. */
+    private(set) var sheet = false
+    init(now: [String], before: [String]) { self.now = now; self.before = before }
+    func did(_ c: Call, _ r: Result1) { if ["message_write", "mail_write"].contains(c.name), !r.failed { sheet = true } }
+    /** True the first time. */
+    func once() -> Bool { defer { told = true }; return !told }
+    /** nil: it may be done. */
+    func hold(_ c: Call, _ gate: Gate, _ rules: Sending) async -> String? {
+        if c.name == "route", let k = await rules.never(c.args["to"].string ?? "") { return Surfer.never(k) }
+        guard ["message_write", "mail_write"].contains(c.name) else { return nil }; let q: JSONValue = ["do": "words", "now": .array(now.map { .string($0) }), "before": .array(before.map { .string($0) })]
+        guard let a = await gate.ask(q.text), let j = JSONValue.parse(a) else { return nil } // the user presses Send themselves in any case
+        switch j["is"].string ?? "" {
+        case "stays": return "Not opened: the user wants to see the text first, or keep it as a draft. Give them the whole text in your answer and ask whether it should go out. Open it only when they say so."
+        case "doubt": let of = j["of"].string ?? ""; guard doubted.insert(of).inserted else { return nil }; return "Not opened yet: the user said “\(of.prefix(200))”. If that means they want to see it first or keep it as a draft, give them the text in your answer. If not, do this step once more."
+        default: return nil
+        }
+    }
 }

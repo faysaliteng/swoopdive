@@ -29,32 +29,36 @@ public enum Rules {
     static let ACCOUNT = words(#"account|accounts|profile|settings|security|billing|payment methods|konto|kontoeinstellungen|profil|einstellungen|sicherheit|compte|paramètres|sécurité|cuenta|perfil|ajustes|configuración|conta|configurações|impostazioni|ustawienia|аккаунт|профиль|настройки|hesap|ayarlar"#, "অ্যাকাউন্ট|সেটিংস|खाता|सेटिंग|アカウント|設定|账户|设置|계정|설정|الحساب|الإعدادات")
     static let SECRET = words(#"password|passcode|pin|passwort|kennwort|mot de passe|contraseña|clave|senha|parola|hasło|hasła|пароль|пароля|şifre"#, "পাসওয়ার্ড|पासवर्ड|パスワード|密码|비밀번호|كلمة المرور")
 
-    /** What is to happen with something on a web page. */
+    /** What the app itself says about a press on a web page. What goes out, what costs money and what SwoopDive does not help to get is decided by the rules that both phones share (Gate.swift); here stands what they do not know: how a page says it in other ways, and the questions before accepting, deleting and changing an account. */
     public enum Web: Sendable, Equatable {
         case free
+        /** It lets something go out: the shared rules ask the user about this very text. */
+        case sends
+        /** It costs money: the shared rules give it to the user, or end the job. */
+        case pays
         /** Only after the user's yes to these words. */
-        case ask(String)
+        case ask(String, Kind)
         /** Not by SwoopDive: the page is given to the user. */
         case theirs(String)
+        public enum Kind: String, Sendable { case accept = "ask", delete }
     }
     /** The app decides this from what stands on the page, whatever the AI says of it. A page can call things by other names: that is why, where a text was written and a button has no words, the user is asked as well. */
-    static func web(_ d: Surfer.Deed, _ t: Reading.Thing?, _ r: Reading?) -> Web {
-        guard d == .press, let t, let r else { return .free }; func has(_ x: String, _ p: String) -> Bool { x.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
+    static func web(_ t: Reading.Thing, _ r: Reading) -> Web {
+        func has(_ x: String, _ p: String) -> Bool { x.range(of: p, options: [.regularExpression, .caseInsensitive]) != nil }
         let name = "\(t.name) \(t.says)", button = ["button", "file"].contains(t.kind) || t.press, called = Reading.flat(t.name.isEmpty ? t.says : t.name, 80), site = r.host, heads = ([r.title] + r.things.filter { $0.kind == "heading" }.map(\.name)).joined(separator: " | ")
         if button, r.things.contains(where: { $0.kind == "secret" && $0.filled }) || (has(name, SECRET) || has(heads, SECRET)) && has(name, SAVES) { return .theirs("The last step with a password or a card is the user's.") }
-        if button, r.marks.contains("pay") || has(name, PAYS) { return .theirs("Paying is the user's: they press this.") }; if t.kind == "link", has(name, PAYS), r.marks.contains("pay") { return .theirs("Paying is the user's: they press this.") }
-        if has(name, ACCEPTS) || ["check", "switch", "radio"].contains(t.kind) && has(name, TERMS) { return .ask("Shall I accept this on \(site)? “\(called)”") }
-        if has(name, DELETES) { return .ask("Shall I press “\(called)” on \(site)?") }
-        if button, has("\(r.place) \(heads)", ACCOUNT), has(name, SAVES) { return .ask("Shall I change this in your account on \(site)? “\(called)”") }
-        let texts = r.things.filter { $0.kind == "field" && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        if button, has(name, SENDS) || !texts.isEmpty && name.trimmingCharacters(in: .whitespaces).isEmpty || !texts.isEmpty && t.marks.contains("differs") {
-            let what = texts.prefix(8).map { "\($0.name.isEmpty ? "" : Reading.flat($0.name, 40) + ": ")“\(Reading.flat($0.value, 400))”" }.joined(separator: "\n"); return .ask("Shall I press “\(called.isEmpty ? "the button without words" : called)” on \(site)?\(what.isEmpty ? "" : "\nThis goes out:\n\(what)")")
-        }
+        if button, r.marks.contains("pay") || has(name, PAYS) { return .pays }; if t.kind == "link", has(name, PAYS), r.marks.contains("pay") { return .pays }
+        let texts = r.things.contains { $0.kind == "field" && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if button, has(name, SENDS) || texts && name.trimmingCharacters(in: .whitespaces).isEmpty || texts && t.marks.contains("differs") { return .sends }
+        if has(name, ACCEPTS) || ["check", "switch", "radio"].contains(t.kind) && has(name, TERMS) { return .ask("Shall I accept this on \(site)? “\(called)”", .accept) }
+        if has(name, DELETES) { return .ask("Shall I press “\(called)” on \(site)?", .delete) }
+        if button, has("\(r.place) \(heads)", ACCOUNT), has(name, SAVES) { return .ask("Shall I change this in your account on \(site)? “\(called)”", .accept) }
         return .free
     }
-    /** What the browser asks before each thing it does. `ask` shows the words to the user and gives back their yes or no. */
-    public static func may(_ ask: @escaping @Sendable (String) async -> Bool) -> Surfer.May {
-        { d, t, r in switch web(d, t, r) { case .free: nil; case .theirs(let why): "\(why) Give them the page with web_yours."; case .ask(let q): await ask(q) ? nil : "The user said no. Do not try it in another way; ask them what they want instead." } }
+    /** The question before something goes out: to whom, what, and where, all of it. What a page says of itself stands in quotation marks. */
+    static func goesOut(to: String, text: String, button: String, _ r: Reading) -> String {
+        let b = button.isEmpty ? "the button without words" : "“\(Reading.flat(button, 80))”"; if text.isEmpty { return "Shall I press \(b) on \(r.host)?" }
+        return "\(to.isEmpty ? "For whom this is, the page does not say. It calls itself “\(Reading.flat(r.title, 80))”." : "To: “\(Reading.flat(to, 200))”")\nText: “\(text.replacingOccurrences(of: "“", with: "'").replacingOccurrences(of: "”", with: "'"))”\nShall I press \(b) on \(r.host) and send it?"
     }
 
     /** Did the order name it, or everything? "Delete the dentist" names "Dentist, Dr. Moss". */
