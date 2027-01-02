@@ -319,9 +319,9 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
      * to drag, a map, a drawing, a slider. When the page stays where it is all the same, Android is asked to move it. Gives the screen as it is then.
      */
     private fun swipe(s: Screen, area: Area, way: Way, part: Double): Screen {
-        // Up it goes by Android's own way, which loads nothing anew; that it is at the top already, a browser often says too late.
+        // Up it goes by Android's own way, which loads nothing anew. Some browsers say yes to that and stay where they are: as long as they also say that it goes on further up, the finger may pull.
         if (way == Way.UP && hands.topLoads) s.scrollers.filter { it.upright && !it.area.cut(area).empty }.maxByOrNull { it.area.size() }?.let { m ->
-            if ((part >= 0.7 || !m.backward) && hands.roll(m, way)) { hands.calm(900); return guarded(screen()) }; if (!m.backward) return s
+            if ((part >= 0.7 || !m.backward) && hands.roll(m, way)) { hands.calm(900); val now = guarded(screen()); if (moved(s, now) || now.scrollers.none { it.upright && it.backward && !it.area.cut(area).empty }) return now } else if (!m.backward) return s
         }
         // Not from the very edge: there the phone takes the finger for Back or Home.
         val a = area.cut(Area(s.w / 12, s.h / 14, s.w * 11 / 12, s.h * 13 / 14)); if (a.empty) return s

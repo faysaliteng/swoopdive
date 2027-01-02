@@ -65,9 +65,9 @@ class JobTest {
         assertTrue(run("Save Kim", ai, control = c).done); assertEquals("Kimberly 1", saved); assertTrue(ai.asked[1].contains("her name is Kimberly"))
     }
     @Test(timeout = 30000) fun `on the way up no finger pulls at the top of a page`() {
-        for (loads in listOf(false, true)) { // the first time only shows that this can fail
-            var anew = 0; phone.topLoads = loads; phone.onPath = { a, b -> if (b.y - a.y > 100 && phone.top == 0) anew++ }
-            assertTrue(run("Look at the end and come back", ScriptAi("open Settings\nscroll 3\nscroll -9\ndone Wi-Fi | Done.")).done); assertEquals(0, phone.top); assertEquals(loads, anew == 0)
+        for ((loads, stiff) in listOf(false to false, true to false, true to true)) { // the first time only shows that this can fail
+            var anew = 0; phone.topLoads = loads; phone.stiff = stiff; phone.onPath = { a, b -> if (b.y - a.y > 100 && phone.top == 0) anew++ }
+            assertTrue(run("Look at the end and come back", ScriptAi("open Settings\nscroll 60\nscroll -60\ndone Wi-Fi | Done.")).done); assertEquals(0, phone.top); assertEquals(loads, anew == 0)
         }
     }
     @Test(timeout = 30000) fun `it scrolls to what is out of sight`() { assertTrue(run("Open entry 27", ScriptAi("open Settings\nclick Entry 27\ndone Wi-Fi | Done.")).done); assertEquals("Entry 27", saved) }

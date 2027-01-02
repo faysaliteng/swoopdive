@@ -109,10 +109,10 @@ job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calc
 # The voice. Words reach SwoopDive by Android's own recognition service; only the sound is missing, and a recognition that hears it.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }
 voice() { echo "$1"; mark; }
-allowed() { adb shell dumpsys package "$PKG" | grep -q "RECORD_AUDIO: granted=true"; }
-# The person's own finger on Android's question; where its button is, the phone says itself.
+allowed() { adb shell dumpsys package "$PKG" | grep "RECORD_AUDIO: granted=true" | grep -v ONE_TIME > /dev/null; }
+# The person answers Android's own question: with a finger where the phone says that the button is, and from Android 14 on, where only the person sees it, with the keys for its first button. Only "While using the app" counts.
 echo "The microphone, for the first time"; order auto > /dev/null; order account > /dev/null; order close > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" --ez microphone true > /dev/null; sleep 3; shot microphone; order nodes > /dev/null; sleep 1
-set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep 'text=While using the app' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2
+set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep -i 'text=While using the app' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); if [ $# = 4 ]; then adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); else adb shell input keyevent TAB; sleep 1; shot microphone-key; adb shell input keyevent ENTER; fi; sleep 2
 if allowed; then ok "Android asks, and the person allows it"; else no "Android asks, and the person allows it"; adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; fi
 echo "        the microphone: $(adb shell appops get "$PKG" RECORD_AUDIO | tr -d '\r' | tr '\n' ' ')"; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
 voice "Talk in the room"; spoken "what a nice day, open the window"; sleep 3; hasnt "nothing of it is taken" '^heard: |^AI is told'; hasnt "and it was heard" 'nobody listens'
