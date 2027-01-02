@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.Region
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -35,9 +36,17 @@ class PhoneHands(private val s: HandsService, private val pointer: Dot, private 
     /** For the test build: what each part of a step takes. */
     private inline fun <T> timed(what: String, f: () -> T): T { val w = Desk.watch ?: return f(); val t = SystemClock.uptimeMillis(); try { return f() } finally { w.part(what, SystemClock.uptimeMillis() - t) } }
 
+    /** Does the phone's own keyboard lie here, or anywhere on the screen? */
+    private fun keys(at: Pair<Float, Float>? = null) = s.windows.any { w -> w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD && Region().let { r -> w.getRegionInScreen(r); if (r.isEmpty) r.set(Rect().also { w.getBoundsInScreen(it) }); if (at == null) !r.isEmpty else r.contains(at.first.toInt(), at.second.toInt()) } }
+    /** While SwoopDive works the keyboard is put away, but after a question that takes it a moment. A finger that comes down sooner hits one of its keys. */
+    private fun keysGo(at: Pair<Float, Float>? = null): Boolean { val end = SystemClock.uptimeMillis() + 1500; while (keys(at)) { if (SystemClock.uptimeMillis() > end) return false; control.nap(40) }; return true }
+    /** It did not go when it was waited for, so no look waits for it again. */
+    private var keysStay = false
+
     override fun read(): Reading = timed("read") { look() }
     private fun look(): Reading {
         control.check()
+        if (control.shown.phase == Phase.WORKING) { if (!keys()) keysStay = false else if (!keysStay) { keysStay = !keysGo(); if (!keysStay) calm(600) } } // what stood above it moves back to its place
         val b = s.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
         units = Units(b.width(), b.height()); val map = HashMap<Long, AccessibilityNodeInfo>(); val hide = ArrayList<Area>()
         val locked = s.getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -126,7 +135,8 @@ class PhoneHands(private val s: HandsService, private val pointer: Dot, private 
 
     override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean {
         point(x, y)
-        val rx = units.real(x); val ry = units.real(y); val g = GestureDescription.Builder(); val p = Path().apply { moveTo(rx, ry) }
+        val rx = units.real(x); val ry = units.real(y); if (!keysGo(rx to ry)) return false
+        val g = GestureDescription.Builder(); val p = Path().apply { moveTo(rx, ry) }
         val ms = if (holdMs > 0) holdMs.toLong() else 45L
         repeat(times) { g.addStroke(GestureDescription.StrokeDescription(p, it * 130L, ms)) }
         pointer.press(true); val ok = timed("press") { box.through(listOf(rx to ry)) { s.gesture(g.build(), ms + times * 130L + 2500) } }; pointer.press(false)
@@ -136,7 +146,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Dot, private 
     override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean {
         // Whole points: a part that goes on has to begin exactly where the one before it ended, else Android refuses it.
         val real = points.map { Math.round(units.real(it.x)).toFloat() to Math.round(units.real(it.y)).toFloat() }
-        point(points[0].x, points[0].y); pointer.press(true)
+        point(points[0].x, points[0].y); if (!keysGo(real[0])) return false; pointer.press(true)
         val line = Path().apply { moveTo(real[0].first, real[0].second); real.drop(1).forEach { lineTo(it.first, it.second) } }
         fun rest(at: Pair<Float, Float>) = Path().apply { moveTo(at.first, at.second) } // a path without length is a finger that does not move
         // One finger, in up to three parts: it rests, it goes, it rests again.

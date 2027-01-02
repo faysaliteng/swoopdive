@@ -32,8 +32,6 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     /** The app always says that it goes on further down and never up, whatever is so. */
     var liar = false
     override var topLoads = false
-    /** Says yes when Android asks it to move on, and stays where it is. */
-    var stiff = false
     var pictures = 0; var onRead: () -> Unit = {}
     private var page: Page? = null; private var read: Reading? = null
     fun focus(key: String) { before = focus; turns = if (focus == null || focus == key) 0 else slowFocus; focus = key }
@@ -55,13 +53,13 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     override fun point(x: Int, y: Int) {}
     private fun under(x: Int, y: Int) = page!!.t.nodes.filter { it.clickable && it.area.has(x, y) }.minByOrNull { it.area.size() }
     override fun tap(x: Int, y: Int, holdMs: Int, times: Int): Boolean { val n = under(x, y); did += "tap ${n?.let { a -> a.text.ifEmpty { a.hint.ifEmpty { page!!.t.nodes.firstOrNull { it.parent == a.id && it.text.isNotEmpty() }?.text } } }}"; n?.let { page!!.press[it.id]?.invoke() }; return true }
-    override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean { did += "path ${points.first()} ${points.last()}"; if (keeps(points.first())) { kept++; return true }; onPath(points.first(), points.last()); val up = points.first().y - points.last().y; if (up > 100) top = minOf(maxOf(0, rows), top + 6); if (up < -100) top = maxOf(0, top - 6); return true }
+    override fun path(points: List<Pt>, ms: Int, holdMs: Int, restMs: Int): Boolean { did += "path ${points.first()} ${points.last()}"; if (keeps(points.first())) { kept++; return true }; onPath(points.first(), points.last()); val up = points.first().y - points.last().y; if (up > 100) top = minOf(maxOf(0, rows), top + 6); if (up < -100) top = maxOf(0, top - 6) else if (up < -30) top = maxOf(0, top - 1); return true }
     /** Asked itself, the field knows at once that it has the keyboard. */
     var honest = false
     override fun typesInto(t: Thing) = honest && focus != null && page!!.keys[t.node] == focus
     override fun textOf(t: Thing) = if (honest) page!!.keys[t.node]?.let { texts[it] ?: "" } else null
     override fun replace(text: String): Boolean { val f = focus ?: return false; did += "replace"; texts[f] = text; return true }
-    override fun roll(s: Scroller, way: Way): Boolean { did += "roll $way"; if (!stiff) top = if (way == Way.DOWN) minOf(maxOf(0, rows), top + 6) else maxOf(0, top - 6); return true }
+    override fun roll(s: Scroller, way: Way): Boolean { did += "roll $way"; top = if (way == Way.DOWN) minOf(maxOf(0, rows), top + 6) else maxOf(0, top - 6); return true }
     override fun setText(t: Thing, text: String): Boolean { did += "write ${t.name}"; val w = page!!.write[t.node] ?: return false; if (lag == 0) w(text) else { late += { w(text) }; wait = lag }; return true }
     override fun insert(text: String): Boolean { val f = focus ?: return false; did += "insert"; texts[f] = (texts[f] ?: "") + text; return true }
     override fun press(key: Key): Boolean { did += "key $key"; if (key == Key.HOME) go("home"); return key != Key.ENTER || focus != null }

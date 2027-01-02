@@ -315,14 +315,18 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
         if (s.print == was) remarks += "Scrolling moved nothing: this is the end, or it does not scroll that way."
     }
     /**
+     * At its very top many a browser loads the page anew when a finger pulls it down, and what was typed is gone. Where the page does not say that it goes on further up, a short
+     * pull asks first: too short for that, and long enough to see whether the page moves. (Android's own scrolling is no way out: after it an older browser tells wrong things of its page.)
+     */
+    private fun swipe(s: Screen, area: Area, way: Way, part: Double): Screen {
+        val here = s.scrollers.filter { it.upright && !it.area.cut(area).empty }; if (way != Way.UP || !hands.topLoads || here.isEmpty() || here.any { it.backward }) return pull(s, area, way, part)
+        val now = pull(s, area, way, 0.08); return if (moved(s, now)) pull(now, area, way, part) else now
+    }
+    /**
      * One pull of the finger that lets go only when it rests, so that nothing rolls on. It begins where nothing lies that would take the pull for itself: a card
      * to drag, a map, a drawing, a slider. When the page stays where it is all the same, Android is asked to move it. Gives the screen as it is then.
      */
-    private fun swipe(s: Screen, area: Area, way: Way, part: Double): Screen {
-        // Up it goes by Android's own way, which loads nothing anew. Some browsers say yes to that and stay where they are: as long as they also say that it goes on further up, the finger may pull.
-        if (way == Way.UP && hands.topLoads) s.scrollers.filter { it.upright && !it.area.cut(area).empty }.maxByOrNull { it.area.size() }?.let { m ->
-            if ((part >= 0.7 || !m.backward) && hands.roll(m, way)) { hands.calm(900); val now = guarded(screen()); if (moved(s, now) || now.scrollers.none { it.upright && it.backward && !it.area.cut(area).empty }) return now } else if (!m.backward) return s
-        }
+    private fun pull(s: Screen, area: Area, way: Way, part: Double): Screen {
         // Not from the very edge: there the phone takes the finger for Back or Home.
         val a = area.cut(Area(s.w / 12, s.h / 14, s.w * 11 / 12, s.h * 13 / 14)); if (a.empty) return s
         val side = way == Way.LEFT || way == Way.RIGHT; val far = (if (side) a.w else a.h) * part / 2; val sign = if (way == Way.DOWN || way == Way.RIGHT) 1 else -1

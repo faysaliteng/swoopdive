@@ -64,10 +64,10 @@ class JobTest {
         val ai = ScriptAi("open Contacts\nfill First name = Kim\nwait 300\nclick Save", "fill First name = Kimberly\nfill Phone = 1\nclick Save\ndone Contact saved | Saved.", pause = 30)
         assertTrue(run("Save Kim", ai, control = c).done); assertEquals("Kimberly 1", saved); assertTrue(ai.asked[1].contains("her name is Kimberly"))
     }
-    @Test(timeout = 30000) fun `on the way up no finger pulls at the top of a page`() {
-        for ((loads, stiff) in listOf(false to false, true to false, true to true)) { // the first time only shows that this can fail
-            var anew = 0; phone.topLoads = loads; phone.stiff = stiff; phone.onPath = { a, b -> if (b.y - a.y > 100 && phone.top == 0) anew++ }
-            assertTrue(run("Look at the end and come back", ScriptAi("open Settings\nscroll 60\nscroll -60\ndone Wi-Fi | Done.")).done); assertEquals(0, phone.top); assertEquals(loads, anew == 0)
+    @Test(timeout = 30000) fun `on the way up no finger pulls far at the top of a page`() {
+        for ((loads, liar) in listOf(false to false, true to false, true to true)) { // the first time only shows that this can fail
+            var anew = 0; phone.did.clear(); phone.topLoads = loads; phone.liar = liar; phone.onPath = { a, b -> if (b.y - a.y > 100 && phone.top == 0) anew++ }
+            assertTrue(run("Look at the end and come back", ScriptAi("open Settings\nscroll 60\nscroll -60\ndone Wi-Fi | Done.")).done); assertEquals(0, phone.top); assertEquals(loads, anew == 0); assertTrue("it was at the end", phone.did.count { it.startsWith("path") } > 6); assertFalse(phone.did.contains("roll UP"))
         }
     }
     @Test(timeout = 30000) fun `it scrolls to what is out of sight`() { assertTrue(run("Open entry 27", ScriptAi("open Settings\nclick Entry 27\ndone Wi-Fi | Done.")).done); assertEquals("Entry 27", saved) }
