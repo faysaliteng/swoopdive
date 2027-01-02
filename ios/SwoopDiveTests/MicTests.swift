@@ -33,3 +33,13 @@ import UIKit
         mic.heard(.init("stop", 5, 5.4, final: false)); #expect(m.state == .listening, "\(m.state)"); #expect(mic.on, "a stop ends the answer, not the talk")
     }
 }
+
+/** Orders, with the demo instead of an AI. */
+@Suite(.serialized, .timeLimit(.minutes(2))) @MainActor struct OrderTests {
+    /** A stop, and the next order in the same moment: the stopped one comes back later, and its end was once taken for the end of the new one, whose answer then never came. */
+    @Test(arguments: ["What is the capital of France?", "What is on today?"]) func theNextOrderRightAfterAStop(_ next: String) async {
+        let m = Model(mic: MadeUpMic(files: true)), was = m.settings; defer { m.new(); m.change { $0.service = was.service; $0.speak = was.speak } }; m.change { $0.service = Demo.id; $0.speak = false }
+        let one = Task { await m.order("Run my shortcut Pay the demo") }; let end = Date().addingTimeInterval(10); func asks() -> Bool { if case .asking = m.state { true } else { false } }; while !asks(), Date() < end { try? await Task.sleep(for: .milliseconds(20)) }; #expect(asks(), "\(m.state)")
+        m.stop(); let two = await m.order(next); #expect(await one.value == "Stopped."); #expect(two != "Stopped." && !two.isEmpty, "the new order was taken for the stopped one"); #expect(m.chat.lines.last?.text == two && m.chat.lines.last?.mine == false, "\(m.chat.lines.map(\.text))"); #expect(m.state == .resting, "\(m.state)")
+    }
+}
