@@ -39,6 +39,11 @@ import WebKit
         let day = await b.write("field “Day”", "next Friday"); #expect(day.contains("only one form") && day.contains("2027-03-05"), "\(day)"); let r = await b.tap("button “Continue”"), said = try await b.js("document.getElementById('said').textContent"); #expect(said == #"["রোজা Größe 🚲","rosa@example.com","2027-03-05","Italy",true,true,"one\ntwo"]"#, "\(said)"); #expect(r.contains("rosa@example.com"), "what the page shows then is told: \(r)")
     }
 
+    /** A field in which the text can be bold: pages for mail and for posts have such ones. */
+    @Test func aFieldWithFormatting() async throws {
+        let b = try await Bench("Write it there"); defer { b.end() }; try await b.show("<div id=rich contenteditable role=textbox aria-label=Entry style='min-height:60px;border:1px solid' oninput=\"n = (window.n || 0) + 1; document.title = 'heard ' + n\"><p>old</p></div>"); let r = await b.write("field “Entry”", "I come at six 🚲"); print("HANDS: a field with formatting: \(r.prefix(120).replacing("\n", with: " / "))"); #expect(try await b.js("rich.innerText.trim()") == "I come at six 🚲", "\(r)"); #expect(try await b.js("document.title").hasPrefix("heard"), "the page did not hear of it")
+    }
+
     /** No word of it is told, nothing is written into it, and it is black in a picture. */
     @Test func aPassword() async throws {
         let b = try await Bench("Sign in"); defer { b.end() }; try await b.show("<div style='background:#0a0;height:60px'></div><label>User <input value=rosa></label><label>Password <input id=pw type=password value=hunter2secret style='display:block;width:100%;height:80px;background:#f00;border:0'></label><button onclick=\"said('signed in')\">Sign in</button>")

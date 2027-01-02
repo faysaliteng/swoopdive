@@ -29,6 +29,17 @@ You say or type what you want; it answers aloud, in your language, and does what
 - It does not hear you while it is closed. Siri opens it.
 - Its pages are in English. You can speak to it in the languages that the iPhone's own speech recognition knows.
 
+## What its hands cannot do on a web page
+
+An app from the App Store cannot touch the screen for you, also not in its own browser. Everything there is done by a script, and a page can tell that from a finger. Tried in Apple's web view, each on a page made for it:
+
+| | |
+|---|---|
+| Works | pressing a button, also one that watches the finger go down and up; writing into a field, into a field for text with formatting and into one that wants a date; boxes, lists, scrolling; copying by a button; the page's own question before deleting |
+| Does not work | a button that accepts only a real finger; a new window that the page opens by itself; starting sound; a menu that opens under a pointer; a double press; holding down; sending with the Enter key; pulling something, a slider, drawing |
+
+In the second row it says that the page did not react, and gives the page to you: you do that one thing, press "Go on", and it works on from there. It never takes a press without an effect for done. Passwords, cards, codes and the button that pays are yours in any case.
+
 ## Which AI answers
 
 - **Apple's model on the iPhone**, where there is one: no key, no cost, no internet. It is small, good for everyday orders and wrong more often than the big ones.
