@@ -69,6 +69,8 @@ jobs:
           for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
           # the keyboard's first-time lesson would cover the keys
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+      - name: Write down who keeps the machine busy
+        run: nohup bash tools/busy.sh > busy.log 2>&1 &
       # First as a person does it: whoever is asked for a permission there allows it, and the tests inside the app, where nobody can press, find it allowed.
       - name: Tests as a person uses it
         timeout-minutes: 25
@@ -76,6 +78,14 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|VOICE:|SCREEN|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
         env: { WHAT: SwoopDiveUITests }
+      - name: Every wait of the app's screen that it measured itself
+        if: ${{ !cancelled() }}
+        continue-on-error: true # only for reading
+        timeout-minutes: 5
+        run: |
+          perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl spawn "$UDID" log show --style compact --last 100m --predicate 'subsystem == "com.swoopdive.app"' > beat.log 2>&1 || true
+          echo "The app was watched $(grep -c 'watched from here on' beat.log || true) times."; grep -F 'SCREEN' beat.log | grep -vF 'watched from here on' | cut -c1-900 | head -60 || true
+          grep -F 'the app was busy' busy.log || echo "The app never kept the machine busy for 12 seconds."
       - name: Tests inside the app
         if: ${{ !cancelled() }}
         timeout-minutes: 12
@@ -83,7 +93,7 @@ jobs:
         env: { WHAT: SwoopDiveTests }
       - name: Pictures
         if: always()
-        run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; ls pictures | wc -l
+        run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; cp busy-*.txt pictures/ 2>/dev/null || true; ls pictures | wc -l
       - uses: actions/upload-artifact@v4
         if: always()
         with:
