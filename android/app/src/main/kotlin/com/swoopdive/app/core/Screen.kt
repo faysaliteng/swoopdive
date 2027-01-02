@@ -68,8 +68,9 @@ data class Window(
 
 /** What the service read: windows from the top one down. The app's own windows and the keyboard are not among them. */
 /** [shut]: the phone is unlocked, and Android shows nothing of what is in front to an app like this one. From Android 14 on its own questions are like that. */
+/** [more]: what the AI is to know beside the page, in whole sentences. */
 /** [web]: in front stands a web page that the shared reader has read; then it alone is the screen. */
-data class Reading(val w: Int, val h: Int, val app: String, val windows: List<Window>, val locked: Boolean = false, val shut: Boolean = false, val web: WebPage? = null)
+data class Reading(val w: Int, val h: Int, val app: String, val windows: List<Window>, val locked: Boolean = false, val shut: Boolean = false, val web: WebPage? = null, val more: String = "")
 
 enum class Kind(val word: String) {
     BUTTON("button"), LINK("link"), ENTRY("entry"), FIELD("text field"), PASSWORD("password field"), SWITCH("switch"), CHECK("check box"), RADIO("radio button"),
@@ -122,10 +123,10 @@ data class Thing(
 
 data class Scroller(val area: Area, val forward: Boolean, val backward: Boolean, val node: Int, val window: Int) { val upright get() = area.h >= area.w / 3 }
 
-class Screen(val w: Int, val h: Int, val app: String, val pkg: String, val activity: String, val title: String, val things: List<Thing>, val scrollers: List<Scroller>, val locked: Boolean, val front: Window?, val shut: Boolean = false) {
+class Screen(val w: Int, val h: Int, val app: String, val pkg: String, val activity: String, val title: String, val things: List<Thing>, val scrollers: List<Scroller>, val locked: Boolean, val front: Window?, val shut: Boolean = false, /** What happened beside the page, in whole sentences. */ val more: String = "") {
     /** Do these words stand on the screen? */
     fun shows(words: String): Boolean { val n = Names.norm(words); return n.isNotEmpty() && (all.contains(n) || loose.contains(Names.loose(words)) && Names.loose(words).length > 2) }
-    private val all by lazy { things.joinToString(" \u0001 ") { Names.norm(listOf(it.name, it.value, it.more, if (it.on == true) "on" else if (it.on == false) "off" else "").joinToString(" ")) + " \u0001 " + Names.norm(it.said).replace("\"", "") } + " \u0001 " + Names.norm(title) + " \u0001 " + Names.norm(app) }
+    private val all by lazy { things.joinToString(" \u0001 ") { Names.norm(listOf(it.name, it.value, it.more, if (it.on == true) "on" else if (it.on == false) "off" else "").joinToString(" ")) + " \u0001 " + Names.norm(it.said).replace("\"", "") } + " \u0001 " + Names.norm(title) + " \u0001 " + Names.norm(app) + " \u0001 " + Names.norm(more) }
     private val loose by lazy { Names.loose(all) }
     /** What lies under a place: the smallest control there, else the smallest text. */
     fun at(x: Int, y: Int): Thing? = things.filter { it.area.has(x, y) }.let { l -> l.filter { it.control }.minByOrNull { it.area.size() } ?: l.minByOrNull { it.area.size() } }
@@ -319,6 +320,6 @@ class ScreenTalk {
         return "Screen $n, only what is different from screen ${n - 1}:\n" + out.joinToString("\n") + tail
     }
     private fun far(a: Thing, b: Thing) = maxOf(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
-    private fun headOf(s: Screen) = "App in front: ${s.app}" + (if (s.title.isNotBlank() && s.title != s.app) ", page \"${s.title}\"" else "") + ". The screen is ${s.w} wide and ${s.h} high."
+    private fun headOf(s: Screen) = "App in front: ${s.app}" + (if (s.title.isNotBlank() && s.title != s.app) ", page \"${s.title}\"" else "") + ". The screen is ${s.w} wide and ${s.h} high." + (if (s.more.isNotEmpty()) " ${s.more}" else "")
     private fun scrolls(s: Screen): String { val m = s.main ?: return ""; return "\n(" + when { m.forward && m.backward -> "It goes on further ${if (m.upright) "down and up" else "to both sides"}"; m.forward -> "It goes on further ${if (m.upright) "down" else "to the right"}"; else -> "This is the end; it goes on further ${if (m.upright) "up" else "to the left"}" } + ".)" }
 }

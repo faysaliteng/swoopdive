@@ -122,7 +122,7 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
         Glass.gone(ask, q == null); Glass.gone(asks, q == null); Glass.gone(go, over || phase != Phase.THEIRS)
         if (q != null) {
             ask.text = question(q) + if (q.detail.isEmpty()) "" else "\n" + q.detail
-            yes.setText(if (q.seconds > 0) R.string.yes_now else when (q.why) { Verdict.Why.PAY -> R.string.yes_pay; Verdict.Why.SEND -> R.string.yes_send; Verdict.Why.OWN -> R.string.yes; Verdict.Why.AGREE, Verdict.Why.CHANGE -> R.string.yes_pay; else -> R.string.yes_delete })
+            yes.setText(if (q.seconds > 0) R.string.yes_now else when (q.why) { Verdict.Why.PAY -> R.string.yes_pay; Verdict.Why.SEND -> R.string.yes_send; Verdict.Why.OWN, Verdict.Why.ALLOW -> R.string.yes; Verdict.Why.AGREE, Verdict.Why.CHANGE -> R.string.yes_pay; else -> R.string.yes_delete })
             Glass.gone(pause, q.seconds == 0) // who needs longer than these seconds to think presses Pause
         }
         val f = foot; Glass.gone(line, f == 0); if (f != 0) line.setText(f)
@@ -131,5 +131,5 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
     }
 
     override fun question(q: Question): String = if (q.seconds > 0) c.getString(if (q.why == Verdict.Why.PAY) com.swoopdive.app.Way.soonPay else R.string.soon_delete, q.what, q.seconds)
-        else c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase; Verdict.Why.AGREE -> R.string.ask_agree; Verdict.Why.CHANGE -> R.string.ask_change; Verdict.Why.OWN -> R.string.ask_own }, q.what)
+        else if (q.why == Verdict.Why.ALLOW) q.what else c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase; Verdict.Why.AGREE -> R.string.ask_agree; Verdict.Why.CHANGE -> R.string.ask_change; else -> R.string.ask_own }, q.what)
 }

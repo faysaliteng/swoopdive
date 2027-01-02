@@ -90,7 +90,7 @@ class MainActivity : Activity() {
             if (!on) Way.access(this, false) else if (!prefs.can) { step(R.string.step_two); ai() } else { step(R.string.step_three); microphone() }; return foot()
         }
         step(if (desk?.working == true) R.string.works_now else R.string.ready)
-        job(); voice(); manner(); memory(); skills(); sessions(); ai(); Way.access(this, true); notice(); foot()
+        job(); voice(); manner(); memory(); skills(); sessions(); ai(); Way.access(this, true); Way.more(this); notice(); foot()
     }
     internal fun step(id: Int) { page.put(text(getString(id), 23f, Glass.INK, true), 14f) }
     /** The first page asks for one thing only. */

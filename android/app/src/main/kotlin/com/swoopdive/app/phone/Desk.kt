@@ -30,6 +30,8 @@ class Desk(private val g: Ground) : BoxTalk {
     private val latin: Transliterator by lazy { Transliterator.getInstance("Any-Latin; Latin-ASCII") }
     val working get() = control != null
     val paused get() = control?.isPaused == true
+    /** Is it the hands' turn now, and not the person's? */
+    val busy get() = control?.shown?.phase.let { it == Phase.WORKING || it == Phase.ASKING }
     /** The job, or the last words, came by voice: then it answers by voice as well. */
     private var aloud = false
     private var began = 0L; private var steps = 0; private var lastSaid = ""; private var lastLines = ArrayList<String>(); private var phase = Phase.OVER; private var told = ""
@@ -155,14 +157,14 @@ class Desk(private val g: Ground) : BoxTalk {
             "listening" -> { prefs.standby = on; if (!on) hearing.close(); if (on) t(R.string.own_listens, prefs.name.ifEmpty { "SwoopDive" }) else t(R.string.own_deaf) }
             "pictures" -> { prefs.pictures = on; t(if (on) R.string.own_pictures else R.string.own_no_pictures) }
             "name" -> { if (value.isBlank()) return null; prefs.name = if (value.equals("SwoopDive", true)) "" else value; t(R.string.own_name, prefs.name.ifEmpty { "SwoopDive" }) }
-            else -> { val w = Way.switches.firstOrNull { it.key == key } ?: return null; w.set(prefs, w.means(v)); t(if (w.get(prefs)) w.on else w.off) }
+            else -> { val w = Way.switches.firstOrNull { it.key == key } ?: return Way.own(s, key, v, false); w.set(prefs, w.means(v)); t(if (w.get(prefs)) w.on else w.off) }
         }
         settle(); return say
     }
     /** What the AI may change when the person asks for it in their own words. Called from the job's thread. */
     private val self = object : Self {
-        override fun wider(key: String, value: String): Boolean { val v = value.trim().lowercase(); return key == "mode" && v.startsWith("auto") && prefs.mode == Mode.ASK || Way.switches.any { it.key == key && it.wider(prefs, v) } || key == "pictures" && v == "on" && !prefs.pictures }
-        override fun says(key: String, value: String) = s.getString(when (key) { "mode" -> R.string.auto_text; "pictures" -> R.string.own_pictures; else -> Way.switches.first { it.key == key }.wide })
+        override fun wider(key: String, value: String): Boolean { val v = value.trim().lowercase(); return key == "mode" && v.startsWith("auto") && prefs.mode == Mode.ASK || Way.switches.any { it.key == key && it.wider(prefs, v) } || key == "pictures" && v == "on" && !prefs.pictures || Way.own(s, key, v, true) != null }
+        override fun says(key: String, value: String) = Way.own(s, key, value.trim().lowercase(), true) ?: s.getString(when (key) { "mode" -> R.string.auto_text; "pictures" -> R.string.own_pictures; else -> Way.switches.first { it.key == key }.wide })
         override fun own(key: String, value: String): String = when (key) {
             "remember" -> store.memory.add(value)?.let { tell(s.getString(R.string.own_kept, it)); "It is kept: $it" } ?: "There was nothing to keep."
             "forget" -> store.memory.forget(value).let { if (it.isEmpty()) "Nothing of that is in the memory." else { tell(s.getString(R.string.own_forgot, it.joinToString("; "))); "Taken out of the memory: ${it.joinToString("; ")}" } }

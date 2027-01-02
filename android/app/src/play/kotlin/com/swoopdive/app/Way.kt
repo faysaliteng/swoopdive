@@ -10,6 +10,7 @@ import com.swoopdive.app.phone.Desk
 import com.swoopdive.app.phone.Glass
 import com.swoopdive.app.phone.Prefs
 import com.swoopdive.app.web.Browser
+import com.swoopdive.app.web.Room
 
 /** The version for Google Play: no accessibility service, not even one that is switched off. It works in its own browser. */
 object Way : Ways {
@@ -29,5 +30,7 @@ object Way : Ways {
     override fun seen(c: Context): Intent = Intent(c, Browser::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
     /** The page steps aside, and the browser stands there; out of it one comes back here by the small wheel. */
     override fun goes(a: Activity, order: String?) { a.startActivity(seen(a).apply { if (order != null) putExtra(Browser.ORDER, order) }); a.finish() }
+    override fun own(c: Context, key: String, value: String, ask: Boolean): String? { if (key != "browser" || value != "clear") return null; if (ask) return c.getString(R.string.clear_ask); Room.clear(c); return c.getString(R.string.cleared) }
+    override fun more(a: MainActivity) { with(a) { card { put(title(R.string.clear_title)); put(soft(R.string.clear_text), 4f); put(button(R.string.clear_button, Glass.Look.PLAIN, true) { AlertDialog.Builder(a).setMessage(R.string.clear_ask).setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.clear_button) { _, _ -> Room.clear(a); android.widget.Toast.makeText(a, R.string.cleared, android.widget.Toast.LENGTH_LONG).show() }.show() }, 8f, false) } } }
     override fun off() { Desk.live?.close() }
 }

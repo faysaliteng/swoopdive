@@ -10,15 +10,15 @@ object Only {
     val WAITING = com.swoopdive.app.BuildConfig.DEBUG
     /** Nothing goes out before the person has said yes to this very text, and what costs money is pressed by them. */
     const val STORE = true
-    val WORDS = emptyList<Pair<Pair<String, String>, String>>()
-    const val SETTINGS = ""
+    val WORDS = listOf(("browser" to "clear") to "(?:clear|empty|reset|wipe) (?:the |your )?browser(?: data| history)?|(?:clear|delete|remove|erase) (?:all |the |my |your )*(?:cookies|browser data|browsing data|browser history|browsing history)|(?:sign|log) me out (?:of )?(?:everywhere|all (?:the )?(?:websites|sites|pages))|(?:losche|leere) (?:deinen |den )?browser|losche (?:alle )?cookies")
+    const val SETTINGS = "; browser = clear (every website forgets the person, who is then signed out everywhere)"
     const val PAYS = "that press is the person's own. The hands give them the page by themselves, and you go on after it."
     const val ANSWERS = ""
     /** Where it works, and how it gets from one place to another, for the AI. */
     const val PLACE = "You use SwoopDive's own web browser on the person's phone (Android) for them. Nothing else on the phone can be seen or reached. Google's own sites and password managers are the person's alone: you are not shown them, so take another way."
     const val OPENS = """open https://example.com   this web page opens. Only the address of a website can be opened, no app"""
     const val KEYS = ""
-    const val BACK = "back                       the page before, or out of a list that is open"
+    const val BACK = "back                       the page before, or out of a list or a question that is open; out of a page that a link opened beside the last one, back to that one"
     const val AWAY = "Go on with another page (back or open)"
     /** "What can you do?" */
     val HELP = mapOf(

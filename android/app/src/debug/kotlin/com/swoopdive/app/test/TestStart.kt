@@ -49,7 +49,7 @@ class TestStart : ContentProvider() {
                 // Words as if they had been spoken: "hear" while they are being said, "heard" when the recognition is through with them.
                 "hear" -> { Log.i(FakeAi.TAG, "spoken: $words"); ears(words, false) }; "heard" -> { Log.i(FakeAi.TAG, "spoken: $words"); ears(words, true) }
                 "answers" -> { desk.prefs.answers = words == "on"; Log.i(FakeAi.TAG, "answers: $words") }
-                "nodes" -> Sight.nodes(); "where" -> Sight.where(words); "anew" -> Sight.anew()
+                "nodes" -> Sight.nodes(); "where" -> Sight.where(words); "anew" -> Sight.anew(); "crash" -> Sight.crash()
                 "ask" -> desk.mode(Mode.ASK); "auto" -> desk.mode(Mode.AUTO); "open" -> desk.open(); "close" -> desk.closed()
             }
         }

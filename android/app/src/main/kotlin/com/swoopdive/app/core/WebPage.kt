@@ -50,7 +50,7 @@ class WebPage private constructor(private val j: JSONObject, val area: Area) {
     private fun options(n: JSONObject): String? { val a = n.optJSONArray("options") ?: return null; val l = List(a.length()) { a.optString(it) }; val m = l.size - 30 + n.optInt("more"); return "there are: " + l.take(30).joinToString(", ") + if (m > 0) " and $m more" else "" }
 
     /** The page as the screen of the phone: [Screen.pkg] is the site, so that every rule knows one site from another. */
-    fun screen(r: Reading) = Screen(r.w, r.h, r.app, host, "", title, things.take(MOST), scrollers, r.locked, Window(0, title, host, area, emptyList(), true), r.shut)
+    fun screen(r: Reading) = Screen(r.w, r.h, r.app, host, if ("asks" in marks) Rules.ASKS else "", title, things.take(MOST), scrollers, r.locked, Window(0, title, host, area, emptyList(), true), r.shut, r.more)
     /** Why this one is not pressed; null: nothing speaks against it. [named]: the person themself named it. */
     fun refuses(node: Int, named: Boolean = false): String? { val r = refs[node] ?: return "it is not there any more"; return when { r.kind == "robot" -> "only the person can do this one: say so and end the job"; r.kind == "frame" || r.kind == "closed" -> "this part of the page cannot be read, so it is the person's"; "covered" in r.marks -> "something lies over it; deal with that first"; "ad" in r.marks && !named -> "this is an advertisement, and the person has not asked for it"; else -> null } }
 

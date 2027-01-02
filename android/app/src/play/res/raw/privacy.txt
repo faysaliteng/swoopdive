@@ -10,7 +10,7 @@ While a job runs, these go to the address that you have set up, always encrypted
 What the service keeps, and for how long, stands in its own privacy policy. In the demo no AI is asked, and none of this goes out.
 
 What goes to websites
-SwoopDive's browser is a browser: the websites it opens for you see what every website sees, and get what is typed into them for you. Their cookies stay in SwoopDive.
+SwoopDive's browser is a browser: the websites it opens for you see what every website sees, and get what is typed into them for you. Their cookies stay in SwoopDive until you press "Clear the browser" or say it. No website gets the camera, the microphone or your place. It gets a file of yours only when you choose that file yourself. What a website offers as a file is saved in your folder Downloads, and another app is opened by a link, only when you say yes to it.
 
 What a report holds
 You can report an answer that was wrong or harmful. Such a report holds your order, the answer, what you write to it, the versions of SwoopDive and of Android, and the kind of processor in your phone. You see every word before it goes out, and it goes out only when you press Send. It goes to the maker of SwoopDive, encrypted, and is deleted after 90 days.
@@ -23,7 +23,7 @@ The microphone is on while SwoopDive is open on the screen and the box "Listen f
 Answers are spoken by the voice that is set up on your phone. Some voices of other makers use the internet.
 
 What stays on the phone
-Your settings, your key, what you told it to remember, your skills, and your last sessions (what you said and what came out, not what stood on the page). The key is encrypted with the Android Keystore. None of it is part of a backup. You can see and delete all of it in the app, and switch the keeping of sessions off. Removing the app removes everything.
+Your settings, your key, what you told it to remember, your skills, and your last sessions (what you said and what came out, not what stood on the page). The key is encrypted with the Android Keystore. None of it is part of a backup. You can see and delete all of it in the app, and switch the keeping of sessions off. Removing the app removes everything but the files that you let it save in your folder Downloads.
 
 What it may do
 It taps, scrolls and types on web pages in its own browser, only while a job of yours runs. A notice and the bar below the page show it. You stop it by saying "stop", or with Stop in the bar or in the notice. When you leave SwoopDive, it rests until you are back.

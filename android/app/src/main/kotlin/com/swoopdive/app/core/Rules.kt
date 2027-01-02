@@ -11,8 +11,8 @@ sealed interface Verdict {
     data class Theirs(val why: String, val says: String) : Verdict
     /** Not done, and the AI is told why. */
     data class No(val why: String) : Verdict
-    /** AGREE: terms or cookies are accepted. CHANGE: an account or a password is made or changed. OWN: SwoopDive itself is to ask less than now. */
-    enum class Why { SEND, DELETE, PAY, ERASE, AGREE, CHANGE, OWN }
+    /** AGREE: terms or cookies are accepted. CHANGE: an account or a password is made or changed. ALLOW: something beside the page, asked with its whole sentence. OWN: SwoopDive itself is to ask less than now. */
+    enum class Why { SEND, DELETE, PAY, ERASE, AGREE, CHANGE, ALLOW, OWN }
 }
 
 /** Whose window is in front. */
@@ -43,6 +43,7 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
     /** [target]: what lies under the place, or bears the name. [said]: what the AI called it. [given]: everything the person said in this job; null: not known. */
     fun click(s: Screen, target: Thing?, said: String, mode: Mode, given: Given? = null): Verdict {
         if (target != null && front.ownSwitch(s, target)) return Verdict.No("this belongs to SwoopDive itself, and SwoopDive changes nothing about its own permissions; that is the person's")
+        if (s.activity == ASKS && target?.control == true && !target.field) return asked(s, target, mode, given)
         val words = label(target).ifEmpty { said }
         if (given != null && target?.field != true) given.sending.shop(s, words, pays(s, target, said))?.let { return it }
         if (pays(s, target, said)) return Verdict.Ask(Verdict.Why.PAY, words, paySeconds(mode, given))
@@ -54,6 +55,17 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
             if (deletes(s, target, said)) return Verdict.Ask(Verdict.Why.DELETE, words)
         } else if (given != null && deletes(s, target, said) && !given.wipes) return Verdict.Ask(Verdict.Why.DELETE, words, SECONDS)
         return Verdict.Go
+    }
+
+    /** The page's own question ("Delete all of it?") with an OK under it: what it asks counts, not the word on the button. The button that says no, and an OK that stands alone, decide nothing. */
+    private fun asked(s: Screen, t: Thing, mode: Mode, given: Given?): Verdict {
+        val b = s.things.filter { it.control && !it.field }; if (b.size < 2 || t.name != b[0].name) return Verdict.Go
+        val q = s.things.first().name.removePrefix(s.pkg).substringAfter(": ").take(300); val gone = DELETE.containsMatchIn(q)
+        if (PAY.containsMatchIn(q) || PRICE.containsMatchIn(q) && !gone) return given?.sending?.shop(s, q, true) ?: Verdict.Ask(Verdict.Why.PAY, q, paySeconds(mode, given))
+        if (ERASE.containsMatchIn(q)) return Verdict.Ask(Verdict.Why.ERASE, q)
+        if (SEND.containsMatchIn(q)) return Verdict.Ask(Verdict.Why.SEND, q)
+        (front.confirms(s, t.copy(name = q, kind = Kind.CHECK), q) ?: front.confirms(s, t.copy(name = q, kind = Kind.BUTTON), q))?.let { return it }
+        return if (!gone || mode == Mode.AUTO && given?.wipes == true) Verdict.Go else Verdict.Ask(Verdict.Why.DELETE, q, if (mode == Mode.ASK) 0 else SECONDS)
     }
 
     /** What the person ordered to be bought is bought in Auto after the seconds that this version gives them for a no; anything else that costs money waits for their yes. */
@@ -127,6 +139,8 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         private val I = RegexOption.IGNORE_CASE
         private val YES = Regex("ok|okay|yes|ja|oui|sí|si|sim|sì|tak|да|так|evet|हाँ|ठीक है|হ্যাঁ|ঠিক আছে|نعم|حسن[اً]*|确定|確定|はい|확인", I)
         const val SECONDS = 3
+        /** [Screen.activity] while a page's own question stands over it. */
+        const val ASKS = "asks"
         private val MANAGER_NAMES = Regex("^(?:1 ?password|bitwarden|keeper(?: password manager| security)?|lastpass|dashlane|nordpass|proton ?pass|enpass|roboform|keepass\\S*|samsung pass|zoho vault|(?:google )?password manager|passwords)$", I)
 
         private val SEND = Words.any("send|submit|post|publish|tweet", Words.SEND)

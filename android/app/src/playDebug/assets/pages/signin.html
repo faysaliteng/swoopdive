@@ -1,0 +1,2 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kim's door</title><style>body{font:17px sans-serif;margin:16px}input,button{font:inherit;display:block;margin:14px 0}</style></head><body>
+<h1>Sign in at Kim's</h1><label>Name <input id="n"></label><label>Password <input id="p" type="password"></label><button onclick="if(document.getElementById('p').value.length==7){opener.postMessage(document.getElementById('n').value,'*');window.close()}">Sign in</button></body></html>

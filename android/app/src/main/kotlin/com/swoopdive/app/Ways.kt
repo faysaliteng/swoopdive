@@ -33,6 +33,10 @@ interface Ways {
     fun goes(a: Activity, order: String? = null)
     /** Where the person sees the work, for the notice. */
     fun seen(c: Context): Intent = Intent(c, MainActivity::class.java)
+    /** What only this version does when the person says so, by its key and value, and what is said then; null: there is no such thing. [ask]: nothing is done, this is what they are asked when the AI wants it. */
+    fun own(c: Context, key: String, value: String, ask: Boolean): String? = null
+    /** What only this version has on its page. */
+    fun more(a: MainActivity) {}
     /** The person takes back their yes. */
     fun off()
 }

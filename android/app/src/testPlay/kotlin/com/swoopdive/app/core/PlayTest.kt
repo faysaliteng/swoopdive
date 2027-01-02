@@ -1,6 +1,8 @@
 package com.swoopdive.app.core
 
 import com.swoopdive.app.web.Address
+import com.swoopdive.app.web.Downloads
+import com.swoopdive.app.web.WebHands
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -98,6 +100,35 @@ class PlayTest {
         for (o in listOf("Write me a poem about the sea", "What is your name?", "Delete all my mails", "Open my calendar", "Order a taxi")) assertTrue(o, first(o).startsWith("done | This is the demo, and no AI answers in it"))
         assertEquals(Demo.says.size, Demo.says.map { first(it) }.toSet().size); for (s in Demo.says) assertTrue(s, first(s).startsWith("open ${Demo.URL}"))
         assertEquals(Demo.HOST, Address.read(Demo.URL).host)
+    }
+    /** What a page asks by itself ("Delete all of it?"), as the hands tell of it. */
+    private fun card(q: String, vararg buttons: String) = Reading(630, 1200, "shop.example", emptyList(), web = WebHands.card("shop.example", 630, 1200, listOf(Triple("text", "shop.example says: $q", Area(50, 400, 580, 500))) + buttons.mapIndexed { i, b -> Triple("button", b, Area(50 + 200 * i, 520, 230 + 200 * i, 570)) })).let { ScreenReader.read(it) }
+    private fun pressed(q: String, button: String, mode: Mode, vararg buttons: String = arrayOf("OK", "Cancel")): Verdict { val s = card(q, *buttons); return Rules("com.swoopdive.app").click(s, s.things.first { it.name == button }, "", mode) }
+    @Test fun `what the page itself asks is judged by its question, not by the word OK`() {
+        fun why(q: String, m: Mode) = (pressed(q, "OK", m) as? Verdict.Ask)?.why
+        for (m in Mode.entries) {
+            assertEquals(Verdict.Why.ERASE, why("Delete all entries?", m))
+            for (q in listOf("Delete this entry?", "Do you really want to remove this chat for ever?", "Wirklich löschen?")) assertEquals(q, Verdict.Why.DELETE, why(q, m))
+            for (q in listOf("Pay now?", "Buy it for 24.90 €?", "Continue? That is $12.00 a month.")) assertEquals(q, Verdict.Why.PAY, why(q, m))
+            for (q in listOf("Send this message to all 300 members?", "Publish the page now?")) assertEquals(q, Verdict.Why.SEND, why(q, m))
+            assertEquals(Verdict.Why.AGREE, why("Do you accept the terms of use of this shop and everything in them?", m)); assertEquals(Verdict.Why.CHANGE, why("Really change your password?", m))
+            for (q in listOf("Delete all entries?", "Pay now?", "Send it?")) { assertEquals(Verdict.Go, pressed(q, "Cancel", m)); assertEquals(Verdict.Go, pressed(q, "OK", m, "OK")) } // a no, and an OK that stands alone, decide nothing
+            for (q in listOf("Do you want to go on?", "The page takes long. Wait?")) assertEquals(q, Verdict.Go, pressed(q, "OK", m))
+        }
+        val s = card("Delete all entries?", "OK", "Cancel"); assertTrue(ScreenTalk().tell(s), ScreenTalk().tell(s).contains("shop.example says: Delete all entries?")); assertTrue(s.things.count { it.control } == 2)
+    }
+    @Test fun `what is saved has a clean name, and programs are refused`() {
+        assertEquals("invoice.pdf", Downloads.clean("invoice.pdf")); assertEquals("_.._etc_passwd", Downloads.clean("/../etc/passwd")); assertEquals("file", Downloads.clean(" .. ")); assertEquals("a_gpj.apk", Downloads.clean("a\u202egpj.apk")); assertEquals(100, Downloads.clean("x".repeat(300) + ".pdf").length); assertTrue(Downloads.clean("x".repeat(300) + ".pdf").endsWith(".pdf"))
+        for (n in listOf("game.apk", "Game.APK", "x.xapk", "y.apks", "z.aab")) assertTrue(n, Downloads.program(n, null)); assertTrue(Downloads.program("invoice.pdf", "application/vnd.android.package-archive")); assertFalse(Downloads.program("invoice.pdf", "application/pdf")); assertFalse(Downloads.program("apk.txt", null))
+        assertEquals(listOf("", "900 bytes", "240 KB", "1.0 MB", "12.3 MB"), listOf(-1L, 900L, 240_100L, 999_600L, 12_345_678L).map { Downloads.size(it) })
+    }
+    @Test fun `what happened beside the page is told, and can be waited for`() {
+        val r = Reading(630, 1200, "shop.example", emptyList(), web = WebHands.card("shop.example", 630, 1200, listOf(Triple("text", "Hello", Area(0, 0, 100, 40)))), more = "“invoice.pdf” is saved in your folder Downloads."); val s = ScreenReader.read(r)
+        assertTrue(ScreenTalk().tell(s).contains("is saved in your folder Downloads.")); assertTrue(s.shows("invoice.pdf” is saved")); assertFalse(s.shows("game.apk"))
+    }
+    @Test fun `the browser is cleared when the person says so`() {
+        for (t in listOf("Clear the browser", "clear your browser", "Delete all cookies", "please delete the cookies", "log me out everywhere", "Lösche alle Cookies")) assertEquals(t, Own.Set("browser", "clear"), OwnWords.read(t))
+        for (t in listOf("clear the browser game", "delete the cookies recipe", "log me out of the shop")) assertNull(t, OwnWords.read(t))
     }
     /** What the AI itself wants to ask is always shown, also in Auto, and the job waits for it. */
     @Test(timeout = 20000) fun `a question of the AI itself is always put to the person`() {
