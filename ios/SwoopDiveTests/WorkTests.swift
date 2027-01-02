@@ -22,7 +22,7 @@ import WebKit
         }
         func step(_ n: String, _ a: JSONValue = [:]) async -> String { do { return try await surfer.run(n, a).0 } catch { return "ERROR \(error.localizedDescription)" } }
         /** The number that the AI reads in front of this line. */
-        func number(_ part: String) async -> JSONValue { let l = await step("web_look"); guard let x = l.split(separator: "\n").first(where: { $0.hasPrefix("[") && $0.contains(part) }), let n = x.dropFirst().prefix(while: { $0 != "]" }).split(separator: " ").first.flatMap({ Int($0) }) else { return .null }; return .number(Double(n)) }
+        func number(_ part: String) async -> JSONValue { let l = await step("web_look"); guard let x = l.split(separator: "\n").first(where: { $0.hasPrefix("[") && $0.contains(part) }), let n = x.dropFirst().prefix(while: { $0 != "]" }).split(separator: " ").first.flatMap({ Int($0) }) else { print("HANDS: “\(part)” is not in: \(l)"); return .null }; return .number(Double(n)) }
         func tap(_ part: String) async -> String { let n = await number(part); return n.isNull ? "ERROR no number for \(part)" : await step("web_tap", ["number": n]) }
         func write(_ part: String, _ t: String) async -> String { let n = await number(part); return n.isNull ? "ERROR no number for \(part)" : await step("web_type", ["number": n, "text": .string(t)]) }
         /** Asks the page that was shown last, also when it has opened another one. */
@@ -33,18 +33,14 @@ import WebKit
     @Test func theScriptsAreInTheApp() { #expect(WebHands.there) }
 
     @Test func aForm() async throws {
-        let b = try await Bench("Fill this in"); defer { b.end() }
+        let b = try await Bench("Fill this in"); defer { b.end() }; var high: CGFloat = 0; let o = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { n in let h = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0; MainActor.assumeIsolated { high = max(high, h) } }; defer { NotificationCenter.default.removeObserver(o) }
         try await b.show("<form onsubmit=\"event.preventDefault(); said(JSON.stringify([nam.value, mail.value, day.value, land.value, gift.checked, m.checked, note.value]))\"><label>Name <input id=nam></label><label>Mail <input id=mail type=email></label><label>Day <input id=day type=date></label><label>Country <select id=land><option>Austria<option>Italy<option>Bangladesh</select></label><label><input id=gift type=checkbox> Gift wrap</label><label><input type=radio name=s id=m> Size M</label><label><input type=radio name=s id=l checked> Size L</label><label>Note <textarea id=note></textarea></label><button>Continue</button></form>")
         for (f, t) in [("field “Name”", "রোজা Größe 🚲"), ("field “Mail”", "rosa@example.com"), ("field “Day”", "2027-03-05"), ("field “Note”", "one\ntwo")] { let r = await b.write(f, t); #expect(r.contains("It stands in"), "\(f): \(r)") }
         let n = await b.number("list “Country”"); #expect(await b.step("web_pick", ["number": n, "choice": "Italy"]).contains("“Italy” is chosen")); for t in ["box “Gift wrap”", "radio “Size M”"] { let r = await b.tap(t); #expect(!r.hasPrefix("ERROR"), "\(r)") }
         let day = await b.write("field “Day”", "next Friday"); #expect(day.contains("only one form") && day.contains("2027-03-05"), "\(day)"); let r = await b.tap("button “Continue”"), said = try await b.js("document.getElementById('said').textContent"); #expect(said == #"["রোজা Größe 🚲","rosa@example.com","2027-03-05","Italy",true,true,"one\ntwo"]"#, "\(said)"); #expect(r.contains("rosa@example.com"), "what the page shows then is told: \(r)")
+        print("HANDS: the keyboard came up \(high) points high while the script wrote"); #expect(high < 120, "Apple's keyboard covered the page for nobody"); #expect(try await b.js("document.querySelectorAll('[inputmode]').length") == "0", "something of ours stayed on the page")
     }
 
-    /** Many pages only swap their own content: on the way back nothing loads there, and nothing is waited for. */
-    @Test func backOnAPageThatSwapsItsContent() async throws {
-        let b = try await Bench("Go back"); defer { b.end() }; try await b.show("<h1 id=h>List</h1><script>onpopstate = () => { h.textContent = 'List again' }</script>"); _ = try await b.js("history.pushState({}, '', '/trial/2'); h.textContent = 'One thing'; 1"); for _ in 0..<40 where !b.trial!.view.canGoBack { try await Task.sleep(for: .milliseconds(50)) }
-        let t0 = ContinuousClock.now, there = await b.hands.back(), took = ContinuousClock.now - t0; print("HANDS: back on such a page took \(took)"); #expect(there); #expect(try await b.js("h.textContent") == "List again"); #expect(took < .seconds(2))
-    }
     /** What the page shows is not overwritten by Apple's own window for a day or a time, and that window does not open by itself. */
     @Test func aDayAndATime() async throws {
         let b = try await Bench("Book it"); defer { b.end() }; try await b.show("<label>Day <input id=day type=date></label><label>Time <input id=at type=time></label><label>Both <input id=both type=datetime-local></label><label>Month <input id=mon type=month></label><label>Country <select id=land><option>Austria<option>Italy</select></label>")

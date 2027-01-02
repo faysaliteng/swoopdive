@@ -71,9 +71,9 @@ import WebKit
     /** A page was asked for, and Apple's web view does not say yet that it loads: for that the page's own process has to run first. Whoever looks in this moment sees an empty page, or the old one. Never longer than until `coming`. */
     @ObservationIgnored private var coming: ContinuousClock.Instant?
     var busy: Bool { view.isLoading || coming.map { .now < $0 } ?? false }
-    private func expects(_ s: Double = 3) { coming = .now + .seconds(s) }
+    private func expects(_ s: Double = 20) { coming = .now + .seconds(s) }
     func go(_ u: URL) { look.address = u.absoluteString; expects(20); view.load(URLRequest(url: u)) }
-    func goBack() { expects(); left = view.url; view.goBack() }
+    func goBack() { expects(3); left = view.url; view.goBack() }
     @ObservationIgnored private var left: URL? // many pages only swap their own content on the way back: then the address is another and nothing loads
     func end() { watch = []; view.stopLoading(); view.navigationDelegate = nil; view.uiDelegate = nil; for (d, f) in downloads.values { d.cancel(); try? FileManager.default.removeItem(at: f.deletingLastPathComponent()) }; downloads = [:]; view.removeFromSuperview() }
 
@@ -98,7 +98,7 @@ import WebKit
     func webView(_ v: WKWebView, didFinish n: WKNavigation?) { see() }
     func webView(_ v: WKWebView, didFail n: WKNavigation?, withError e: any Error) { failed(e) }
     func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation?, withError e: any Error) { failed(e) }
-    private func failed(_ e: any Error) { coming = nil; see(); let h = ((e as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.host() ?? host; if let w = Web.why(e, host: h) { home?.said = w } }
+    private func failed(_ e: any Error) { see(); let h = ((e as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.host() ?? host; if let w = Web.why(e, host: h) { coming = nil; home?.said = w } } // no reason: we stopped it ourselves, and the encrypted page in its place is still on its way
     /** The engine of a page broke: the page is loaded again, but not without end. */
     func webViewWebContentProcessDidTerminate(_ v: WKWebView) { broke = broke.filter { $0.timeIntervalSinceNow > -60 } + [Date()]; if broke.count < 3 { v.reload() } else { home?.said = "This page breaks again and again, so it was not loaded once more." } }
 

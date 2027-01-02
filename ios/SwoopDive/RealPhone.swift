@@ -5,6 +5,7 @@ import MessageUI
 import PhotosUI
 import SwiftUI
 import SwoopCore
+import os
 import UIKit
 
 /** The real phone, only through Apple's official interfaces. Most permissions were asked for at the first start (StartPage.swift); what is still open is asked for when it is needed. */
@@ -13,8 +14,17 @@ actor RealPhone: Hands {
     private let store = EKEventStore(); private var short: [String: String] = [:]; private var number = 0 // "E7" for the AI instead of Apple's long ids
 
     private func id(_ kind: String, _ long: String) -> String { if let s = short.first(where: { $0.value == long })?.key { return s }; number += 1; short["\(kind)\(number)"] = long; return "\(kind)\(number)" }
-    private func calendars() async throws { guard (try? await store.requestFullAccessToEvents()) == true else { throw No("SwoopDive may not use the calendar. The user can allow it in the iPhone's settings under SwoopDive.") } }
-    private func lists() async throws { guard (try? await store.requestFullAccessToReminders()) == true else { throw No("SwoopDive may not use the reminders. The user can allow it in the iPhone's settings under SwoopDive.") } }
+    /** Each of these asks another process of the iPhone. Once this store has its yes, only the iPhone's own answer is looked up, which takes no time; taken back in Settings, iOS ends the app. */
+    private var mayDays = false, mayLists = false
+    private func calendars() async throws { if mayDays, EKEventStore.authorizationStatus(for: .event) == .fullAccess { return }; let t = ContinuousClock.now; mayDays = (try? await store.requestFullAccessToEvents()) == true; Self.slow("the calendar's yes", t); guard mayDays else { throw No("SwoopDive may not use the calendar. The user can allow it in the iPhone's settings under SwoopDive.") } }
+    private func lists() async throws { if mayLists, EKEventStore.authorizationStatus(for: .reminder) == .fullAccess { return }; let t = ContinuousClock.now; mayLists = (try? await store.requestFullAccessToReminders()) == true; Self.slow("the reminders' yes", t); guard mayLists else { throw No("SwoopDive may not use the reminders. The user can allow it in the iPhone's settings under SwoopDive.") } }
+
+    /** In test builds: what made somebody wait for more than a second is written into the phone's log. */
+    private static func slow(_ what: String, _ t: ContinuousClock.Instant) {
+        #if DEBUG
+        let d = (ContinuousClock.now - t) / .seconds(1); if d > 1 { Logger(subsystem: "com.swoopdive.app", category: "beat").notice("SCREEN-FREE: \(what, privacy: .public) took \(d, privacy: .public) s") }
+        #endif
+    }
 
     // MARK: Calendar. All days of a repeated entry have the same id at Apple, so the day belongs to ours.
     private func read(_ e: EKEvent) -> Happening { Happening(id: id("E", "\(e.calendarItemIdentifier)|\(Int(e.startDate.timeIntervalSinceReferenceDate))"), title: e.title ?? "", start: e.startDate, end: e.endDate, allDay: e.isAllDay, place: e.location ?? "", notes: e.notes ?? "") }
@@ -24,9 +34,9 @@ actor RealPhone: Hands {
     }
     func happenings(from: Date, to: Date) async throws -> [Happening] { try await calendars(); return store.events(matching: store.predicateForEvents(withStart: from, end: min(to, from.addingTimeInterval(4 * 365 * 86400)), calendars: nil)).map(read) }
     func add(_ h: Happening, alert: Int?) async throws -> Happening {
-        try await calendars(); guard let c = store.defaultCalendarForNewEvents else { throw No("There is no calendar that can be written to.") }
+        try await calendars(); var t = ContinuousClock.now; let usual = store.defaultCalendarForNewEvents; Self.slow("the usual calendar", t); guard let c = usual else { throw No("There is no calendar that can be written to.") }
         let e = EKEvent(eventStore: store); e.calendar = c; e.title = h.title; e.startDate = h.start; e.endDate = h.end; e.isAllDay = h.allDay; if !h.place.isEmpty { e.location = h.place }; if !h.notes.isEmpty { e.notes = h.notes }; if let a = alert { e.addAlarm(EKAlarm(relativeOffset: Double(-a * 60))) }
-        try store.save(e, span: .thisEvent, commit: true); return read(e)
+        t = .now; try store.save(e, span: .thisEvent, commit: true); Self.slow("writing into the calendar", t); return read(e)
     }
     func happening(_ id: String) async throws -> Happening? { try await calendars(); return event(id).map(read) }
     func change(_ id: String, _ c: Change) async throws -> Happening {
