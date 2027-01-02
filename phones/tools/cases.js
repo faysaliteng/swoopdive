@@ -53,6 +53,7 @@ function gather() {
 const TEXT = 'The ferry leaves at nine on Sunday.'; const field = { label: 'Post text', many: true }; const view = (fields, o = {}) => ({ at: 'page', fields, buttons: ['Post'], ...o }); const begin = (order, o = {}) => ({ do: 'begin', order, ...o });
 const wrote = { do: 'wrote', text: TEXT, at: 'page', field }; const pressed = { do: 'pressed', label: 'Post', at: 'page' }; const may = { do: 'may', texts: [TEXT] }; const ends = (say, v, o = {}) => ({ do: 'ends', say, view: v, ...o }); const POSTED = 'It is posted.'; const OPEN = 'The post is written and not posted yet.';
 const MAIL = { do: 'may', texts: [{ label: 'To', text: 'Kim' }, { label: 'Subject', text: 'Hello' }, { label: 'Message', text: 'I come at nine.' }], where: 'mail.example' };
+const NEWS = 'The boat leaves at nine on Sunday'; const SENT = 'The message is sent.'; const NEWLY = { ...wrote, text: NEWS, field: { label: 'Message' }, beside: true };
 const TALKS = [
   ['a plain order goes out at once', [[begin('Write a post about the ferry')], [wrote], [may, { is: '' }], [pressed], [ends(POSTED, view([])), {}]]],
   ['"posted" without a press goes back to the AI once, and then the person hears the truth', [[begin('Write a post about the ferry')], [wrote], [ends(POSTED, view([TEXT])), 'tell'], [ends(POSTED, view([TEXT])), { status: 'failed' }]]],
@@ -76,6 +77,10 @@ const TALKS = [
   ['in a store build a draft stays one', [[begin('Draft a post about the ferry', { store: true })], [wrote], [may, { is: 'stays' }]]],
   ['in a store build a doubt goes to the AI first and then to the person', [[begin('Write a post about the ferry, check the time in it before you post it', { store: true })], [wrote], [may, { is: 'doubt' }], [may, { is: 'ask', text: TEXT, to: '' }]]],
   ['of the job before only its order is known: what is added to a draft leaves it one', [[begin('Add that I come at six', { before: ['Write a draft to Kim that says hello'] })], [may, { is: 'stays' }], [{ ...may, said: ['Now send it'] }, { is: 'goes' }], [begin('Tell Kim hello', { before: ['Write a draft to Kim that says hello'] })], [may, { is: '' }]]],
+  ['a button that sends stood beside the text: what one sees later without it does not make the text a note', [[begin(`Tell Kim: ${NEWS}`)], [NEWLY], [ends(SENT, view([], { buttons: [], piece: true })), 'tell'], [ends(SENT, view([], { buttons: [], piece: true })), { status: 'failed' }]]],
+  ['the keyboard lies over the button that sends', [[begin(`Tell Kim: ${NEWS}`)], [NEWLY], [ends(SENT, view([NEWS], { buttons: [] })), 'tell'], [ends(SENT, view([NEWS], { buttons: [] })), { status: 'failed' }]]],
+  ['the same words in a note beside which nothing sends', [[begin(`Write it down: ${NEWS}`)], [{ ...NEWLY, beside: false }], [ends(SENT, view([NEWS], { buttons: ['Bold'] })), {}]]],
+  ['a text left open, and the next job sees another piece of the page', [[begin(`Tell Kim: ${NEWS}`)], [NEWLY], [{ do: 'left', answer: 'It is written and not sent yet.', view: view([NEWS], { buttons: ['Send'] }) }, 'left'], [begin('what is the total?', { left: true, answer: 'It is written and not sent yet.' })], [{ do: 'did' }], [{ do: 'left', answer: '24 euros', view: view([], { buttons: ['Order'], piece: true }) }, 'left'], [begin('send it', { left: true, answer: '24 euros' })], [ends(SENT, view([], { buttons: [], piece: true })), 'tell']]],
   ['before a job has begun nothing may go out', [[{ do: 'may', texts: [TEXT] }, 'error']], true],
 ];
 

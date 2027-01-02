@@ -49,4 +49,19 @@ class SendingTest {
         }
         assertTrue("in sight", later(look("I come at six")) is Verdict.No); assertTrue("out of sight", later(look(null)) is Verdict.No); assertEquals("gone", null, later(look("")))
     }
+    /** A browser with the address of the page; [text]: what stands in the field for the message, null: it is out of sight, and its label is not. */
+    private fun web(text: String?, got: String = "") = tree { field("Search or type URL", "shop.example/chat"); text("Message"); if (text != null) { field("Message", text); button("Send") }; if (got.isNotEmpty()) text(got) }.screen("com.example.browser", "Shop")
+    private val news = "The boat leaves at nine on Sunday"
+    private fun written(): Sending { val s = Sending(NodeGate); s.begins("Tell Kim: $news"); val c = web(""); s.wrote(news, c.things.first { it.name == "Message" && it.field }, c, true); return s }
+    private fun end(s: Sending, proof: String, now: Screen): Sending.End { val a = s.ends("The message is sent.", proof, now) { now }; return if (a.tell == null) a else s.ends("The message is sent.", proof, now) { now } }
+    private fun true1(e: Sending.End) = e.tell == null && e.done && e.say == "The message is sent."
+    @Test fun `no words prove that a text was sent when nothing was pressed`() {
+        for ((where, now) in listOf("in its field" to web(news), "not in its field" to web(""), "out of sight" to web(null))) for (proof in listOf("Message", "Shop", "Order total", "")) { val e = end(written(), proof, now); assertFalse("$where, $proof: ${e.say}", true1(e)); assertTrue(e.say, "nothing was pressed" in e.say.lowercase()) }
+        val theirs = written(); theirs.hand = true; assertTrue("the person pressed it", true1(end(theirs, "Kim got: $news!", web("", "Kim got: $news!"))))
+        val old = written().left("It is not sent yet.", true, web(news)); val s = Sending(NodeGate); s.begins("send it", was = old); assertFalse("left open before", true1(end(s, "Message", web(null))))
+    }
+    @Test fun `after the press only new words prove it, while the text still stands`() {
+        fun pressed(): Sending { val s = written(); s.pressed("Send", web(news), true); return s }
+        assertFalse("its label", true1(end(pressed(), "Message", web(news)))); assertTrue("new words", true1(end(pressed(), "Kim got it", web(news, "Kim got it")))); assertTrue("it has gone", true1(end(pressed(), "Message", web("")))); assertTrue("out of sight", true1(end(pressed(), "Message", web(null))))
+    }
 }
