@@ -142,7 +142,7 @@ public actor Surfer {
             let r = try await look(), w = s("words"); guard !w.isEmpty else { return (r.words(), nil) }; let f = Words.flat(w).split(separator: " ")
             let hit = r.things.filter { t in let x = Words.flat("\(t.name) \(t.says) \(t.value) \(t.hint)"); return f.allSatisfy { x.contains($0) } }.compactMap(Reading.line); return (hit.isEmpty ? "“\(w)” is not to be seen here.\n" + r.words() : "On \(r.place), with “\(w)”:\n" + hit.prefix(40).joined(separator: "\n"), nil)
         case "web_tap":
-            let (t, r) = try thing(a["number"].int); if !t.form.isEmpty { throw No("“\(label(t))” is not pressed: a window of the iPhone would open. Write into it with web_type\(t.state.isEmpty ? "" : " (\(t.state))").") }; let (x, now) = try await may(t, r)
+            let (t, r) = try thing(a["number"].int); if t.kind == "slider" { throw No("“\(label(t))” has to be pulled, and a script cannot do that. Give the page to the user with web_yours.") }; if !t.form.isEmpty { throw No("“\(label(t))” is not pressed: a window of the iPhone would open. Write into it with web_type\(t.state.isEmpty ? "" : " (\(t.state))").") }; let (x, now) = try await may(t, r)
             return (try await did(x, now, ["do": "press"], "“\(label(x))” was pressed."), nil)
         case "web_type":
             let (t, r) = try thing(a["number"].int); if t.kind != "secret", t.kind != "field" { throw No("“\(label(t))” is no field to write in.") }

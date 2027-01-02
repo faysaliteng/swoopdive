@@ -14,6 +14,8 @@ You say or type what you want; it answers aloud, in your language, and does what
 | Messages, mail | written for you in Apple's own window; you press Send. WhatsApp and Telegram open with the text in it |
 | Calls | the iPhone asks you once more before it rings |
 | Apps, pages, maps | opened by name or address, the way to a place |
+| Websites | read, filled in and pressed in a browser of its own, which also works by hand. Before something is sent, accepted or deleted you see what it is, and only your yes lets it go |
+| Plain orders without any AI | an alarm, a timer, a reminder, a day of the calendar, a call, an app, a way, a search; in English, German, French, Spanish, Portuguese, Italian, Hindi and Bengali. Nothing of them leaves the iPhone for an AI |
 | Your own shortcuts | run by name, with the result brought back |
 | Pictures | looks at a photo that you take or choose, only when you ask |
 | Siri, Shortcuts, Action button | "Hey Siri, talk to SwoopDive"; "Ask SwoopDive" as a step in your own shortcuts |
@@ -22,7 +24,8 @@ You say or type what you want; it answers aloud, in your language, and does what
 ## What it cannot do
 
 - **It cannot tap, type or read in other apps.** Apple allows that to no app from the App Store. On a computer SwoopDive can; on an iPhone it opens the app, and you do the rest.
-- It never sends a message alone, and it cannot pay.
+- It never sends a message alone. It never presses the button that pays, and it never fills in a password, a card or a code: then the page is yours, and you say when it goes on.
+- It does not help to buy tobacco, vapes, cannabis, prescription medicine or weapons, nor to bet.
 - It does not hear you while it is closed. Siri opens it.
 - Its pages are in English. You can speak to it in the languages that the iPhone's own speech recognition knows.
 
