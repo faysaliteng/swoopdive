@@ -44,7 +44,7 @@ const NOTHING = 7000; const LONGEST = 60000; const WINDOW = 12000; // no word at
  * @param {function} [o.clock]  ms, for the cost of the recogniser
  */
 function createEars({ vad, write, emit, who = null, spot = () => null, stopper = () => null, platform = process.platform, clock = () => Date.now() }) {
-  let turn = null; let wake = false; let speaking = null; let open = false; let atWork = false; let job = false; let hushed = 0; /* until when our own voice may still be in the room */ let onward = ''; let mine = { stop: new Set(), pace: new Set() }; let loudly = null; let at = 0; // samples since the start
+  let turn = null; let wake = false; let speaking = null; let open = false; let atWork = false; let anyone = false; /* they want it to listen all the time, and it knows no voice */ let job = false; let hushed = 0; /* until when our own voice may still be in the room */ let onward = ''; let mine = { stop: new Set(), pace: new Set() }; let loudly = null; let at = 0; // samples since the start
   let ring = []; let kept = 0; // the last moments, before a turn starts
   let former = null; // a short sentence that was not for us as far as we understood it, for a moment
   let said = null; // the last sentence, for a moment: `readings` may ask for it
@@ -284,8 +284,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     if (rest == null && onward === 'write' && text && quiet < (piece(text) ? LIMITS.whole : at - t.first > ms(15000) ? 450 : hangs(text) ? LIMITS.hangs : LIMITS.more)) return;
     if (rest == null && onward === 'write' && text && !(owner && !theirs(t))) { turn = null; emit({ kind: 'onward', text }); return; }
     if (rest == null && t.before) { if (!running) together(t); return; }
-    // While a job runs, what the user adds to it needs no name. That takes a voice to compare with: without one it stays with the name, or everybody in the room would steer the job.
-    if (rest == null && atWork && owner && t.last - t.first >= ms(ADDED) && text.split(/\s+/).length > 1 && !calledSomebody(text) && theirs(t)) { t.free = t.work = true; ours(t, text); return; }
+    // While a job runs, what the user adds to it needs no name. That takes a voice to compare with: without one it stays with the name, or everybody in the room would steer the job, unless they have chosen that it listens all the time.
+    if (rest == null && atWork && (owner || (anyone && near1(t))) && t.last - t.first >= ms(ADDED) && text.split(/\s+/).length > 1 && !calledSomebody(text) && theirs(t)) { t.free = t.work = true; ours(t, text); return; }
     if (rest == null) { turn = null; if (text) emit({ kind: 'passed' }); if (t.last - t.first <= ms(SHORT)) former = { frames: t.frames, from: t.from, first: t.first, last: t.last }; return; } // that someone spoke, never what
     if (!theirs(t, true)) { turn = null; emit({ kind: 'stranger' }); return; } // called by name, but not by the voice it answers to
     const id = `w${++made}`; emit({ kind: 'wake', id });
@@ -406,7 +406,8 @@ function createEars({ vad, write, emit, who = null, spot = () => null, stopper =
     cancel(id) { if (turn && (!id || turn.id === id) && turn.mode !== 'wake') { turn = null; vad.reset(); } },
     wake(on) { wake = !!on; former = null; if (!wake && turn && turn.mode === 'wake') turn = null; ring = []; kept = 0; },
     /** A job runs, and the user may add to it without the name. */
-    work(on) { atWork = !!on; },
+    /** `any`: no voice is known, and they have chosen that it listens all the time: then whoever is as near as they are counts. */
+    work(on, any = false) { atWork = !!on; anyone = !!(on && any); },
     /** A job runs: a stop is listened for by its sound as well. */
     job(on) { job = !!on; },
     /** Something goes on until they say so: 'roll' or 'write', or '' when nothing does. */

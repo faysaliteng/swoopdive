@@ -1,6 +1,6 @@
 [package]
 name = "swoopdive-speech"
-version = "0.15.7"
+version = "0.15.8"
 description = "Hearing and speaking for SwoopDive, in a process of its own"
 authors = ["AkronLogic"]
 license = "MIT"

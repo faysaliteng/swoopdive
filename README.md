@@ -26,20 +26,20 @@ It reaches every number that your calling program can reach. With WhatsApp, whic
 One click starts the download.
 
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-mac-arm64.dmg"><img src="assets/readme/get-mac-arm64.svg" width="226" height="58" alt="Download for Mac with an Apple chip"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-mac-x64.dmg"><img src="assets/readme/get-mac-x64.svg" width="226" height="58" alt="Download for Mac with an Intel chip"></a>
 </p>
 <p>
 <a href="https://apps.microsoft.com/detail/9PF7ZT6XZHSL"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="212" height="58" alt="Download from the Microsoft Store"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-win-x64.exe"><img src="assets/readme/get-win-x64.svg" width="226" height="58" alt="Download the installer for Windows, 64-bit"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-win-arm64.exe"><img src="assets/readme/get-win-arm64.svg" width="226" height="58" alt="Download the installer for Windows on ARM"></a>
 </p>
 <p>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
-<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-linux-amd64.deb"><img src="assets/readme/get-linux-amd64.svg" width="226" height="58" alt="Download for Linux, Intel and AMD, deb"></a>
+<a href="https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-linux-arm64.deb"><img src="assets/readme/get-linux-arm64.svg" width="226" height="58" alt="Download for Linux on ARM, deb"></a>
 </p>
 
-Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.7/SwoopDive-0.15.7-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
+Linux without installing: AppImage for [Intel and AMD](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-linux-x86_64.AppImage) or [ARM](https://github.com/faysaliteng/swoopdive/releases/download/v0.15.8/SwoopDive-0.15.8-linux-arm64.AppImage). The Windows installer carries [a certificate of our own](#windows-without-the-store); the Store checks every version first, so a new one gets there a little later. [All files and their checksums](https://github.com/faysaliteng/swoopdive/releases/latest) · [First steps](#first-steps) · [swoopdive.com](https://swoopdive.com)
 
 ### 🏆 Only in SwoopDive
 
@@ -1209,7 +1209,9 @@ The model does not have to see pictures: it gets the screen in words. One that c
 - **You can talk while it talks.** Say what you want instead, without its name: its own voice goes down at once, and it stops when you were speaking to it. "Stop" alone ends it. In a test on the computer, with its own voice as an echo in the microphone, all 12 orders and stops that computer voices spoke into its answer were taken, 0.3 to 0.8 s after their last word. With loudspeakers in a real room this is not measured yet; if it answers itself there, use a headset.
 - **Its settings, by talking.** "Set the listening language to Bengali", "answer in Hindi", "talk slower", "make your letters bigger", "your name is Kiri": it changes the setting itself and says so. The usual ways of saying it are understood on the computer in ten languages; for anything else that one sentence, and nothing of your screen, goes to your AI. A few things stay a click in the window on purpose: keys, services, and whether it may deal with robot checks. If the speech model in use does not know the language you ask for, it changes to one that does, and downloads it if necessary.
 - **After a job only its name counts.** In a test with computer voices none of 30 sentences said in the room, in English and Bengali, was taken. After a question of its own it waits 20 seconds for your
-  answer. While a job runs you can add to it without the name, once you have taught it your voice; another voice is left out. A tick in the settings keeps it open for 45 seconds after every job.
+  answer. While a job runs you can add to it without the name, once you have taught it your voice; another voice is left out.
+- **Or it keeps listening.** Turn on “Continuous listening” under Look and voice, or say "keep listening until I say stop". Then you call it once, and it needs no name any more, after a job and while it works, until you
+  say "stop listening" or "bye". What is said near it then goes to your AI as text, which decides whether it was meant for SwoopDive. With others in the room, teach it your voice: then only you count. It is off until you turn it on.
 - **How well it hears.** 84 calls such as "Hey SwoopDive, open a new tab", spoken by seven natural computer voices in English: Precise heard all of them; Quick heard 64 of 70 with an
   order behind the name, but only 6 of 14 when the name stood alone. So say the order in the same breath, or take Precise. The older, robot-like voices were often not understood. In 128 other
   sentences neither ever thought it was called. From the last word to the first step it took 0.3 to 0.7 s with Quick on a Mac, and 0.8 s on Windows. Over the air, from a Mac's speakers into a headset's

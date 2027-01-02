@@ -300,7 +300,7 @@ const lasts = () => store.settings().floats !== 'none' || !!(service && service.
 function hideSoon(ms) {
   clearTimeout(hiding); if (recs()) return; if (lasts() && !full && !service.busy() && [rest(), 'small'].includes(shape)) return;
   hiding = setTimeout(() => {
-    if (hid() || writes || picking || listed || ['job', 'end'].includes(full) || voice.status().listening) return; if (full === 'read' && shape !== 'voice' && idle.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
+    if (hid() || writes || picking || listed || ['job', 'end'].includes(full) || (voice.status().listening && !voice.status().lasting)) return; if (full === 'read' && shape !== 'voice' && idle.at()) { hideSoon(3000); return; } full = ''; // not while the mouse rests on what is read
     if (service.busy() || service.facts() || recs()) { if (shape !== due() && !(quick && shape === 'bar')) become(due()); } else if (service.holds()) return; else if (!lasts()) hideBar(); else if (shape !== rest()) become(rest());
   }, ms);
 } // a file that lies there waits for its words
