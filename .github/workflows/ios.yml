@@ -24,15 +24,15 @@ jobs:
         run: node ios/tools/words.js --check
       - name: Unit tests
         working-directory: ios/SwoopCore
-        run: swift test --skip 'GateTests|ReaderTests|StopTests|HandsTests'
+        run: swift test --skip 'GateTests|ReaderTests|StopTests|HandsTests|DemoTests'
       - name: The tests that measure time have the machine for themselves
         if: ${{ !cancelled() }}
         working-directory: ios/SwoopCore
-        run: swift test --filter 'StopTests|HandsTests'
+        run: swift test --no-parallel --filter 'StopTests|HandsTests|DemoTests'
       - name: The shared rules and the shared reader of pages, which need the whole machine
         if: ${{ !cancelled() }}
         working-directory: ios/SwoopCore
-        run: swift test --filter 'GateTests|ReaderTests'
+        run: swift test --no-parallel --filter 'GateTests|ReaderTests'
       - name: The shared parts are the shared ones
         if: ${{ !cancelled() }}
         run: |
