@@ -23,15 +23,16 @@ What follows is about the full version.
 - **Yours.** It remembers what you tell it to, learns skills in your own words, and keeps your last sessions on the phone until you delete them.
 - **Your AI.** Your own key for OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others, or a model on a computer in your network.
 
-**Tested** on 1 January 2027 on emulators, by `device-test.sh`: Android 11: 45 of 45 checks (without the voice), Android 12 and 13: 64 of 64, Android 14 and 16: 66 of 66. Among the checks: a form, a drag, scrolling, a contact, the questions before sending, deleting and paying, a draft that stays one, an order by voice with and without a pause, a spoken yes, memory, a skill, and the screen switched off. A spoken "stop" holds the hands within a few milliseconds and ends the job after about half a second. On top of that 155 tests without a phone.
+**Tested** on 2 January 2027 on emulators, by `device-test.sh`: Android 11, 12 and 13: 84 of 84 checks, Android 14 and 16: 86 of 86. Among the checks: a form, a drag, scrolling, a contact, the questions before sending, deleting and paying, a draft that stays one, an order by voice with and without a pause, a spoken yes, memory, a skill, and the screen switched off. A spoken "stop" holds the hands within a few milliseconds and ends the job after about half a second. On top of that 184 tests without a phone.
+
+The version for Google Play was tested by `browser-test.sh` in its own browser: 82 of 82 checks on Android 11, 12, 13, 14 and 16. Among them: a form, every kind of letter, a drag, a drawn line, the questions before sending and deleting, a payment that is left to the person's own press, pictures in which password and card fields are black, pause and stop, and a page that Android builds anew in the middle of a job.
 
 In these tests the steps came from a script instead of an AI, and the words reached SwoopDive through Android's speech interface in writing, without sound.
 
-**Not tried:** Android 17 (its emulator breaks down on the test machines), a real phone, a real microphone, how the voice sounds, a real AI on Android itself (four jobs with one were done on a simulated phone in December), the extra permission that Android asks for with apps from outside the Play Store.
+**Not tried:** Android 17 (its emulator breaks down on the test machines), a real phone, a real microphone (on Android 11 also whether it hears while another app is in front), how the voice sounds, a real AI on Android itself (four jobs with one were done on a simulated phone in December), the extra permission that Android asks for with apps from outside the Play Store.
 
 **Limits that come from Android:**
 
-- Android 11 gives the microphone only to the app that is in front. There SwoopDive is typed to.
 - From Android 14 on, Android shows its own questions (may this app use the camera?) only to the person. SwoopDive says so, waits, and goes on.
 - Google Play does not allow an app that uses this service to plan and carry out actions by itself, unless it is made first of all for people with disabilities. So the full version comes from elsewhere, and there is a second one for Google Play.
 
