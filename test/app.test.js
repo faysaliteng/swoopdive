@@ -193,7 +193,7 @@ test('app: a password of the job is covered in what the AI says at the end, on t
   const back = x.back; x.store.past = () => { throw new Error('ENOSPC'); }; await x.service.call('run', { task: 'scroll down' }); await until(() => !x.service.busy() && x.back === back + 1);
 });
 
-test('app: the version from the Microsoft Store asks once before an AI sees the screen, the yes can be taken back, and it has no CAPTCHA tick', async () => {
+test('app: the version from the Microsoft Store asks once before an AI sees the screen, the yes can be taken back, and its CAPTCHA tick is off until the user sets it', async () => {
   const x = setup({ shop: true }); const c = x.service.call; let s = await c('state'); assert.deepStrictEqual([s.shop, s.agreed, s.who], [true, false, '']);
   assert.strictEqual((await c('saveKey', { key: KEY })).ok, true); assert.strictEqual((await c('state')).who, '', 'a key alone is no yes');
   let r = await c('run', { task: 'tidy my desktop' }); assert.deepStrictEqual([r.ok, r.needsYes, r.needsKey], [false, true, undefined]); assert.match(r.error, /say yes/);
@@ -202,7 +202,7 @@ test('app: the version from the Microsoft Store asks once before an AI sees the 
   await c('set', { agreed: 'yes' }); assert.strictEqual((await c('state')).agreed, false, 'only a real yes counts');
   await c('set', { agreed: true }); s = await c('state'); assert.deepStrictEqual([s.agreed, s.who], [true, 'openai']); assert.strictEqual((await c('run', { task: 'tidy my desktop' })).ok, true); await until(() => x.runs.length);
   await c('set', { agreed: false }); await until(() => !x.service.busy()); assert.strictEqual(x.stops.length, 1, 'the running job stops'); assert.strictEqual((await c('run', { task: 'tidy my desktop' })).needsYes, true);
-  await c('set', { captcha: true }); assert.strictEqual(x.store.settings().captcha, false); fs.writeFileSync(path.join(x.dir, 'settings.json'), JSON.stringify({ captcha: true })); assert.strictEqual(createStore({ dir: x.dir, cipher, shop: true }).settings().captcha, false, 'also not from an older file');
+  assert.strictEqual(x.store.settings().captcha, false, 'off at first'); await c('set', { captcha: true }); assert.strictEqual(x.store.settings().captcha, true); assert.strictEqual(createStore({ dir: x.dir, cipher, shop: true }).settings().captcha, true, 'it is kept');
   assert.match((await c('connect')).error, /cannot be connected/);
   const usual = await setup().service.call('state'); assert.deepStrictEqual([usual.shop, usual.agreed], [false, true], 'the other downloads are as before');
 });
@@ -217,10 +217,6 @@ test('app: the CAPTCHA tick is off until the user sets it; then every way of wor
   assert.match(page.match(/id="captcha">([^<]*)/)[1], /CAPTCHA/, 'with this word in it SwoopDive hands the tick to the user instead of setting it itself');
 });
 
-test('the Store copy: the engine has no switch for "I am not a robot", and nothing else is changed', () => {
-  const { usersPart } = require('../tiny/pack/store'); const os = require('os'); const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shop-')); const f = path.join(root, 'engine.js'); const was = fs.readFileSync(path.join(__dirname, '..', 'bin', 'swoopdive.js'), 'utf8'); fs.writeFileSync(f, was); usersPart(f);
-  const now = fs.readFileSync(f, 'utf8'); assert.ok(!/argv\.includes\('--allow-captcha'\)/.test(now)); assert.strictEqual(now.split('\n').length, was.split('\n').length); assert.throws(() => usersPart(f), /has changed/); fs.rmSync(root, { recursive: true, force: true });
-});
 test('the Store copy: its number never begins with 0 and goes up with the app\'s; its own identity, all three names or none', () => {
   const { number, identity, manifest } = require('../tiny/pack/store'); for (const [v, want] of [['0.10.1', '1.10.1.0'], ['0.13.0', '1.13.0.0'], ['1.0.0', '2.0.0.0']]) assert.strictEqual(number(v), want);
   const all = { SWOOPDIVE_STORE_IDENTITY: 'A.B', SWOOPDIVE_STORE_PUBLISHER: 'CN=1', SWOOPDIVE_STORE_PUBLISHER_NAME: 'A' }; assert.match(identity({})[0], /Test$/); assert.deepStrictEqual(identity(all), ['A.B', 'CN=1', 'A']); assert.throws(() => identity({ ...all, SWOOPDIVE_STORE_PUBLISHER: '' }), /not complete/); assert.throws(() => identity({ ...all, SWOOPDIVE_STORE_PUBLISHER: '1' }), /CN=/);

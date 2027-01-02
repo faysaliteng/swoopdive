@@ -147,7 +147,7 @@ function draw() {
   $('version').textContent = S.version ? `Version ${S.version}` : '';
   dot('access', missing.length > 0);
   // The way in: what is still to do before the first job.
-  for (const id of ['claude', 'login-row', 'captcha-row']) $(id).hidden = S.shop; $('yes').hidden = S.agreed; $('yes-row').hidden = !S.shop || !S.agreed;
+  for (const id of ['claude', 'login-row']) $(id).hidden = S.shop; $('yes').hidden = S.agreed; $('yes-row').hidden = !S.shop || !S.agreed;
   const ready = has || S.claude.connected; const w = (S.voice || {}).whole || { left: [] }; const coming = w.on && w.left.length > 0; $('first').hidden = !S.agreed || (ready && !missing.length && !coming);
   const li = (done, text, go, where) => { const n = el('li', { className: done ? 'done' : '' }, done ? `${text}: done` : ''); if (!done) n.append(link(text, () => page(go)), where || ''); return n; };
   $('first').replaceChildren(el('h3', { textContent: ready && !missing.length ? 'The voices are on their way' : 'Before the first job' }), el('ol', {}, li(ready, S.shop ? 'Add an AI' : 'Add an AI, or use Claude', 'ai', '. Simple commands work without.'), li(!missing.length, 'Turn on access', 'access', missing.length ? `: ${missing.map((a) => a.name).join(' and ')}.` : ''), ...(coming ? [el('li', { id: 'first-voices', textContent: comingText(S.voice) })] : [])));

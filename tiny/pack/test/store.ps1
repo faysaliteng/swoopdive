@@ -13,7 +13,6 @@ $mine = "$env:RUNNER_TEMP\signed.msix"; Copy-Item $pkg $mine; & $tool.FullName s
 
 '--- installed'; Add-AppxPackage $mine; $p = Get-AppxPackage $name; if (-not $p) { throw 'it is not installed' }; $p | Format-List Name, Version, Architecture, PackageFamilyName, InstallLocation; $failed = @()
 $app = Join-Path $p.InstallLocation 'app'; $exe = Join-Path $app 'SwoopDive.exe'; $kept = Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)"
-if (Select-String -Path (Join-Path $app 'resources\app\engine.js') -Pattern 'argv\.includes\(.--allow-captcha' -Quiet) { $failed += 'the Store copy has the switch for robot checks' }
 
 '--- opened'; Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!SwoopDive"; $end = (Get-Date).AddSeconds(60); $w = $null
 # its windows and what stands in them: a box that says why it could not start is a window too
@@ -24,17 +23,19 @@ do { Start-Sleep 2; $w = @(Windows-Of | Where-Object { $_.Current.Name -eq 'Swoo
 Start-Sleep 5; Say-Windows; if (-not $w) { $failed += 'no window came within a minute' } elseif ($w | Where-Object { $_.Current.Name -like '*could not start*' }) { $failed += 'it could not start' }
 if (-not @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { $failed += 'its window did not stay open' }
 
-'--- it knows that it is the copy from the Store: it asks for the yes first, that yes can be taken back, and the robot checks and the start at login are not offered'
+'--- it knows that it is the copy from the Store: it asks for the yes first, that yes can be taken back, the tick for robot checks is there and off, and the start at login is not offered'
 # Read and pressed through the tree for screen readers, in which nothing hidden stands. Each page is known by a row that every copy has, so that an empty page is not taken for a right one.
 function Row([string]$like, [int]$seconds = 30) { $to = (Get-Date).AddSeconds($seconds); do { foreach ($x in @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { foreach ($d in $x.FindAll('Descendants', $any)) { if ($d.Current.Name -like $like) { return $d } } }; Start-Sleep 1 } until ((Get-Date) -gt $to) }
 function Press([string]$like) { $r = Row $like; if (-not $r) { return "`"$like`" is not there" }; $o = $null; foreach ($k in [System.Windows.Automation.InvokePattern]::Pattern, [System.Windows.Automation.SelectionItemPattern]::Pattern) { if ($r.TryGetCurrentPattern($k, [ref]$o)) { if ($o -is [System.Windows.Automation.InvokePattern]) { $o.Invoke() } else { $o.Select() }; Start-Sleep 2; return } }; "`"$like`" cannot be pressed" }
+function Ticked([string]$like) { foreach ($x in @(Windows-Of | Where-Object { $_.Current.Name -eq 'SwoopDive' })) { foreach ($d in $x.FindAll('Descendants', $any)) { $o = $null; if ($d.Current.Name -like $like -and $d.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$o)) { return [string]$o.Current.ToggleState } } }; 'no tick that can be read' }
 foreach ($step in @(
   @{ press = 'Start without voices*' },
   @{ press = 'Yes, my AI may see my screen*' },
-  @{ press = 'Permissions'; there = 'Let SwoopDive answer what the computer itself asks*', 'Take it back*'; gone = '*CAPTCHA*' },
+  @{ press = 'Permissions'; there = 'Let SwoopDive answer what the computer itself asks*', 'Take it back*', 'Allow SwoopDive to solve CAPTCHAs*'; off = 'Allow SwoopDive to solve CAPTCHAs*' },
   @{ press = 'General'; there = 'Keep this computer awake*', 'Factory settings*'; gone = '*when I sign in*' })) {
   $e = Press $step.press; if ($e) { $failed += "the Store copy: $e"; Say-Windows; break }
   foreach ($x in $step.there) { if (Row $x) { "right  $($step.press): $x is there" } else { $failed += "the Store copy, after $($step.press): `"$x`" is not there" } }
+  foreach ($x in $step.off) { $s = Ticked $x; if ($s -eq 'Off') { "right  $($step.press): $x is off" } else { $failed += "the Store copy, after $($step.press): `"$x`" should be off, it is $s" } }
   foreach ($x in $step.gone) { if (Row $x 1) { $failed += "the Store copy, after $($step.press): `"$x`" is there, and it must not be" } else { "right  $($step.press): $x is not there" } }
 }
 

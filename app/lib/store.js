@@ -21,7 +21,7 @@ const HISTORY = 500; const DAY = 86400000; // historyDays: how long a job stays 
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
 const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey|hei|hi|hallo|hello|ok|okay) (?=\S)/i, '').slice(0, 24).trim(); return (n.match(/\p{L}/gu) || []).length > 1 ? n : 'SwoopDive'; };
 
-/** `shop`: the copy from the Microsoft Store. It has no tick for CAPTCHAs, whatever stands in its file. */
+/** `shop`: the copy from the Microsoft Store. What can be set is the same there, the tick for CAPTCHAs included (off until the user sets it). */
 function createStore({ dir, cipher = null, shop = false }) {
   const at = (f) => path.join(dir, f);
   /** Written whole or not at all; what the system says when it cannot be is said in words. */
@@ -77,7 +77,7 @@ function createStore({ dir, cipher = null, shop = false }) {
       else if (k === 'voiceUsual') out.voiceUsual = typeof v === 'number' && v >= 0 && v <= 1 ? v : d; else if (k === 'payLimit') out.payLimit = typeof v === 'number' && v >= 0 && v <= 1e7 ? Math.round(v * 100) / 100 : d; else if (k === 'voiceAt' || k === 'smallAt') out[k] = /^-?\d{1,5},-?\d{1,5}$/.test(v) ? v : ''; else if (k === 'callName') out.callName = nameOf(v); else if (k === 'micHushed') out.micHushed = /^[a-z]{0,12}$/.test(v) ? v : ''; else if (k === 'micStays') out.micStays = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && /^(?:off|(?:muted|disabled) [^\u0000-\u001f]{0,160})$/.test(x)).slice(0, 12); else if (k === 'micName') out.micName = typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160) : d; else if (k === 'ownWords') out.ownWords = require('./own-words').clean(v); else if (k === 'nameSpelled') out.nameSpelled = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x && x.length < 41).slice(0, 12);
       else out[k] = typeof v !== typeof d || (ALLOWED[k] && !ALLOWED[k].includes(v)) ? (k in BEFORE ? kept[k] : d) : v;
     }
-    if (!out.services.some((x) => x.id === out.service)) out.service = ''; if (shop) out.captcha = false;
+    if (!out.services.some((x) => x.id === out.service)) out.service = '';
     return out;
   }
   const keyed = (b) => LIVE.includes(b) || /^service:[a-z0-9]{1,40}$/.test(b);
