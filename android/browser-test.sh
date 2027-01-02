@@ -27,8 +27,8 @@ finger() { where "$1"; local p; p=$(log | grep "^where: $1 " | tail -1 | sed -nE
 # The app's own pages, as Android tells of them: does one of them say this, and the person's finger on what says it. Further down it is looked for too.
 texts() { adb shell uiautomator dump /sdcard/page.xml > /dev/null 2>&1; adb shell cat /sdcard/page.xml | tr -d '\r' | sed 's/<node /\n/g'; }
 reads() { texts | grep -q "$1"; }
-# What lies under the phone's own buttons at the lower edge is not pressed there: that would be Home.
-press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc|resource-id)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && [ "$(echo "$b" | awk -v h="$HIGH" '{ print (($2 + $4) / 2 < h - 130) }')" = 1 ] && break; [ "$b" ] && [ "$i" -lt 4 ] && b=""; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
+# What reaches under the phone's own buttons at the lower edge is not pressed there: that would be Home, and some Androids tell of such a thing wrongly.
+press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc|resource-id)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && echo "        ($1: $b of $HIGH)"; [ "$b" ] && [ "$(echo "$b" | awk -v h="$HIGH" '{ print ($4 > $2 && $3 > $1 && $4 < h - 130) }')" = 1 ] && break; [ "$b" ] && [ "$i" -lt 4 ] && b=""; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
   set -- $b; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) || echo "        (nothing here says that)"; }
 allowed() { adb shell dumpsys package "$PKG" | grep -q "RECORD_AUDIO: granted=true"; }
 browser() { adb shell am start -W -n "$PKG/com.swoopdive.app.web.Browser" "$@" > /dev/null; }
