@@ -52,8 +52,10 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false); setContentView(root); microphone(intent)
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); microphone(i) }
-    private fun microphone(i: Intent) { if (i.getBooleanExtra(MIC, false)) { i.removeExtra(MIC); if (prefs.agreed && !Voice.allowed(this)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) } }
-    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); if (code == 3) return waits?.let { waits = null; begin(it) } ?: Unit; desk?.settle(); if (code == 2 && (r.isEmpty() || r[0] != 0)) if (!shouldShowRequestPermissionRationale(p.firstOrNull() ?: return)) info(); draw() }
+    private fun microphone(i: Intent) { if (i.getBooleanExtra(MIC, false)) { i.removeExtra(MIC); if (prefs.agreed && !Voice.allowed(this)) { asked = true; requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) } } }
+    /** The page is there only because somebody pressed the microphone elsewhere: with a yes they are back there at once. */
+    private var asked = false
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); if (code == 3) return waits?.let { waits = null; begin(it) } ?: Unit; desk?.settle(); if (code == 1 && asked) { asked = false; if (Voice.allowed(this)) return Way.goes(this) }; if (code == 2 && (r.isEmpty() || r[0] != 0)) if (!shouldShowRequestPermissionRationale(p.firstOrNull() ?: return)) info(); draw() }
     override fun onResume() { super.onResume(); Desk.onLive = { runOnUiThread { draw() } }; draw() }
     /** Who leaves the page finds the box on top of the next app, unless they have closed it. */
     override fun onStop() { super.onStop(); val d = desk ?: return; if (prefs.named && prefs.ready && prefs.boxOn && !isChangingConfigurations) d.open() else d.settle() }

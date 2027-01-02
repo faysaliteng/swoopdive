@@ -19,7 +19,7 @@ What it does not read
 Without a job, SwoopDive reads nothing. What stands in the password and card fields of a page is not read. Your other apps are closed to it.
 
 Your voice
-The microphone is on while SwoopDive is open on the screen and "Listen for my name" is ticked, or after you press the microphone button; never while another app is in front, and never with the screen off or locked. Android shows its own sign for it. The phone's own recognition turns the sound into text, on the phone. What is not said to SwoopDive is thrown away at once. SwoopDive neither stores nor sends the sound. Only if your phone has no recognition of its own, and you allow it in the settings, the recognition of the phone's maker is used; that one may send the sound over the internet.
+The microphone is on while SwoopDive is open on the screen and the box "Listen for" is ticked, or after you press the microphone button; never while another app is in front, and never with the screen off or locked. Android shows its own sign for it. The phone's own recognition turns the sound into text, on the phone. What is not said to SwoopDive is thrown away at once. SwoopDive neither stores nor sends the sound. Only if your phone has no recognition of its own, and you allow it in the settings, the recognition of the phone's maker is used; that one may send the sound over the internet.
 Answers are spoken by the voice that is set up on your phone. Some voices of other makers use the internet.
 
 What stays on the phone

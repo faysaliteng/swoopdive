@@ -190,6 +190,7 @@ class PhoneHands(private val s: HandsService, private val pointer: Dot, private 
         } finally { pointer.writes(false) }
     }
 
+    override val topLoads = true
     override fun roll(s: Scroller, way: Way): Boolean {
         val n = nodes[key(s.window, s.node)] ?: return false; val a = when (way) { Way.DOWN -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN; Way.UP -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP; Way.LEFT -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT; Way.RIGHT -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT }
         return n.performAction(a.id) || n.performAction(if (way == Way.DOWN || way == Way.RIGHT) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)

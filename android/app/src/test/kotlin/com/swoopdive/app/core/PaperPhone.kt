@@ -31,6 +31,7 @@ class PaperPhone(private val apps: Map<String, Pair<String, Page.() -> Unit>>) :
     var onPath: (Pt, Pt) -> Unit = { _, _ -> }
     /** The app always says that it goes on further down and never up, whatever is so. */
     var liar = false
+    override var topLoads = false
     var pictures = 0; var onRead: () -> Unit = {}
     private var page: Page? = null; private var read: Reading? = null
     fun focus(key: String) { before = focus; turns = if (focus == null || focus == key) 0 else slowFocus; focus = key }

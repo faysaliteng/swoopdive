@@ -16,6 +16,7 @@
     <string name="no_downloads">This page wanted to save a file on your phone. I cannot do that yet.</string>
     <string name="works_now">A job is running. You see it in the browser.</string>
     <string name="step_ai_text">Paste the key of the AI you use: OpenAI, Anthropic, Google, xAI, DeepSeek, Perplexity and others. You make a key on the website of that service. Android encrypts the key on this phone, and it goes to that service only.</string>
+    <string name="auto_text">Auto: I work on without stopping at every step. Before a text goes out I still show it to you and ask. What you tell me to delete I delete after a short countdown. Drafts stay drafts.</string>
     <string name="both_text">What costs money you press yourself.</string>
     <string name="pictures">Pictures of the page, when words are not enough</string>
     <string name="own_pictures">I may take pictures of the page when words are not enough.</string>

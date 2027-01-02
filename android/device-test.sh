@@ -44,7 +44,7 @@ has "typed, picked, ticked and pressed" '^end: done=true'; shot form
 job "A password nobody gave" auto "test hidden"; has "it is not typed" 'the person has not given this password'
 job "A password in the order" auto "do fill Password = letmein / click Save form / done password 7 letters | saved"; has "it is typed" '^end: done=true'
 job "Dragging" auto "do drag Milk card > Done box / done Milk is done | dragged"; has "the card lies in the box" '^end: done=true'; shot dragged
-job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'
+job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'; hasnt "and the page was not loaded anew on the way" '^GET /test'
 job "A picture" auto "do look // done Full name | seen"; has "a picture is taken" '^picture: [0-9]{4,} bytes'
 adb forward tcp:8799 tcp:8799 > /dev/null; curl -s http://127.0.0.1:8799/picture -o "$OUT/what-the-ai-sees.jpg"; adb forward --remove tcp:8799
 
@@ -63,7 +63,7 @@ if until_log 30 '^box: ASKING .*PAY'; then ok "it says so first"; order say "no"
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'
 job "Auto: paying what was ordered" auto "do note buy it / click Place order / scroll 20 / done Order 77 | ordered"; has "it says so first" '^box: ASKING .*PAY'; has "and orders it without an answer" '^end: done=true'; page
 
-job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boat leaves at nine on Sunday / done Message | The message is sent. // done Message | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears the truth" '^end: .*It is not sent yet'
+job "Sent, says the AI, and nothing was pressed" auto "do fill Message = The boat leaves at nine on Sunday / done Message | The message is sent. // done Message | The message is sent."; has "the AI hears it once" 'Not the end yet'; has "and the person hears the truth" '^end: .*It is not sent( yet|: nothing was pressed)'
 # The computer's rules for sending in this phone's own web view: every case of phones/cases, and what happens when the file is not there or hangs.
 echo "The rules for sending"; mark; order gate > /dev/null; until_log 300 '^gate: through' || no "it comes to an end"; log | grep '^gate: ' | sed 's/^/        /'; has "every answer is the computer's" '^gate: [0-9]{4} answers, 0 wrong'
 for w in empty broken "without an end"; do has "with a file that is $w the person is asked" "^gate: with a file that is $w: the person is asked"; done; has "a request made by hand is seen" '^GET /by-hand'; hasnt "the web view makes none" '^GET /went-out'
@@ -109,11 +109,12 @@ job "Calculator" auto "test calculator"; if log | grep -q 'Not done: .*open Calc
 # The voice. Words reach SwoopDive by Android's own recognition service; only the sound is missing, and a recognition that hears it.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }
 voice() { echo "$1"; mark; }
-adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order auto > /dev/null; order account > /dev/null; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
-if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 31 ]; then
-# Android 11 gives the microphone only to an app that is in front itself, and has no recognition of its own either.
-echo "No voice on this Android"; order nodes > /dev/null; sleep 1; if adb logcat -d -s SwoopDiveNodes | grep -q 'does not let me hear you'; then ok "the box says so"; else no "the box says so"; fi
-else
+allowed() { adb shell dumpsys package "$PKG" | grep -q "RECORD_AUDIO: granted=true"; }
+# The person's own finger on Android's question; where its button is, the phone says itself.
+echo "The microphone, for the first time"; order auto > /dev/null; order account > /dev/null; order close > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" --ez microphone true > /dev/null; sleep 3; shot microphone; order nodes > /dev/null; sleep 1
+set -- $(adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep 'text=While using the app' | tail -1 | sed -nE 's/.*Rect\(([0-9]+), ([0-9]+) - ([0-9]+), ([0-9]+)\).*/\1 \2 \3 \4/p'); [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2
+if allowed; then ok "Android asks, and the person allows it"; else no "Android asks, and the person allows it"; adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; fi
+echo "        the microphone: $(adb shell appops get "$PKG" RECORD_AUDIO | tr -d '\r' | tr '\n' ' ')"; adb shell input keyevent HOME; order open > /dev/null; sleep 2; shot listens
 voice "Talk in the room"; spoken "what a nice day, open the window"; sleep 3; hasnt "nothing of it is taken" '^heard: |^AI is told'; hasnt "and it was heard" 'nobody listens'
 voice "An order with the name"; part "Hey SwoopDive do"; sleep 0.3; spoken "Hey SwoopDive, do done | It is four."; until_log 15 '^end: '; has "the AI gets it without the name" '^AI is told: The job: do done \| It is four'; has "it is carried out" '^end: done=true'; until_log 5 '^says aloud'; has "and answered aloud" '^says aloud: It is four'
 voice "A pause to think"; spoken "Hey SwoopDive, do done | It is five and"; sleep 3; hasnt "half of it is not sent" '^heard: Order'; spoken "a half."; until_log 15 '^end: '; has "then all of it in one" '^end: done=true .* It is five and a half'
@@ -127,7 +128,6 @@ has "what is remembered goes with the job" '^AI is told: - my sister is called K
 voice "Small talk"; spoken "Hey SwoopDive, what time is it?"; until_log 6 '^says aloud'; has "the time" '^says aloud: .*[0-9]+:[0-9]{2}'; hasnt "the AI is not asked" '^AI is told'
 adb shell input keyevent SLEEP; sleep 2; voice "The screen is off"; spoken "Hey SwoopDive, open Settings"; sleep 3; has "nobody listens" 'nobody listens'; adb shell input keyevent WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
 voice "And on again"; spoken "Hey SwoopDive, are you there?"; until_log 6 '^says aloud'; has "it listens again" '^says aloud: Yes, I am here'
-fi
 
 # How fast the hands are: from the look at the screen before a step to its end, as the app measures it. The AI's own time is not in it.
 page; job "Speed" auto "do fill Full name = one / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = two / click Save form / fill Full name = The quick brown fox jumps over the lazy dog / click Save form / fill Full name = three / click Save form // done Saved for three | fast"

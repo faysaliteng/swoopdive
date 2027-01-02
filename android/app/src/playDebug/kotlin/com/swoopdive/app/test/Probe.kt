@@ -50,7 +50,7 @@ class Probe : Activity() {
     private fun JSONObject.real(t: String) = optJSONObject("n")?.optInt(t) ?: 0
     private fun JSONObject.fake(t: String) = optJSONObject("un")?.optInt(t) ?: 0
     private fun until(ms: Long, f: () -> Boolean): Boolean { val end = SystemClock.uptimeMillis() + ms; while (true) { if (f()) return true; if (SystemClock.uptimeMillis() > end) return false; SystemClock.sleep(20) } }
-    private fun area(id: String): RectF { val r = json("at('$id')"); val k = web.width / r.getDouble("w").toFloat(); return RectF(r.getDouble("l").toFloat() * k, r.getDouble("t").toFloat() * k, r.getDouble("r").toFloat() * k, r.getDouble("b").toFloat() * k) }
+    private fun area(id: String): RectF { var r = json("at('$id')"); until(8000) { r.has("w") || json("at('$id')").also { r = it }.has("w") }; val k = web.width / r.getDouble("w").toFloat(); return RectF(r.getDouble("l").toFloat() * k, r.getDouble("t").toFloat() * k, r.getDouble("r").toFloat() * k, r.getDouble("b").toFloat() * k) }
     private fun mid(id: String) = area(id).let { it.centerX() to it.centerY() }
     private fun css() = web.width / json("at('b')").getDouble("w").toFloat()
     private fun tap(id: String) = web.finger(listOf(mid(id)), 0, 45)

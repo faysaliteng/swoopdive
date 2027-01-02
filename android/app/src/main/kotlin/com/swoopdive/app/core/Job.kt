@@ -27,6 +27,8 @@ interface Hands {
     fun replace(text: String): Boolean
     /** Android itself is asked to move this part of the page on, without a finger. */
     fun roll(s: Scroller, way: Way): Boolean
+    /** Does a page here load itself anew when a finger pulls it down at its very top, as in many browsers? What was typed into it is gone then. */
+    val topLoads: Boolean get() = false
     fun press(key: Key): Boolean
     fun setTo(t: Thing, value: Float): Boolean
     /** Told after every line that was carried out, and how long it took from the look at the screen to its end. */
@@ -317,6 +319,10 @@ class Doer(private val hands: Hands, private val rules: Rules, private val contr
      * to drag, a map, a drawing, a slider. When the page stays where it is all the same, Android is asked to move it. Gives the screen as it is then.
      */
     private fun swipe(s: Screen, area: Area, way: Way, part: Double): Screen {
+        // Up it goes by Android's own way, which loads nothing anew; that it is at the top already, a browser often says too late.
+        if (way == Way.UP && hands.topLoads) s.scrollers.filter { it.upright && !it.area.cut(area).empty }.maxByOrNull { it.area.size() }?.let { m ->
+            if ((part >= 0.7 || !m.backward) && hands.roll(m, way)) { hands.calm(900); return guarded(screen()) }; if (!m.backward) return s
+        }
         // Not from the very edge: there the phone takes the finger for Back or Home.
         val a = area.cut(Area(s.w / 12, s.h / 14, s.w * 11 / 12, s.h * 13 / 14)); if (a.empty) return s
         val side = way == Way.LEFT || way == Way.RIGHT; val far = (if (side) a.w else a.h) * part / 2; val sign = if (way == Way.DOWN || way == Way.RIGHT) 1 else -1

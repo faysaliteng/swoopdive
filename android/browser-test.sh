@@ -29,6 +29,7 @@ texts() { adb shell uiautomator dump /sdcard/page.xml > /dev/null 2>&1; adb shel
 reads() { texts | grep -q "$1"; }
 press() { local b i; for i in 1 2 3 4; do b=$(texts | grep -E "(text|hint|content-desc|resource-id)=\"($(echo "$1" | sed 's/\\|/|/g'))" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ "$b" ] && break; [ "${2:-}" ] && return; adb shell input swipe 500 1700 500 700 300; sleep 1; done
   set -- $b; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) || echo "        (nothing here says that)"; }
+allowed() { adb shell dumpsys package "$PKG" | grep -q "RECORD_AUDIO: granted=true"; }
 browser() { adb shell am start -W -n "$PKG/com.swoopdive.app.web.Browser" "$@" > /dev/null; }
 front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity:' | grep -q "$1"; }
 colours() { adb forward tcp:8799 tcp:8799 > /dev/null; curl -s -m 20 $HERE/colours; adb forward --remove tcp:8799; }
@@ -58,7 +59,7 @@ job "Every kind of letter" auto "do fill Full name = রোজা Müßig 👩�
 job "A password nobody gave" auto "test hidden"; has "it is not typed" 'the person has not given this password'
 job "A password in the order" auto "do fill Password = letmein / click Save form / done password 7 letters | saved"; has "it is typed" '^end: done=true'; hasnt "and is told to nobody" '^AI is told: [~+]? ?"Password".*letmein'
 job "Dragging" auto "do drag Milk card > Done box / done Milk is done | dragged"; has "the card lies in the box" '^end: done=true'; shot dragged
-job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'
+job "Scrolling" auto "do scroll 60 // scroll -60 // done Full name | scrolled"; has "down shows the end of the page" '^AI is told: (\+ )?"Place order" button'; has "and up again" '^end: done=true'; hasnt "and the page was not loaded anew on the way" '^GET /test'
 # The AI finds the place in what it is told, and so does this script.
 job "Where one can draw" auto "do scroll 12 // done Drawing area | seen"; p=$(log | grep -oE '"Drawing area" [a-z ]*[0-9]+,[0-9]+' | tail -1 | grep -oE '[0-9]+,[0-9]+$'); x=${p%,*}; y=${p#*,}; echo "        the drawing area: ${p:-not found}"
 [ "$p" ] && { job "Drawing" auto "do stroke $((x - 90)) $((y - 20)) > $((x - 30)) $((y + 20)) > $((x + 30)) $((y - 20)) > $((x + 90)) $((y + 20)) / scroll 6 / done One line of about 100 points drawn | drawn"; has "a line is drawn" '^end: done=true'; shot drawn; } || no "the place to draw is told"
@@ -108,7 +109,9 @@ until_log 30 '^end: '; has "the browser comes and it is carried out" '^end: done
 
 # The voice, by Android's own recognition service; only the sound is missing.
 spoken() { order heard "$1" > /dev/null; }; part() { order hear "$1" > /dev/null; }; voice() { echo "$1"; mark; }
-adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; order open > /dev/null; sleep 2; shot listens
+echo "The microphone, for the first time"; order account > /dev/null; order open > /dev/null; sleep 1; press "Speak"; sleep 3; shot microphone; press "[a-z.]*:id/permission_allow_foreground_only_button" quiet; sleep 3
+if allowed; then ok "Android asks, and the person allows it"; else no "Android asks, and the person allows it"; adb shell pm grant "$PKG" android.permission.RECORD_AUDIO; order account > /dev/null; fi
+if front web.Browser; then ok "and is back in the browser"; else no "and is back in the browser"; browser; fi; sleep 1; shot listens
 voice "An order with the name"; spoken "Hey SwoopDive, do done | It is four."; if until_log 15 '^end: '; then has "the AI gets it without the name" '^AI is told: The job: do done \| It is four'; until_log 5 '^says aloud'; has "and it answers aloud" '^says aloud: It is four'
 voice "Stop, spoken"; spoken "Hey SwoopDive, do wait 20000 / click Save form"; until_log 15 'Waiting'; part "stop"; until_log 3 '^end: .*stopped=true'; has "the job is over" '^end: .*stopped=true'
 voice "A yes, spoken"; spoken "Hey SwoopDive, do fill Message = By voice / click Send / scroll 30 / done Kim got: By voice | sent"; if until_log 30 '^box: ASKING .*SEND'; then until_log 5 '^says aloud'; spoken "yes"; until_log 30 '^end: '; has "it sends after the yes" '^end: done=true'; else no "it asks"; order stop > /dev/null; fi
