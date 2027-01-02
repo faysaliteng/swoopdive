@@ -13,23 +13,29 @@ import WebKit
     init(_ b: Browser = .shared) { browser = b }
 
     func open(_ u: URL) async throws { browser.open(); browser.said = nil; let t = browser.tab ?? browser.new(); t.go(u); try await arrive(t); if let w = browser.said { throw No(words: w) } }
-    func back() async -> Bool { guard let t = browser.tab, t.view.canGoBack else { return false }; t.view.goBack(); try? await arrive(t); return true }
+    func back() async -> Bool { guard let t = browser.tab, t.view.canGoBack else { return false }; t.goBack(); try? await arrive(t); return true }
     /** Until the page is there, but not for ever: what stands there then can be read already. */
-    private func arrive(_ t: Tab) async throws { let end = ContinuousClock.now + .seconds(20); try await Task.sleep(for: .milliseconds(150)); while t.view.isLoading, .now < end { try await Task.sleep(for: .milliseconds(50)) } }
+    private func arrive(_ t: Tab) async throws { let end = ContinuousClock.now + .seconds(20); try await Task.sleep(for: .milliseconds(150)); while t.busy, .now < end { try await Task.sleep(for: .milliseconds(50)) } }
 
     func read(_ ask: JSONValue) async -> String? { guard let p = Self.page else { return nil }; return await run("return (\(p))(ask)", ask) }
-    func act(_ ask: JSONValue) async -> String? { guard let p = Self.page, let a = Self.act else { return nil }; return await run("return (\(a))(\(p), ask)", ask) }
+    func act(_ ask: JSONValue) async -> String? { guard let p = Self.page, let a = Self.act else { return nil }; return await run(Self.calmly("return (\(a))(\(p), ask)"), ask) }
+    /** A day, a time and a list are chosen on the iPhone in a window of Apple's that opens as soon as the field is the active one. For a day it begins with today and then writes that over what was just put in. So our script puts the value in without making the field the active one. Only in our own world: the page's own functions stay as they are. */
+    static func calmly(_ js: String) -> String { "const P = HTMLElement.prototype, was = P.focus; P.focus = function (o) { if (this.localName !== 'select' && !(this.localName === 'input' && /^(?:date|time|month|week|datetime-local)$/.test(this.type))) was.call(this, o) }; try { \(js) } finally { P.focus = was }" }
     /** Quiet for a quarter of a second, and never longer than two and a half. */
     func calm() async {
-        if let t = browser.tab { try? await arrive(t) }
+        for _ in 0..<3 { // a press can lead to another page, or open one beside it
+            guard let t = browser.tab else { return }; try? await arrive(t); await quiet(); if browser.tab === t, !t.busy { return }
+        }
+    }
+    private func quiet() async {
         _ = await run("return await new Promise(done => { const end = () => { look.disconnect(); done('') }; let t = setTimeout(end, 250); const look = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, 250) }); look.observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); setTimeout(end, 2500) })", [:], within: 3)
     }
-    /** What comes from a page is never part of the script, only of `ask`. A page that does not answer is not waited for longer than this; while a question of the page is open no script answers, and the person may take their time over it. */
+    /** What comes from a page is never part of the script, only of `ask`. A page that does not answer is not waited for longer than this; while a question of the page is open no script answers, and the person may take their time over it. Only time in which the app could have heard an answer is counted: when the first keyboard held up the screen for two seconds, the answer was there and was not heard. */
     private func run(_ js: String, _ ask: JSONValue, within s: Double = 2) async -> String? {
         guard let v = browser.tab?.view, let a = try? JSONSerialization.jsonObject(with: Data(ask.text.utf8)) else { return nil }
         return await withCheckedContinuation { c in
             var open: CheckedContinuation<String?, Never>? = c; func end(_ t: String?) { open?.resume(returning: t); open = nil }
-            v.callAsyncJavaScript(js, arguments: ["ask": a], in: nil, in: Self.world) { r in end((try? r.get()) as? String) }; Task { [browser] in repeat { try? await Task.sleep(for: .seconds(s)) } while browser.question != nil && open != nil; end(nil) }
+            v.callAsyncJavaScript(js, arguments: ["ask": a], in: nil, in: Self.world) { r in end((try? r.get()) as? String) }; Task { [browser] in var left = Int(s * 20); while left > 0, open != nil { try? await Task.sleep(for: .milliseconds(50)); if browser.question == nil { left -= 1 } }; end(nil) }
         }
     }
 

@@ -19,4 +19,8 @@ import WebKit
     @Test func pagesComeAndGo() async {
         let b = Browser(); b.open(); #expect(b.tabs.count == 1 && b.shown); let one = b.tab!, two = b.new(); #expect(b.tab === two); b.show(one); #expect(b.tab === one); b.close(one); #expect(b.tabs.count == 1 && b.tab === two); b.close(two); #expect(b.tabs.count == 1 && b.tab !== two, "never without a page"); await b.clear(); #expect(b.tabs.isEmpty)
     }
+    /** A page that was asked for is waited for from the first moment, also while Apple's web view does not say yet that it loads: otherwise an empty page is read, and "there is nothing here" is said of a page that is only on its way. */
+    @Test func anAskedForPageIsOnItsWay() async {
+        let b = Browser(), t = b.new(); #expect(!t.busy); t.go(URL(string: "http://127.0.0.1:9/")!); #expect(t.busy); let t0 = ContinuousClock.now; while t.busy, .now - t0 < .seconds(25) { try? await Task.sleep(for: .milliseconds(20)) }; #expect(!t.busy); #expect(b.said != nil, "nobody listens there, and that is said"); print("WEB: a page that is not there was given up after \(ContinuousClock.now - t0)"); await b.clear()
+    }
 }

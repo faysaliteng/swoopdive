@@ -67,16 +67,24 @@ import WebKit
         view = WKWebView(frame: .zero, configuration: c); self.home = home; super.init(); view.navigationDelegate = self; view.uiDelegate = self; view.allowsBackForwardNavigationGestures = true; view.accessibilityIdentifier = "web"; view.addGestureRecognizer(Finger { [weak home] in home?.touches += 1 })
         watch = [view.observe(\.title) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.url) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.isLoading) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.estimatedProgress) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.canGoBack) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.canGoForward) { [weak self] _, _ in Task { @MainActor in self?.see() } }]
     }
-    private func see() { let n = Look(title: view.title ?? "", address: view.url?.absoluteString ?? look.address, loading: view.isLoading, done: view.estimatedProgress, back: view.canGoBack, forward: view.canGoForward); if n != look { look = n } }
-    func go(_ u: URL) { look.address = u.absoluteString; view.load(URLRequest(url: u)) }
+    private func see() { if let l = left, view.url != l { left = nil; if !view.isLoading { coming = nil } }; let n = Look(title: view.title ?? "", address: view.url?.absoluteString ?? look.address, loading: view.isLoading, done: view.estimatedProgress, back: view.canGoBack, forward: view.canGoForward); if n != look { look = n } }
+    /** A page was asked for, and Apple's web view does not say yet that it loads: for that the page's own process has to run first. Whoever looks in this moment sees an empty page, or the old one. Never longer than until `coming`. */
+    @ObservationIgnored private var coming: ContinuousClock.Instant?
+    var busy: Bool { view.isLoading || coming.map { .now < $0 } ?? false }
+    private func expects(_ s: Double = 3) { coming = .now + .seconds(s) }
+    func go(_ u: URL) { look.address = u.absoluteString; expects(20); view.load(URLRequest(url: u)) }
+    func goBack() { expects(); left = view.url; view.goBack() }
+    @ObservationIgnored private var left: URL? // many pages only swap their own content on the way back: then the address is another and nothing loads
     func end() { watch = []; view.stopLoading(); view.navigationDelegate = nil; view.uiDelegate = nil; for (d, f) in downloads.values { d.cancel(); try? FileManager.default.removeItem(at: f.deletingLastPathComponent()) }; downloads = [:]; view.removeFromSuperview() }
 
     // MARK: Where a page may go
     func webView(_ v: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard let u = a.request.url else { return .cancel }; let inside = a.targetFrame.map { !$0.isMainFrame } ?? false
+        guard let u = a.request.url else { return .cancel }; let inside = a.targetFrame.map { !$0.isMainFrame } ?? false; if !inside { coming = nil }
         switch Web.way(u, inside: inside, tests: Browser.tests) {
-        case .here: return a.shouldPerformDownload ? .download : .allow
-        case .encrypted(let e): guard a.request.httpMethod ?? "GET" == "GET" else { home?.said = "This page wanted to send something without encryption. SwoopDive did not do it."; return .cancel }; if a.targetFrame == nil { home?.new(e) } else { v.load(URLRequest(url: e)) }; return .cancel
+        case .here:
+            func bare(_ u: URL?) -> String { u?.absoluteString.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? "" }
+            if a.shouldPerformDownload { return .download }; if a.targetFrame?.isMainFrame == true, !u.absoluteString.contains("#") || bare(u) != bare(v.url) { expects() }; return .allow // a place on the same page loads nothing
+        case .encrypted(let e): guard a.request.httpMethod ?? "GET" == "GET" else { home?.said = "This page wanted to send something without encryption. SwoopDive did not do it."; return .cancel }; if a.targetFrame == nil { home?.new(e) } else { expects(); v.load(URLRequest(url: e)) }; return .cancel
         case .no(let why): home?.said = why; return .cancel
         case .app:
             let who = host.isEmpty ? "This page" : host, name = Web.app(u); guard await home?.ask(.init(title: "Open \(name)?", text: "\(who) wants to open \(name): \(u.absoluteString.prefix(120))", yes: "Open")) != nil else { return .cancel }
@@ -86,16 +94,16 @@ import WebKit
     func webView(_ v: WKWebView, decidePolicyFor r: WKNavigationResponse) async -> WKNavigationResponsePolicy {
         let kept = (r.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true; return kept || !r.canShowMIMEType ? .download : .allow
     }
-    func webView(_ v: WKWebView, didStartProvisionalNavigation n: WKNavigation?) { home?.said = nil; see() }
+    func webView(_ v: WKWebView, didStartProvisionalNavigation n: WKNavigation?) { coming = nil; home?.said = nil; see() }
     func webView(_ v: WKWebView, didFinish n: WKNavigation?) { see() }
     func webView(_ v: WKWebView, didFail n: WKNavigation?, withError e: any Error) { failed(e) }
     func webView(_ v: WKWebView, didFailProvisionalNavigation n: WKNavigation?, withError e: any Error) { failed(e) }
-    private func failed(_ e: any Error) { see(); let h = ((e as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.host() ?? host; if let w = Web.why(e, host: h) { home?.said = w } }
+    private func failed(_ e: any Error) { coming = nil; see(); let h = ((e as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.host() ?? host; if let w = Web.why(e, host: h) { home?.said = w } }
     /** The engine of a page broke: the page is loaded again, but not without end. */
     func webViewWebContentProcessDidTerminate(_ v: WKWebView) { broke = broke.filter { $0.timeIntervalSinceNow > -60 } + [Date()]; if broke.count < 3 { v.reload() } else { home?.said = "This page breaks again and again, so it was not loaded once more." } }
 
     // MARK: What a page asks for
-    func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures w: WKWindowFeatures) -> WKWebView? { home?.new(with: c).view }
+    func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures w: WKWindowFeatures) -> WKWebView? { let t = home?.new(with: c); if let u = a.request.url?.absoluteString, !u.isEmpty, u != "about:blank" { t?.expects() }; return t?.view }
     func webViewDidClose(_ v: WKWebView) { home?.close(self) }
     private func says(_ f: WKFrameInfo) -> String { f.securityOrigin.host.isEmpty ? "This page says" : "\(f.securityOrigin.host) says" }
     func webView(_ v: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo) async { _ = await home?.ask(.init(title: says(f), text: String(m.prefix(600)), yes: "OK", no: nil)) }
@@ -104,8 +112,8 @@ import WebKit
     func webView(_ v: WKWebView, decideMediaCapturePermissionsFor o: WKSecurityOrigin, initiatedBy f: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { home?.said = "\(o.host) wanted the \(type == .microphone ? "microphone" : type == .camera ? "camera" : "camera and the microphone"). SwoopDive gives neither to websites."; return .deny }
 
     // MARK: Files: never by themselves
-    func webView(_ v: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
-    func webView(_ v: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
+    func webView(_ v: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { coming = nil; d.delegate = self }
+    func webView(_ v: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { coming = nil; d.delegate = self }
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename s: String) async -> URL? {
         let name = Web.name(s), from = (r.url?.scheme == "blob" ? nil : r.url?.host()) ?? host; if let no = Web.refused(name: name, type: r.mimeType ?? "") { home?.said = no; return nil }
         guard await home?.ask(.init(title: "Save “\(name)”?", text: "\(Web.size(r.expectedContentLength)), from \(from). You then choose where it is kept.", yes: "Save")) != nil else { return nil }
