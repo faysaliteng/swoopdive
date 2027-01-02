@@ -94,7 +94,7 @@ import UIKit
     var missing: String? {
         if demo { return nil }; if settings.service == "apple" { return AppleBrain.missing }
         if settings.service == "other" { return settings.address.isEmpty ? "The address of the AI service is missing." : (settings.models["other"] ?? "").isEmpty ? "Choose a model of the AI service." : nil }
-        return Keys.read(settings.service) == nil ? "The key for \(service.name) is missing." : nil
+        return !Keys.has(settings.service) ? "The key for \(service.name) is missing." : nil
     }
     private func brain() throws -> any Brain { if demo { return Demo() }; if settings.service == "apple" { return AppleBrain() }; return try Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: settings.models[settings.service] ?? "") }
     /** Tries a key and takes the service: the models come from the service itself. Returns what went wrong. */
@@ -107,7 +107,7 @@ import UIKit
     }
     private(set) var models: [String] = []
     func loadModels() async { guard !local, missing == nil || settings.service == "other", let c = try? Client(service: service, address: settings.service == "other" ? settings.address : nil, key: Keys.read(settings.service) ?? "", model: "") else { models = []; return }; models = ((try? await c.models()) ?? []).sorted() }
-    func hasKey(_ id: String) -> Bool { Keys.read(id) != nil }
+    func hasKey(_ id: String) -> Bool { Keys.has(id) }
     func forgetKey(_ id: String) { takeBack(id); try? Keys.write(id, ""); change { if $0.service == id { $0.service = "apple" } } }
     /** Nothing more goes to this service: what runs there is ended at once, and the next order asks again. */
     func takeBack(_ id: String) { if settings.service == id, busy || asksConsent != nil { stop() }; change { $0.takeBack(id) } }

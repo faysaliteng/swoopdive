@@ -36,10 +36,10 @@ import Testing
         for name in ["Zoe Field", "zoé", "Fieldington"] { let l = try await RealPhone().people(name); #expect(l.contains { $0.name.contains("Fieldington") && $0.numbers.first?.value.contains("0163") == true }, "\(name): \(l)") }
     }
     @Test func aKeyOnlyInTheKeychain() throws {
-        try Keys.write("test", "made-up-key-1"); #expect(Keys.read("test") == "made-up-key-1"); try Keys.write("test", "made-up-key-2"); #expect(Keys.read("test") == "made-up-key-2")
+        #expect(!Keys.has("test")); try Keys.write("test", "made-up-key-1"); #expect(Keys.has("test") && Keys.has("test")); #expect(Keys.read("test") == "made-up-key-1"); try Keys.write("test", "made-up-key-2"); #expect(Keys.read("test") == "made-up-key-2")
         var r: CFTypeRef?; SecItemCopyMatching([kSecClass: kSecClassGenericPassword, kSecAttrAccount: "test", kSecReturnAttributes: true] as CFDictionary, &r); #expect((r as? [String: Any])?[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
         let home = URL(fileURLWithPath: NSHomeDirectory()); for case let u as URL in FileManager.default.enumerator(at: home, includingPropertiesForKeys: [.isRegularFileKey])! where (try? u.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true { if let d = try? Data(contentsOf: u) { #expect(d.range(of: Data("made-up-key-2".utf8)) == nil, "the key stands in \(u.lastPathComponent)") } }
-        try Keys.write("test", ""); #expect(Keys.read("test") == nil)
+        try Keys.write("test", ""); #expect(Keys.read("test") == nil); #expect(!Keys.has("test"), "a key that was removed is still taken for one")
     }
     @Test @MainActor func theVoiceStopsAtOnce() async throws {
         let m = Mouth(), t0 = Date(), n = await m.voices().count; print("VOICE: the list of \(n) voices took \(Date().timeIntervalSince(t0)) s") // what happens while it is not there, the next test shows
