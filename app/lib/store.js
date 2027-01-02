@@ -21,7 +21,7 @@ const HISTORY = 500; const DAY = 86400000; // historyDays: how long a job stays 
 /** "Hey Minu", typed as the name, is Minu. Letters, digits, spaces and a hyphen; without at least two of them it is SwoopDive. */
 const nameOf = (v) => { const n = String(v || '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hey|hei|hi|hallo|hello|ok|okay) (?=\S)/i, '').slice(0, 24).trim(); return (n.match(/\p{L}/gu) || []).length > 1 ? n : 'SwoopDive'; };
 
-/** `shop`: the copy from the Microsoft Store. What can be set is the same there, the tick for CAPTCHAs included (off until the user sets it). */
+/** `shop`: the copy from the Microsoft Store. What can be set is the same there. */
 function createStore({ dir, cipher = null, shop = false }) {
   const at = (f) => path.join(dir, f);
   /** Written whole or not at all; what the system says when it cannot be is said in words. */

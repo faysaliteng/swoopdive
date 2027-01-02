@@ -408,6 +408,15 @@ public static class Helper {
       if (state != 1) return D("ok", false, "error", state == 8 ? "it is not plugged in" : "Windows did not switch it on");
       ILoud v = Loud(d); if (v != null) { int muted; float loud; if (v.Muted(out muted) == 0 && muted != 0) v.Mute(0, ref by); if (v.Get(out loud) == 0 && loud < 0.2f) v.Put(0.8f, ref by); v.Muted(out muted); if (muted != 0) return D("ok", false, "error", "Windows did not take the mute away"); } return D("ok", true);
     }
+    /// The loudspeaker: how loud it is, in percent, and whether it is muted; set as well when that is given. Without a name it is the one that the user hears now, not the cable for calls.
+    static Dictionary<string, object> Room(string id, int to, int mute) {
+      if (id == "") { End e = Usual(PLAYS, 1); if (e != null && e.Cable) { End o = Other(PLAYS); if (o != null) e = o; } if (e == null) return D("ok", false, "error", "there is no loudspeaker"); id = e.Id; }
+      IDevice d; if (Sys().One(id, out d) != 0 || d == null) return D("ok", false, "error", "this loudspeaker is not there any more");
+      ILoud v = Loud(d); if (v == null) return D("ok", false, "error", "Windows does not say how loud it is"); Guid by = Guid.Empty;
+      if (to >= 0) v.Put(Math.Min(100, to) / 100f, ref by); if (mute >= 0) v.Mute(mute == 0 ? 0 : 1, ref by);
+      float loud; int muted; if (v.Get(out loud) != 0 || v.Muted(out muted) != 0) return D("ok", false, "error", "Windows does not say how loud it is");
+      return D("ok", true, "out", id, "loud", (int)Math.Round(loud * 100), "muted", muted != 0);
+    }
     /// The switches themselves, on the page of Windows: the user has asked for that with one press or one sentence. They are turned on from the top down, each is looked at again, and a page that we have opened is closed again.
     static Dictionary<string, object> Flip() {
       string[] names = new string[] { "SystemGlobal", "UserGlobal", "ClassicGlobal" }; bool was = Page() != null; Process.Start(new ProcessStartInfo("ms-settings:privacy-microphone") { UseShellExecute = true }); AutomationElement page = null; long t = clock.ElapsedMilliseconds;
@@ -441,6 +450,7 @@ public static class Helper {
       switch (Str(r, "do")) {
         case "mics": return Mics();
         case "mend": return Mend(Str(r, "mic"));
+        case "loud": return Room(Str(r, "out"), (int)Num(r, "to", -1), (int)Num(r, "mute", -1));
         case "flip": return Flip();
         case "state": return State((int)Num(r, "pid", 0));
         case "open": return Open();

@@ -22,7 +22,7 @@ function createCallLine({ native, usb = () => false }) {
     hush() { if (on) ask({ do: 'hush' }); },
     /** Before anything is dialled. A program that was started before the microphone was installed does not know it: when it is named in `text` and not in a call, it is started anew. → { restarted: [names] } */
     async ahead(text, speaks = true) { const f = await ask({ do: 'fresh', text: String(text || '').slice(0, 4000) }); if (speaks) { const r = await ask(OPEN()); on = r.ok === true; } return { ok: on, restarted: Array.isArray(f.restarted) ? f.restarted : [] }; },
-    /** On Windows: the microphones it knows, and what can be put right with them (mic-care.js). */
+    /** On Windows: the microphones it knows, what can be put right with them (mic-care.js), and how loud the loudspeaker is (absent-host.js). */
     mics: (x) => ask(x),
     /** On Windows: the user's own loudspeaker and microphone again, when the sound cable has become the usual one. */
     own: () => ask({ do: 'own' }),

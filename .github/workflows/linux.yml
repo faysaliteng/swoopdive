@@ -37,6 +37,11 @@ jobs:
         run: sh scripts/linux-desk.sh node test/linux-live.js pictures
       - name: Show me once, and do it again without an AI
         run: sh scripts/linux-desk.sh node test/record-live.js pictures
+      - name: The sound goes up for an emergency and back, with a real sound server
+        if: ${{ !cancelled() }}
+        run: |
+          pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=room; pactl set-default-sink room
+          SWOOPDIVE_REAL_SOUND=1 node --test --test-name-pattern='real Linux' test/app-loud.test.js; pulseaudio --kill
       - name: Unit tests
         if: always()
         run: npm test
