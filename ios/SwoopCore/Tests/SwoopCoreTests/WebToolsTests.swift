@@ -7,6 +7,7 @@ actor MadeUpPage: Surface {
     var answers: [String]; var acts: [JSONValue] = [], read = 0, opened: [URL] = [], painted: [[Reading.Box]] = [], reply: String? = #"{"v":1,"ok":true}"#, go: CheckedContinuation<Bool, Never>?, asked = ""
     init(_ a: [String]) { answers = a }
     func set(reply r: String?) { reply = r }
+    func turn(_ page: String) { answers = [page] }
     func done(_ yes: Bool) { let g = go; go = nil; g?.resume(returning: yes) }
     func open(_ u: URL) async throws { opened.append(u) }; func back() async -> Bool { false }; func calm() async {}
     func read(_ ask: JSONValue) async -> String? { read += 1; return answers.count > 1 ? answers.removeFirst() : answers.first }

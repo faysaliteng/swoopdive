@@ -227,7 +227,7 @@ public actor Surfer {
         /** The shared rules hear of it also when nobody can say whether it worked. */
         func told(_ value: String?) async {
             switch what {
-            case "write": wrote = true; await s.wrote(value ?? "", label: t.name, hint: t.hint, many: t.box.b - t.box.t > before.h / 9, beside: before.things.contains { Rules.sends($0, before) }, in: v)
+            case "write": wrote = true; await s.wrote(value ?? "", label: t.name.isEmpty ? t.hint : t.name, hint: t.hint, many: t.box.b - t.box.t > before.h / 9, beside: before.things.contains { Rules.sends($0, before) }, in: v)
             case "press": if ["check", "radio", "switch", "tab", "entry", "pick", "slider", "field"].contains(t.kind) { await s.did(changed: false) } else { await s.pressed(name, sends: Rules.web(t, before) == .sends, in: v) }
             default: await s.did(changed: false)
             }

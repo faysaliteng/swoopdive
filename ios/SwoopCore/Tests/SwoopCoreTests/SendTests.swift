@@ -112,6 +112,18 @@ import Testing
         let empty = W.page([Self.to, W.node(2, "field", "Message"), Self.send, W.node(4, "text", "Sent")].joined(separator: ",")).replacingOccurrences(of: #""host":"example.com""#, with: #""host":"mail.example""#); let (o, _, wire, _, p) = await Self.work("Tell Kim that I come at six", [Self.mail(""), Self.mail(), Self.mail(), empty], Person([.yes]), Self.typing + [.init(lines: claude(step: ("c", "web_tap", ["number": 3]))), .init(lines: claude("It is sent."))]); #expect(await p.acts.filter { $0["do"] == "press" }.count == 1); #expect(o == .done("It is sent."), "\(o)"); #expect(wire.bodies.count == 4)
         let (q, _, _, _, _) = await Self.work("How late is it open?", [W.page(W.node(1, "text", "Open until six"))], Person([]), [.init(lines: claude(step: ("a", "web_look", [:]))), .init(lines: claude("It is open until six."))]); #expect(q == .done("It is open until six."))
     }
+    /** The same where the field has no name, only the grey words in it: gone from it after the press means sent, and not "out of sight". */
+    @Test func sentFromAFieldWithoutAName() async {
+        func grey(_ v: String, _ more: String = "") -> String { W.page([Self.to, W.node(2, "field", "", #""hint":"Write something","value":"\#(v)""#), Self.send + more].joined(separator: ","), url: "https://mail.example/new").replacingOccurrences(of: #""host":"example.com""#, with: #""host":"mail.example""#) }
+        let (o, _, _, d, p) = await Self.work("Tell Kim that I come at six", [grey(""), grey("I come at six, see you then"), grey("I come at six, see you then"), grey("", "," + W.node(4, "text", "I come at six, see you then"))], Person([.yes]), Self.typing + [.init(lines: claude(step: ("c", "web_tap", ["number": 3]))), .init(lines: claude("It is sent."))]); #expect(await p.acts.filter { $0["do"] == "press" }.count == 1); #expect(o == .done("It is sent."), "\(o)")
+        let wire = Script([.init(lines: claude("Yes, the message was sent.")), .init(lines: claude("Yes, the message was sent."))]), l = await d.order("Did you send it?", brain: client("anthropic", wire)) { _ in }; #expect(l == .done("Yes, the message was sent."), "\(l)")
+    }
+    /** Scrolled away is not sent: the next job still knows of the draft. */
+    @Test func aDraftOutOfSightIsNotForgotten() async {
+        let (_, _, _, d, p) = await Self.work("Write Kim that I come at six, but let me see it first", [Self.mail()], Person([]), Self.typing + [.init(lines: claude("It is written and not sent. Shall I send it?"))]); await p.turn(W.page(W.node(7, "field", "Search", #""value":"blue jacket""#), url: "https://mail.example/new").replacingOccurrences(of: #""host":"example.com""#, with: #""host":"mail.example""#))
+        _ = await d.order("What is the total?", brain: client("anthropic", Script([.init(lines: claude(step: ("x", "web_look", [:]))), .init(lines: claude("24 euros"))]))) { _ in }; await p.turn(Self.mail()); let wire = Script([.init(lines: claude("It is sent.")), .init(lines: claude("It is sent."))]), o = await d.order("Yes, send it", brain: client("anthropic", wire)) { _ in }
+        #expect(wire.bodies.last?.text.contains("Not the end yet") == true); if case .done(let t) = o { #expect(t != "It is sent.", "\(t)") } else { Issue.record("\(o)") }
+    }
     /** A message in Apple's own window was sent by the person: no page has to show it. */
     @Test func sentFromApplesWindow() async {
         let (o, _, wire, _, _) = await Self.work("Tell Kim that I come at six", [Self.mail()], Person([]), Self.typing + [.init(lines: claude(step: ("c", "message_write", ["to": "+4366012345", "text": "I come at six"]))), .init(lines: claude("The message is sent."))]); #expect(o == .done("The message is sent.")); #expect(wire.bodies.count == 4)
