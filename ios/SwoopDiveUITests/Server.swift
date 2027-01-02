@@ -43,6 +43,7 @@ final class Server: @unchecked Sendable {
         switch Script.next(order, result, steps) {
         case .say(let t): say(c, t.split(separator: " ").map { " \($0)" }, 0, 0.002)
         case .slowly(let n): say(c, (1...n).map { " word\($0)" }, 0, 0.05)
+        case .both(let name, let l): for (n, args) in l.enumerated() { piece(c, ["tool_calls": [["index": n, "id": "c\(steps + n)", "type": "function", "function": ["name": name, "arguments": String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)]]]]) }; out(c, "data: [DONE]\n\n", end: true)
         case .step(let name, let args):
             lock.withLock { given = (name, Date()) }
             let a = String(decoding: try! JSONSerialization.data(withJSONObject: args), as: UTF8.self)
@@ -73,12 +74,13 @@ final class Server: @unchecked Sendable {
 }
 /** What the scripted AI does with each order of the tests. */
 enum Script {
-    enum Next { case say(String), slowly(Int), step(String, [String: Any]) }
+    enum Next { case say(String), slowly(Int), step(String, [String: Any]), both(String, [[String: Any]]) }
     static func day(_ n: Int, _ h: Int) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Calendar.current.date(byAdding: .day, value: n, to: Date())!) + String(format: "T%02d:00", h) }
     nonisolated(unsafe) static var port: UInt16 = 0
     /** The number in front of the line of a page that has these words, as an AI reads it. */
     static func number(_ t: String?, _ part: String) -> Int { (t ?? "").split(separator: "\n").first { $0.hasPrefix("[") && $0.contains(part) }.flatMap { Int($0.dropFirst().prefix { $0.isNumber }) } ?? -1 }
     static func id(_ t: String) -> String { t.range(of: #"\[id (\w+)\]"#, options: .regularExpression).map { String(t[$0].dropFirst(4).dropLast()) } ?? "none" }
+    static func ids(_ t: String) -> [String] { t.components(separatedBy: "[id ").dropFirst().map { String($0.prefix { $0 != "]" }) } }
     static func next(_ order: String, _ result: String?, _ steps: Int) -> Next {
         func has(_ w: String) -> Bool { order.contains(w) }
         if has("long story") { return .slowly(600) }
@@ -93,6 +95,7 @@ enum Script {
         if has("How does my day") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say(result!.contains("Lunch with Lena") ? "You have lunch with Lena at noon. The rest of the day is free." : result!) }
         if has("Put lunch") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!) }
         if has("What is on tomorrow") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0)]) : .say("Tomorrow: \(result!)") }
+        if has("Free the noon") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0), "words": "Lunch"]) : steps == 1 ? .both("calendar_delete", ids(result!).map { ["id": $0] }) : .say(result!) } // two steps in one answer
         if has("Make room") { return steps == 0 ? .step("calendar_look", ["from": day(1, 0), "to": day(2, 0), "words": "Lunch"]) : steps == 1 ? .step("calendar_delete", ["id": id(result!)]) : .say(result!) }
         if has("you are called Mira") { return steps == 0 ? .step("setting", ["what": "own_name", "value": "Mira"]) : .say("Good, I am Mira now.") }
         if has("Remember") { return steps == 0 ? .step("remember", ["text": "Drinks coffee black."]) : .say(result!) }
