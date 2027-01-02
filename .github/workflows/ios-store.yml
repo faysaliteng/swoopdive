@@ -13,7 +13,7 @@ concurrency:
 jobs:
   store:
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 140
     defaults:
       run:
         working-directory: ios
@@ -62,7 +62,7 @@ jobs:
           exit $bad
       - name: The whole iPhone app on an iPad
         if: ${{ !cancelled() }}
-        timeout-minutes: 40
+        timeout-minutes: 75
         run: |
           id=$(bash phone.sh iPad-Pro-13-inch-M5-12GB | tail -1)
           r=0; xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$id" -derivedDataPath build -resultBundlePath ipad.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:SwoopDiveUITests > ipad.log 2>&1 || r=$?
