@@ -1,4 +1,4 @@
-# What comes after version 0.1
+# What comes after version 1.0
 
 Each point names what it needs first. Nothing here is built yet.
 
@@ -18,7 +18,7 @@ Since iOS 27 an app may see the whole screen after the person has chosen it in A
 A Live Activity with what is being done and a Stop button. Apple asks for one as soon as a Siri action starts recording.
 
 ## SwoopDive's own voices
-The computer's app has voices of its own. On the iPhone, 0.1 uses the best voice that iOS has. Needed: a measurement of memory, heat and speed on a real iPhone.
+The computer's app has voices of its own. On the iPhone, 1.0 uses the best voice that iOS has. Needed: a measurement of memory, heat and speed on a real iPhone.
 
 ## SwoopDive on your computer, led from the phone
 The phone gives orders, hears the answers, sees what is done and can stop it. The work is done on the computer, by the SwoopDive that is there.

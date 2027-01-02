@@ -15,12 +15,26 @@ import WebKit
     func open(_ u: URL) async throws { browser.open(); browser.said = nil; let t = browser.tab ?? browser.new(); t.go(u); try await arrive(t); if let w = browser.said { throw No(words: w) } }
     func back() async -> Bool { guard let t = browser.tab, t.view.canGoBack else { return false }; t.goBack(); try? await arrive(t); return true }
     /** Until the page is there, but not for ever: what stands there then can be read already. */
-    private func arrive(_ t: Tab) async throws { let end = ContinuousClock.now + .seconds(20); try await Task.sleep(for: .milliseconds(150)); while t.busy, .now < end { try await Task.sleep(for: .milliseconds(50)) } }
+    private func arrive(_ t: Tab) async throws { let end = ContinuousClock.now + .seconds(20); try await Task.sleep(for: .milliseconds(150)); while t.busy, .now < end { try await Task.sleep(for: .milliseconds(50)) }; await drawn(t); try Task.checkCancellation() }
+    /** A page that has loaded and was never drawn has no size yet: for the reader nothing of it is in sight, and the first look at a page told of no field and no button. Two frames, which is nothing; out of sight a page is not drawn at all, so nobody waits for it then. */
+    private func drawn(_ t: Tab) async { guard t.view.window != nil, UIApplication.shared.applicationState == .active, browser.tab === t else { return }; _ = await run("return await new Promise(done => { const late = setTimeout(() => done('late'), 3500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(late); done('') })) })", [:], within: 4) }
 
     func read(_ ask: JSONValue) async -> String? { guard let p = Self.page else { return nil }; return await run("return (\(p))(ask)", ask) }
     func act(_ ask: JSONValue) async -> String? { guard let p = Self.page, let a = Self.act else { return nil }; return await run(Self.calmly("return (\(a))(\(p), ask)"), ask) }
-    /** A day, a time and a list are chosen on the iPhone in a window of Apple's that opens as soon as the field is the active one. For a day it begins with today and then writes that over what was just put in. So our script puts the value in without making the field the active one. Only in our own world: the page's own functions stay as they are. */
-    static func calmly(_ js: String) -> String { "const P = HTMLElement.prototype, was = P.focus; P.focus = function (o) { if (this.localName !== 'select' && !(this.localName === 'input' && /^(?:date|time|month|week|datetime-local)$/.test(this.type))) was.call(this, o) }; try { \(js) } finally { P.focus = was }" }
+    /** A field that our script makes the active one would open Apple's keyboard over half of the page, for nobody, and the first time that takes seconds. So the page is told that this field needs none, until it is left or a real finger touches it. A day, a time and a list are chosen in a window of Apple's that opens the same way; for a day it begins with today and writes that over what was just put in. Those are never made the active one. Only in our own world: the page's own functions stay as they are. */
+    static func calmly(_ js: String) -> String {
+        """
+        const P = HTMLElement.prototype, was = P.focus; P.focus = function (o) {
+            const el = this, n = el.localName; if (n === 'select' || (n === 'input' && /^(?:date|time|month|week|datetime-local)$/.test(el.type))) return
+            if ((n === 'input' || n === 'textarea' || el.isContentEditable) && el.ownerDocument.activeElement !== el) {
+                const w = el.ownerDocument.defaultView, old = el.getAttribute('inputmode'), finger = e => { if (e.isTrusted && el.contains(e.target)) back() }
+                const back = () => { w.removeEventListener('touchstart', finger, true); el.removeEventListener('blur', back); if (old === null) el.removeAttribute('inputmode'); else el.setAttribute('inputmode', old) }
+                el.setAttribute('inputmode', 'none'); el.addEventListener('blur', back); w.addEventListener('touchstart', finger, { capture: true, passive: true })
+            }
+            was.call(el, o)
+        }; try { \(js) } finally { P.focus = was }
+        """
+    }
     /** Quiet for a quarter of a second, and never longer than two and a half. */
     func calm() async {
         for _ in 0..<3 { // a press can lead to another page, or open one beside it

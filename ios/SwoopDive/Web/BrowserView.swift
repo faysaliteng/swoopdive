@@ -32,10 +32,10 @@ struct BrowserView: View {
                 TextField("", text: $text, prompt: Text("Address or search").foregroundStyle(Ink.soft.opacity(0.75))).foregroundStyle(Ink.ink).focused($typing).keyboardType(.webSearch).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).accessibilityIdentifier("web-address").onSubmit { let t = text; typing = false; browser.go(t) }
                 if typing, !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.soft) }.accessibilityLabel("Empty the line") }
             }.padding(.horizontal, 14).frame(minHeight: 44).pane(22, fill: Ink.field)
-            Button("Close") { typing = false; browser.shown = false }.font(.subheadline.weight(.medium)).foregroundStyle(Ink.ink).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("web-close")
+            Button { typing = false; browser.shown = false } label: { Text("Close").font(.subheadline.weight(.medium)).foregroundStyle(Ink.ink).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }.accessibilityIdentifier("web-close")
         }.padding(.horizontal, 12).padding(.vertical, 8)
     }
-    @ViewBuilder private var page: some View { if let t = browser.tab { Shown(tab: t).id(ObjectIdentifier(t)).opacity(t.address.isEmpty ? 0 : 1).overlay { if t.address.isEmpty { Text("Type an address, or what you are looking for.").foregroundStyle(Ink.soft).padding(30) } } } else { Spacer() } }
+    @ViewBuilder private var page: some View { if let t = browser.tab { Shown(tab: t).opacity(t.address.isEmpty ? 0 : 1).overlay { if t.address.isEmpty { Text("Type an address, or what you are looking for.").foregroundStyle(Ink.soft).padding(30) } } } else { Spacer() } }
     private var foot: some View {
         HStack {
             icon("chevron.backward", "Back", "web-back", browser.tab?.back == true) { browser.tab?.goBack() }; Spacer(); icon("chevron.forward", "Forward", "web-forward", browser.tab?.forward == true) { browser.tab?.view.goForward() }; Spacer()
@@ -50,5 +50,9 @@ struct BrowserView: View {
     private func name(_ t: Tab) -> String { t.title.isEmpty ? t.host.isEmpty ? "New page" : t.host : String(t.title.prefix(60)) }
     private func icon(_ n: String, _ l: String, _ id: String, _ on: Bool, _ go: @escaping () -> Void) -> some View { Button(action: go) { Image(systemName: n).font(.body.weight(.medium)).foregroundStyle(Ink.ink.opacity(on ? 1 : 0.35)).frame(width: 44, height: 44) }.disabled(!on).accessibilityLabel(l).accessibilityIdentifier(id) }
     /** The tab keeps its own web view, so that a page lives on while another one is shown. */
-    struct Shown: UIViewRepresentable { let tab: Tab; func makeUIView(context: Context) -> WKWebView { tab.view }; func updateUIView(_ v: WKWebView, context: Context) {} }
+    /** One place that stays, and the page that is chosen lies in it. When the page itself was given to SwiftUI a second time, its links could no longer be reached by their names after another page had been closed. */
+    struct Shown: UIViewRepresentable {
+        let tab: Tab; func makeUIView(context: Context) -> UIView { UIView() }
+        func updateUIView(_ v: UIView, context: Context) { let w = tab.view; guard w.superview !== v else { return }; for o in v.subviews { o.removeFromSuperview() }; w.frame = v.bounds; w.autoresizingMask = [.flexibleWidth, .flexibleHeight]; v.addSubview(w) }
+    }
 }
