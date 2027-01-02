@@ -66,7 +66,7 @@ jobs:
         run: |
           id=$(bash phone.sh iPad-Pro-13-inch-M5-12GB | tail -1)
           r=0; xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$id" -derivedDataPath build -resultBundlePath ipad.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:SwoopDiveUITests > ipad.log 2>&1 || r=$?
-          grep -E "error:|Test Case.*(passed|failed|skipped)|LOOK:|\*\* TEST" ipad.log | cut -c1-700 || true; exit $r
+          grep -E "error:|Test Case.*(passed|failed|skipped)|LOOK:|QUESTION:|WEB:|\*\* TEST" ipad.log | cut -c1-700 || true; exit $r
       - name: Logs and the iPad's pictures
         if: always()
         run: mkdir -p pictures/iPad; xcrun xcresulttool export attachments --path ipad.xcresult --output-path pictures/iPad > /dev/null || true; cp *.log pictures/
