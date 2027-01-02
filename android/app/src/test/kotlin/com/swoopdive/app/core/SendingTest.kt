@@ -41,4 +41,12 @@ class SendingTest {
         }
         assertFalse("nothing was asked", job(true, emptySet()).agreed()); assertFalse("nothing was asked", job(true, setOf("may1")).agreed())
     }
+    @Test fun `a draft that is only out of sight is not forgotten, and one that is gone is`() {
+        fun look(text: String?) = tree { field("Search or type URL", "shop.example/chat"); if (text == null) text("Order total") else { field("Message", text); button("Send") } }.screen("com.example.browser", "Shop")
+        fun later(between: Screen): Verdict? {
+            val c = look("I come at six"); val a = Sending(NodeGate); a.begins("Write Kim that I come at six, but let me see it first"); a.wrote("I come at six", c.things.first { it.name == "Message" && it.field }, c, true); assertTrue(press(a, c) is Verdict.No)
+            val b = Sending(NodeGate); b.begins("what is the total?", was = a.left("It is written and not sent yet.", true, c)); val d = Sending(NodeGate); d.begins("what is the name of the shop?", was = b.left("24 euros", true, between)); return press(d, c)
+        }
+        assertTrue("in sight", later(look("I come at six")) is Verdict.No); assertTrue("out of sight", later(look(null)) is Verdict.No); assertEquals("gone", null, later(look("")))
+    }
 }

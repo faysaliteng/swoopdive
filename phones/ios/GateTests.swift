@@ -50,6 +50,14 @@ struct GateTests {
         let l = await s.left(answer: "It is written and not sent yet. Shall I send it?", done: true, last: chat); #expect(l != nil)
         let next = Sending(); await next.begins(order: "yes", was: l); guard case .ask = await next.may(chat, label: "Send", sends: true) else { Issue.record("in a store build it is shown once more"); return }
     }
+    @Test func `a draft that is only out of sight is not forgotten, and one that is gone is`() async {
+        func look(_ text: String?) -> Sight { var s = chat; s.fields = [.init(label: "Search", text: "blue jacket")] + (text.map { [.init(label: "Message", text: $0)] } ?? []); return s }
+        func later(_ between: Sight) async -> Sending.May {
+            let c = look("hello there Kim, I come at six"); let a = Sending(store: false); await a.begins(order: "Write Kim that I come at six, but let me see it first"); await a.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: c); let one = await a.left(answer: "It is written and not sent yet.", done: true, last: c)
+            let b = Sending(store: false); await b.begins(order: "what is the total?", was: one); let two = await b.left(answer: "24 euros", done: true, last: between); let d = Sending(store: false); await d.begins(order: "what is the name of the shop?", was: two); return await d.may(c, label: "Send", sends: true)
+        }
+        if case .held = await later(look("hello there Kim, I come at six")) {} else { Issue.record("in sight") }; if case .held = await later(look(nil)) {} else { Issue.record("out of sight") }; #expect(await later(look("")) == .goes)
+    }
     @Test func `sent is not said when nothing was pressed`() async {
         let s = Sending(); await s.begins(order: "Tell Kim that I come at six"); await s.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); let see = chat
         let one = await s.ends("The message is sent.", now: see) { see }; #expect(one.tell?.contains("Not the end yet") == true); let two = await s.ends("The message is sent.", now: see) { see }; #expect(two.tell == nil); #expect(!two.done); #expect(two.say.contains("not sent"))
