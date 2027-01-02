@@ -116,7 +116,7 @@ public actor Sending {
         /** `why`: tobacco, cannabis, drugs, weapons or betting. */
         case never(why: String, tell: String)
     }
-    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var fields: [Sight.Field] = [] /* where was written, in this job or before it where that is still open */; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
+    private let gate: Gate; private let store: Bool; private var said: [String] = []; private var open = false; private var fields: [Sight.Field] = [] /* where was written, in this job or before it where that is still open */; private var pressed = false; private var stood: [String] = [] /* was something pressed since a text was written, and the words right before the last writing or press that sends */; private var asked = ""; private var yes = "" // what the person was asked about last, and what they said yes to; kept here too, for rules that were late have forgotten it
     public init(gate: Gate = Gate(), store: Bool = true) { self.gate = gate; self.store = store }
 
     private func question(_ what: String, _ more: [String: Any]) -> String { var q = more; q["do"] = what; q["said"] = said; return (try? JSONSerialization.data(withJSONObject: q)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
@@ -164,9 +164,9 @@ public actor Sending {
     }
 
     /** A text was written. Never called for a password or a card. `many`: the field has room for many lines; `beside`: a button that sends stands there too. */
-    public func wrote(_ text: String, label: String, hint: String = "", many: Bool, beside: Bool, in s: Sight) { open = true; if !flat(text).isEmpty { fields = Array((fields + [.init(label: label, text: flat(text))]).suffix(12)) }; tell("wrote", ["text": text, "at": s.at, "app": s.app, "field": ["label": label, "hint": hint, "many": many] as [String: Any], "beside": beside]) }
+    public func wrote(_ text: String, label: String, hint: String = "", many: Bool, beside: Bool, in s: Sight) { open = true; pressed = false; stood = around(s) + [label]; if !flat(text).isEmpty { fields = Array((fields + [.init(label: label, text: flat(text))]).suffix(12)) }; tell("wrote", ["text": text, "at": s.at, "app": s.app, "field": ["label": label, "hint": hint, "many": many] as [String: Any], "beside": beside]) }
     /** Something was pressed that is no field: a button of this name, or Enter without one. */
-    public func pressed(_ label: String, sends: Bool, in s: Sight) { tell("pressed", ["label": label, "at": s.at, "sends": sends]) }
+    public func pressed(_ label: String, sends: Bool, in s: Sight) { pressed = true; if sends { stood = around(s) }; tell("pressed", ["label": label, "at": s.at, "sends": sends]) }
     /** Something else was done. `changed`: it can have changed what stands in a text. */
     public func did(changed: Bool) { tell("did", ["changed": changed]) }
 
@@ -182,9 +182,12 @@ public actor Sending {
     }
     /** `tell`: not the end yet, and this goes to the AI. Else the person hears `say`. */
     public struct End: Sendable, Equatable { public let tell: String?; public let say: String; public let done: Bool }
+    private func around(_ s: Sight) -> [String] { ([s.title] + s.words + s.buttons + s.fields.flatMap { [$0.label, $0.text] }).map { flat($0).lowercased() } }
+    /** Words on the page prove that a text has gone only when they are new, and when somebody pressed something: this job, or the person in their turn. The label of its field stands there anyway. */
+    private func proves(_ proof: String, _ now: Sight) -> Bool { let p = flat(proof).lowercased(); return !(open && !pressed && !now.hand) && !stood.contains { !p.isEmpty && $0.contains(p) } }
     /** Before the person is told that the job is done. `proof`: words on the page that the AI gives for it; `look`: a new look at the page. */
     public func ends(_ say: String, proof: String = "", now: Sight, look: @Sendable () async -> Sight) async -> End {
-        guard let a = await slowly(ask("ends", ["say": say, "proof": proof, "view": view(now)]), look) else { return End(tell: nil, say: open ? "\(say) (I could not check whether it was sent, so have a look yourself.)" : say, done: true) }
+        guard let a = await slowly(ask("ends", ["say": say, "proof": proves(proof, now) ? proof : "", "view": view(now)]), look) else { return End(tell: nil, say: open ? "\(say) (I could not check whether it was sent, so have a look yourself.)" : say, done: true) }
         if let t = a["tell"] as? String { return End(tell: t, say: say, done: true) }
         return End(tell: nil, say: a["message"] as? String ?? say, done: a["status"] as? String ?? "done" == "done")
     }

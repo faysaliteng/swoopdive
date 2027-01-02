@@ -24,7 +24,7 @@ import com.swoopdive.app.phone.HandsService
  */
 class TestStart : ContentProvider() {
     override fun onCreate(): Boolean {
-        FakeAi.start(context!!.applicationContext)
+        FakeAi.start(context!!.applicationContext); Desk.gates = { ToldGate(com.swoopdive.app.core.WebGate(it)) }
         com.swoopdive.app.phone.Voice.own = android.content.ComponentName(context!!, TestEars::class.java)
         com.swoopdive.app.phone.Mouth.watch = { Log.i(FakeAi.TAG, "says aloud: $it") }
         Desk.watch = object : Desk.Watch {
@@ -40,7 +40,7 @@ class TestStart : ContentProvider() {
     }
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val out = Bundle(); val words = arg?.let { String(Base64.decode(it, Base64.DEFAULT)) } ?: ""; if (method == "mark") { Log.i(FakeAi.TAG, "mark: $words"); return out }
-        if (method == "gate") { when (words) { "off" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) { "" } }; "on" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) }; else -> Thread { GateTry.run(context!!) }.start() }; return out }
+        if (method == "gate") { when (words) { "off" -> Desk.gates = { com.swoopdive.app.core.WebGate(it) { "" } }; "on" -> Desk.gates = { ToldGate(com.swoopdive.app.core.WebGate(it)) }; else -> Thread { GateTry.run(context!!) }.start() }; return out }
         if (method == "pages") { Thread { PageTry.run(context!!) }.start(); return out }
         val desk = HandsService.live?.desk ?: return out.apply { putString("says", "the service is off") }
         Handler(Looper.getMainLooper()).post {

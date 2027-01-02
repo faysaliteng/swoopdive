@@ -47,6 +47,8 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     private var open = false
     /** The fields that were written in, in this job or before it where that is still open: name and text. */
     private var fields = listOf<Pair<String, String>>()
+    /** Was something pressed since a text was written, and what stood there right before the last writing or press that sends? */
+    private var pressed = false; private var stood: Screen? = null
     /** What the person was asked about last, and what they said yes to: text, place and button. Kept here too, for a gate that was late has forgotten it. */
     private var asked = ""; private var agreed = ""
 
@@ -105,11 +107,11 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
 
     /** A text was written into this field. Nothing is told of a password. */
     fun wrote(text: String, t: Thing?, s: Screen, beside: Boolean) {
-        if (t?.kind == Kind.PASSWORD) return did(false); open = true; if (text.isNotBlank()) fields = (fields + ((t?.name ?: "") to flat(text))).takeLast(12)
+        if (t?.kind == Kind.PASSWORD) return did(false); open = true; pressed = false; stood = s; if (text.isNotBlank()) fields = (fields + ((t?.name ?: "") to flat(text))).takeLast(12)
         tell("wrote", "text" to text, "at" to at(s), "app" to "${s.app} ${s.pkg}", "field" to JSONObject().put("label", t?.name ?: "").put("many", t != null && t.area.h > s.h / 9), "beside" to beside)
     }
     /** Something was pressed that is no field: a button of this name, or Enter without one. */
-    fun pressed(label: String, s: Screen, sends: Boolean) = tell("pressed", "label" to label, "at" to at(s), "sends" to sends)
+    fun pressed(label: String, s: Screen, sends: Boolean) { pressed = true; if (sends) stood = s; tell("pressed", "label" to label, "at" to at(s), "sends" to sends) }
     fun did(changed: Boolean) = tell("did", "changed" to changed)
 
     private fun flat(t: String) = t.trim().replace(SPACES, " ")
@@ -121,9 +123,11 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
 
     /** [tell]: not the end yet, and this goes to the AI. Else the person hears [say]. */
     class End(val tell: String?, val say: String, val done: Boolean)
+    /** Words on the screen prove that a text has gone only when they are new, and when somebody pressed something: this job, or the person in their turn. The label of its field stands there anyway. */
+    private fun proves(proof: String) = !(open && !pressed && !hand) && stood?.shows(proof) != true
     /** Before the person is told that the job is done. [look]: a new look at the screen, after a moment. */
     fun ends(say: String, proof: String, now: Screen, look: () -> Screen): End {
-        val a = slowly(ask("ends", "say" to say, "proof" to proof, "view" to view(now)), look) ?: return End(null, if (open) "$say (I could not check whether it was sent, so have a look yourself.)" else say, true)
+        val a = slowly(ask("ends", "say" to say, "proof" to if (proves(proof)) proof else "", "view" to view(now)), look) ?: return End(null, if (open) "$say (I could not check whether it was sent, so have a look yourself.)" else say, true)
         if (a.has("tell")) return End(a.getString("tell"), say, true)
         return if (a.has("status")) End(null, a.optString("message"), a.optString("status") == "done") else End(null, say, true)
     }
