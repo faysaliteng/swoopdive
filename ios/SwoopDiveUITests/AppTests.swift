@@ -98,6 +98,11 @@ import XCTest
         give("Ask the shop once more"); question("Text: “Do you open at nine?”"); app.buttons["yes"].tap(); told("Your question is sent."); XCTAssertEqual(sent(), ["/web/sent?Do%20you%20open%20at%20nine%3F"]); see("53 Sent"); app.buttons["web-close"].tap(); answer("Your question is sent.")
         give("Pay at the shop"); wait(the("web-turn"), 30); XCTAssert(the("web-turn").label.contains("please pay here yourself"), the("web-turn").label); see("54 Your turn"); let n = server.questions.count; sleep(2); XCTAssertEqual(server.questions.count, n, "something went to the AI while it was the person's turn"); app.buttons["web-go-on"].tap(); told("I did not pay"); XCTAssertEqual(sent().count, 1, "\(sent())")
     }
+    /** The person signs in, and the AI goes on afterwards. What was typed there is never told to it. */
+    func testSigningInIsThePersons() {
+        app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); begin(); home(); give("When does my parcel come?", agree: true); wait(the("question")); app.buttons["yes"].tap(); wait(the("web-turn"), 30); let web = app.webViews.firstMatch, f = web.secureTextFields.firstMatch; wait(f); let n = server.questions.count; type("mellonballs", f); web.buttons["Sign in"].tap(); wait(web.staticTexts["Your parcel comes on Friday."]); see("55 Signed in by hand"); let not = app.buttons["Not Now"]; if not.waitForExistence(timeout: 3) { not.tap() }
+        XCTAssertEqual(server.questions.count, n, "the AI went on before the person said so"); app.buttons["web-go-on"].tap(); let t = app.staticTexts.matching(NSPredicate(format: "identifier == 'web-told' AND label CONTAINS 'comes on Friday'")).firstMatch; wait(t, 30); for q in server.questions { let all = String(decoding: try! JSONSerialization.data(withJSONObject: q), as: UTF8.self); XCTAssertFalse(all.contains("mellonballs"), "the password went to the AI") }
+    }
     /** Something that may pay waits for a yes, without a clock; a typed no is a no. */
     func testAQuestionWaits() {
         begin(); home(); give("Run my rent", agree: true); wait(the("question")); XCTAssertEqual(the("question").label, "Shall I run “Pay the rent”? It may pay something."); see("18 A question"); sleep(5); XCTAssert(the("question").exists, "no time makes a yes"); app.buttons["no"].tap(); answer("the user said no")

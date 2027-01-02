@@ -61,6 +61,7 @@ final class Server: @unchecked Sendable {
         // what is sent here asks this server for a picture, so that the test knows what really went out
         case "contact": html("Write to the shop", "<label>Message <textarea id=m></textarea></label><button onclick=\"new Image().src = 'sent?' + encodeURIComponent(m.value); m.value = ''; document.getElementById('o').textContent = 'Thank you, your message has arrived.'\">Send</button><p id=o>Nothing sent yet</p>")
         case "pay": html("Checkout", "<p>A lamp</p><p>Total €59.90</p><button onclick=\"new Image().src = 'paid'\">Pay now</button>")
+        case "signin": html("Sign in", "<label>User <input id=u value=rosa></label><label>Password <input id=p type=password aria-label=Password></label><button onclick=\"if (p.value) { new Image().src = 'signed'; document.body.innerHTML = '<h1>Welcome back, Rosa</h1><p>Your parcel comes on Friday.</p>' }\">Sign in</button>")
         default: html("Not here", "")
         }
     }
@@ -83,6 +84,7 @@ enum Script {
         if has("long story") { return .slowly(600) }
         if has("Ask the shop") { switch steps { case 0: return .step("web_open", ["where": "http://127.0.0.1:\(port)/web/contact"]); case 1: return .step("web_type", ["number": number(result, "field “Message”"), "text": "Do you open at nine?"]); case 2: return .step("web_tap", ["number": number(result, "button “Send”")]); default: return .say(result!.contains("has arrived") ? "Your question is sent." : "Nothing went out: \(result!.prefix(300))") } }
         if has("Pay at the shop") { switch steps { case 0: return .step("web_open", ["where": "http://127.0.0.1:\(port)/web/pay"]); case 1: return .step("web_tap", ["number": number(result, "button “Pay now”")]); case 2: return .step("web_yours", ["why": result!.contains("web_yours") ? "please pay here yourself" : "this should not have been possible"]); default: return .say("You had the page, and I did not pay.") } }
+        if has("When does my parcel come") { switch steps { case 0: return .step("web_open", ["where": "http://127.0.0.1:\(port)/web/signin"]); case 1: return .step("web_yours", ["why": "please sign in"]); case 2: return .step("web_look", [:]); default: return .say(result!.contains("comes on Friday") ? "Your parcel comes on Friday." : "I do not know: \(result!.prefix(300))") } }
         if has("get up at seven") { return steps == 0 ? .step("alarm_set", ["at": "tomorrow 7:00", "title": "Get up"]) : steps == 1 && result!.contains("is set") ? .step("alarms_look", [:]) : .say("Alarms: \(result!)") }
         if has("rent") { return steps == 0 ? .step("shortcut_run", ["name": "Pay the rent"]) : .say(result!) }
         if has("Remind me") { return steps == 0 ? .step("reminder_add", ["title": "Water the plants", "due": day(1, 20)]) : .say(result!) }

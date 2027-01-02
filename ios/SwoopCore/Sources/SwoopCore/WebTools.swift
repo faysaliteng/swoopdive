@@ -12,7 +12,7 @@ public struct Reading: Sendable, Equatable {
         /** Something that one can do something with; it gets a number. */
         public var usable: Bool { press || ["button", "link", "entry", "field", "check", "radio", "switch", "slider", "tab", "pick", "file"].contains(kind) }
     }
-    public var url, host, title: String; public var ready: Bool; public var w, h, x, y, pageH: Double; public var marks: Set<String>; public var unseen: Int; public var things: [Thing]
+    public var url, host, title: String; /** What the page says its language is, like "de", or "". */ public var lang: String; public var ready: Bool; public var w, h, x, y, pageH: Double; public var marks: Set<String>; public var unseen: Int; public var things: [Thing]
     /** What no picture may show. nil: nobody can say, so there is no picture. */
     public var black: [Box]?
 
@@ -20,7 +20,7 @@ public struct Reading: Sendable, Equatable {
     public init?(_ json: String) {
         guard let j = try? JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)), j["v"].int == 1, j["ok"].bool == true, case .array(let n) = j["nodes"] else { return nil }
         func t(_ v: JSONValue) -> String { v.string ?? v.double.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? "" }; func d(_ v: JSONValue) -> Double { v.double ?? 0 }; func set(_ v: JSONValue) -> Set<String> { Set(v.array.compactMap(\.string)) }
-        url = t(j["url"]); host = t(j["host"]); title = t(j["title"]); ready = j["ready"].string == "complete"; w = d(j["w"]); h = d(j["h"]); x = d(j["x"]); y = d(j["y"]); pageH = d(j["pageH"]); marks = set(j["marks"]); unseen = j["unseen"].int ?? 0
+        url = t(j["url"]); host = t(j["host"]); title = t(j["title"]); lang = t(j["lang"]).lowercased().split { $0 == "-" || $0 == "_" }.first.map(String.init) ?? ""; ready = j["ready"].string == "complete"; w = d(j["w"]); h = d(j["h"]); x = d(j["x"]); y = d(j["y"]); pageH = d(j["pageH"]); marks = set(j["marks"]); unseen = j["unseen"].int ?? 0
         if case .array(let a) = j["black"] { let b = a.compactMap { x -> Box? in guard let l = x["l"].double, let t = x["t"].double, let r = x["r"].double, let b = x["b"].double else { return nil }; return Box(l: l, t: t, r: r, b: b) }; black = b.count == a.count ? b : nil } else { black = nil }
         things = n.map { x in
             let r = x["scroll"], g = x["range"]
@@ -227,7 +227,7 @@ public actor Surfer {
         /** The shared rules hear of it also when nobody can say whether it worked. */
         func told(_ value: String?) async {
             switch what {
-            case "write": wrote = true; await s.wrote(value ?? "", label: t.name, hint: t.hint, many: t.box.b - t.box.t > before.h / 9, beside: before.things.contains { Rules.web($0, before) == .sends }, in: v)
+            case "write": wrote = true; await s.wrote(value ?? "", label: t.name, hint: t.hint, many: t.box.b - t.box.t > before.h / 9, beside: before.things.contains { Rules.sends($0, before) }, in: v)
             case "press": if ["check", "radio", "switch", "tab", "entry", "pick", "slider", "field"].contains(t.kind) { await s.did(changed: false) } else { await s.pressed(name, sends: Rules.web(t, before) == .sends, in: v) }
             default: await s.did(changed: false)
             }

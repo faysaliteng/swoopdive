@@ -24,7 +24,11 @@ jobs:
         run: node ios/tools/words.js --check
       - name: Unit tests
         working-directory: ios/SwoopCore
-        run: swift test --skip 'GateTests|ReaderTests'
+        run: swift test --skip 'GateTests|ReaderTests|StopTests|HandsTests'
+      - name: The tests that measure time have the machine for themselves
+        if: ${{ !cancelled() }}
+        working-directory: ios/SwoopCore
+        run: swift test --filter 'StopTests|HandsTests'
       - name: The shared rules and the shared reader of pages, which need the whole machine
         if: ${{ !cancelled() }}
         working-directory: ios/SwoopCore
