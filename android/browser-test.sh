@@ -61,6 +61,8 @@ say() { echo "$1"; mark; order say "$1" > /dev/null; }
 say "Fill in the form"; until_log 60 '^end: '; has "the form is filled in" '^end: done=true .*filled in and saved'
 say "Write to Kim that I am ten minutes late"; if until_log 60 '^box: ASKING .*SEND'; then ok "it asks before it sends"; shot demo-asks; order yes > /dev/null; until_log 30 '^end: '; has "with a yes it is sent" '^end: done=true .*is sent'; else no "it asks before it sends"; order stop > /dev/null; fi
 say "Order the lamp"; if until_log 60 '^box: THEIRS'; then ok "the payment is the person's"; finger "Place order"; sleep 1; order go > /dev/null; until_log 30 '^end: '; has "they pressed, and it goes on" '^end: done=true'; else no "the payment is the person's"; order stop > /dev/null; fi
+say "When is the shop open?"; until_log 60 '^end: '; has "it reads what stands there" '^end: done=true .*from nine to five'
+say "Fill in the form"; until_log 60 '^end: '; has "the same job once more, on the page as it was left" '^end: done=true .*filled in and saved'
 say "Show me how to stop you"; until_log 60 'I wait for twenty seconds'; sleep 1; order stop > /dev/null; until_log 5 '^end: '; has "Stop ends it" '^end: done=false stopped=true'
 say "Write me a poem about the sea"; until_log 30 '^end: '; has "for everything else it says what it is" '^end: .*no AI answers in it'
 if adb logcat -d -v raw -s "$TAG:I" | grep -q '^AI is told'; then no "no AI was asked in all this"; else ok "no AI was asked in all this"; fi
