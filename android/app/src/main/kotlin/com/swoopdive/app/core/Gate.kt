@@ -44,7 +44,7 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     /** What the hands see, for the questions after which they may have to look again. */
     var hand = false
     /** Has a text been written in this job, or was one left open before it? */
-    private var open = false
+    private var open = false; private var old: Left? = null
     /** The fields that were written in, in this job or before it where that is still open: name and text. */
     private var fields = listOf<Pair<String, String>>()
     /** Was something pressed since a text was written, and what stood there right before the last writing or press that sends? */
@@ -57,7 +57,7 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
     private fun ask(what: String, vararg more: Pair<String, Any?>): JSONObject? = try { gate.ask(question(what, *more))?.let { JSONObject(it) }?.takeIf { !it.has("error") } } catch (_: JSONException) { null }
 
     fun begins(order: String, before: List<String> = emptyList(), was: Left? = null) {
-        val left = was?.takeIf { it.fresh }; open = left != null; fields = left?.fields.orEmpty()
+        val left = was?.takeIf { it.fresh }; open = left != null; old = left; fields = left?.fields.orEmpty()
         tell("begin", "order" to order, "before" to JSONArray(before), "left" to left?.let { JSONObject(it.kept) }, "answer" to left?.answer, "done" to left?.done, "store" to store)
     }
     /** What the person's own words order: something to be bought, something to be deleted. No answer: neither, so they are asked. */
@@ -131,10 +131,24 @@ class Sending(private val gate: Gate, private val store: Boolean = false, privat
         if (a.has("tell")) return End(a.getString("tell"), say, true)
         return if (a.has("status")) End(null, a.optString("message"), a.optString("status") == "done") else End(null, say, true)
     }
-    /** At the end of a job, for the next one. [last]: what the hands saw last. */
-    fun left(answer: String, done: Boolean, last: Screen): Left? = slowly(ask("left", "answer" to answer, "view" to view(last))) { last }?.optJSONObject("left")?.takeIf { it.optBoolean("open") || it.optBoolean("out") }?.let { Left(it.toString(), answer, done, fields = fields) }
+    /** At the end of a job, for the next one. [last]: what the hands saw last. No answer: then what was open before counts as open still. */
+    fun left(answer: String, done: Boolean, last: Screen): Left? {
+        val a = slowly(ask("left", "answer" to answer, "view" to view(last))) { last } ?: return old
+        return a.optJSONObject("left")?.takeIf { it.optBoolean("open") || it.optBoolean("out") }?.let { Left(it.toString(), answer, done, fields = fields) }
+    }
 
     private companion object { val SPACES = Regex("\\s+") }
+}
+
+/**
+ * The rules for the next job, started ahead. In the middle of a job a web view needs one and a half to two and a half seconds to start on a slow phone, and a question has no more than two.
+ * Only on the main thread. Android may take it away while it waits; then the job starts it again, as [WebGate.warm] does.
+ */
+object Ahead {
+    private var gate: Gate? = null; private var by: ((Context) -> Gate)? = null
+    fun ready(c: Context, make: (Context) -> Gate) { if (gate != null && by === make) return; drop(); by = make; gate = make(c).also { it.warm() } }
+    fun take(c: Context, make: (Context) -> Gate): Gate { val g = gate; if (g == null || by !== make) { drop(); return make(c) }; gate = null; return g }
+    fun drop() { gate?.close(); gate = null }
 }
 
 /**
@@ -147,7 +161,7 @@ class WebGate(private val context: Context, private val waitMs: Long = 2000, pri
     private var web: WebView? = null; private var begun = false; private var ready = false; private var closed = false; private var falls = 0
     private val told = ArrayList<String>(); private val waiting = ArrayList<Pair<String, (String?) -> Unit>>()
 
-    override fun warm() { main.post { open() } }
+    override fun warm() { main.post { if (falls < 9) falls = 0; open() } }
     override fun tell(question: String) { main.post { told += question; if (ready) run(question) {} } }
     override fun ask(question: String): String? {
         val box = ArrayBlockingQueue<Array<String?>>(1); val back = { a: String? -> box.offer(arrayOf(a)); Unit }; val mine = question to back
