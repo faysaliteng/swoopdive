@@ -2,19 +2,27 @@ import Foundation
 
 public struct Settings: Codable, Sendable, Equatable {
     public var name = "SwoopDive", user = ""; public var service = "apple"; public var models: [String: String] = [:]; public var address = ""
-    public var speak = true; public var speed = 1.0; public var pause = 1.5; public var language = ""; public var voice = ""; public var started = false
+    public var speak = true; public var speed = 1.0; public var pause = 1.5; public var language = ""; public var voice = ""; public var started = false, asked = false // the name was given; the iPhone has asked its questions
     /** To which services the user has agreed that their words go (App Review 5.1.2). */
     public var agreed: [String] = []
+    /** Which of them may work in SwoopDive's browser. */
+    public var browses: [String] = []
+    private static func of(_ key: String, _ id: String) -> Bool { key == id || id == "other" && key.hasPrefix("other:") }
+    public func hasAgreed(_ id: String) -> Bool { agreed.contains { Self.of($0, id) } }
+    /** The agreement is taken back: the next order asks again before anything goes there. */
+    public mutating func takeBack(_ id: String) { agreed.removeAll { Self.of($0, id) }; browses.removeAll { Self.of($0, id) } }
     public init() {}
     public init(from d: Decoder) throws { // a file of an older version lacks what is new
         let c = try d.container(keyedBy: CodingKeys.self); func g<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
-        name = g(.name, name); user = g(.user, user); service = g(.service, service); models = g(.models, models); address = g(.address, address); speak = g(.speak, speak); speed = g(.speed, speed); pause = g(.pause, pause); language = g(.language, language); voice = g(.voice, voice); started = g(.started, started); agreed = g(.agreed, agreed)
+        name = g(.name, name); user = g(.user, user); service = g(.service, service); models = g(.models, models); address = g(.address, address); speak = g(.speak, speak); speed = g(.speed, speed); pause = g(.pause, pause); language = g(.language, language); voice = g(.voice, voice); started = g(.started, started); asked = g(.asked, asked); agreed = g(.agreed, agreed); browses = g(.browses, browses)
     }
+    /** It is not Siri and not Apple, and must not be taken for them. */
+    public static func mayBeCalled(_ n: String) -> Bool { !Words.flat(n).split(separator: " ").contains { $0 == "siri" || $0 == "apple" } }
     /** A change by voice or typing → what is said about it. */
     public mutating func set(_ what: String, _ value: String) -> String {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines); let n = Double(v.replacingOccurrences(of: ",", with: ".").prefix { $0.isNumber || $0 == "." })
         switch what {
-        case "own_name": guard !v.isEmpty, v.count <= 24 else { return "A name has 1 to 24 letters." }; name = v; return "From now on you are called \(v)."
+        case "own_name": guard !v.isEmpty, v.count <= 24 else { return "A name has 1 to 24 letters." }; guard Self.mayBeCalled(v) else { return "Not changed: I cannot be called “\(v)”. That is the name of somebody else. Choose another one." }; name = v; return "From now on you are called \(v)."
         case "user_name": user = String(v.prefix(40)); return "The user is called \(user)."
         case "speak": let on = ["on", "true", "yes", "1"].contains(v.lowercased()); guard on || ["off", "false", "no", "0"].contains(v.lowercased()) else { return "Not changed: say on or off." }; speak = on; return on ? "Answers are read aloud." : "Answers are only written."
         case "speed": guard let n, (0.5...1.5).contains(n) else { return "Not changed: the speed goes from 0.5 to 1.5." }; speed = n; return "The voice speaks at \(n)."

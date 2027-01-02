@@ -3,7 +3,8 @@ package com.swoopdive.app.core
 class Stopped : RuntimeException("stopped")
 
 enum class Phase { WORKING, PAUSED, ASKING, THEIRS, SYSTEM, OVER }
-class Question(val why: Verdict.Why, val what: String, val detail: String)
+/** [seconds]: so long the person can say no; after that it counts as a yes. 0: it waits for their answer. [read]: the detail is the text that goes out and to whom, so it is spoken too. */
+class Question(val why: Verdict.Why, val what: String, val detail: String, val seconds: Int = 0, val read: Boolean = false)
 /** What the box shows. */
 data class Shown(val phase: Phase, val now: String = "", val next: String = "", val told: String = "", val question: Question? = null)
 
@@ -19,6 +20,8 @@ class Control(@Volatile var mode: Mode, private val show: (Shown) -> Unit = {}) 
     private var writing = false
     private var reply: Reply? = null
     private var goOn = false
+    /** They want the time to think: the three seconds do not run any more. */
+    private var patient = false
     private val words = ArrayDeque<String>()
     /** Everything the person wrote or said in this job. */
     private val given = ArrayList<String>()
@@ -32,12 +35,16 @@ class Control(@Volatile var mode: Mode, private val show: (Shown) -> Unit = {}) 
 
     // From the person.
     fun stop() { synchronized(lock) { stopped = true; lock.notifyAll() }; onStop() }
-    fun pause(on: Boolean) { synchronized(lock) { paused = on; lock.notifyAll() }; put(shown.copy(phase = if (on) Phase.PAUSED else if (shown.phase == Phase.PAUSED) before else shown.phase)) }
+    fun pause(on: Boolean) { if (on && shown.phase == Phase.ASKING) return synchronized(lock) { patient = true; lock.notifyAll() }; synchronized(lock) { paused = on; lock.notifyAll() }; put(shown.copy(phase = if (on) Phase.PAUSED else if (shown.phase == Phase.PAUSED) before else shown.phase)) }
     private var before = Phase.WORKING
     /** While the person writes in the box, the hands wait. */
     fun writing(on: Boolean) = synchronized(lock) { writing = on; lock.notifyAll() }
     fun say(text: String) {
         val t = text.trim(); if (t.isEmpty()) return
+        // These are for the hands, at once; the AI is not asked about them.
+        if (Spoken.isStop(t)) return stop()
+        if (Spoken.isPause(t)) { writing(false); if (shown.phase == Phase.ASKING || shown.phase == Phase.WORKING) pause(true); return }
+        if (shown.phase == Phase.PAUSED && Spoken.isGoOn(t)) { writing(false); return pause(false) }
         synchronized(lock) {
             given.add(t)
             when (shown.phase) {
@@ -65,9 +72,17 @@ class Control(@Volatile var mode: Mode, private val show: (Shown) -> Unit = {}) 
 
     fun ask(q: Question): Reply {
         val was = shown
-        synchronized(lock) { check(); reply = null }
+        synchronized(lock) { check(); reply = null; patient = false }
         put(was.copy(phase = Phase.ASKING, question = q))
-        val r = synchronized(lock) { while (!stopped && reply == null) lock.wait(); check(); reply!!.also { reply = null } }
+        val r = synchronized(lock) {
+            var left = q.seconds * 1000L
+            while (!stopped && reply == null) {
+                if (q.seconds == 0 || patient) { lock.wait(); continue }
+                if (left <= 0) { reply = Reply.Yes; break }
+                val t = System.nanoTime(); lock.wait(minOf(left, 100L)); if (!paused && !writing) left -= (System.nanoTime() - t) / 1_000_000
+            }
+            check(); reply!!.also { reply = null }
+        }
         put(was.copy(phase = Phase.WORKING, question = null)); return r
     }
     /** It is the person's turn: until they press "Go on" or write something. */

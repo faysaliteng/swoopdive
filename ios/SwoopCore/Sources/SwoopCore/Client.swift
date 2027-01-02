@@ -66,7 +66,7 @@ public struct Client: Sendable {
             var reader = Reader(service.format)
             do { for try await l in lines { try Task.checkCancellation(); let w = reader.read(l); if !w.isEmpty { await words(w) } } } catch is CancellationError { throw CancellationError() } catch { if Task.isCancelled { throw CancellationError() }; throw Trouble("The connection to \(name) broke off in the middle of the answer.") }
             try Task.checkCancellation() // a stream that was cut ends like one that is over
-            if let t = reader.trouble { if reader.answer.text.isEmpty, naps < 2, Self.says(t, "overloaded|try again") { naps += 1; try await nap(Double(naps)); continue }; throw Trouble("\(name) says: \(t.prefix(200))") }
+            if let t = reader.trouble { if reader.answer.text.isEmpty, naps < 2, Self.says(t, "overloaded|try again") { naps += 1; try await nap(Double(naps)); continue }; throw Trouble(Self.says(t, Self.SPENT) ? "The limit or the credit at \(name) is used up." : Self.says(t, "overloaded|rate.?limit|too many") ? "\(name) gets too many questions right now. Try again in a moment." : "\(name) broke off its answer. Please ask again.") }
             return reader.finished()
         }
     }
@@ -83,17 +83,16 @@ public struct Client: Sendable {
             }
         }
     }
-    /** What went wrong, in words for people. The key never stands in it. */
+    static let SPENT = "quota|credit|billing|balance"
+    /** What went wrong, in words for people. What the service itself wrote is only looked at, never shown: it is meant for programmers, and the key may stand in it. */
     func why(_ status: Int, _ body: String) -> String {
-        let said = JSONValue.parse(body).map { j in j["error"]["message"].string ?? j["error"].string ?? j["message"].string ?? "" } ?? ""; let more = said.isEmpty ? "" : " It says: \(said.prefix(160))"
-        let clean = key.count > 6 ? more.replacingOccurrences(of: key, with: "…") : more
         switch status {
-        case 401, 403: return "\(name) does not accept the key. Look at it again in the settings.\(clean)"
-        case 402: return "There is no credit left at \(name).\(clean)"
+        case 401, 403: return "\(name) does not accept the key. Look at it again in the settings."
+        case 402: return "There is no credit left at \(name)."
         case 404: return "\(name) does not know the model “\(model)”, or the address is not right."
-        case 429: return Self.says(said, "quota|credit|billing|balance") ? "The limit or the credit at \(name) is used up.\(clean)" : "\(name) gets too many questions right now. Try again in a moment."
+        case 429: return Self.says(body, Self.SPENT) ? "The limit or the credit at \(name) is used up." : "\(name) gets too many questions right now. Try again in a moment."
         case 500...599: return "\(name) has a problem of its own right now."
-        default: return "\(name) did not take the question (\(status)).\(clean)"
+        default: return "\(name) did not take the question (\(status)). Say it in other words, or choose another model in the settings."
         }
     }
 }

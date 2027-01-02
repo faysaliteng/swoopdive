@@ -3,9 +3,9 @@ name: iPhone
 on:
   push:
     branches: [main, ios, ios-try]
-    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'phones/**', 'app/lib/words.js', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'phones/**', 'app/lib/words.js', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,11 +24,24 @@ jobs:
         run: node ios/tools/words.js --check
       - name: Unit tests
         working-directory: ios/SwoopCore
-        run: swift test
+        run: swift test --skip 'GateTests|ReaderTests|StopTests|HandsTests'
+      - name: The tests that measure time have the machine for themselves
+        if: ${{ !cancelled() }}
+        working-directory: ios/SwoopCore
+        run: swift test --filter 'StopTests|HandsTests'
+      - name: The shared rules and the shared reader of pages, which need the whole machine
+        if: ${{ !cancelled() }}
+        working-directory: ios/SwoopCore
+        run: swift test --filter 'GateTests|ReaderTests'
+      - name: The shared parts are the shared ones
+        if: ${{ !cancelled() }}
+        run: |
+          node phones/tools/rules.js --check; cmp phones/ios/Gate.swift ios/SwoopCore/Sources/SwoopCore/Gate.swift
+          for f in GateTests ReaderTests; do cmp phones/ios/$f.swift ios/SwoopCore/Tests/SwoopCoreTests/$f.swift; done
 
   phone:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -73,10 +86,10 @@ jobs:
         run: nohup bash tools/busy.sh > busy.log 2>&1 &
       # First as a person does it: whoever is asked for a permission there allows it, and the tests inside the app, where nobody can press, find it allowed.
       - name: Tests as a person uses it
-        timeout-minutes: 25
+        timeout-minutes: 75
         run: &run |
           set -o pipefail
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|VOICE:|SCREEN|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|QUESTION:|VOICE:|SCREEN|WEB:|HANDS:|LOOK:|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
         env: { WHAT: SwoopDiveUITests }
       - name: Every wait of the app's screen that it measured itself
         if: ${{ !cancelled() }}
@@ -86,11 +99,22 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl spawn "$UDID" log show --style compact --last 100m --predicate 'subsystem == "com.swoopdive.app"' > beat.log 2>&1 || true
           echo "The app was watched $(grep -c 'watched from here on' beat.log || true) times."; grep -F 'SCREEN' beat.log | grep -vF 'watched from here on' | cut -c1-900 | head -60 || true
           grep -F 'the app was busy' busy.log || echo "The app never kept the machine busy for 12 seconds."
+      - name: Permissions again, for the tests where nobody can press
+        if: ${{ !cancelled() }}
+        run: for what in calendar reminders contacts microphone; do xcrun simctl privacy "$UDID" grant $what com.swoopdive.app; done
       - name: Tests inside the app
         if: ${{ !cancelled() }}
         timeout-minutes: 12
         run: *run
         env: { WHAT: SwoopDiveTests }
+      # A person may share only some contacts. A change of this permission ends the app, so these tests get a run of their own; without their words in the log they did not run.
+      - name: With only some contacts shared
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: |
+          xcrun simctl privacy "$UDID" revoke contacts com.swoopdive.app; xcrun simctl privacy "$UDID" grant contacts-limited com.swoopdive.app; r=0
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath limited.xcresult -parallel-testing-enabled NO -only-testing:SwoopDiveTests/LimitedTests > Limited.log 2>&1 || r=$?
+          grep -E "✔|✘|error|LIMITED:|\*\* TEST" Limited.log || true; test "$(grep -c 'LIMITED:' Limited.log || true)" -ge 2 || { echo "These tests did not run."; exit 1; }; exit $r
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path SwoopDiveUITests.xcresult --output-path pictures; cp *.log pictures/; cp busy-*.txt pictures/ 2>/dev/null || true; ls pictures | wc -l

@@ -65,6 +65,12 @@ import Testing
         #expect(l.hear(P("say stop to interrupt me. Call Ana", 0, 3, final: false), at: 3, name: "Nova", busy: false) == .nothing); #expect(l.due(at: 9, busy: false) == "Call Ana", "what was heard while it spoke is not a part of the order")
     }
     /** The recognition is a little behind: the end of its own sentence arrives when it has already stopped speaking. */
+    /** Three minutes without a word: the microphone goes off. Words, work and its own voice begin the time anew; mere noise does not. */
+    @Test func nobodySpeaks() {
+        var l = Listening(); #expect(l.tired(at: 1000, busy: false) == false); #expect(l.tired(at: 1179, busy: false) == false); #expect(l.tired(at: 1180, busy: false) == true)
+        l = Listening(); _ = l.tired(at: 0, busy: false); _ = l.hear(P("Good morning", 100, 101, final: true), at: 100, name: "Nova", busy: false); #expect(l.tired(at: 279, busy: false) == false); #expect(l.tired(at: 280, busy: false) == true)
+        l = Listening(); _ = l.tired(at: 0, busy: false); #expect(l.tired(at: 170, busy: true) == false); #expect(l.tired(at: 340, busy: false) == false); #expect(l.tired(at: 350, busy: false) == true); l.voice(at: 340); _ = l.hear(P(" . ", 340, 341, final: true), at: 341, name: "Nova", busy: false); #expect(l.tired(at: 350, busy: false) == true)
+    }
     @Test func theTailOfItsOwnVoice() { var l = Listening(); #expect(l.hear(P("the dentist at ten", 0, 2, final: false), at: 2, name: "Nova", busy: false, saying: "Tomorrow you have the dentist at ten.") == .nothing); #expect(l.due(at: 9, busy: false) == nil) }
     @Test func otherTalkWhileItWorks() { var l = Listening(); _ = l.hear(P("did you see the match", 0, 2, final: true), at: 2, name: "Nova", busy: true); #expect(l.due(at: 9, busy: true) == nil); #expect(l.due(at: 10, busy: false) == nil); _ = l.hear(P(" What is on today?", 11, 12, final: false), at: 12, name: "Nova", busy: false); #expect(l.due(at: 14, busy: false) == "What is on today?") }
     @Test func itsNameMakesItQuiet() { var l = Listening(); #expect(l.hear(P("Nova", 0, 0.5, final: false), at: 0.5, name: "Nova", busy: true, saying: "A long answer.") == .quiet); #expect(l.hear(P("Nova, call Ana instead", 0, 2, final: false), at: 2, name: "Nova", busy: true) == .quiet); #expect(l.due(at: 3.6, busy: true) == "call Ana instead") }

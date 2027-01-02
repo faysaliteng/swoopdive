@@ -48,8 +48,10 @@ data class Line(
     val tell: String? = null,
     val yours: String? = null,
     val end: End? = null,
+    /** About SwoopDive itself: a setting, something to remember or to forget, a skill to read. */
+    val own: Pair<String, String>? = null,
 ) {
-    val nothing get() = steps.isEmpty() && note == null && tell == null && yours == null && end == null
+    val nothing get() = steps.isEmpty() && note == null && tell == null && yours == null && end == null && own == null
 }
 
 object LineParser {
@@ -164,6 +166,8 @@ object LineParser {
             "look" -> step(Step.Look(place(t.replace(Regex("^at\\s+", I), ""))))
             "note" -> if (t.isEmpty()) null else Line(raw, note = t.removePrefix(":").trim().take(300))
             "tell" -> if (t.isEmpty()) null else Line(raw, tell = bare(t).take(400))
+            "own" -> pair(rest)?.let { (a, v) -> if (v.isBlank()) null else Line(raw, own = a.lowercase() to bare(v).take(60)) }
+            "remember", "forget", "skill" -> if (t.isEmpty()) null else Line(raw, own = verb to bare(t.removePrefix(":").trim()).take(400))
             "yours" -> Line(raw, yours = bare(t).take(600))
             "done" -> {
                 val d = Regex("^\\s*\\|(?=[^|]*[^|\\s][^|]*\\|)").replace(rest, ""); val i = d.indexOf('|')

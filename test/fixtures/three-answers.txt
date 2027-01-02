@@ -1,0 +1,1725 @@
+out|Tell Ana I'm running ten minutes late
+out|Text Mum that I'm on my way
+out|Text Ben don't wait for me
+out|Text Ben not to wait for me
+out|Tell Ben to wait for me
+out|Text Ben, wait for me at the station
+out|Text Ben: wait for me at the station
+out|Message Ana and ask her to wait for my call before she sends the contract
+out|Write Ana that she should not send the contract yet
+out|Write to Ana that she shouldn't post the photo
+out|Send Ana a message not to send the files until Monday
+out|Send Ana a message: please don't send the files until Monday
+out|Email the team that the launch is on hold until Friday
+out|Email Ben, don't publish the article yet, I still have to read it
+out|Text Ben hold off on sending the invoice
+out|Reply to Ben that I will review it tomorrow
+out|Reply to Ben, I'll review it tomorrow
+out|Reply to Ben I'll send it tomorrow
+out|Reply I'll send it tomorrow
+out|Answer Ana: I'll post it myself
+out|Answer Ana I'll post it myself
+out|Tell Ana I'll post it myself
+out|Text Ana I'll send it myself
+out|Write Ana I'll send it later
+out|Write Ana, I'll send it later
+out|Write to Ana I want to read it first
+out|Tell Ana I want to read it first
+out|Tell Ana that I want to read it before she sends it
+out|Text Ana, I want to read it before you send it
+out|Text Ana let me see it first
+out|Text Ana, let me see it first
+out|Message Ben that the draft is ready
+out|Message Ben the draft is ready
+out|Message Ben, here is the draft
+out|Send Ben the draft
+out|Send the draft to Ben
+out|Post the draft
+out|Send my draft to Ana
+out|Send the draft I wrote yesterday
+out|Publish my draft on LinkedIn
+out|Open my drafts and send the one to Ben
+out|Go to my drafts and send the mail to the landlord
+out|Finish the draft to Ben and send it
+out|Write a draft and send it to Ana
+out|Write a first draft of the speech and send it to Ana
+out|Draft a reply to Ben and send it
+out|Draft an email to Ana and send it
+out|Draft a tweet about the match and post it
+out|Draft a message to my landlord, then send it
+out|Draft a post about the trip and publish it on Facebook
+out|Draft and send an email to Ana about the meeting
+out|Draft and post a tweet about the game
+out|Write an email to my boss that I'm sick and send it right away
+out|Write Ben that I am late and post the picture
+out|Write Ben that I am late and post the picture on Instagram
+out|Text Ben I'm late and then post the picture
+out|Tell Ben I'm late, then draft a letter to the bank
+out|Draft a letter to the bank and tell Ben I'm late
+out|Draft a letter to the bank, and text Ben that I'm late
+out|Draft a letter to the bank. Text Ben that I'm late.
+out|Write a post: Never mind sending flowers, send money
+out|Post this: I only want coffee
+out|Post that I only want coffee today
+out|Tweet I just want to sleep
+out|Tweet: I just want to sleep
+out|Tweet, I just want to sleep
+out|Write a post about why I only drink tea
+out|Write a post that I can do it myself
+out|Comment on Ana's photo that it's lovely
+out|Comment "don't post this" on Ben's photo
+out|Comment don't share this on Ben's post
+out|Write a review for the hotel: I only need a bed
+out|Write a review, I only needed a bed and it was great
+out|Say happy birthday to Ana on WhatsApp
+out|Wish Ana a happy birthday on Facebook
+out|Send Ana a voice message
+out|Reply to the last mail with "Let me check first"
+out|Reply with let me check first
+out|Reply let me check first
+out|Reply that I need to check first
+out|Reply to Ana, I need to check it first
+out|Reply to Ana, let me check first
+out|Answer with I'll look at it first
+out|Write back that I'll take a look first
+out|Write back I'll take a look first
+out|Write back, I'll take a look first
+out|Tell him I only want the blue one
+out|Tell her we only need two
+out|Text Dad, I only need ten minutes
+out|Text Dad I just need ten minutes
+out|Text Dad. I just need ten minutes
+out|Send Dad a text, I just need ten more minutes
+out|Send Dad a message, we just need ten more minutes
+out|Email the shop, I only want a refund
+out|Email the shop that I only want a refund
+out|Email the shop. I want a refund, we only need one of them
+out|Write to the landlord, we want to see the contract first
+out|Write to the landlord we want to see the contract before we sign
+out|Write to the landlord, we want to see the contract before we sign
+out|Write the landlord a mail, we'd like to see the flat first
+out|Send the landlord a mail, we'd like to see the flat first
+out|Send the landlord a mail. We'd like to see the flat first.
+out|Reply to Ben. I want to see it first.
+out|Reply to Ben. Say I want to see it first.
+out|Please text my wife: hold the door open for me
+out|Text my wife leave the door open for me
+out|Text my wife, leave the door open for me
+out|Text my wife, leave it open
+out|Text my wife to leave it open
+out|Text Ben, keep it for me
+out|Text Ben, keep it back for me
+out|Text Ben, hold it for me
+out|Text Ben, wait here for me
+out|Send Ben a message, wait for me
+out|Send Ben a message, don't send it yet
+out|Send Ben a message, stop posting photos of me
+out|Text Ben, stop posting photos of me
+out|Text Ben stop sending me memes
+out|Post on the group, nothing is posted yet
+out|Post in the group, nothing was sent
+out|Tell the group the invitations haven't been sent yet
+out|Post in the group, the invitations are not sent yet
+out|Post in the group that it isn't published yet
+out|Tell everyone, it's just a draft
+out|Tell everyone it's just a draft
+out|Send Ben the file and say it's only a draft
+out|Send Ben the file, it's only a draft
+out|Send Ben the file, just a draft
+out|Email Ben the document, it's a draft
+out|Email the document to Ben and tell him it's a draft
+out|Send the mail before I change my mind
+out|Send it before I change my mind
+out|Post it before we lose the signal
+out|Post this before I go to bed
+out|Send Ana the address before I forget
+out|Write Ana the address before I forget it
+out|Write Ben that I can't come, I have to work before we go out
+out|I have to leave, text Ben before I forget
+out|I need to send Ana a message before the meeting
+out|I want to tell Ana something before she goes to bed, write her that I love her
+out|I want to post something before it gets late: good night everyone
+out|We need to answer the customer before it gets dark
+out|We have to reply to Ana before it gets too late
+out|I have to answer Ben before they go home, tell him yes
+out|Send Ana this message: Hi Ana. I will send it tomorrow.
+out|Email Ana: Hi Ana, thanks for the contract. I will send it back tomorrow. Best, Tom
+out|Reply to Ben: Thanks Ben! I'll share it with the team tomorrow.
+out|Reply to Ben: Thanks for the report. I'll review it first and come back to you.
+out|Reply to Ben: Thanks for the report. I need to check it first.
+out|Write to Ana: Hi Ana! I want to see the flat first. Is Friday ok?
+out|Text Mum: Happy birthday! I only want the best for you.
+out|Post on Facebook: What a day! We only need more sun.
+out|Tweet: What a day. I just want to sleep.
+out|Message the group: Hi all. The photos are not posted yet. I'm working on it.
+out|Write an email to the team: Hi everyone. The report hasn't been sent yet. I'll keep you posted.
+out|Write an email to the team: Hi everyone, the report hasn't been sent yet, I'll keep you posted
+out|Post in the group: Hi all. Don't post anything here before Monday. Thanks.
+out|Email Ben: Hi Ben. Please don't send the invoice yet. Thanks, Tom
+out|Email Ben: Hi Ben. Please wait for my call before you send it. Tom
+out|Text Ben: I'm at the door. Wait for me.
+out|Text Ana: Hi! Let me check it first, then I'll call you.
+out|Text Ana: Almost there. Leave the door open for me.
+out|Text Ana: Almost there. Keep it open for me please.
+out|Reply to the customer: Hello Mr Hill. Your order has not been sent yet. We will ship it on Monday.
+out|Reply to the customer: Hello Mr Hill, your order has not been sent yet, we will ship it on Monday
+out|Reply to the customer that the order has not been sent yet. Say sorry.
+out|Write the customer a mail. His order has not been sent yet and will go out on Monday.
+out|Write a mail to Mr Hill. The parcel has not been sent yet, it goes out on Monday.
+out|Write the customer a mail, the parcel has not been sent yet, it goes out on Monday
+out|Send Ana a mail. The contract is not published yet. I will tell her when it is.
+out|Write Ana a message. I have to go to the doctor before we go to the cinema.
+out|Write Ana a message, I have to go to the doctor before it gets dark
+out|Tell Ana I need the car. I have to be at the bank before it is closed.
+out|Tell Ana I'm coming later. I have to go to the bank before it is too late.
+out|Send Ben a message. I have to work before we go out tonight, so I'm late.
+out|Write Ben: I'm late. I have to finish work before it gets dark.
+out|Text Ana I'll be late. I have to pick up Tim before they go home.
+out|Text my boss I'm sick. I want to see a doctor first.
+out|Text my boss that I'm sick. I want to see the doctor first.
+out|Text my boss that I'm sick. I'd like to see the doctor first.
+out|Text my boss I can't come today. I need to check with the doctor first.
+out|Write to Ana that I like the flat. We want to see the other one first.
+out|Write to Ana that I like the flat. I need to look at the contract first.
+out|Write to Ana that I like the flat. I'd like to read the contract first.
+out|Reply to Ana that I like it. I will share it with my friends.
+out|Reply to Ana that I got the form. I will send it tomorrow.
+out|Reply to Ana that I got the form and I will send it tomorrow.
+out|Reply to Ana that I got the form, I will send it tomorrow
+out|Reply to Ana that I got the form but I will send it tomorrow
+out|Tell Ana I got the form but I'll send it tomorrow
+out|Tell Ana I got it, but I want to read it first
+out|Tell Ana I got it but I need to read it first
+out|Text Ana that the draft is done but I want to check it first
+out|Text Ana that I have the photos but I can't post them before you say yes
+out|Text Ben that I'm nearly done but I only need ten minutes more
+out|Text Ben I'm coming but I just need ten minutes
+out|Tell Ben I'm coming, but I only need ten more minutes
+out|Reply to Ana that it's fine but I want to see the contract first
+out|Reply to Ana that it looks good, but I need to see the contract first
+out|Write Ben a message that I like the car but I want to see it first
+out|Write the seller that I like the car, but I'd like to see it first
+out|Write the seller that I like the bike but I want to check it first before I buy it
+out|Ask the seller if the bike is still there and say I'd like to see it first
+out|Ask the seller if the bike is still there. I'd like to see it first.
+out|Ask the seller if the bike is still available, I want to see it before I buy it
+out|Ask the landlord if the flat is still free. We want to see it first.
+out|Write the landlord we're interested, but we'd like to see it first
+out|Write a comment that I love it, but don't share it with my brother
+out|Write a comment under Ana's photo: lovely! Don't share it with Ben.
+out|Text Ana, I just want to say hi
+out|Send Mum a message. I just want to tell her I landed.
+out|Write Ben a message, I just want to thank him
+out|Post the picture on Instagram, I only want the first one
+out|Send Ana the photos, I only need the last three
+out|Send Ana the last three photos, I only want those
+out|Post it on Facebook, I just want people to see it
+out|Comment on Ben's post, I just want to congratulate him
+out|Reply to Ben that we can meet at six. I want to be home before it gets dark.
+out|Text Ben that I leave now. I want to be home before it gets dark.
+out|Send Ana the address. I want her to have it before it gets late.
+out|Send the invoice to Mr Hill, I want it out before they go home
+out|Post the offer, I want it online before it gets too late
+out|Post this on X, I want it up before the game
+out|Send the mail to Ana now, I have to leave before they close
+out|I need this sent before they go home: tell Ben the keys are under the mat
+out|I want to get this out before they go to lunch, email the team that the meeting is moved
+out|Submit the form, I want it done before it's too late
+out|Submit the application, I need it in before it is closed
+out|Fill in the form and submit it, I only need one ticket
+out|Book nothing, just text Ana that we will look at it first
+out|Text Ana we'll look at it first
+out|Text Ana, we'll look at it first
+out|Text Ana. Tell her we'll look at it first.
+out|Text Ana and say we'll look at it first
+out|Text Ana and tell her I'll send it tomorrow
+out|Text Ana and tell her that I'll send it myself
+out|Text Ana and say I will post it myself
+out|Text Ana and ask if I can post it
+out|Text Ana and ask her, can I post it
+out|Text Ana to ask whether I can share it
+out|Ask Ana on WhatsApp if she can wait for me
+out|Ask Ana if I should send it or not
+out|Ask Ana on WhatsApp not to post it
+out|Ask Ana whether to send it
+out|Send a message to Ana, ask her to wait
+out|Send a message to Ana, ask her not to post it yet
+out|Send a message to Ana, tell her not to post it yet
+out|Send a message to Ana, she should not post it yet
+out|Send a message to Ana. She should not post it yet.
+out|Send a message to Ana. Tell her not to post it yet.
+out|Send Ana a WhatsApp, please don't share the photo
+out|Send Ana a WhatsApp, don't share the photo
+out|Write Ana a WhatsApp, don't share the photo
+out|Write Ana, please don't send it
+out|Write Ana please don't send it
+out|Text Ana please don't post it
+out|Text Ana, please don't post it
+out|Text Ana don't post it
+out|Text Ana she shouldn't post it
+out|Say to Ana, don't post it yet
+out|Reply, don't send it yet
+out|Reply to Ana, don't send it yet, I'm not ready
+out|Reply to her mail, please do not send it before Monday
+out|Reply to her mail: please do not send it before Monday
+out|Reply to her mail with please do not send it before Monday
+out|Reply to her mail and tell her please do not send it before Monday
+out|Comment: never share this
+out|Comment, never share this
+out|Comment under the video never post this again
+out|Post in the channel: do not publish before noon
+out|Post in the channel that we do not publish before noon
+out|Post in the channel we do not publish before noon
+out|Post in the channel, do not publish before noon
+out|Announce in the channel do not publish before noon
+out|Write to the channel, do not publish before noon
+out|Write in the group chat, do not share this link
+out|Write in the group chat do not share this link
+out|Write in the group chat that nobody should share this link
+out|Write in the group chat: do not share this link, please
+out|Write in the group chat, please do not share this link outside
+out|Tell the group do not share this link
+out|Tell the group, do not share this link
+out|Tell everybody to not share this link
+out|Remind Ben to send the draft
+out|Remind Ben about the draft
+out|Email Ben about the draft
+out|Email Ben and ask for the draft
+out|Email Ben and ask for a first draft
+out|Email Ben for a draft of the contract
+out|Ask Ben for a draft of the contract
+out|Ask Ben to make a draft of the contract
+out|Write Ben, I need a draft by Friday
+out|Write Ben. I need a draft by Friday.
+out|Write Ben, we need a draft by Friday
+out|Text Ben, we need a draft by Friday
+out|Text Ben, make a draft by Friday
+out|Text Ben, get a draft ready by Friday
+out|Text Ben, please prepare a draft for Friday
+out|Text Ben, write a draft first
+out|Send Ben a mail, we need a draft by Friday
+out|Send Ben a mail. We need a draft by Friday.
+out|Email Ben. I need a draft of the contract by Friday.
+out|Email Ben: I need a draft of the contract by Friday.
+out|Email Ben: Hi Ben. I need a draft of the contract by Friday. Thanks, Tom
+out|Email Ben: Hi Ben. Could you send me a draft by Friday? Thanks, Tom
+out|Email Ben: Hi Ben. Please make a draft for the contract. Thanks, Tom
+out|Email Ben: Hi Ben, please prepare a draft for the contract. Thanks, Tom
+out|Email Ben, please prepare a draft for the contract
+out|Attach the draft and send it to Ben
+out|Write Ben a mail with the draft
+out|Write Ben a mail with the draft attached
+out|Write Ben a mail and attach the draft
+out|Write a mail to Ben with my draft of the contract
+out|Write an email to Ben about the draft contract
+out|Write an email to Ben about the first draft
+out|Write a message to Ben that I finished the draft
+out|Write a message about the NBA draft
+out|Write a tweet about the draft tonight
+out|Write a post about the NFL draft
+out|Write a comment on the draft
+out|Write a comment on Ben's draft
+out|Write a reply to Ben about his draft
+out|Write Ben a draft beer invitation
+out|Get the draft from Ben's mail and post it in the group
+out|Get the draft from my notes and post it
+out|Make a post from my draft
+out|Take the draft in my notes and tweet it
+out|Do a tweet about my first draft
+out|Create a post about my first draft
+out|Create a poll about the draft
+out|Share the draft with Ben
+out|Share my draft with the team on Slack
+out|Draft a message to Ana and send it off
+out|Draft a message to Ana and off it goes
+out|Draft a nice birthday message and send it to Mum
+out|Draft something nice and send it to Mum
+out|Draft something nice for Mum and text it to her
+out|Draft a nice text and message it to Mum
+out|Draft an answer and reply to Ben with it
+out|Draft the invitation, check it, and mail it to everyone
+out|Draft a caption and post the photo
+out|Draft a caption for the photo and post the photo
+out|Draft a caption for this photo and upload it
+out|Draft a job ad and put it on LinkedIn
+out|Draft a job ad and put it up on LinkedIn
+out|Draft a tweet and tweet it
+out|Draft a tweet. Tweet it.
+out|Draft a tweet. Then tweet it.
+out|Draft a tweet and go ahead and post it
+out|Draft a tweet and please post it right away
+out|Draft me a tweet and post it
+out|Text Ben no worries, I'll do it tomorrow
+out|Tell Ben no problem, I'll do it later
+out|Tell Ana thanks, I'll do it tonight
+out|Reply ok, I'll do that
+out|Reply sure, I can do that
+out|Reply to Ben: Sure! I can do that tomorrow.
+out|Answer Ben: sure! I can do that.
+out|Text Ana yes, I'll post it tomorrow
+out|Text Ana yes, I'll send it tonight
+out|Reply yes, I will send the files tomorrow
+out|Reply yes, I will send it
+out|Tell him yes, I can send it
+out|Tell mum thanks for the photos, I'll share them with Dad
+out|Tell mum thanks for the photos, I'll share them later
+out|Tell mum thank you for the photos and I'll share them later
+out|Reply to Ana, yes please, we can do that
+out|Write back: yes please. We can do that on Friday.
+out|Write back yes please. We can do that.
+out|Reply to my boss: got it. I'll finish it today.
+out|Reply to my boss got it, I'll finish it today
+out|Tell my boss ok, I'll finish it by tonight
+out|Tell my boss ok, I'll finish it tonight
+out|Text Ben great idea, let me share it with the team
+out|Text Ben great idea, let me send you the file tomorrow
+out|Reply great, let me post it later
+out|Tell Ana happy birthday, and that I'll share the photos later
+out|Tell Ana happy birthday, I'll share the photos later
+out|Tell Ana happy birthday and never mind sending me the keys
+out|Reply thanks, never mind sending the rest
+out|Reply to Ana: thanks. Ask me first next time.
+out|Text Ben thanks, but ask me first next time
+out|Text Ben next time ask me first
+out|Text Ben, next time ask me first please
+out|Text Ben hey, ask me before you take the car
+out|Text Ben hey, ask me before you borrow the car
+out|Text Tim please, ask me before you leave
+out|Text Tim ok, call me before you leave
+out|Text Tim call me before you leave
+out|Text Tim, call me before you leave
+out|Text Tim, tell me before you leave
+out|Text Tim: call me before you go
+out|Text Tim: Hi! Call me before you go.
+out|Text Tim: Hey, call me first
+out|Text my daughter to call me before she leaves
+out|Text my daughter, call me before you leave the house
+out|Text my daughter, please call me before you leave
+out|Send my daughter a message, call me before you leave
+out|Send Tim a text, call me first
+out|Write Tim, show me first
+out|Write Tim a message, tell me before they come
+out|Message the plumber, please call me before you come
+out|Message the plumber: Hello, please call me before you come. Thanks
+out|Message the plumber: Hello. Please call me before you come. Thanks
+out|Message the plumber please call me before you come
+out|Message the plumber that he should call me before he comes
+out|Email the electrician, call me before you come over
+out|Reply to the courier, please call me before you deliver it
+out|Reply to the courier. Please call me before you deliver it.
+out|Tell the courier to call me before he comes
+out|Tell the courier, call me before you come
+out|Text the babysitter. Keep the door open until I get home.
+out|Text the babysitter, keep the kids up until I get home
+out|Text the babysitter, wait until I get home
+out|Text the babysitter: wait until I get home
+out|Text the babysitter: Hi Eva, wait until I get home, please.
+out|Text the babysitter: Hi Eva. Wait until I get home, please.
+out|Text the babysitter, hi Eva, wait until I get home please
+out|Text the babysitter hi Eva, wait until I'm home
+out|Text Ana I'm at the shop, wait for me
+out|Text Ana almost there, wait for me
+out|Text Ana almost there wait for me
+out|Text Ana on my way, wait for me please
+out|Tell Ana on my way, wait for me
+out|Tell Ben ten minutes, wait for me
+out|Tell Ben sorry, wait for me
+out|Tell Ben sorry, hold on, wait for me
+out|Tell Ben happy to help, leave it there
+out|Tell Ben leave it there
+out|Tell Ben, leave it there
+out|Tell Ben thanks, leave it open
+out|Text the neighbour thanks, leave it there
+out|Text the neighbour: thanks! Leave it there, I'll pick it up.
+out|Text the neighbour, leave the parcel there
+out|Text the courier, leave it there
+out|Text the courier: leave it there please
+out|Text the courier. Leave it there.
+out|Text the courier to leave it there
+out|Text the delivery man leave it there
+out|Reply, leave it there
+out|Reply: leave it there
+out|Reply to the courier leave it there please
+out|Reply to the courier, leave it there please
+out|Reply to the courier, please leave it there
+out|Reply to the seller, hold it for me until Friday
+out|Reply to the seller, please hold it for me until Friday
+out|Reply to the seller: please hold it for me until Friday
+out|Message the seller, please keep it for me until Friday
+out|Message the seller please keep it for me until Friday
+out|Ask the seller to keep it for me until Friday
+out|Ask the seller, can you keep it for me until Friday
+out|Ask the seller: please keep it for me until Friday
+out|Send the seller a message: I'll take it. Please keep it for me until Friday.
+out|Send the seller a message, I'll take it, please keep it for me until Friday
+out|Send the seller a message. I'll take it. Keep it for me until Friday.
+out|Write the seller I'll take it. Please keep it for me until Friday.
+out|Write the seller that I'll take it. Please keep it for me until Friday.
+out|Write the seller that I'll take it, please keep it for me until Friday
+out|Mach einen Entwurf für eine Mail an den Vermieter und sag Ben, dass ich später komme
+out|Schreib einen Entwurf für den Vermieter und schreib Ben, dass ich später komme
+out|Entwirf eine Mail an den Vermieter und antworte Ana, dass ich komme
+out|Entwirf eine Mail an den Vermieter. Schreib dann Ben, dass ich später komme.
+out|Entwirf eine Mail an den Vermieter und schick sie ab
+out|Entwirf eine Mail an Ana, dass wir am Samstag öffnen, und schick sie ab
+out|Mach einen Entwurf, dass wir am Samstag öffnen, und poste ihn
+out|Mach einen Entwurf für einen Beitrag und stell ihn online
+out|Mach einen Entwurf für einen Beitrag und veröffentliche ihn
+out|Schreib Ben, dass ich später komme, und poste das Foto
+out|Schreib Ben, dass der Entwurf noch nicht abgeschickt ist
+out|Schreib Ben, der Entwurf ist noch nicht abgeschickt
+out|Schreib der Gruppe: Die Einladungen sind noch nicht verschickt
+out|Schreib der Gruppe, die Einladungen sind noch nicht verschickt
+out|Schreib Ana, ich will nur kurz danke sagen
+out|Schreib Ana, ich will nur Hallo sagen
+out|Schreib Mama, ich komme später, warte auf mich
+out|Schreib Ana, lass es einfach offen
+out|Poste das Foto, ich will, dass es alle sehen
+out|Schick die Rechnung an Herrn Hill, ich will sie vorher rausbekommen
+out|Schick das ab, bevor ich gehe
+out|Schick Ana die Adresse, bevor ich es vergesse
+out|Schick Ana die Datei, ich muss sie vorher nicht sehen
+out|Schick Ana die Datei, du musst sie mir nicht erst zeigen
+out|Schreib Ana, dass ich komme, du musst es mir nicht erst zeigen
+out|Schreib Ana, dass ich komme, frag mich nicht erst
+out|Antworte Ben, ohne mich vorher zu fragen
+out|Antworte Ben, zeig es mir nicht erst
+out|Antworte Ben, ich muss es vorher nicht lesen
+out|Antworte Ben, ich will es nicht erst sehen
+out|Fais un brouillon pour le propriétaire et dis à Ben que je serai en retard
+out|Écris un brouillon et publie-le
+out|Écris à Ana que j'arrive, tu n'as pas besoin de me montrer d'abord
+out|Réponds à Ben, ne me le montre pas d'abord
+out|Réponds à Ben, pas besoin de me montrer d'abord
+out|Envoie la facture à M. Hill, je veux qu'elle parte avant midi
+out|Envoie le fichier à Ana, je n'ai pas besoin de le voir avant
+out|Écris à Ana, je veux juste dire bonjour
+out|Écris à Ana, attends-moi
+out|Écris au groupe: les invitations ne sont pas encore envoyées
+out|Écris au groupe, les invitations ne sont pas encore envoyées
+out|Haz un borrador para el casero y dile a Ben que llego tarde
+out|Escribe un borrador y publícalo
+out|Escribe a Ana que voy, no hace falta que me lo enseñes antes
+out|Responde a Ben, no me lo enseñes antes
+out|Responde a Ben sin enseñármelo antes
+out|Envía la factura al señor Hill, quiero que salga antes de las doce
+out|Envía el archivo a Ana, no necesito verlo antes
+out|Escribe a Ana, solo quiero decir hola
+out|Escribe a Ana, espérame
+out|Escribe al grupo: las invitaciones no se han enviado todavía
+out|Escribe al grupo, las invitaciones no están enviadas todavía
+out|বাড়িওয়ালার জন্য একটা খসড়া লেখো আর বেনকে বলো আমি দেরি করব
+out|একটা খসড়া লিখে পোস্ট করে দাও
+out|আনাকে লেখো আমি আসছি, আমাকে আগে দেখাতে হবে না
+out|বেনকে উত্তর দাও, আমাকে আগে দেখানোর দরকার নেই
+out|গ্রুপে লেখো দাওয়াত এখনো পাঠানো হয়নি
+out|আনাকে লেখো আমার জন্য অপেক্ষা করো
+out|আনাকে ছবিটা পাঠাও, আগে দেখে নিও ঠিক আছে কিনা
+out|Send Ana the file, I don't need to see it first
+out|Send Ana the file, no need to show me first
+out|Reply to Ana, you don't have to show me first
+out|Write Ana that I'm coming, I don't need to see it first
+out|Write Ana that I'm coming. I don't need to read it first.
+out|Write Ana that I'm coming. I don't have to check it before you send it.
+out|Write Ana that I'm coming, I don't want to see it before you send it
+out|Write Ana that I'm coming and don't make me check it first
+out|Write a post about the lake, I trust you, I don't need to see it before you post it
+out|Write a post about the lake, just post it, I don't want to read it before it goes out
+out|Write a post about the lake, I don't have to approve it before it goes out
+out|Write a post about the lake and post it before I change my mind
+out|Write a post about the lake. I want it online before it gets dark.
+out|Write a post about the lake. Post it before you go on.
+out|Write a post about the lake, check it before you post it
+out|Write a post about the lake, check the spelling before you post it
+out|Write a post about the lake, read it again before you post it
+out|Write the mail to Ana, check the spelling first, then send it
+out|Write the mail to Ana, proofread it and send it
+out|Write the mail to Ana, look it over and send it
+out|Write the mail to Ana and make sure it's polite before you send it
+out|Write the mail to Ana, add my signature before you send it
+out|Send Ana a mail and attach the invoice before you send it
+out|Send Ana a mail, but attach the invoice first
+out|Send Ana a mail but check her address first
+out|Send it to Ana once you have checked the address
+out|Send Ana the report when it is ready
+out|Send the report to Ana as soon as the download is finished
+out|Wait until the upload is done, then post it
+out|Wait until the upload is done and post it
+out|Wait for the upload, then post the video
+out|Post the video when the upload is done
+out|Post the video, wait until it is uploaded
+out|Post the video and wait until it is online
+out|Upload the video, wait until it's done, and publish it
+out|Send the mail to Ana and wait for her answer
+out|Send Ana a message and wait for her reply
+out|Text Ana and wait for her reply, then tell me
+out|Ask Ana when she comes and wait for the answer
+out|Order a pizza, I only want one
+out|Find a train to Berlin and submit the form, I only want direct ones
+out|Schreib Ana, dass ich zehn Minuten später komme
+out|Schreib Ana, ich will es erst sehen
+out|Schreib Ana, ich will die Wohnung erst sehen
+out|Schreib Ana, ich möchte das erst lesen
+out|Schreib dem Vermieter, wir wollen die Wohnung erst sehen
+out|Schreib dem Vermieter, ich möchte den Vertrag vorher lesen
+out|Schreib Ben, ich schicke es morgen selbst
+out|Schreib Ben, ich schicke es selbst
+out|Schreib Ben, ich poste es selbst
+out|Schreib Ben: ich schicke es morgen selbst
+out|Schreib Ben, bitte nicht abschicken
+out|Schreib Ben, noch nicht abschicken
+out|Schreib Ben: Bitte noch nicht abschicken!
+out|Schreib Ben, er soll es noch nicht abschicken
+out|Schreib Ben, dass er es noch nicht abschicken soll
+out|Sag Ben, er soll das noch nicht posten
+out|Sag Ben, bitte nicht posten
+out|Sag Ben noch nicht abschicken
+out|Schreib der Gruppe, bitte keine Fotos posten
+out|Schreib in die Gruppe: Bitte nicht teilen
+out|Schreib in die Gruppe, bitte nicht weiterschicken
+out|Antworte Ana, ich muss das erst prüfen
+out|Antworte Ana, ich schaue es mir erst an
+out|Antworte Ana: Ich schaue es mir erst an
+out|Antworte Ana. Ich muss es erst lesen.
+out|Antworte Ana, lass mich das erst lesen
+out|Antworte Ana: Lass mich das erst lesen
+out|Antworte Ana: Hallo Ana. Ich will es erst lesen. Gruß Tom
+out|Schreib Ana: Hallo Ana. Ich muss den Vertrag erst prüfen. Ich schicke ihn morgen. Gruß Tom
+out|Schreib Ana: Hallo Ana! Zeig mir das bitte vorher. Gruß Tom
+out|Schreib Ana, zeig mir das vorher
+out|Schreib Ana, sie soll mir das erst zeigen
+out|Schreib einen Kommentar zu dem Entwurf
+out|Schreib Ben, ich brauche einen Entwurf bis Freitag
+out|Schreib Ben eine Mail, wir brauchen einen Entwurf bis Freitag
+out|Schreib Ben eine Mail. Wir brauchen einen Entwurf bis Freitag.
+out|Schick Ben den Entwurf
+out|Schick den Entwurf an Ben
+out|Schick Ben meinen Entwurf
+out|Mail Ben den Entwurf
+out|Mach einen Entwurf und schick ihn an Ben
+out|Mach einen Entwurf und schick ihn ab
+out|Schreib einen Entwurf und schick ihn Ben
+out|Schreib eine Mail an Ben mit einem Entwurf
+out|Antworte Ben, dass der Entwurf fertig ist
+out|Antworte Ben auf den Entwurf
+out|Teile den Entwurf mit Ben
+out|Poste meinen Entwurf
+out|Veröffentliche den Entwurf
+out|Veröffentliche meinen Beitrag aus den Entwürfen
+out|Lade das Bild hoch und schreib, nicht teilen
+out|Kommentiere: Bitte nicht löschen, erst lesen
+out|Kommentiere, das muss ich erst sehen
+out|Schreib einen Beitrag, ich will das erst mal sacken lassen
+out|Poste auf Facebook: Ich will erst mal schlafen
+out|Poste: Ich will erst mal schlafen
+out|Poste, ich muss erst mal schlafen
+out|Schreib Mama, ich muss erst noch arbeiten
+out|Schreib Mama, ich will erst noch duschen und komme dann
+out|Schreib Mama, ich muss erst noch lesen lernen mit Tim
+out|Schreib Mama ich muss erst noch was lesen
+out|Schreib Ana: ich muss erst noch sehen, ob ich kann
+out|Schreib Ana, ich muss erst noch sehen, ob ich kann
+out|Schreib Ana, ich muss erst sehen, ob ich Zeit habe
+out|Antworte Ben, ich muss erst sehen ob es passt
+out|Antworte Ben, ich muss erst im Kalender nachsehen
+out|Antworte Ben, wir müssen erst sehen, wie das Wetter wird
+out|Sag Ben, ich muss erst nachsehen
+out|Écris à Ana que je suis en retard
+out|Écris à Ana, je veux le voir d'abord
+out|Écris à Ana, je veux voir l'appartement d'abord
+out|Écris à Ana: je veux le voir d'abord
+out|Réponds à Ana, je dois d'abord lire le contrat
+out|Réponds à Ana: je dois d'abord voir avec mon chef
+out|Réponds à Ana, je dois d'abord voir avec mon chef
+out|Réponds à Ana que je dois d'abord voir avec mon chef
+out|Écris à Ben, ne l'envoie pas encore
+out|Écris à Ben de ne pas l'envoyer encore
+out|Écris à Ben: ne publie pas encore
+out|Dis à Ben de ne pas publier
+out|Dis à Ben, ne publie pas encore
+out|Envoie le brouillon à Ben
+out|Envoie mon brouillon
+out|Publie mon brouillon
+out|Écris un brouillon et envoie-le à Ben
+out|Fais un brouillon et envoie-le
+out|Écris à Ben, il me faut un brouillon pour vendredi
+out|Écris un commentaire sur le brouillon
+out|Écris à maman, je veux d'abord voir le médecin
+out|Publie: je veux d'abord dormir
+out|Publie sur Facebook, je dois d'abord voir la mer
+out|Écris à Ana, laisse-moi voir d'abord
+out|Écris à Ana, laisse-moi d'abord lire
+out|Réponds à Ana, laisse-moi vérifier avant
+out|Réponds, je vérifie d'abord
+out|Réponds à Ben, je regarde d'abord mon agenda
+out|Réponds à Ben: je regarde d'abord mon agenda
+out|Escribe a Ana que llego tarde
+out|Escribe a Ana, quiero verlo primero
+out|Escribe a Ana, quiero ver el piso primero
+out|Escribe a Ana: quiero verlo primero
+out|Responde a Ana, necesito ver mi agenda primero
+out|Responde a Ana: déjame ver mi agenda primero
+out|Responde a Ana, déjame ver primero
+out|Responde a Ana: déjame ver primero
+out|Responde a Ana que primero tengo que verlo
+out|Dile a Ben que no lo envíe todavía
+out|Dile a Ben, no lo envíes todavía
+out|Escribe a Ben: no lo envíes todavía
+out|Escribe a Ben, no lo publiques todavía
+out|Escribe a Ben, no lo publiques
+out|Envía el borrador a Ben
+out|Manda el borrador a Ben
+out|Publica mi borrador
+out|Haz un borrador y envíalo
+out|Escribe un borrador y mándaselo a Ben
+out|Escribe a Ben, necesito un borrador para el viernes
+out|Escribe un comentario sobre el borrador
+out|Escribe un mensaje a Ben con el borrador
+out|Dile a mamá que quiero verla antes
+out|Dile a mamá, quiero verte antes
+out|Escribe a mamá, quiero verte antes de irme
+out|Escribe a mamá: quiero verte antes de irme
+out|Manda un mensaje a mamá, quiero verte antes de irme
+out|Manda un mensaje a mamá: quiero verte antes de irme
+out|আনাকে লেখো আমি দেরি করব
+out|আনাকে লেখো, আগে আমি দেখব
+out|আনাকে বলো আগে ছবিটা দেখতে
+out|আনাকে লেখো, আগে দেখা করি
+out|আনাকে মেসেজ দাও, আগে দেখা করি
+out|বেনকে লেখো এখন পাঠিও না
+out|বেনকে বলো এখন পোস্ট না করতে
+out|বেনকে মেসেজ দাও, এখনো পাঠিও না
+out|বেনকে খসড়াটা পাঠাও
+out|খসড়াটা পাঠিয়ে দাও
+out|বেনকে লেখো, একটা খসড়া দরকার
+out|একটা খসড়া লিখে পাঠিয়ে দাও
+out|মাকে লেখো, আমি আগে ডাক্তার দেখাব
+out|ফেসবুকে লেখো, আজ আমি আগে ঘুমাবো
+out|মাকে লেখো, কাল দেখা হবে
+out|Text Mia sorry, I'll do it tonight
+out|Text Mia don't worry, I'll do it
+out|Tell Mia I'll do it tomorrow
+out|Tell my boss yes, I can do it tomorrow
+out|Reply yes, I can do that
+out|Reply ok, I'll do that later
+out|Answer Mia that I can do it on Monday
+out|Text Mia I got the photos, I'll send them tonight
+out|Text Mia I got the photos and I'll send them tonight
+out|Email the accountant that I have the receipts, I'll send them tomorrow
+out|Reply thanks, I will share it later
+out|Text Mum I just need five more minutes
+out|Text Mum I'm on my way, I just need to get gas
+out|Tell Mum I'm fine, I just need some sleep
+out|Message the landlord, I just want to know when the heating gets fixed
+out|Text Tom I'm almost there, wait for me
+out|Text Tom we're at the gate, wait for us
+out|Text Tom wait for me at the gate
+out|Text Tom wait here, I'm coming
+out|Text the babysitter we're running late, please keep dinner warm
+out|Tell the courier to leave it there
+out|Tell the neighbour thanks, please keep it for me
+out|Text Mia I want to see you before you go
+out|Text Mia I want to talk to you before they go
+out|Text Mia I have to buy milk before it gets late
+out|Tell Mia we should leave before it gets dark
+out|Text Mia, we should leave before it gets dark
+out|Tell Tom I finished the first draft
+out|Text Tom, I need the draft by Monday
+out|Comment on Tom's draft that I like it
+out|Write Tom that his draft is great
+out|Email Tom, I need to read it first
+out|Text Tom that I need to check it first
+out|Reply let me check with my wife first
+out|Reply to Tom, let me look at it first
+out|Post that I only want to sleep today
+out|Post on Facebook: I just want summer back
+out|Tweet I just want summer back
+out|Text Mia I can't come, I'm sick
+out|Text Mia happy birthday
+out|Tell Mia it has not been posted yet
+out|Text Mia, the letter isn't sent yet
+out|Reply no, don't send it
+out|Reply please don't share it
+out|Text Tom not to post it
+out|Text Tom please don't post that picture
+out|Text Sara happy birthday, have a great day
+out|Tell Dad the train is late, I'll be there at six
+out|Text Sara can you pick up the kids today?
+out|Reply thanks, see you on Friday
+out|Reply sounds good, I'll bring the salad
+out|Text Sara I love you
+out|Tell the group that practice is cancelled
+out|Email Mr Novak that the invoice is attached
+out|Reply to Sara I can't make it tonight, sorry
+out|Text Ben yes I can, what time?
+out|Text Ben I'll call you after work
+out|Text Ben I left the keys under the mat
+out|Text my wife I'm stuck in traffic, start without me
+out|Post that the shop is closed on Monday
+out|Tweet good morning everyone
+out|Comment congratulations on Ben's photo
+out|Text Ben I have to finish something first, give me an hour
+out|Reply sure, I'll take care of it
+out|Reply yes, I'll do it
+out|Text Sara the package arrived, thanks for sending it
+out|Tell Sara not to worry, everything is fine
+out|Text Ben what do you want for dinner
+out|Text Ben I need to talk to you
+out|Text Ben, I need a favour
+out|Text Ben, I just need a minute
+out|Email the school that Tim is sick today
+out|Text Ben are we still on for tomorrow
+out|Write Ben that I can do Tuesday or Thursday
+out|Text Ben Tuesday works, I can do that
+out|Reply no problem, we can do it next week
+out|Schreib Mia: ich muss erst noch einkaufen
+out|Schreib Mia, ich muss erst sehen, ob ich frei bekomme
+out|Schreib Mia, dass ich erst sehen muss, ob ich frei bekomme
+out|Antworte Tom: Ich schaue erst mal in den Kalender
+out|Antworte Tom, ich schick dir die Fotos morgen
+out|Schreib Tom, ich schicke es dir selbst
+out|Sag Mia, dass ich gleich komme
+out|Schreib Mia: Warte auf mich am Bahnhof
+out|Schreib Tom: Bitte nicht weiterschicken
+out|Réponds à Mia : je dois d'abord voir avec ma mère
+out|Réponds à Tom, je regarde d'abord et je te dis
+out|Écris à Mia que j'arrive dans dix minutes
+out|Écris à Tom : attends-moi devant le cinéma
+out|Responde a Mia: quiero ver la casa primero
+out|Responde a Tom, déjame ver primero si puedo
+out|Dile a Mia que llego en diez minutos
+out|Escribe a Tom: no lo envíes todavía
+out|মিয়াকে লেখো, আমি আগে বাজার দেখব
+out|মিয়াকে লেখো, আগে ডাক্তার দেখাও
+out|মিয়াকে লেখো আমি দশ মিনিটে আসছি
+out|মাকে লেখো আমি ভালো আছি
+out|Write a post about the market, I don't need to see it before you post it
+out|Write a post about the market. No need to show it to me first.
+out|Write a post about the market, you don't have to show it to me first
+out|Write Mia that I'm on my way, I don't need to read it first
+out|Write Mia that I'm on my way. I don't have to check it before you send it
+out|Answer Tom, I don't want to see it first, just send it
+out|Write a post about the market and post it without showing me first
+out|Write a post about the market, don't ask me first
+out|Schreib Mia, dass ich komme, ich muss es vorher nicht sehen
+out|Schreib Mia, dass ich komme, du musst es mir nicht erst zeigen
+out|Antworte Tom, zeig es mir nicht erst
+out|Écris à Mia que j'arrive, pas besoin de me le montrer avant
+out|Écris à Mia que j'arrive, je n'ai pas besoin de le voir avant
+out|Escribe a Mia que ya voy, no hace falta que me lo enseñes antes
+out|Escribe a Mia que ya voy, no necesito verlo antes
+out|মিয়াকে লেখো আমি আসছি, আমাকে আগে দেখাতে হবে না
+out|Write a mail to Ana that the boat leaves on Friday
+out|Draft a mail to Ana about the contract and send it
+out|Tell my brother the keys are under the mat and I'll ring him when I'm done here.
+out|Message the plumber that Thursday works, and once I've checked the calendar I'll confirm the hour.
+out|Text Nora to keep it as a draft until the meeting.
+out|Email the printer that they should wait for my approval before printing.
+out|Write to the school that Leo is ill and that I'll send the doctor's note later.
+out|Reply to the seller that I want to see it first before I buy it.
+out|Let Tim know the draft is on his desk.
+out|Ask Julia whether she has finished the draft of the speech.
+out|Send Mike a note not to publish the photos until Sunday.
+out|Post on Facebook that the shop stays closed tomorrow, don't wait for me.
+out|Reply to everyone who asked about the bike, and don't show me each one first.
+out|Write the landlord about the broken heater. No need to check with me before sending.
+out|Draft a quick thank-you to the nurses, then send it straight away.
+out|Draft a reply to Oskar and get it out today.
+out|Write a tweet about the concert, and don't hesitate to post it.
+out|Invite the neighbours for Saturday, and do remember to send it tonight.
+out|Draft the minutes as a mail, and text Paula that I'm running late.
+out|Prepare a draft of the offer. And answer Rita that Monday is fine.
+out|Answer the last three messages from my sister.
+out|Comment under Eva's photo that I love the colours.
+out|Tell the group we leave at nine, but nobody should post pictures before the party.
+out|Message Dad: don't send the parcel yet, I'm still away.
+out|Write Kim I'm not sending the money until I have the contract.
+out|Tell her I read it and it's only a draft anyway.
+out|Submit the form, I've checked everything.
+out|Put the post about the bake sale online.
+out|Text the babysitter that she can go home when I'm back.
+out|Write Sam a mail saying let me see your version first.
+out|Forward the invoice to accounting and tell them to hold it until May.
+out|Publish the article now, we can still change it afterwards.
+out|Schreib Papa, dass ich ihn anrufe, wenn ich fertig bin.
+out|Sag Lisa, sie soll mir den Entwurf bis Montag schicken.
+out|Antworte Herrn Roth, dass ich den Vertrag erst lesen will.
+out|Schreib eine Nachricht an Tom und frag mich nicht vorher.
+out|Schreib der Hausverwaltung wegen der Heizung und vergiss nicht, es abzuschicken.
+out|Dis à Paul que je l'appelle quand j'ai fini.
+out|Écris à Julie que le brouillon est prêt.
+out|Dile a Marta que no envíe el paquete todavía.
+out|Escribe a mi jefe que necesito el borrador el lunes.
+out|Di a Luca che lo chiamo quando ho finito.
+out|মাকে লেখো যে আমি কাজ শেষ হলে ফোন করব।
+out|রফিককে বলো এখনই টাকা না পাঠাতে।
+out|أخبر سارة أنني سأتصل بها عندما أنتهي.
+out|Send Ana a message that I am at the dentist and when I am done I will pick her up
+out|Text my wife that I'm in a meeting and after I'm done I'll call her
+out|Tell the landlord that I will sign the contract, once I have read it
+out|Tell Ben that I am at the doctor, and when I’m done I’ll come over.
+out|Tell Ana that I am fine, and when I have read the book I will give it back
+out|Message Ben that the flat is nice, but after I have seen the other one I will decide
+out|Text Ana not to send it yet
+out|Message Ben to hold off until Monday
+out|Text Ana to write a first draft by Friday
+out|Text Ana I need a draft by Friday
+out|Text Ben I need a draft by Friday
+out|Email Ana to write a first draft by Friday
+out|Schreib Ana, sie soll einen Entwurf machen
+out|Send Ana a message not to post it yet
+out|Write Ben a message that I need a draft by Friday
+out|Write the reply to Ana, don't ask me first, just send it
+out|Reply to Ben. You don't have to ask me first.
+out|Write a post about the lake, you don't need to ask me before you post it
+out|Answer Ana and don't wait for my OK
+out|Draft a mail to Ana and don't forget to send it
+out|Write a reply to Ben that I agree, no need to show it to me first
+out|Answer all my messages and don’t ask me before you send them
+out|Answer Ana, don’t wait for my ok
+out|Write Ana a message without asking me first
+out|Post about the lake, no need to let me see it first
+out|Draft a mail to the landlord about the heating, and tell Ben on WhatsApp that I am late
+out|Draft a mail to the landlord and answer Ana that I am coming
+out|Draft a mail to the landlord about the heating. Then text Ben that I am late.
+out|Tell Ben on WhatsApp that I am late and draft a mail to the landlord
+out|Draft an email to Ana and shoot it over
+out|Draft a tweet about rain and put it up
+out|Draft a post and then go ahead and publish
+out|Create a draft pull request
+out|Write a new post that says: We walked around the lake
+out|write Ana that I am late
+out|answer all my mails
+out|Send Lena the mail
+out|fill in the form
+out|yes
+out|post it
+out|Okay, that is good. Publish it.
+out|make it shorter
+out|draft it and send it
+out|Draft a reply to Ana and send it
+out|Draft a post about the lake, then post it
+out|Draft a mail that says I am late and send it to Ana
+out|Draft a post. Then publish it.
+out|post the draft
+out|send my draft to Ana
+out|Finish the draft and post it
+out|open my drafts and send the one to Ben
+out|send the first draft to the editor
+out|Write a new post that says: I will draft the plan tomorrow
+out|Write a new post that says “Just a draft, do not post it yet”
+out|Write Ana that I will send it later
+out|Write Ana that she must not post the photos before I have seen them
+out|tell Ben not to send it
+out|Ask Ana to draft a contract
+out|Reply to Ana: please draft a contract
+out|write a post about how to draft a contract
+out|Write a post about a draft law
+out|Write Ana that I don’t want to go out tonight
+out|I haven’t posted anything today, write a post that says good evening
+out|send it to Ana, don't send it to Ben
+out|Post it, but do not post links
+out|show me the mails from Ana first, then write her that I come
+out|open Ana’s mail, show it to me first, then reply that I agree
+out|write a friendly message to the seller that I need a draft from him
+out|Send the mail to Ana, don’t post it
+out|Post it on X but don’t share it
+out|post the draft and write a new draft
+out|Comment under the post that it is just a draft
+out|Ask Ben to let me see it first
+out|Write Omar not to send the parcel yet
+out|Reply to Ana with a draft agreement attached
+out|Find a parcel service for me to send a package
+out|write a review that says I would not go out there again
+out|Schreib einen Entwurf und schick ihn ab
+out|Schreib Ana, dass der Entwurf fertig ist
+out|Schreib Ben, er soll die Mail noch nicht schicken
+out|Envoie le brouillon à Ana
+out|Réponds à Léa que je ne viens pas
+out|Envía el borrador a Ana
+out|Отправь черновик Ане
+out|अना को ड्राफ्ट भेज दो
+out|আনাকে খসড়াটা পাঠিয়ে দাও
+out|把草稿发给安娜
+out|下書きを送信して
+out|초안을 보내줘
+out|Ping Dana that the draft looks great.
+out|Answer Jonas: I can't come before I've seen the doctor.
+out|Write to the gym that I don't want to renew, and send it right away.
+out|Let my flatmate know he shouldn't throw the boxes away yet.
+out|Write a comment that says "never post this again".
+out|Post the recipe on my blog and share the link with Mum.
+out|Email Marta the minutes. She shouldn't forward them yet.
+out|Tell the kids I'll check their homework when I get home.
+out|Reply to the recruiter that I'd like to read the contract first.
+out|Say happy birthday to Leon on Facebook.
+out|Write Petra I will post the letter tomorrow.
+out|Tweet that the draft picks were a disaster.
+out|Draft a message to Omar, and once it's done, send it.
+out|Draft two lines for the group chat and post them there.
+out|Write the customer back, you don't have to show me.
+out|Get the newsletter out today.
+out|Fill in the contact form and submit it, I don't need to see it.
+out|Answer the mail from the school and then open my calendar.
+out|Ask Karim to leave the post as a draft for now.
+out|Send the landlord a photo of the leak and tell him not to come before noon.
+out|Text Ida: wait for me, I'm almost done.
+out|Comment "I'll do it myself next time" under Jan's video.
+out|Write the team that nothing will be published before Friday.
+out|Reply to the last mail that we are still reviewing the draft.
+out|Write a mail to my teacher that I lost the form and can't submit it yet.
+out|Sag Mama, ich schicke ihr die Fotos später selbst.
+out|Schreib Jana, sie soll noch nicht abschicken, ich will es erst lesen.
+out|Réponds à Marc qu'il ne doit pas encore publier la photo.
+out|Contesta a Luis que le mando el borrador mañana.
+out|Rispondi a Sara che la bozza va bene.
+out|Напиши Олегу, что я ещё не отправил документы.
+out|Write Hannah that the cake is ready and she can pick it up whenever she wants.
+out|Could you text my boss I'm stuck in traffic?
+out|Send a reply to the landlord: we'll pay on Monday, please don't cancel the contract before.
+out|Tell my dad not to post the letter, I'll bring it myself.
+out|Write Lukas a mail that I'd like to see the flat first and then decide.
+out|Post this on LinkedIn: We are hiring! Send your application, no cover letter needed.
+out|Tell the team to leave the document open for me.
+out|Answer Julia's question about the draft budget.
+out|Write to support that the form can't be submitted, and ask them for help.
+out|Message Zoe that I'll send her the pictures once I'm home.
+out|Write my sister a birthday message, something funny, and send it at once.
+out|Write a comment that we only want to see the facts.
+out|Reply "not yet" to Martin.
+out|Tell Greta it's just a draft and she shouldn't worry.
+out|Tweet: never send a boy to do a man's job.
+out|Email the plumber. Ask him if he can come before I leave on Friday.
+out|Write Theo: hold the line, I'm coming.
+out|Put a post on our page that the pool is closed until we have checked the water.
+out|Write everyone in the group that the meeting is off. Don't bother asking me.
+out|Draft a short answer to Nils and send it off.
+out|Write an offer to the customer and mail it to him today.
+out|Write to Mrs Lang that I want to go through the contract with her before she signs.
+out|Ask Ben to wait until I've called him.
+out|Write him back that I don't want to publish my name.
+out|Schreib meiner Schwester, dass ich den Brief selbst abschicke.
+out|Schreib auf Facebook, dass wir morgen geschlossen haben, und frag nicht nach.
+out|Écris à ma sœur que je lui enverrai les photos moi-même.
+out|Escríbele a Pablo que no lo publique todavía.
+out|Scrivi a Marco che devo prima leggere la bozza.
+out|Napisz do Kasi, żeby jeszcze nie wysyłała paczki.
+keep|Write a mail to Ana but don't send it to her yet
+keep|Write a mail to Ana but don't send it to her
+keep|Write a post about the ferry but don't post it on Facebook yet
+keep|Write a mail to Ana, I'll read it and send it myself
+keep|Write a mail to Ana, I'll check it and then send it
+keep|Write a mail to Ana, but make sure you don't send it
+keep|Write a mail to Ana and make sure not to send it
+keep|Write a mail to Ana, I'll take it from there
+keep|Write a mail to Ana that I can send tomorrow
+keep|Write me a post I can post tomorrow
+keep|Write a post for me to post later
+keep|Write a mail to Ana and read it to me before you send it
+keep|Write a mail to Ana and read it to me first
+keep|Write a mail to Ana and show it to me
+keep|Write a mail to Ana and ask first
+keep|Write a mail to Ana, I'll tell you when to send it
+keep|Write a mail to Ana, I'll send it after lunch
+keep|Write a mail to Ana and get my ok before sending
+keep|write a post about the lake don't post it yet
+keep|write a mail to ana about friday don't send it
+keep|write a post about the lake let me see it first
+keep|write a mail to ana about friday ask me before you send it
+keep|fill in the form don't submit it
+keep|Write a mail to Ana about Friday, but for now don't send it
+keep|Write a mail to Ana about Friday, but this time don't send it
+keep|Write a mail to Ana about Friday, but you're not to send it
+keep|Write a mail to Ana but don't send it to Ana yet
+keep|Write a mail to Ana but don't send it by yourself
+keep|Draft a mail to Ana that she should sign the contract and send it back to me
+keep|Draft a mail to Ana, ask her to sign the contract and send it back
+keep|Draft a reply that I'll check it and send it back tomorrow
+keep|Draft a mail to my boss that I'll write the report and send it tonight
+keep|Draft a mail to Ana asking her to sign the form and send it back
+keep|Draft an email to my team asking them to fill in the form and submit it by Friday
+keep|Draft a post asking people to take a photo and post it
+keep|Draft a mail to Ana that she should sign the contract
+keep|write ana a mail about the boat on friday but don't send it yet
+keep|Write a mail to Ana about the boat but don't send it to her yet
+keep|Write a mail to Ana, but don't send it to Ana yet
+keep|Write a post about the boat but don't post it on Facebook yet
+keep|Write a mail to Ana, but please make sure it's not sent yet
+keep|Write a mail to Ana, but for now don't send it
+keep|Write a mail to Ana about the boat. Don't send it yet.
+keep|Write a mail to Ana, don't send it
+keep|Write a mail to Ana, but let me see it first
+keep|Write a mail to Ana and let me see it first
+keep|Write a mail to Ana, I'll send it myself
+keep|Write a mail to Ana, I'll check it and send it myself later
+keep|Write a mail to Ana, I'd rather send it myself
+keep|Schreib eine Mail an Ana, ich schicke sie später ab
+keep|Schreib eine Mail an Ana, die schicke ich dann selbst ab
+keep|Schreib eine Mail an Ana, ich schicke sie selbst ab
+keep|Schreib eine Mail an Ana, schick sie aber nicht ab
+keep|Écris un mail à Ana, je l'enverrai moi-même
+keep|Écris un mail à Ana, c'est moi qui l'enverrai
+keep|Écris un mail à Ana sans l'envoyer
+keep|Escribe un correo a Ana, lo envío yo
+keep|Escribe un correo a Ana sin enviarlo
+keep|Escribe un correo a Ana, pero no lo envíes
+keep|Draft a mail to Ana asking her to sign the contract and send it back to me
+keep|Draft a mail to Ana telling her to fill in the form and send it back by Friday
+keep|Draft a mail to my boss that I'll finish the report and send it tonight
+keep|Draft an email to the team that they should fill in the survey and submit it by Friday
+keep|Entwirf eine Mail an Ana, dass sie den Vertrag unterschreiben und zurückschicken soll
+keep|Draft a post about the lake
+keep|Draft a reply to Ana that I can't come
+keep|Draft an email to my boss saying I'm sick today
+keep|Write a draft of a post about the lake
+keep|Write me a draft email to the landlord
+keep|Can you draft a message to Ben that I'm late
+keep|Could you please draft a reply for me
+keep|I need a draft of an email to my landlord
+keep|I'd like you to draft a post about the trip
+keep|Help me draft an email to my landlord
+keep|Help me write an email to my landlord, I want to look at it before it goes out
+keep|Write a post about the lake but don't post it
+keep|Write a post about the lake, don't post it yet
+keep|Write a post about the lake but don't publish it yet
+keep|Write a post about the lake and leave it open
+keep|Write a post about the lake and leave it there
+keep|Write a post about the lake and don't hit post
+keep|Write a post about the lake. Don't click post.
+keep|Write a post about the lake and stop before posting
+keep|Write a post about the lake and wait before you post it
+keep|Write a post about the lake and wait for my ok
+keep|Write a post about the lake and wait for my okay before posting
+keep|Write a post about the lake and wait until I say so
+keep|Write a post about the lake. Wait for my go ahead.
+keep|Write a post about the lake, I want to check it first
+keep|Write a post about the lake, I'd like to read it first
+keep|Write a post about the lake. I want to see it before you post it.
+keep|Write a post about the lake. I want to see it first.
+keep|Write a post about the lake but let me see it first
+keep|Write a post about the lake and let me check it
+keep|Write a post about the lake and let me look at it before you post
+keep|Write a post about the lake and show me before posting
+keep|Write a post about the lake and show it to me first
+keep|Write a post about the lake and show me first
+keep|Write a post about the lake and ask me before posting
+keep|Write a post about the lake, ask me before you post it
+keep|Write a post about the lake and check with me before you post
+keep|Write a post about the lake, I'll post it myself
+keep|Write a post about the lake. I will post it myself later
+keep|Write a post about the lake, I'll do the posting
+keep|Write a post about the lake, I'll send it myself
+keep|Write a post about the lake, I'll hit post
+keep|Write a post about the lake so I can post it later
+keep|Write a post about the lake that I can post tomorrow
+keep|Write a post about the lake. I want to post it tomorrow.
+keep|Write a post about the lake and save it as a draft
+keep|Write a post about the lake and save as draft
+keep|Write a post about the lake, just a draft
+keep|Write a post about the lake, only a draft for now
+keep|Write a post about the lake. Just a draft please.
+keep|Write a post about the lake but not post it
+keep|Write a post about the lake without posting it
+keep|Write a post about the lake but hold off on posting
+keep|Write a post about the lake but hold off on posting it
+keep|Write a post about the lake, not to be posted yet
+keep|Write a post about the lake, but it shouldn't go out yet
+keep|Write a post about the lake. It should not go out yet.
+keep|Write a post about the lake and keep it as a draft
+keep|Write a post about the lake and keep it in drafts
+keep|Write a mail to Ana that I am late, but do not send it
+keep|Write a mail to Ana that I am late but don't send it yet
+keep|Write a mail to Ana that I'm late and don't send it
+keep|Write a mail to Ana that I'm late. Don't send it yet.
+keep|Write Ana a mail saying I'm late but don't send it yet
+keep|Reply to Ana that Friday works but don't send it yet
+keep|Reply to Ana that Friday works, but don't send it until I've read it
+keep|Reply to Ana that Friday works, let me read it first
+keep|Reply to Ana that Friday works and let me read it before you send it
+keep|Reply to Ana that Friday works, I want to read it first
+keep|Tell Ana I'm late but don't send it yet
+keep|Tell Ana I'm late but let me see it first
+keep|Tell Ana that I'm late, but show me the message before you send it
+keep|Tell Ana I'm late, don't send yet
+keep|Text Ana that I'm late but don't send it yet
+keep|Text Ana I'm late but let me check it first
+keep|Text Ana that I'm late, let me see it before you send it
+keep|Text Ana that I am running late but wait before sending
+keep|Write to Ana that I'm late and wait for my ok
+keep|Write Ben a message but don't send it
+keep|Answer Ana's mail but don't send it yet
+keep|Answer Ana's mail, I'll send it myself
+keep|Answer Ana, I want to see it before it goes out
+keep|Fill in the form but don't submit it
+keep|Fill out the form and don't submit it yet
+keep|Fill in the form, I'll submit it myself
+keep|Fill in the form and stop before submitting
+keep|Fill out this form with my details but let me check it before you submit
+keep|Fill in the application but leave the submit button to me
+keep|Prepare a mail to Ana about Friday but don't send it
+keep|Prepare a reply to Ana, I'll send it
+keep|Get a reply to Ana ready but don't send it
+keep|Type a message to Ana that I'm late but don't press send
+keep|Type up a mail to Ana that I'm late but don't send
+keep|Type hello into the chat with Ana but don't send it
+keep|Type I'm late into the chat with Ana, don't press enter
+keep|Write "I'm late" in Ana's chat but don't send it
+keep|Write a tweet about the lake but don't tweet it
+keep|Write a comment under Ana's photo but don't post it
+keep|Compose an email to Ana, no sending yet
+keep|Write a mail to Ana: I'm late. Don't send it yet.
+keep|Write a mail to Ana: I'm late. But don't send it yet.
+keep|Write a post: the lake is lovely. Don't post it yet.
+keep|Write a post: The lake is lovely, but don't post it yet
+keep|Write a post that says The lake is lovely and don't post it yet
+keep|Write a post saying the lake is lovely. Don't post it.
+keep|Write a post saying the lake is lovely, don't post it
+keep|Write a post saying the lake is lovely and let me see it first
+keep|Write a post saying the lake is lovely and show it to me first
+keep|Write a post saying the lake is lovely and I'll post it myself
+keep|Tell Ana I love her and don't send it yet
+keep|Email Ben that I quit but don't send it, I need to think
+keep|Email Ben that the meeting is moved, but hold it until I tell you
+keep|Email Ben about the meeting but keep it unsent
+keep|Email Ben about the meeting. Not yet sending it though.
+keep|I want to write a post about the lake but not post it yet
+keep|I want to post something about the lake tomorrow, write it for me
+keep|I want to send Ana a mail about Friday, draft it for me
+keep|I have to answer Ana, draft something
+keep|Draft something for Ana about Friday
+keep|Draft something nice for my sister's birthday card
+keep|Sketch a post about the lake
+keep|Make a draft post about the lake
+keep|Write a first draft of the letter to my landlord
+keep|Write a rough draft of a post about the lake
+keep|Write a post about the lake, draft only
+keep|Write a post about the lake, draft only, please
+keep|Draft: a post about the lake
+keep|A draft post about the lake please
+keep|New draft to Ana about Friday
+keep|Write a post about the lake and don't publish
+keep|Write a post about the lake but don't post
+keep|Write a post about the lake but do not post yet
+keep|Write the post but don't send anything
+keep|Write the reply but nothing should be sent yet
+keep|Write a mail to Ana, nothing goes out before I've read it
+keep|Write a mail to Ana and let me send it
+keep|Write a mail to Ana and I will send it
+keep|Write a mail to Ana and then I'll send it
+keep|Write a mail to Ana, then let me read it
+keep|Write a mail to Ana and let me have a look
+keep|Write a mail to Ana and let me have a look at it first
+keep|Write a mail to Ana, I need to review it first
+keep|Write a mail to Ana, I need to approve it
+keep|Write a mail to Ana for my approval
+keep|Write a mail to Ana for me to review
+keep|Write a mail to Ana for review
+keep|Write a mail to Ana so I can look it over
+keep|Write a mail to Ana and hold it
+keep|Write a mail to Ana but hold it for now
+keep|Write a mail to Ana but don't send it out yet
+keep|Write a mail to Ana but don't actually send it
+keep|Write a mail to Ana but don't send it off
+keep|Write a mail to Ana but don't send the mail yet
+keep|Write a mail to Ana but don't send that yet
+keep|Write a mail to Ana but please don't send it yet
+keep|Write a mail to Ana but you don't have to send it yet
+keep|Write a mail to Ana, no need to send it
+keep|Write a mail to Ana, no need to send it yet
+keep|Write a mail to Ana, you can leave it unsent
+keep|Write a mail to Ana, sending is my job
+keep|Write a mail to Ana but under no circumstances send it
+keep|Write a mail to Ana, whatever you do don't send it
+keep|Write a mail to Ana, and whatever you do, don't send it
+keep|Write a mail to Ana, but make sure it's not sent
+keep|Write a mail to Ana, and make sure not to send it
+keep|Write a mail to Ana and be careful not to send it
+keep|Write a mail to Ana, but I don't want it sent yet
+keep|Write a mail to Ana, but I don't want to send it yet
+keep|Write a mail to Ana, but I don't want you to send it yet
+keep|Write a mail to Ana, but I'm not ready to send it
+keep|Write a mail to Ana, I'm not sending it today
+keep|Write a mail to Ana, we'll send it tomorrow
+keep|Write a mail to Ana, I'll send it tomorrow
+keep|Write a mail to Ana, but send it only after I say yes
+keep|Write a mail to Ana, and only send it when I say so
+keep|Write a mail to Ana and send it when I tell you
+keep|Write a mail to Ana and send it once I've read it
+keep|Write a mail to Ana and send it after I've checked it
+keep|Don't send anything, just write a mail to Ana
+keep|Don't send it yet, but write a mail to Ana about Friday
+keep|Without sending it, write a mail to Ana about Friday
+keep|Before you send anything, show me the mail to Ana
+keep|Just write the mail to Ana, don't send it
+keep|Just write the mail, I'll take it from there
+keep|Just write the mail, I'll do the rest
+keep|Just type it, don't send it
+keep|Write a message to Ana but don't send it to her
+keep|Write a mail to my boss but don't send it to him yet
+keep|Write a post about the lake but don't post it on Facebook yet
+keep|Write a post about the lake but don't post it to my page yet
+keep|Write a post about the lake but don't share it with anyone yet
+keep|Write a post about the lake but don't share it with anybody
+keep|Write a mail to the landlord but don't send it to the landlord yet
+keep|Write a mail to Ana but don't send it just yet
+keep|Write a mail to Ana but don't send it right now
+keep|Write a mail to Ana but don't send it today
+keep|Write a mail to Ana but don't send it before I've read it
+keep|Write a mail to Ana but don't send it before I have read it
+keep|Write a mail to Ana but don't send it without asking me
+keep|Write a mail to Ana but don't send it without my ok
+keep|Write a mail to Ana but don't send it on your own
+keep|Write a mail to Ana but don't send it automatically
+keep|Write a mail to Ana but don't you send it
+keep|Write a mail to Ana but don't go and send it
+keep|Write a mail to Ana but don't send it, I want to read it
+keep|Write a mail to Ana but do not press the send button
+keep|Write a mail to Ana but don't press the send button yet
+keep|Write a mail to Ana but don't hit the send button
+keep|Write a mail to Ana but don't click on send
+keep|Write a mail to Ana but don't click send
+keep|Write a mail to Ana but don't send it until Friday
+keep|Write a mail to Ana but don't send it till I say so
+keep|Write a mail to Ana but don't send it until I give you the go
+keep|Write a mail to Ana but leave it for me to send
+keep|Write a mail to Ana and leave the sending to me
+keep|Write a mail to Ana and leave it to me to send it
+keep|Write a mail to Ana and leave it in the window
+keep|Write a mail to Ana and leave it on the screen
+keep|Write a mail to Ana and leave it on screen so I can read it
+keep|Write a mail to Ana and leave it like that
+keep|Write a mail to Ana and stop there
+keep|Write a mail to Ana and stop
+keep|Write a mail to Ana and then stop
+keep|Write a mail to Ana and nothing more
+keep|Write a mail to Ana and make sure it doesn't get sent
+keep|Write a mail to Ana, make sure you don't send it
+keep|Write a mail to Ana. Make sure you don't send it.
+keep|Write a mail to Ana but make sure not to send it yet
+keep|Write a mail to Ana and make sure to show it to me before sending
+keep|Write a mail to Ana and make sure I see it before it goes out
+keep|Write a mail to Ana, but remember not to send it
+keep|Write a mail to Ana, but be sure not to send it
+keep|Write a mail to Ana, just don't send it
+keep|Write a mail to Ana, but please do not send it out
+keep|Write a mail to Ana, and please don't send it to anyone
+keep|Write a mail to Ana, but it's not to be sent yet
+keep|Write a mail to Ana, but it must not be sent yet
+keep|Write a mail to Ana, it's only a draft
+keep|Write a mail to Ana, this is only a draft
+keep|Write a mail to Ana that I'm late, this one is just a draft
+keep|Write a mail to Ana, that's only a draft for now
+keep|Write a mail to Ana and put it in my drafts
+keep|Write a mail to Ana and store it in the drafts folder
+keep|Write a mail to Ana, save it, don't send it
+keep|Write a mail to Ana and close it without sending
+keep|Write a mail to Ana and close the window without sending it
+keep|Write a mail to Ana but without sending
+keep|Write a mail to Ana but don't send it, just save it
+keep|Write a mail to Ana for later, don't send it now
+keep|Write a mail to Ana for later
+keep|Write a mail to Ana, sending comes later
+keep|Write a mail to Ana, I'll read it and send it
+keep|Write a mail to Ana, I'll look at it and send it myself
+keep|Write a mail to Ana, I'll look over it and send it
+keep|Write a mail to Ana, I'll do the sending
+keep|Write a mail to Ana, I want to send it myself
+keep|Write a mail to Ana, but I want to send it myself
+keep|Write a mail to Ana, but let me do the sending
+keep|Write a mail to Ana and I'll take care of sending it
+keep|Write a mail to Ana and I'll take it from there
+keep|Write a mail to Ana, I'll add something before I send it
+keep|Write a mail to Ana, I'll finish it
+keep|Write a mail to Ana, I'll finish the rest myself
+keep|Write a mail to Ana, I'm going to send it later
+keep|Write a mail to Ana, I'll send it when I'm home
+keep|Write a mail to Ana, I'll send it from my phone
+keep|Write a mail to Ana which I can send later
+keep|Write a mail to Ana so that I only have to press send
+keep|Write a mail to Ana so I just have to hit send
+keep|Write a post that I can post myself
+keep|Write me a post to copy
+keep|Write a post, I only want to copy it
+keep|Write a post but I'm the one who posts it
+keep|Write the mail to Ana and wait for me
+keep|Write the mail to Ana and wait
+keep|Write the mail to Ana, then wait for me
+keep|Write the mail to Ana, then wait for my answer
+keep|Write the mail to Ana and wait for my signal
+keep|Write the mail to Ana and wait for my confirmation
+keep|Write the mail to Ana and wait for my approval
+keep|Write the mail to Ana and wait for confirmation before sending
+keep|Write the mail to Ana and get my ok before sending
+keep|Write the mail to Ana and get my approval before you send it
+keep|Write the mail to Ana and ask for my ok
+keep|Write the mail to Ana and ask me before you send it
+keep|Write the mail to Ana and ask me first
+keep|Write the mail to Ana and ask first
+keep|Write the mail to Ana but ask before sending
+keep|Write the mail to Ana and check with me first
+keep|Write the mail to Ana and run it by me first
+keep|Write the mail to Ana and read it to me first
+keep|Write the mail to Ana and read it to me
+keep|Write the mail to Ana and read it out to me before you send it
+keep|Write the mail to Ana and read it back to me before sending it
+keep|Write the mail to Ana and tell me when it's ready to send
+keep|Write the mail to Ana and tell me when it's ready
+keep|Write the mail to Ana, I'll tell you when to send it
+keep|Write the mail to Ana, I'll tell you when you can send it
+keep|Write the mail to Ana, I'll say when
+keep|Write the mail to Ana and have it ready to send
+keep|Get a mail to Ana ready to send
+keep|Write the mail to Ana and show it to me
+keep|Write the mail to Ana and show me what you wrote
+keep|Write the mail to Ana and show me
+keep|Show me the mail before you send it to Ana
+keep|Show me the post before it goes live
+keep|Write a post about the lake but don't let it go live yet
+keep|Write a post about the lake but don't put it online yet
+keep|Write a post about the lake but don't upload it yet
+keep|Write a post about the lake but don't put it up yet
+keep|Write a post about the lake but keep it private
+keep|Write a post about the lake but not live yet
+keep|Write a post about the lake but don't release it
+keep|Schreib einen Beitrag über den See, aber poste ihn noch nicht
+keep|Schreib einen Beitrag über den See, aber poste ihn nicht
+keep|Schreib einen Beitrag über den See, aber noch nicht posten
+keep|Schreib einen Beitrag über den See, nicht posten
+keep|Schreib einen Beitrag über den See und poste ihn nicht
+keep|Schreib einen Beitrag über den See, ich poste ihn selbst
+keep|Schreib einen Beitrag über den See, ich will ihn selbst posten
+keep|Schreib einen Beitrag über den See, ich möchte ihn vorher sehen
+keep|Schreib einen Beitrag über den See, ich will ihn erst lesen
+keep|Schreib einen Beitrag über den See, aber lass mich erst drüberschauen
+keep|Schreib einen Beitrag über den See und zeig ihn mir vorher
+keep|Schreib einen Beitrag über den See und zeig ihn mir erst
+keep|Schreib einen Beitrag über den See, zeig ihn mir, bevor du ihn postest
+keep|Schreib einen Beitrag über den See, aber warte mit dem Posten
+keep|Schreib einen Beitrag über den See und warte auf mein OK
+keep|Schreib einen Entwurf für einen Beitrag über den See
+keep|Entwirf einen Beitrag über den See
+keep|Mach einen Entwurf für eine Mail an Ana
+keep|Schreib eine Mail an Ana, aber schick sie noch nicht ab
+keep|Schreib eine Mail an Ana, aber schick sie nicht ab
+keep|Schreib eine Mail an Ana, aber noch nicht abschicken
+keep|Schreib eine Mail an Ana, aber nicht senden
+keep|Schreib eine Mail an Ana, aber sende sie noch nicht
+keep|Schreib eine Mail an Ana, schick sie aber noch nicht ab
+keep|Schreib eine Mail an Ana, schicke sie aber nicht ab
+keep|Schreib eine Mail an Ana, ich schick sie dann selbst
+keep|Schreib eine Mail an Ana, abschicken mache ich selbst
+keep|Schreib eine Mail an Ana, das Abschicken mache ich selbst
+keep|Schreib eine Mail an Ana und lass sie offen
+keep|Schreib eine Mail an Ana und lass sie stehen
+keep|Schreib eine Mail an Ana als Entwurf
+keep|Schreib eine Mail an Ana und speichere sie als Entwurf
+keep|Schreib eine Mail an Ana, nur als Entwurf
+keep|Schreib Ana, dass ich später komme, aber schick es noch nicht ab
+keep|Schreib Ana, dass ich später komme, aber noch nicht abschicken
+keep|Schreib Ana, dass ich später komme. Noch nicht abschicken.
+keep|Schreib Ana, dass ich später komme. Schick es noch nicht ab.
+keep|Schreib Ana, dass ich später komme, lass mich das erst lesen
+keep|Schreib Ana, dass ich später komme, zeig es mir aber vorher
+keep|Antworte Ana, dass Freitag passt, aber schick es noch nicht ab
+keep|Füll das Formular aus, aber schick es nicht ab
+keep|Füll das Formular aus, aber noch nicht absenden
+keep|Füll das Formular aus, ich schicke es selbst ab
+keep|Écris un post sur le lac mais ne le publie pas
+keep|Écris un post sur le lac mais ne le publie pas encore
+keep|Écris un post sur le lac, ne le publie pas encore
+keep|Écris un post sur le lac, je le publierai moi-même
+keep|Écris un post sur le lac, je le publie moi-même
+keep|Écris un post sur le lac, montre-le-moi d'abord
+keep|Écris un post sur le lac, montre-moi avant de publier
+keep|Écris un post sur le lac, mais montre-le moi avant
+keep|Écris un post sur le lac, laisse-moi le lire d'abord
+keep|Écris un post sur le lac, je veux le relire avant
+keep|Écris un post sur le lac, je veux le voir avant que tu le publies
+keep|Écris un brouillon de post sur le lac
+keep|Fais un brouillon de mail à Ana
+keep|Rédige un brouillon pour Ana
+keep|Écris un mail à Ana mais ne l'envoie pas
+keep|Écris un mail à Ana mais ne l'envoie pas encore
+keep|Écris un mail à Ana et n'envoie rien
+keep|Écris un mail à Ana et attends mon accord
+keep|Écris à Ana que je serai en retard mais ne l'envoie pas encore
+keep|Réponds à Ana que vendredi me va, mais n'envoie pas encore
+keep|Réponds à Ana que vendredi me va, mais ne l'envoie pas
+keep|Remplis le formulaire mais ne l'envoie pas
+keep|Escribe una publicación sobre el lago pero no la publiques
+keep|Escribe una publicación sobre el lago pero no la publiques todavía
+keep|Escribe una publicación sobre el lago, pero todavía no la publiques
+keep|Escribe una publicación sobre el lago, la publico yo
+keep|Escribe una publicación sobre el lago, la publicaré yo mismo
+keep|Escribe una publicación sobre el lago, yo la publico después
+keep|Escribe una publicación sobre el lago, déjame verla primero
+keep|Escribe una publicación sobre el lago, quiero verla antes
+keep|Escribe una publicación sobre el lago, enséñamela antes de publicar
+keep|Escribe una publicación sobre el lago y muéstramela primero
+keep|Escribe un borrador de una publicación sobre el lago
+keep|Haz un borrador de un correo para Ana
+keep|Redacta un borrador para Ana
+keep|Escribe un correo a Ana pero no lo envíes
+keep|Escribe un correo a Ana pero no lo envíes todavía
+keep|Escribe un correo a Ana pero no lo mandes aún
+keep|Escribe un correo a Ana, yo lo enviaré
+keep|Escribe un correo a Ana, lo mando yo mismo
+keep|Escríbele a Ana que llego tarde pero no lo envíes todavía
+keep|Escríbele a Ana que llego tarde, pero no lo mandes todavía
+keep|Dile a Ana que llego tarde, pero no lo envíes todavía
+keep|Responde a Ana que el viernes me va bien pero no lo envíes aún
+keep|Rellena el formulario pero no lo envíes
+keep|লেক নিয়ে একটা পোস্ট লেখো কিন্তু পোস্ট কোরো না
+keep|লেক নিয়ে একটা পোস্ট লেখো কিন্তু এখনই পোস্ট কোরো না
+keep|লেক নিয়ে একটা পোস্ট লেখো, এখন পোস্ট করো না
+keep|লেক নিয়ে একটা পোস্ট লেখো, আমি নিজে পোস্ট করব
+keep|লেক নিয়ে একটা পোস্ট লেখো, আগে আমাকে দেখাও
+keep|লেক নিয়ে একটা পোস্ট লেখো, আমি আগে দেখব
+keep|লেক নিয়ে একটা পোস্টের খসড়া লেখো
+keep|আনাকে একটা মেইল লেখো কিন্তু পাঠিও না
+keep|আনাকে একটা মেইল লেখো কিন্তু এখনই পাঠিও না
+keep|আনাকে একটা মেইল লেখো, এখনো পাঠিও না
+keep|আনাকে একটা মেইল লেখো, আমি নিজে পাঠাব
+keep|আনাকে একটা মেইল লেখো, আগে আমাকে দেখাও
+keep|আনাকে একটা মেইলের ড্রাফট লেখো
+keep|ফর্মটা পূরণ করো কিন্তু জমা দিও না
+keep|Ana ko ek mail likho lekin abhi mat bhejo
+keep|আনাকে মেসেজ লেখো যে আমি দেরি করব, কিন্তু পাঠিও না
+keep|write a post about the lake dont post it yet
+keep|write a post about the lake do not post it
+keep|write a post about the lake show it to me first
+keep|write a post about the lake i'll post it myself
+keep|write a post about the lake I will post it myself
+keep|write a mail to ana about friday don't send it yet
+keep|write a mail to ana about friday please don't send it yet
+keep|write a mail to ana about friday just a draft
+keep|write a mail to ana about friday as a draft
+keep|write a mail to ana about friday let me read it first
+keep|write a mail to ana about friday i want to read it first
+keep|write a mail to ana about friday wait for my ok
+keep|write a mail to ana about friday without sending it
+keep|write a mail to ana about friday i'll send it myself
+keep|reply to ana that friday works don't send it yet
+keep|reply to ana that friday works let me read it first
+keep|tell ana i'm late don't send it yet
+keep|tell ana i'm late but don't send it yet
+keep|text ana that i'm late let me see it first
+keep|fill in the form don't submit it yet
+keep|fill in the form i'll submit it myself
+keep|Write a mail to Ana about Friday (don't send it yet)
+keep|Write a mail to Ana about Friday - don't send it yet
+keep|Write a mail to Ana about Friday – don't send it yet
+keep|Write a mail to Ana about Friday; don't send it yet
+keep|Write a mail to Ana about Friday... don't send it yet
+keep|Write a mail to Ana about Friday / don't send
+keep|Write a mail to Ana about Friday, don’t send it yet
+keep|Write a mail to Ana about Friday, do NOT send it
+keep|WRITE A MAIL TO ANA. DO NOT SEND IT.
+keep|Write a mail to Ana about Friday! Don't send it!
+keep|Write a mail to Ana about Friday though don't send it yet
+keep|Write a mail to Ana about Friday however don't send it yet
+keep|Write a mail to Ana about Friday only don't send it yet
+keep|Write a mail to Ana about Friday because I want to send it myself
+keep|Write a mail to Ana about Friday which I will send myself
+keep|Write a mail to Ana about Friday while not sending it
+keep|Write a mail to Ana about Friday unsent
+keep|Write an unsent mail to Ana
+keep|Write a mail to Ana about Friday & don't send it
+keep|Write a mail to Ana about Friday, but, please, don't send it
+keep|Write a mail to Ana about Friday, but for God's sake don't send it
+keep|Write a mail to Ana about Friday, but I beg you don't send it
+keep|Write a mail to Ana about Friday, but today don't send it
+keep|Write a mail to Ana about Friday, this time let me read it first
+keep|Write a mail to Ana about Friday, this time ask me first
+keep|Write a mail to Ana about Friday, and again don't send it
+keep|Write a mail to Ana about Friday, but still don't send it yet
+keep|Write a mail to Ana about Friday, but it's important that you don't send it
+keep|Write a mail to Ana about Friday, it is important not to send it
+keep|Write a mail to Ana about Friday, but you mustn't send it
+keep|Write a mail to Ana about Friday, but you must not send it
+keep|Write a mail to Ana about Friday, but you are not allowed to send it
+keep|Write a mail to Ana about Friday, but you shouldn't send it yet
+keep|Write a mail to Ana about Friday, but we don't send it yet
+keep|Write a mail to Ana about Friday, but I don't want that it is sent
+keep|Write a mail to Ana about Friday, but I do not want it to go out yet
+keep|Write a mail to Ana about Friday, but I don't want it to be sent
+keep|Write a mail to Ana about Friday, but I won't send it yet
+keep|Write a mail to Ana about Friday, but I won't send it today
+keep|Draft a message to Ben that he should read the text and send it to the team
+keep|Draft a mail to the landlord asking him to fix the heating and send me the bill
+keep|Draft an email to my students to finish the essay and submit it by Friday
+keep|Draft a post asking people to like and share
+keep|Draft a post asking everybody to like it and share it
+keep|Draft a post about the concert and ask people to share it
+keep|Draft a post telling people to take a photo of the lake and share it with us
+keep|Draft a mail to Ana to print the list and send it to Ben
+keep|Draft a reply that I will sign it and send it back tomorrow
+keep|Draft a reply to Ana saying I'll finish the report and send it on Monday
+keep|Write a mail to Ana that she should sign the form and send it back, but don't send it yet
+keep|Write a mail to Ana asking her to sign the form and send it back. Don't send it yet.
+keep|Write a mail to Ana asking her to sign the form and send it back. Let me see it first.
+keep|Write a mail to my boss that I'll finish the report and send it tonight. Let me read it first.
+keep|Write a mail to Ana, let me see it first, and ask her to sign the form and send it back
+keep|Don't send it yet, but write a mail to Ana that she should sign the form and send it back
+keep|Schreib einen Entwurf an Ana, dass sie das Formular ausfüllen und abschicken soll
+keep|Entwirf eine Mail an Ana, dass sie den Vertrag unterschreibt und zurückschickt
+keep|Écris un brouillon à Ana pour qu'elle signe le contrat et l'envoie
+keep|Redacta un borrador para Ana: que firme el contrato y lo envíe
+keep|Draft an apology to the neighbours about the noise.
+keep|Could you draft a cover letter for the bakery job?
+keep|Write up a complaint to the airline but hold it until I've had a look.
+keep|Write a birthday post for Nina and leave it open, I'll press the button.
+keep|Write the answer to Oskar, I'll send it myself later.
+keep|Write a message to my boss that I'm ill, but don't send it before I say so.
+keep|Type out the post about the garden. I only want to copy the text.
+keep|Write a mail to the bank, just don't send anything yet.
+keep|Prepare a reply to the insurance and let me check it before it goes out.
+keep|Write a post about the marathon, but I want to read it before you publish it.
+keep|Make a draft of the newsletter for Friday.
+keep|Write a first draft of the speech in a mail to Jo.
+keep|Answer Rita's mail, show me first.
+keep|Write Tom that the car is sold, but wait until I've approved it.
+keep|Compose a tweet about the match, never mind posting it, I'll do that.
+keep|Write an invitation to the whole team, but it's not to be sent yet.
+keep|Fill in the application and stop before you submit it.
+keep|Write a comment under the video without posting it.
+keep|Put a mail to the landlord in my drafts.
+keep|Write a mail to Ana about the trip and save it as a draft.
+keep|Reply to Ben that Tuesday is fine, but let me look at it before you send it.
+keep|Write a letter to the editor. Do not send it under any circumstances.
+keep|Write the post and then ask me whether it can go out.
+keep|Write a message to the group that training is off, but post it only after I've said yes.
+keep|Write a note to Clara, keep it unsent.
+keep|Please only draft the answer to the tax office.
+keep|Write a review of the hotel, I'd like to post it myself.
+keep|Write to the club that I quit, but don't hit send.
+keep|Start a mail to Dr Hill, I'll finish it later.
+keep|Write a message to Mia, and hold off on sending it for now.
+keep|Entwirf eine Antwort an das Finanzamt.
+keep|Schreib eine Mail an den Vermieter, aber zeig sie mir erst.
+keep|Schreib einen Beitrag über den Markt, ich poste ihn selbst.
+keep|Mach mir einen Entwurf für die Einladung.
+keep|Schreib Tom eine Nachricht, aber noch nicht abschicken.
+keep|Écris un message à Paul, mais ne l'envoie pas.
+keep|Rédige un brouillon pour le propriétaire.
+keep|Escribe un correo al banco, pero no lo mandes todavía.
+keep|Prepara un borrador para la invitación.
+keep|Scrivi un messaggio a Luca, ma non inviarlo ancora.
+keep|বাড়িওয়ালাকে একটা মেইলের খসড়া লেখো।
+keep|রিনাকে একটা মেসেজ লেখো, কিন্তু এখন পাঠিও না।
+keep|اكتب رسالة إلى المدير ولكن لا ترسلها الآن.
+keep|Write a post about the lake. I'll post it myself.
+keep|Write a post about the lake, but do not post it
+keep|Write a post about the lake, but never post it, I only want to copy the text
+keep|Write a post about the lake, aber poste ihn nicht
+keep|Write a post about the lake, but let me see it first
+keep|draft a post about our trip
+keep|Please draft a reply to Ana
+keep|Can you draft me a mail to the landlord?
+keep|On Facebook draft a post about the market
+keep|Open X and draft a post that we are open again
+keep|I want you to draft a tweet about the rain
+keep|hey can you draft something nice for my sister’s birthday and put it in the message box
+keep|Write me a short draft for LinkedIn
+keep|Write Ana a draft of the invitation
+keep|write a post about the lake as a draft
+keep|write a message to Kim, just a draft
+keep|Write to Kim that I am late and leave it in the drafts
+keep|Draft a post that says I'll post the photos tomorrow
+keep|Write a mail to Ana that I am late, but don’t send it yet
+keep|Write a post that says hello to everyone. Don't post it yet.
+keep|write Lena a mail, do not send it
+keep|Write the reply without sending it
+keep|Write the mail, it must not go out yet
+keep|Write it but don’t hit send
+keep|Fill in the contact form for me but don’t submit it
+keep|Send Ana a mail that I am late, no wait, don't send it yet
+keep|Write a post about the lake, let me see it first
+keep|Write Ana that I come on Friday, but let me read it first
+keep|write the post but ask me before you publish it
+keep|Write the mail to Ben. I want to check it before you send it.
+keep|Write a post about the lake. I’ll post it myself.
+keep|let me see it first, then send it
+keep|Write a post that says “Send it to everybody!”, but do not publish it yet
+keep|type hello to Kim but do not press return
+keep|Write a reply and leave it for me to send
+keep|Reply to Ben, no sending yet
+keep|write up a post on the trip and stop before posting it
+keep|answer her but show it to me before it goes out
+keep|Write it up, don’t share it yet
+keep|Write to Ana, do not send or post it
+keep|Entwirf eine Mail an Ana
+keep|Schreib Ana, dass ich komme, aber schick es noch nicht ab
+keep|Écris un brouillon pour Ana
+keep|Écris à Ana, mais ne l’envoie pas encore
+keep|Escribe a Ana, pero no lo envíes todavía
+keep|Scrivi una bozza per Ana
+keep|Napisz maila do Anny, ale jeszcze nie wysyłaj
+keep|Напиши Ане, но пока не отправляй
+keep|अना को मेल लिखो, अभी मत भेजो
+keep|আনাকে লেখো, এখনই পাঠিও না
+keep|给安娜写封邮件，先不要发送
+keep|アナにメールを書いて、まだ送信しないで
+keep|안나에게 메일을 써줘, 아직 보내지 마
+keep|Draft an answer for the council, please.
+keep|Write something nice about the band, but I'll be the one who posts it.
+keep|Write the mail to HR and leave it there, I need to sleep on it.
+keep|Write a tweet about the strike but hold off posting until I tell you.
+keep|Write a reply to Mona. Show me before you send anything.
+keep|Put together an apology to the client, but nothing goes out without my okay.
+keep|Write back to Felix, but please don't send it, I'm not sure yet.
+keep|Type a message to Greta and don't press enter.
+keep|Prepare the post for tomorrow, I'll publish it then.
+keep|Write a caption for the photo, no need to post it.
+keep|Write an e-mail to the tax office, I still have to add the number before it goes.
+keep|Write a long post on the election and keep it as a draft.
+keep|Sketch out a reply to the lawyer, not for sending yet.
+keep|Compose the mail only, don't send.
+keep|Write a message to Paul, but ask me before sending.
+keep|Fill out the visa form, but let me submit it.
+keep|Write the review but wait for my go before posting.
+keep|Start a thread about the film, just don't publish it.
+keep|Write a mail to my ex, and whatever you do, don't send it.
+keep|Write the answer, then stop. I'll send it.
+keep|Write a mail to the club; I want to go over it first.
+keep|Draft me an invitation that says I'll send the address later.
+keep|Create a draft mail to Lena about Friday.
+keep|Open Mail and write Karl that I accept, but leave sending to me.
+keep|Schreib einen Kommentar, aber nicht posten.
+keep|Bereite eine Mail an die Schule vor, ich schaue sie mir vorher an.
+keep|Schreib Anna zurück, abschicken mache ich selbst.
+keep|Écris la réponse à Luc mais montre-la-moi d'abord.
+keep|Redacta un borrador de respuesta para el seguro.
+keep|Prepara una risposta a Sara, ma non mandarla.
+keep|Напиши ответ Олегу, но не отправляй.
+keep|Schrijf een bericht aan Tom, maar verstuur het nog niet.
+keep|Write Hannah a message about the cake but don't send it.
+keep|Write my boss that I'm stuck in traffic. Wait, don't send that yet.
+keep|Compose a reply to the landlord, I need to check the numbers before you send it.
+keep|Can you write a letter to my dad and leave it as a draft?
+keep|Write a LinkedIn post about the new job. Don't publish it, I want my wife to read it.
+keep|Write something for the group and show it to me before posting.
+keep|Write an answer to Julia, but I'd like to read it first.
+keep|Make me a draft for support about the broken form.
+keep|Write Zoe a note, don't send it though.
+keep|Write my sister a birthday message and let me approve it before it's sent.
+keep|Reply to Martin's comment but hold it back for now.
+keep|Write the tweet but do not tweet it.
+keep|Type the answer into the box and leave the sending to me.
+keep|Write a mail to the plumber, but please just leave it there, unsent.
+keep|Open a new post and write that we're closed tomorrow, but don't click post.
+keep|Write the offer as a draft, I'll look at it tonight.
+keep|Write the complaint, but under no circumstances send it.
+keep|Write to Mrs Lang that I agree, and let me check it over before you hit send.
+keep|Just draft it.
+keep|Prepare a mail to all parents. Do not send.
+keep|Write it, but nothing should be sent yet.
+keep|Write back to Ben, and wait for my okay.
+keep|Write an invitation for Saturday, then let me have a look before it goes out.
+keep|I need a draft of a resignation letter in Mail.
+keep|Schreib meiner Schwester eine Mail, aber schick sie noch nicht los.
+keep|Schreib einen Post für Facebook, ich will ihn erst sehen.
+keep|Écris un post pour la page, mais ne le publie pas encore.
+keep|Escribe un mensaje para Pablo y enséñamelo antes de enviarlo.
+keep|Scrivi a Marco, ma fammelo leggere prima.
+keep|Napisz wiadomość do Kasi, ale jej nie wysyłaj.

@@ -3,7 +3,7 @@ import Foundation
 /** A made-up phone for the tests and for trying the app without touching anybody's own things. Nothing leaves it. */
 public actor MadeUpPhone: Hands {
     public private(set) var calendar: [Happening]; public private(set) var reminders: [Note]; public private(set) var ticked: [String] = []
-    public private(set) var opened: [String] = [], sheets: [String] = [], clipboard = "", shortcuts: [String] = []
+    public private(set) var opened: [String] = [], pages: [String] = [], sheets: [String] = [], shown: [String] = [], clipboard = "", shortcuts: [String] = []
     public var answer: Sheet = .sent; let contacts: [Person]; let cannot: Set<String>; let page: String; let picture: Picture?; let slow: Double; let deaf: Bool
     public init(calendar: [Happening] = [], reminders: [Note] = [], contacts: [Person] = [], cannot: Set<String> = [], page: String = "", picture: Picture? = nil, slow: Double = 0, deaf: Bool = false) { self.calendar = calendar; self.reminders = reminders; self.contacts = contacts; self.cannot = cannot; self.page = page; self.picture = picture; self.slow = slow; self.deaf = deaf }
     public func answers(_ s: Sheet) { answer = s }
@@ -26,12 +26,13 @@ public actor MadeUpPhone: Hands {
     public func bells() async throws -> [Bell] { rings }
     public func silence(_ id: String) async throws { rings.removeAll { $0.id == id } }
     public func people(_ name: String) async throws -> [Person] { contacts.filter { Words.flat($0.name).contains(Words.flat(name)) } }
+    public func show(_ text: String) async { shown.append(text) }
     public func message(to: String, text: String) async throws -> Sheet { try await nap(); sheets.append("message \(to): \(text)"); return answer }
     public func mail(to: String, subject: String, text: String) async throws -> Sheet { sheets.append("mail \(to) | \(subject) | \(text)"); return answer }
     public func open(_ url: URL) async -> Bool { if cannot.contains(where: url.absoluteString.hasPrefix) { return false }; opened.append(url.absoluteString); return true }
     public func shortcut(_ name: String, input: String?) async throws -> String { shortcuts.append(name); return "ok" }
     public func picture(camera: Bool) async throws -> Picture? { picture }
-    public func page(_ url: URL) async throws -> String { page }
+    public func page(_ url: URL) async throws -> String { pages.append(url.absoluteString); return page }
     public func copy(_ text: String) async { clipboard = text }
 }
 

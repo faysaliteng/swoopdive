@@ -26,6 +26,12 @@ import Testing
         let (o, t) = await stopped(d, client("anthropic", wire), "Write to him", when: { if case .step = $0 { return true }; return false })
         #expect(o == .stopped("")); #expect(t < 0.1, "\(t) s"); #expect(wire.requests.count == 1, "it went on by itself")
     }
+    /** The shared rules hang, and an answer of them is given two seconds: a stop waits for none of it. */
+    @Test func whileTheRulesHang() async {
+        let hangs = "function swoopRules() { var n = 0; var end = Date.now() + 1500; while (Date.now() < end) n++; return '{}'; }"
+        func one(_ stopAt: Double, _ wire: Script, _ phone: MadeUpPhone = MadeUpPhone()) async -> (Outcome, Double) { let d = Desk(system: "S", doer: Doer(hands: phone, own: OwnShelf(shelf()), zone: UTC), zone: UTC, now: { at("2027-01-01T09:00") }, nap: { _ in }, rules: { Gate(rules: hangs) }), asked = OSAllocated(); Task { try? await Task.sleep(for: .seconds(stopAt)); asked.mark(); await d.stop() }; let o = await d.order("Write to him", brain: client("anthropic", wire)) { _ in }; return (o, asked.since()) }
+        let wire = Script([.init(lines: claude("Hello"))]); let (o, t) = await one(0.3, wire); #expect(o == .stopped("")); #expect(t < 0.1, "\(t) s"); #expect(wire.requests.isEmpty, "nobody was asked any more")
+    }
     @Test func inTheThreeSeconds() async {
         let phone = MadeUpPhone(calendar: [Happening(id: "E1", title: "Dentist", start: at("2027-01-02T10:00"), end: at("2027-01-02T11:00"))])
         let wire = Script([.init(lines: claude(step: ("t1", "calendar_delete", ["id": "E1"]))), .init(lines: claude("Gone."))]); let d = desk(phone)

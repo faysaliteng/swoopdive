@@ -34,6 +34,12 @@ public enum Words {
         }
         return false
     }
+    /** The answer to a question with yes or no, as the whole of what was said; nil: it is neither. Kept small on purpose: the shared rules know more, and take its place. */
+    public static func answer(_ text: String, name: String = "") -> Bool? {
+        let t = flat(called(text, name) ?? text); if only(t, YES) { return true }; return only(t, NO) ? false : nil
+    }
+    static let YES: Set<String> = Set(["yes", "yeah", "yep", "ok", "okay", "sure", "go ahead", "do it", "yes do it", "ja", "jawohl", "ja mach das", "mach das", "oui", "vas-y", "d'accord", "sí", "si", "dale", "claro", "sì", "sim", "tak", "да", "давай", "evet", "tamam", "হ্যাঁ", "হ্যা", "জি", "हाँ", "हां", "जी", "نعم", "はい", "是", "好", "好的", "네"].map(flat))
+    static let NO: Set<String> = Set(["no", "nope", "no thanks", "don't", "don't do it", "better not", "nein", "nee", "lieber nicht", "nein danke", "non", "non merci", "no gracias", "não", "nie", "нет", "не надо", "hayır", "না", "नहीं", "لا", "いいえ", "不", "不要", "아니요"].map(flat))
     public static func isGoOn(_ text: String) -> Bool { only(flat(text), goOns) }
 
     /** "Hey Alex, what is on today?" → "what is on today?"; nil when the name does not stand at the beginning. The name alone gives "". */

@@ -32,16 +32,17 @@ public struct Tool: Sendable, Equatable {
         Tool("calendar_change", "Changes an entry that calendar_look has found. What is left out stays.", [Field("id", "its id", must: true), Field("title", "the new title"), Field("start", WHEN), Field("end", WHEN), Field("place", "where"), Field("notes", "more about it")]),
         Tool("calendar_delete", "Deletes an entry that calendar_look has found.", small: true, [Field("id", "its id", must: true)]),
         Tool("reminders_look", "Reads the reminders that are still open.", small: true, [Field("words", "only those with these words"), Field("done", "true: those that are done", .yes)]),
-        Tool("reminder_add", "Makes a reminder.", small: true, [Field("title", "what to remember", must: true), Field("due", "\(WHEN); left out: no time"), Field("notes", "more about it")]),
+        Tool("reminder_add", "Makes a reminder.", small: true, [Field("title", "what to remember", must: true), Field("due", "\(WHEN), or only the day; left out: no time"), Field("days", "to come back every week on these days, like “mon, wed”; due is the first time"), Field("notes", "more about it")]),
         Tool("reminder_done", "Ticks off a reminder that reminders_look has found.", small: true, [Field("id", "its id", must: true)]),
         Tool("reminder_delete", "Deletes a reminder that reminders_look has found.", [Field("id", "its id", must: true)]),
-        Tool("alarm_set", "Sets an alarm or a timer on the iPhone: it rings even when the phone is silent. Either at a time or in some minutes.", small: true, [Field("at", WHEN), Field("minutes", "instead of a time: in how many minutes", .number), Field("title", "what it is for")]),
+        Tool("alarm_set", "Sets an alarm or a timer on the iPhone: it rings even when the phone is silent. Either at a time or in some minutes.", small: true, [Field("at", WHEN), Field("minutes", "instead of a time: in how many minutes", .number), Field("seconds", "and seconds", .number), Field("days", "to ring every week on these days, like “mon, wed”; at is the first time"), Field("title", "what it is for")]),
         Tool("alarms_look", "Reads the alarms and timers that you have set. Those of the Clock app you do not see.", []),
         Tool("alarm_delete", "Takes away an alarm that alarms_look has found.", [Field("id", "its id", must: true)]),
-        Tool("contacts_look", "Finds people in the contacts: numbers and mail addresses.", small: true, [Field("name", "a name or a part of it", must: true)]),
-        Tool("message_write", "Opens a message with this text in it. It is not sent by this: the user presses Send, that is Apple's rule. The answer says what became of it.", small: true, [Field("to", "a number, or a mail address for iMessage; find it with contacts_look", must: true), Field("text", "the message", must: true), Field("with", "the app; messages if the user names none", .one(["messages", "whatsapp", "telegram"]))]),
-        Tool("mail_write", "Opens a mail with this text in it. The user presses Send, that is Apple's rule. The answer says what became of it.", [Field("to", "the address", must: true), Field("subject", "the subject"), Field("text", "the mail", must: true)]),
-        Tool("call", "Calls a number. The iPhone asks the user once more before it rings.", small: true, [Field("number", "the number", must: true), Field("with", "phone if the user says nothing else", .one(["phone", "facetime"]))]),
+        Tool("contacts_look", "Finds people in the contacts. Instead of a number or a mail address you get a mark like P3; give the mark to the other steps.", small: true, [Field("name", "a name or a part of it", must: true)]),
+        Tool("contact_show", "Shows the user the number or the address behind a mark. You do not see it.", small: true, [Field("mark", "like P3", must: true)]),
+        Tool("message_write", "Opens a message with this text in it. It is not sent by this: the user presses Send, that is Apple's rule. The answer says what became of it.", small: true, [Field("to", "the mark of a person, like P3, from contacts_look; or a number that the user said", must: true), Field("text", "the message", must: true), Field("with", "the app; messages if the user names none", .one(["messages", "whatsapp", "telegram"]))]),
+        Tool("mail_write", "Opens a mail with this text in it. The user presses Send, that is Apple's rule. The answer says what became of it.", [Field("to", "the mark of a person, like P3, from contacts_look; or an address that the user said", must: true), Field("subject", "the subject"), Field("text", "the mail", must: true)]),
+        Tool("call", "Calls a number. The iPhone asks the user once more before it rings.", small: true, [Field("number", "the mark of a person, like P3, from contacts_look; or a number that the user said", must: true), Field("with", "phone if the user says nothing else", .one(["phone", "facetime"]))]),
         Tool("open", "Opens a web page or an app. What happens inside another app, you neither see nor do.", small: true, [Field("what", "a web address, or the name of an app", must: true)]),
         Tool("route", "Opens the map with the way to a place.", [Field("to", "a place or an address", must: true), Field("by", "how", .one(["car", "foot", "train", "bike"]))]),
         Tool("shortcut_run", "Runs one of the user's own shortcuts from Apple's Shortcuts app, by its exact name, and brings back its result.", [Field("name", "its name", must: true), Field("input", "text that it gets")]),
@@ -55,7 +56,7 @@ public struct Tool: Sendable, Equatable {
         Tool("setting", "Changes one of your own settings, for example your name.", small: true, [Field("what", "which", .one(["own_name", "user_name", "speak", "speed", "pause", "language"]), must: true), Field("value", "own_name: what you, the assistant, are called; speak: on or off; speed: 0.5 to 1.5; pause: seconds of silence before an order counts as finished, 0.5 to 10; language: like en-US or de-DE; user_name: what the user is called", must: true)]),
         Tool("chat", "Begins a new talk, or deletes this one or all of them.", [Field("do", "what", .one(["new", "delete_this", "delete_all"]), must: true)]),
     ]
-    public static func named(_ n: String) -> Tool? { all.first { $0.name == n } }
+    public static func named(_ n: String) -> Tool? { all.first { $0.name == n } ?? web.first { $0.name == n } }
 
     /** What is wrong with the arguments; nil if nothing is. */
     public func wrong(_ a: JSONValue) -> String? {

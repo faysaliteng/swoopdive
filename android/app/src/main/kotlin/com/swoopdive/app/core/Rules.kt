@@ -5,11 +5,14 @@ enum class Mode { ASK, AUTO }
 /** What the rules say about a step before it is done. */
 sealed interface Verdict {
     data object Go : Verdict
-    /** The person is asked; [pay]: in both modes. */
-    data class Ask(val why: Why, val what: String) : Verdict { val pay get() = why == Why.PAY }
+    /** The person is asked; [pay]: in both modes. [again]: the yes counts only for [text] going to [to]; afterwards the screen is read anew and this says what holds then. */
+    data class Ask(val why: Why, val what: String, val seconds: Int = 0, val to: String = "", val text: String = "", val again: ((Screen) -> Verdict)? = null) : Verdict { val pay get() = why == Why.PAY }
+    /** Not for SwoopDive: the page is given to the person, who hears [says]. The AI is told [why]. Only in a build for a store. */
+    data class Theirs(val why: String, val says: String) : Verdict
     /** Not done, and the AI is told why. */
     data class No(val why: String) : Verdict
-    enum class Why { SEND, DELETE, PAY, ERASE }
+    /** OWN: SwoopDive itself is to ask less than now. */
+    enum class Why { SEND, DELETE, PAY, ERASE, OWN }
 }
 
 /** Whose window is in front. */
@@ -24,25 +27,29 @@ sealed interface Zone {
 }
 
 /**
- * The rules the hands keep, whatever the AI writes: nothing is paid for without a yes, a password manager is not touched, no password is typed that the person
- * did not give, the questions of the system about permissions are the person's, and SwoopDive changes nothing about itself.
+ * The rules the hands keep, whatever the AI writes: nothing is paid for that the person did not order, and before it is paid they have three seconds or are asked;
+ * a draft is not sent; a password manager is not touched, no password is typed that the person did not give, and SwoopDive changes nothing about itself.
+ * [answers]: the person lets SwoopDive answer what the phone itself asks (may this app use the camera?). [payAsk]: every payment waits for their yes.
  */
-class Rules(private val ownPackage: String, private val ownName: String = "SwoopDive", private val managers: (String) -> Boolean = { false }) {
+class Rules(private val ownPackage: String, private val ownName: String = "SwoopDive", val answers: Boolean = false, private val payAsk: Boolean = false, private val managers: (String) -> Boolean = { false }) {
 
     fun zone(s: Screen): Zone {
         if (s.locked) return Zone.Locked
         val pkg = s.pkg; val page = "${s.activity} ${s.title}"
         if (pkg == ownPackage) return Zone.Own
-        if (SYSTEM.any { pkg == it || pkg.startsWith("$it.") } || SYSTEM_ENDS.containsMatchIn(pkg)) return Zone.System
         if (SYSTEM_PAGES.containsMatchIn(s.activity)) return Zone.System
+        if (QUESTIONS.containsMatchIn(pkg) || QUESTION_PAGES.containsMatchIn(s.activity)) return if (answers && !aboutMe(s)) Zone.Free else Zone.System
+        if (SYSTEM.any { pkg == it || pkg.startsWith("$it.") }) return Zone.System
         // A page of its own that the system puts in front (not its bars and not the notices) is a question: recording the screen, a computer on the cable.
-        if (pkg == "com.android.systemui" && s.front?.system == false) return Zone.System
+        if (pkg == "com.android.systemui" && s.front?.system == false) return if (answers && !aboutMe(s)) Zone.Free else Zone.System
         manager(pkg)?.let { return Zone.Passwords(it) }
         if (PASSWORD_PAGES.containsMatchIn(s.activity) && (pkg.startsWith("com.google.android.gms") || pkg.contains("settings"))) return Zone.Passwords("The password page of this phone")
         if (settings(pkg) && about(s, page)) return Zone.Own
         return Zone.Free
     }
 
+    /** What SwoopDive itself may do is never its own to answer. */
+    private fun aboutMe(s: Screen): Boolean { val own = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(ownName) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE); return own.containsMatchIn(s.title) || s.things.any { own.containsMatchIn(it.words) } }
     private fun settings(pkg: String) = pkg.endsWith(".settings") || pkg.contains(".settings.") || pkg.contains("securitycenter") || pkg.contains("safetycenter")
     /** A page of the settings about SwoopDive: its name is the title, or stands above everything that can be pressed. */
     private fun about(s: Screen, page: String): Boolean {
@@ -57,27 +64,36 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
     /** Does this order to open an app mean a password manager? */
     fun managerNamed(app: String): Boolean = MANAGER_NAMES.containsMatchIn(app.trim())
 
-    /** [target]: what lies under the place, or bears the name. [said]: what the AI called it. */
-    fun click(s: Screen, target: Thing?, said: String, mode: Mode): Verdict {
+    /** [target]: what lies under the place, or bears the name. [said]: what the AI called it. [given]: everything the person said in this job; null: not known. */
+    fun click(s: Screen, target: Thing?, said: String, mode: Mode, given: Given? = null): Verdict {
         val own = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(ownName) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
         if (settings(s.pkg) && target != null && own.containsMatchIn(target.words)) return Verdict.No("this belongs to SwoopDive itself, and SwoopDive changes nothing about its own permissions; that is the person's")
         val words = label(target).ifEmpty { said }
-        if (pays(s, target, said)) return Verdict.Ask(Verdict.Why.PAY, words)
+        if (given != null && target?.field != true) given.sending.shop(s, words, pays(s, target, said))?.let { return it }
+        if (pays(s, target, said)) return Verdict.Ask(Verdict.Why.PAY, words, paySeconds(mode, given))
+        if (given != null && target?.field != true) { val goes = sends(target, said); given.sending.may(s, if (target?.name == "" && !goes) "" else words, goes, words)?.let { return it } }
         if (target != null && ERASE.containsMatchIn(words)) return Verdict.Ask(Verdict.Why.ERASE, words)
         if (mode == Mode.ASK) {
             if (sends(target, said)) return Verdict.Ask(Verdict.Why.SEND, words)
             if (deletes(s, target, said)) return Verdict.Ask(Verdict.Why.DELETE, words)
-        }
+        } else if (given != null && deletes(s, target, said) && !given.wipes) return Verdict.Ask(Verdict.Why.DELETE, words, SECONDS)
         return Verdict.Go
     }
 
+    /** What the person ordered to be bought is bought after three seconds in Auto; anything else that costs money waits for their yes. */
+    private fun paySeconds(mode: Mode, given: Given?) = if (mode == Mode.AUTO && !payAsk && given != null && given.buys) SECONDS else 0
+
     /** Enter: in a chat it sends, on a page where one pays it may pay. */
-    fun enter(s: Screen, mode: Mode): Verdict {
-        val f = s.focus
-        if (paying(s) && (f == null || !FIND.containsMatchIn("${f.name} ${f.viewId}"))) return Verdict.Ask(Verdict.Why.PAY, "Enter")
-        if (mode == Mode.ASK && f != null && !FIND.containsMatchIn("${f.name} ${f.viewId}") && CHAT_FIELD.containsMatchIn("${f.name} ${f.viewId}") && !BODY.containsMatchIn("${f.name} ${f.viewId}")) return Verdict.Ask(Verdict.Why.SEND, "Enter")
-        return Verdict.Go
+    fun enter(s: Screen, mode: Mode, given: Given? = null): Verdict {
+        val f = s.focus; val find = f != null && finds(f); val goes = entersSend(s)
+        if (paying(s) && !find) { given?.sending?.shop(s, "Enter", true)?.let { return it }; return Verdict.Ask(Verdict.Why.PAY, "Enter", paySeconds(mode, given)) }
+        if (given != null && !find && (f == null || !BODY.containsMatchIn("${f.name} ${f.viewId}"))) given.sending.may(s, "", goes)?.let { return it }
+        return if (goes && mode == Mode.ASK) Verdict.Ask(Verdict.Why.SEND, "Enter") else Verdict.Go
     }
+    /** Is this a field to search with, or for an address? */
+    fun finds(f: Thing) = FIND.containsMatchIn("${f.name} ${f.viewId}")
+    /** Does Enter send here, as in a chat? */
+    fun entersSend(s: Screen): Boolean { val f = s.focus ?: return false; return !finds(f) && CHAT_FIELD.containsMatchIn("${f.name} ${f.viewId}") && !BODY.containsMatchIn("${f.name} ${f.viewId}") }
 
     /** [given]: everything the person wrote or said in this talk. */
     fun type(field: Thing?, text: String, given: List<String>): Verdict {
@@ -101,6 +117,8 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
     fun deletes(s: Screen, t: Thing?, said: String): Boolean {
         if (t != null && plain(t)) return false
         if (keypad(s)) return false // there "delete" takes back a digit
+        // "Do you want to uninstall this app?" with an OK under it.
+        if (QUESTIONS.containsMatchIn(s.pkg) && t != null && YES.matches(t.name.trim()) && s.things.any { !it.control && DELETE.containsMatchIn(it.name) }) return true
         val l = label(t)
         if (t != null && t.name.isEmpty()) return DELETE_ID.containsMatchIn(t.viewId) || few(said, 5) && DELETE.containsMatchIn(said)
         return few(l.ifEmpty { said }, 6) && DELETE.containsMatchIn(l.ifEmpty { said }) && !HARMLESS.containsMatchIn(l)
@@ -131,11 +149,14 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
     companion object {
         private val I = RegexOption.IGNORE_CASE
         /** Apps of the system that ask who may do what, install, remove, or hand out what is kept. */
-        private val SYSTEM = listOf("com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.android.packageinstaller", "com.google.android.packageinstaller", "com.samsung.android.permissioncontroller",
-            "com.samsung.android.packageinstaller", "com.miui.packageinstaller", "com.android.vpndialogs", "com.android.credentialmanager", "com.google.android.credentialmanager", "com.android.companiondevicemanager", "com.android.certinstaller", "com.android.keychain", "com.android.managedprovisioning")
-        private val SYSTEM_ENDS = Regex("\\.(?:permissioncontroller|packageinstaller)$", I)
-        /** Pages of other system apps that do the same: the start of a screen recording, USB debugging, device admins, the lock of the screen. */
-        private val SYSTEM_PAGES = Regex("MediaProjection|UsbDebugging|UsbPermission|UsbConfirm|GrantPermission|RequestPermission|DeviceAdminAdd|ConfirmLock|ConfirmDevice|ConfirmCredential|BiometricPrompt|ChooseLock|AccessibilityServiceWarning|RequestRole|SlicePermission", I)
+        private val SYSTEM = listOf("com.android.credentialmanager", "com.google.android.credentialmanager", "com.android.certinstaller", "com.android.keychain", "com.android.managedprovisioning")
+        /** What an app may do, what is installed or removed, a VPN, a device that wants to connect: SwoopDive answers these when the person lets it. */
+        private val QUESTIONS = Regex("\\.(?:permissioncontroller|packageinstaller)(?:\\.|$)|^com\\.android\\.(?:vpndialogs|companiondevicemanager)(?:\\.|$)", I)
+        private val QUESTION_PAGES = Regex("MediaProjection|GrantPermission|RequestPermission|RequestRole|SlicePermission", I)
+        private val YES = Regex("ok|okay|yes|ja|oui|sí|si|sim|sì|tak|да|так|evet|हाँ|ठीक है|হ্যাঁ|ঠিক আছে|نعم|حسن[اً]*|确定|確定|はい|확인", I)
+        const val SECONDS = 3
+        /** Who may control the whole phone, and its lock: that stays the person's in any case. */
+        private val SYSTEM_PAGES = Regex("UsbDebugging|UsbPermission|UsbConfirm|DeviceAdminAdd|ConfirmLock|ConfirmDevice|ConfirmCredential|BiometricPrompt|ChooseLock|AccessibilityServiceWarning", I)
         private val PASSWORD_PAGES = Regex("password|credential|passkey", I)
         val MANAGERS = linkedMapOf(
             "com.onepassword.android" to "1Password", "com.agilebits.onepassword" to "1Password", "com.x8bit.bitwarden" to "Bitwarden", "com.bitwarden" to "Bitwarden", "com.callpod.android_apps.keeper" to "Keeper",

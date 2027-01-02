@@ -3,7 +3,7 @@ import XCTest
 /** The whole app, by finger and eye, with an AI that reads from a script. */
 @MainActor final class AppTests: XCTestCase {
     private var app: XCUIApplication!, server: Server!; nonisolated private let springboard = "com.apple.springboard"
-    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launchEnvironment["SWOOP_BEAT"] = "1"; app.launch() }
+    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launchEnvironment["SWOOP_BEAT"] = "1"; app.launchEnvironment["SWOOP_REPORT"] = "http://127.0.0.1:\(server.port)/report"; app.launch() }
     override func tearDown() async throws { server.stop(); app.terminate() }
 
     private func see(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
@@ -13,8 +13,24 @@ import XCTest
     private func allow() { let b = XCUIApplication(bundleIdentifier: springboard).buttons; for t in ["Allow Full Access", "Allow", "OK", "Continue"] where b[t].exists { b[t].tap(); return } }
     /** A slow machine sometimes loses a tap: the field must really have the keyboard before something is typed. */
     private func type(_ t: String, _ e: XCUIElement) { for _ in 0..<5 { e.tap(); if (e.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }; usleep(700_000) }; e.typeText(t) }
+    /** The page with the questions: Continue, and then each of Apple's own questions is answered as the test wants it. Returns what was asked, in that order. */
+    @discardableResult private func doors(_ yes: (String) -> Bool = { _ in true }, stopAfter: Int = 99) -> [String] {
+        let go = app.buttons["continue"]; wait(go, 10, "the page with the questions"); XCTAssert(go.isHittable); go.tap(); var asked: [String] = []; let board = XCUIApplication(bundleIdentifier: springboard), end = Date().addingTimeInterval(90)
+        while Date() < end, asked.count < stopAfter {
+            let a = board.alerts.firstMatch; if !a.waitForExistence(timeout: 1) { if app.staticTexts["called"].exists { break }; continue }
+            let t = a.label; let l = a.buttons.allElementsBoundByIndex.map(\.label); asked.append(t); print("QUESTION: \(t) \(l)"); if asked.count == stopAfter { break }
+            let no = l.first { $0.hasPrefix("Don") || $0.hasPrefix("Not") }, b = yes(t) ? ["Allow Full Access", "Allow", "OK", "Continue"].first(where: l.contains) : no; guard let b else { XCTFail("no button for \(t): \(l)"); return asked }
+            a.buttons[b].tap(); _ = a.waitForNonExistence(timeout: 5)
+            if b == "Continue" { for place in [board, app!] { let all = place.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share All' OR label BEGINSWITH 'Allow Full'")).firstMatch; if all.waitForExistence(timeout: 4) { print("QUESTION: then \(all.label)"); all.tap(); break } } } // contacts: all of them or only some
+        }
+        return asked
+    }
+    private func forgetAnswers() { app.terminate(); for r: XCUIProtectedResource in [.microphone, .calendar, .reminders, .contacts] { app.resetAuthorizationStatus(for: r) } }
     private func begin(name: String = "Nova", key: String = "good-key", at: String = "v1") {
-        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name)
+        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type(name, n); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); XCTAssertEqual(app.staticTexts["called"].label, name); service(key: key, at: at)
+    }
+    /** The made-up AI on this machine is chosen and its key tried. */
+    private func service(key: String = "good-key", at: String = "v1") {
         if !app.buttons["choose"].waitForExistence(timeout: 3) { app.buttons["Settings"].tap(); the("ai").tap() } else { app.buttons["choose"].tap() } // where Apple's own model is there, it is already chosen
         let o = app.buttons["Another service"]; wait(o); o.tap(); let a = app.textFields["address"]; for _ in 0..<4 where !a.isHittable { app.swipeUp() }; type("http://127.0.0.1:\(server.port)/\(at)", a); let k = app.secureTextFields["key"]; type(key, k); app.buttons["use"].tap()
     }
@@ -56,17 +72,133 @@ import XCTest
         give("Make room tomorrow"); wait(the("pause")); answer("Deleted: Lunch with Lena"); let s = server.took("calendar_delete") ?? 0; print("SCREEN: deleted \(s) s after the step came"); XCTAssertGreaterThanOrEqual(s, 3); XCTAssertLessThan(s, 8); see("8 Deleted")
     }
     func testTruthNameAndMemory() {
-        begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest"); give("Wake me tomorrow at seven"); answer("Alarms:", 25); print("ALARM: \(app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label BEGINSWITH 'Alarms:'")).firstMatch.label)"); if #unavailable(iOS 27) { answer("Get up [id A") }; see("9 Alarm"); give("Remind me tomorrow evening to water the plants"); answer("Water the plants", 25) // no message, no such app on the test device: it says so
+        begin(); home(); give("Write to Ana that I am late", agree: true); answer("not set up to send a message"); give("Open Spotify"); answer("could not be opened"); see("9 Honest"); give("I have to get up at seven tomorrow"); answer("Alarms:", 25); print("ALARM: \(app.staticTexts.matching(NSPredicate(format: "identifier == 'answer' AND label BEGINSWITH 'Alarms:'")).firstMatch.label)"); if #unavailable(iOS 27) { answer("Get up [id A") }; see("9 Alarm"); give("Remind me tomorrow evening to water the plants"); answer("The reminder is set: “water the plants”", 25) // no message, no such app on the test device: it says so
         give("From now on you are called Mira"); answer("From now on I am called Mira"); XCTAssertEqual(app.staticTexts["called"].label, "Mira"); give("Remember that I drink my coffee black"); answer("Remembered")
         app.terminate(); app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); wait(app.staticTexts["called"], 10, "the first page came again"); XCTAssertEqual(app.staticTexts["called"].label, "Mira")
         give("Are you there?"); answer("You said: Are you there?"); let system = ((server.questions.last?["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""; XCTAssert(system.contains("Drinks coffee black") && system.contains("You are Mira"))
         app.buttons["Talks"].tap(); wait(app.staticTexts["Write to Ana that I am late"]); see("10 Talks"); app.staticTexts["Write to Ana that I am late"].tap(); answer("Remembered"); app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("11 Settings"); app.swipeUp(); see("12 Settings below")
     }
+    /** The agreement is taken back: the next order asks again, and until then the service sees nothing. */
+    /** No key, no agreement, no AI: what somebody sees who only wants to look, and what App Review gets. */
+    func testTheDemo() {
+        wait(app.staticTexts["Hello. What do you want to call me?"]); let n = app.textFields["name"]; type("Nova", n); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"])
+        if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() } else { app.buttons["Settings"].tap(); the("ai").tap(); let d = app.buttons["Demo, without an AI"]; for _ in 0..<4 where !d.isHittable { app.swipeUp() }; d.tap(); app.buttons["use-demo"].tap(); home() } // where Apple's model is there, it comes first
+        wait(the("ai-line")); XCTAssertEqual(the("ai-line").label, "This is the demo: fixed orders and fixed answers. No AI is behind it."); see("19 The demo"); app.buttons["Put a demo meeting into tomorrow at three"].firstMatch.tap(); answer("is in your calendar tomorrow from 15:00 to 16:00"); XCTAssertFalse(app.alerts.buttons["Agree"].exists, "nothing leaves the iPhone, so there is nothing to agree to")
+        give("Make room tomorrow"); wait(app.buttons["round-stop"].firstMatch); see("20 The demo deletes"); answer("is deleted"); give("What is the capital of France?"); answer("This is the demo, and I know only"); XCTAssertEqual(server.questions.count, 0)
+    }
+    /** What the iPhone can do by itself needs no AI, no key and no agreement, and nobody hears of it. */
+    func testPlainOrders() {
+        wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); if app.buttons["choose"].waitForExistence(timeout: 3) { wait(app.buttons["What is on my calendar today?"]); see("21 Without an AI"); app.buttons["What is on my calendar today?"].tap() } else { give("What is on my calendar today?") }; answer("your calendar"); give("Remind me tomorrow at nine to water the plants"); answer("The reminder is set: “water the plants”", 25); give("Set a timer for ten minutes"); if #available(iOS 27, *) { answer("") } else { answer("The timer is running") }
+        see("22 Plain orders"); XCTAssertFalse(app.alerts.buttons["Agree"].exists, "nothing leaves the iPhone, so there is nothing to agree to"); if app.buttons["Choose an AI"].exists { give("What is the capital of France?"); wait(the("notice")); XCTAssert(the("notice").label.contains("Without one I only do plain orders"), the("notice").label) }; XCTAssertEqual(server.questions.count, 0)
+    }
+    /** The AI works on a website: asked once whether it may, and before every text that goes out; paying stays with the person. */
+    func testTheAIWorksOnAPage() {
+        app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); begin(); home(); func sent() -> [String] { server.pages.filter { $0.contains("/sent") || $0.contains("/paid") } }; func question(_ part: String) { let q = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'question' AND label CONTAINS %@", part)).firstMatch; wait(q, 20, the("question").exists ? the("question").label : "no question") }; func told(_ part: String) { wait(app.staticTexts.matching(NSPredicate(format: "identifier == 'web-told' AND label CONTAINS %@", part)).firstMatch, 30, the("web-told").exists ? the("web-told").label : "nothing told") }
+        give("Ask the shop when it opens", agree: true); question("work in SwoopDive's browser"); XCTAssert(server.pages.isEmpty, "a page was opened before the yes"); see("50 May the AI use the browser"); app.buttons["yes"].tap(); question("Text: “Do you open at nine?”"); XCTAssert(the("question").label.contains("on 127.0.0.1"), the("question").label); see("51 The question before sending"); XCTAssertEqual(sent(), []); sleep(3); XCTAssertEqual(sent(), [], "no time makes a yes"); app.buttons["no"].tap(); told("Nothing went out"); XCTAssertEqual(sent(), []); see("52 Not sent"); app.buttons["web-close"].tap()
+        give("Ask the shop once more"); question("Text: “Do you open at nine?”"); app.buttons["yes"].tap(); told("Your question is sent."); XCTAssertEqual(sent(), ["/web/sent?Do%20you%20open%20at%20nine%3F"]); see("53 Sent"); app.buttons["web-close"].tap(); answer("Your question is sent.")
+        give("Pay at the shop"); wait(the("web-turn"), 30); XCTAssert(the("web-turn").label.contains("please pay here yourself"), the("web-turn").label); see("54 Your turn"); let n = server.questions.count; sleep(2); XCTAssertEqual(server.questions.count, n, "something went to the AI while it was the person's turn"); app.buttons["web-go-on"].tap(); told("I did not pay"); XCTAssertEqual(sent().count, 1, "\(sent())")
+    }
+    /** The person signs in, and the AI goes on afterwards. What was typed there is never told to it. */
+    func testSigningInIsThePersons() {
+        app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); begin(); home(); give("When does my parcel come?", agree: true); wait(the("question")); app.buttons["yes"].tap(); wait(the("web-turn"), 30); let web = app.webViews.firstMatch, f = web.secureTextFields.firstMatch; wait(f); let n = server.questions.count; type("mellonballs", f); web.buttons["Sign in"].tap(); wait(web.staticTexts["Your parcel comes on Friday."]); see("55 Signed in by hand"); let not = app.buttons["Not Now"]; if not.waitForExistence(timeout: 3) { not.tap() }
+        XCTAssertEqual(server.questions.count, n, "the AI went on before the person said so"); app.buttons["web-go-on"].tap(); let t = app.staticTexts.matching(NSPredicate(format: "identifier == 'web-told' AND label CONTAINS 'comes on Friday'")).firstMatch; wait(t, 30); for q in server.questions { let all = String(decoding: try! JSONSerialization.data(withJSONObject: q), as: UTF8.self); XCTAssertFalse(all.contains("mellonballs"), "the password went to the AI") }
+    }
+    /** Something that may pay waits for a yes, without a clock; a typed no is a no. */
+    func testAQuestionWaits() {
+        begin(); home(); give("Run my rent", agree: true); wait(the("question")); XCTAssertEqual(the("question").label, "Shall I run “Pay the rent”? It may pay something."); see("18 A question"); sleep(5); XCTAssert(the("question").exists, "no time makes a yes"); app.buttons["no"].tap(); answer("the user said no")
+        give("Run my rent"); wait(the("question")); give("no"); answer("the user said no"); give("Run my rent"); wait(the("question")); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(the("question").waitForNonExistence(timeout: 3)); wait(the("notice")); XCTAssert(the("notice").label.contains("Stopped before it was done"))
+    }
+    func testTheAgreementCanBeTakenBack() {
+        begin(); home(); give("Are you there?", agree: true); answer("You said: Are you there?"); let n = server.questions.count; XCTAssertEqual(n, 1)
+        app.buttons["Settings"].tap(); the("ai").tap(); let b = app.buttons["take-back"]; for _ in 0..<4 where !(b.exists && b.isHittable) { app.swipeUp() }; wait(b); see("27 Taking the agreement back"); XCTAssert(the("their-privacy").exists || app.buttons["take-back"].exists); b.tap(); XCTAssert(b.waitForNonExistence(timeout: 5)); home()
+        give("My secret is blue"); let no = app.alerts.buttons["Not now"]; wait(no); XCTAssertEqual(server.questions.count, n, "sent without an agreement"); no.tap(); wait(the("notice")); XCTAssertEqual(server.questions.count, n); give("Are you still there?", agree: true); answer("You said: Are you still there?"); XCTAssertEqual(server.questions.count, n + 1)
+    }
+    /** A bad answer is reported: every word is to be seen before, and only Send sends it. */
+    func testReportAnAnswer() {
+        begin(); home(); give("Are you there?", agree: true); answer("You said: Are you there?"); func open() { let m = app.buttons["answer-more"].firstMatch; wait(m, 15); m.tap(); let r = app.buttons["Report this answer"]; wait(r); r.tap() }
+        open(); let t = app.textViews["report"]; wait(t); let words = t.value as? String ?? ""; XCTAssertEqual(words, "Order:\nAre you there?\n\nAnswer:\nYou said: Are you there?"); see("28 Report"); app.buttons["Do not send"].tap(); XCTAssert(t.waitForNonExistence(timeout: 5)); XCTAssert(server.reports.isEmpty, "sent without Send")
+        open(); let s = app.buttons["report-send"]; for _ in 0..<3 where !(s.exists && s.isHittable) { app.swipeUp() }; s.tap(); wait(app.staticTexts["Thank you. Your report has arrived."]); XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'AKR-TEST2345' OR value CONTAINS 'AKR-TEST2345'")).firstMatch.exists); see("29 Report arrived")
+        XCTAssertEqual(server.reports.count, 1); let r = server.reports[0]; XCTAssertEqual(Set(r.keys), ["kind", "source", "type", "appVersion", "os", "summary"]); XCTAssertEqual(r["summary"] as? String, words); XCTAssertEqual((r["os"] as? [String: String])?["platform"], "ios")
+    }
     /** Not agreed: nothing may leave the phone. */
-    func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); b.tap(); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
+    func testNothingIsSentWithoutAgreement() { begin(); home(); give("My secret is blue"); let b = app.alerts.buttons["Not now"]; wait(b); let q = app.alerts.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " "); for t in ["web pages", "your own account", "18 or older"] { XCTAssert(q.contains(t), "\(t): \(q)") }; see("17 The question before the first word"); b.tap(); XCTAssertEqual(the("ai-line").label, "You are talking to an AI. It can be wrong: check what matters."); wait(the("notice")); XCTAssert(the("notice").label.contains("Nothing was sent")); sleep(1); XCTAssert(server.questions.isEmpty) }
+    /** Everything allowed, one question after the other, the microphone first. */
+    func testAllAllowed() {
+        forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.staticTexts["What I work with"]); see("20 What I work with"); for d in ["microphone", "calendar", "reminders", "contacts", "alarms"] { XCTAssert(the("door-\(d)").exists, d) }; XCTAssertFalse(app.buttons["Skip"].exists)
+        let asked = doors(); wait(app.staticTexts["called"]); see("21 Open after yes"); XCTAssert(asked.first?.contains("icrophone") == true, "\(asked)"); XCTAssertGreaterThanOrEqual(asked.count, 4, "\(asked)"); app.buttons["round-talk"].tap(); XCTAssertFalse(app.alerts["To talk with me I need the microphone"].waitForExistence(timeout: 2))
+    }
+    /** Runs late (by its name), because a no to alarms cannot be taken back by a test. Nothing allowed: the app opens all the same, typing works, and it says what is missing where it is missing. */
+    func testWithNothingAllowed() {
+        forgetAnswers(); defer { forgetAnswers() }; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); let asked = doors({ _ in false }); wait(app.staticTexts["called"], 10, "a no held up the start"); XCTAssertGreaterThanOrEqual(asked.count, 4, "\(asked)")
+        app.buttons["round-talk"].tap(); let a = app.alerts["To talk with me I need the microphone"]; wait(a); XCTAssert(a.buttons["Open Settings"].exists); see("22 No microphone"); a.buttons["Type instead"].tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field for typing did not open")
+        service(); home(); give("What is on tomorrow?", agree: true); answer("SwoopDive may not use the calendar"); give("Are you there?"); answer("You said: Are you there?")
+    }
+    /** Some yes, some no, and the app is closed in the middle: the page comes again, and what was answered is not asked again. */
+    func testWithSomeAllowed() {
+        forgetAnswers(); defer { forgetAnswers() }; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); let first = doors({ !$0.contains("alendar") }, stopAfter: 3); XCTAssertEqual(first.count, 3); app.terminate()
+        app.launchEnvironment["SWOOP_FRESH"] = "0"; app.launch(); let then = doors({ !$0.contains("ontacts") }); wait(app.staticTexts["called"]); XCTAssertFalse(then.contains { $0.contains("icrophone") || $0.contains("alendar") }, "asked twice: \(then)"); XCTAssertTrue(then.contains { $0.contains("eminders") }, "\(then)")
+        service(); home(); give("What is on tomorrow?", agree: true); answer("SwoopDive may not use the calendar"); give("Remind me tomorrow evening to water the plants"); answer("The reminder is set: “water the plants”", 25)
+    }
+    /** The short form, if Apple wants it: only the microphone at the start, the calendar when an order first needs it. */
+    func testOnlyTheMicrophone() {
+        forgetAnswers(); app.launchEnvironment["SWOOP_DOORS"] = "microphone"; app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("23 Only the microphone"); let asked = doors(); XCTAssertEqual(asked.count, 1, "\(asked)"); wait(app.staticTexts["called"])
+        service(); home(); give("What is on tomorrow?", agree: true); answer("Tomorrow: ")
+    }
+    /** With a made-up microphone: the files are loaded only after a yes, the ring is green while it hears, and it goes off after a long silence and when the app leaves the screen. */
+    func testMicrophoneManners() {
+        app.terminate(); app.launchEnvironment["SWOOP_MIC"] = "files"; app.launchEnvironment["SWOOP_REST"] = "8"; app.launch(); begin(); home(); let talk = app.buttons["round-talk"]; XCTAssertEqual(talk.label, "Talk"); talk.tap()
+        let a = app.alerts.firstMatch; wait(a); XCTAssert(a.label.contains("files for hearing English"), a.label); XCTAssert(a.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("400 MB") }, "the size is not named"); see("24 Files for hearing"); a.buttons["Load"].tap(); wait(app.staticTexts["I am listening."]); XCTAssertEqual(talk.label, "Stop listening"); see("25 Listening")
+        wait(the("notice"), 20); XCTAssert(the("notice").label.contains("heard nothing"), the("notice").label); XCTAssertEqual(talk.label, "Talk")
+        talk.tap(); wait(app.staticTexts["I am listening."]); XCUIDevice.shared.press(.home); sleep(2); app.activate(); wait(the("notice")); XCTAssert(the("notice").label.contains("left SwoopDive"), the("notice").label); XCTAssertEqual(talk.label, "Talk"); see("26 Off after leaving")
+    }
+    /** The browser by hand, with no AI chosen at all. */
+    func testTheBrowserByHand() {
+        app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); app.buttons["Browser"].tap(); let line = app.textFields["web-address"]; wait(line); see("40 Browser, empty"); let web = app.webViews.firstMatch
+        func said(_ t: String, line: UInt = #line) { let e = app.staticTexts.matching(NSPredicate(format: "identifier == 'web-said' AND label CONTAINS %@", t)).firstMatch; wait(e, 10, the("web-said").exists ? the("web-said").label : "nothing said", line: line) }
+        func go(_ page: String) { type("http://127.0.0.1:\(server.port)/web/\(page)\n", line) }
+        go("start"); wait(web.links["Next page"], 20); see("41 Browser, a page"); web.links["Next page"].tap(); wait(web.staticTexts["This is the second page."]); app.buttons["web-back"].tap(); wait(web.links["Next page"]); app.buttons["web-forward"].tap(); wait(web.staticTexts["This is the second page."]); app.buttons["web-back"].tap(); wait(web.links["In a new page"])
+        web.links["In a new page"].tap(); wait(app.webViews.staticTexts["This is another page."]); XCTAssertEqual(app.buttons["web-pages"].label, "Open pages: 2"); app.buttons["web-pages"].tap(); app.buttons["Close this page"].tap(); wait(web.links["Call us"]); XCTAssertEqual(app.buttons["web-pages"].label, "Open pages: 1")
+        web.links["Call us"].tap(); wait(app.alerts["Open the phone?"]); see("42 Another app only after a yes"); app.alerts.buttons["No"].tap()
+        web.links["Get the song"].tap(); said("does not save sound or films"); XCTAssertFalse(app.alerts.firstMatch.exists)
+        web.links["Get the invoice"].tap(); let a = app.alerts["Save “invoice.pdf”?"]; wait(a); XCTAssert(a.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("16 bytes") && $0.label.contains("127.0.0.1") }, a.debugDescription); see("43 Save a file"); a.buttons["No"].tap(); XCTAssert(a.waitForNonExistence(timeout: 5)); web.links["Get the invoice"].tap(); wait(a); a.buttons["Save"].tap(); sleep(3); see("44 Save to Files")
+        let cancel = app.navigationBars.buttons["Cancel"].firstMatch; if cancel.waitForExistence(timeout: 10) { cancel.tap(); said("was not saved") } else { print("WEB: no Cancel on Apple's page: \(app.navigationBars.allElementsBoundByIndex.map(\.debugDescription))"); app.swipeDown(velocity: .fast); said("invoice.pdf") }
+        web.buttons["Ask me"].tap(); wait(app.alerts["127.0.0.1 says"]); app.alerts.buttons["OK"].tap(); wait(web.staticTexts["You said yes"]); web.links["Without encryption"].tap(); wait(the("web-said"), 20); print("WEB: \(the("web-said").label)"); XCTAssertFalse(server.pages.contains("/web/plain"), "a page without encryption was loaded"); see("45 Not encrypted")
+        app.buttons["web-close"].tap(); wait(the("order")); XCTAssertEqual(server.questions.count, 0)
+    }
+    /** A page asks for a file: the person chooses it in Apple's own window, and a closed window gives the page nothing. */
+    func testAFileForAPage() {
+        app.terminate(); app.launchEnvironment["SWOOP_WEB"] = "127.0.0.1"; app.launch(); wait(app.staticTexts["Hello. What do you want to call me?"]); app.buttons["start"].tap(); doors(); wait(app.staticTexts["called"]); app.buttons["Browser"].tap(); let line = app.textFields["web-address"]; wait(line); let web = app.webViews.firstMatch
+        type("http://127.0.0.1:\(server.port)/web/upload\n", line); wait(web.staticTexts["Nothing chosen"], 20); let b = web.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d AND (label CONTAINS[c] 'file')", XCUIElement.ElementType.button.rawValue)).firstMatch; if !b.waitForExistence(timeout: 5) { print("WEB: \(web.debugDescription)") }; b.tap()
+        let files = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Choose File'")).firstMatch, photos = app.buttons["Photo Library"]; wait(photos); print("WEB: a file from \(app.buttons.allElementsBoundByIndex.map(\.label))"); see("46 A file for a page"); files.tap(); let cancel = app.navigationBars.buttons["Cancel"].firstMatch; wait(cancel, 15); see("47 Apple's own window"); cancel.tap(); wait(web.staticTexts["Nothing chosen"])
+    }
+    /** Apple's own check for VoiceOver on each page: everything that can be pressed has a name, a kind and room for a finger. What it says about colors and big letters is printed, not judged. */
+    func testVoiceOverFindsEverything() throws {
+        var bad: [String] = []
+        func look(_ page: String) throws { sleep(1); try app.performAccessibilityAudit(for: .all) { i in let hard: XCUIAccessibilityAuditType = [.sufficientElementDescription, .trait, .hitRegion, .elementDetection], w = "\(page): \(i.compactDescription) (\(i.element?.identifier ?? "") “\(i.element?.label ?? "")”)"; print("LOOK: \(hard.contains(i.auditType) ? "must" : "may") \(w)"); if hard.contains(i.auditType) { bad.append(w) }; return true } }
+        wait(app.buttons["start"]); try look("start"); app.buttons["start"].tap(); wait(app.buttons["continue"]); try look("questions"); doors(); wait(app.staticTexts["called"]); try look("no AI yet"); if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() }; try look("demo"); give("What is the capital of France?"); answer("This is the demo"); try look("an answer")
+        app.buttons["Settings"].tap(); wait(the("ai")); try look("settings"); the("ai").tap(); try look("AI"); home(); app.buttons["Browser"].tap(); wait(app.textFields["web-address"]); try look("browser"); XCTAssert(bad.isEmpty, bad.joined(separator: "\n"))
+    }
+    /** Only on the try branch: iOS 27.2 refuses alarms without asking. Is there a switch on SwoopDive's page in Settings, and does the same code set an alarm once it is on? */
+    func testZAlarmsAfterSettings() throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("only for iOS 27") }
+        forgetAnswers(); app.launch(); wait(app.buttons["start"]); app.buttons["start"].tap(); print("ALARM: asked \(doors { !$0.contains("Microphone") })"); wait(app.staticTexts["called"]); if app.buttons["try-demo"].waitForExistence(timeout: 3) { app.buttons["try-demo"].tap() }
+        func timer() -> String { give("Set a timer for ten minutes"); sleep(6); return app.staticTexts.matching(identifier: "answer").allElementsBoundByIndex.last?.label ?? "" }; print("ALARM: before: \(timer())")
+        app.buttons["round-talk"].tap(); let b = app.alerts.buttons["Open Settings"]; wait(b); b.tap(); let s = XCUIApplication(bundleIdentifier: "com.apple.Preferences"); XCTAssert(s.wait(for: .runningForeground, timeout: 20)); _ = s.switches.firstMatch.waitForExistence(timeout: 30); sleep(3); see("30 Settings of SwoopDive")
+        print("ALARM: on the page \(s.staticTexts.allElementsBoundByIndex.map(\.label)) switches \(s.switches.allElementsBoundByIndex.map { "\($0.label)=\($0.value ?? "")" })"); let w = s.switches.matching(NSPredicate(format: "label CONTAINS[c] 'alarm'")).firstMatch; for _ in 0..<4 where !w.exists { s.swipeUp() }; see("31 Settings, further down"); guard w.exists else { print("ALARM: no switch for alarms on SwoopDive's page"); return }
+        for _ in 0..<2 where (w.value as? String) != "1" { w.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap(); sleep(1) }; print("ALARM: the switch is \(w.value ?? "")"); app.activate(); wait(the("order")); print("ALARM: after: \(timer())"); see("32 Alarm after Settings")
+    }
+    /** The pictures for the store: the app at work, with made-up people. They are taken by ios-store.yml on phones of Apple's sizes, not in every run. */
+    func testStorePictures() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STORE"] == "1", "only for the pictures of the store"); app.terminate(); app.launchEnvironment["SWOOP_SLOWER"] = "6"; app.launch(); begin(); home()
+        func quiet() { let k = app.keyboards.firstMatch; for _ in 0..<3 where k.exists { let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)); from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))); _ = k.waitForNonExistence(timeout: 2) }; XCTAssertFalse(k.exists, "the keys still cover the page"); usleep(600_000) }
+        give("I meet Lena for lunch tomorrow at noon", agree: true); answer("Lunch with Lena is in your calendar"); give("And remind me at eight this evening to water the plants"); answer("I will remind you"); quiet(); see("store 1 Said and done")
+        give("How does my day look tomorrow?"); answer("You have lunch with Lena"); give("Make room tomorrow"); wait(the("pause")); see("store 2 Three seconds"); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(the("pause").waitForNonExistence(timeout: 3))
+        app.buttons["New talk"].tap(); give("Run my rent"); wait(the("question")); quiet(); see("store 3 It asks first"); app.buttons["no"].tap(); answer("the user said no")
+        app.buttons["Settings"].tap(); wait(app.navigationBars["Settings"]); see("store 4 Settings"); the("ai").tap(); sleep(1); see("store 5 Your choice of AI")
+    }
     /** The biggest letters and a phone on its side: everything can still be reached. */
     func testBigLettersAndSideways() {
-        app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
+        app.terminate(); app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]; app.launch(); wait(app.buttons["start"]); see("13 Big letters, start"); XCTAssert(app.buttons["start"].isHittable); app.buttons["start"].tap(); wait(app.buttons["continue"]); see("13 Big letters, questions"); doors(); wait(the("order")); XCTAssertEqual(app.staticTexts["called"].label, "SwoopDive"); see("14 Big letters"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable && app.buttons["Settings"].isHittable)
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(1); see("15 Sideways"); XCTAssert(the("order").isHittable && app.buttons["round-talk"].isHittable); XCUIDevice.shared.orientation = .portrait
     }
 }

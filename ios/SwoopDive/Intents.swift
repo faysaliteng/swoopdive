@@ -25,7 +25,7 @@ struct SwoopShortcuts: AppShortcutsProvider {
     static let shortcutTileColor: ShortcutTileColor = .navy
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: TalkIntent(), phrases: ["Talk to \(.applicationName)", "Start \(.applicationName)"], shortTitle: "Talk", systemImageName: "waveform")
-        AppShortcut(intent: AskIntent(), phrases: ["Ask \(.applicationName)", "Tell \(.applicationName) something"], shortTitle: "Ask", systemImageName: "text.bubble")
+        AppShortcut(intent: AskIntent(), phrases: ["Ask \(.applicationName)"], shortTitle: "Ask", systemImageName: "text.bubble")
         AppShortcut(intent: StopIntent(), phrases: ["Stop \(.applicationName)"], shortTitle: "Stop", systemImageName: "stop.fill")
     }
 }
