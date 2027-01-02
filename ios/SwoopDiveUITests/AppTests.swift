@@ -50,6 +50,12 @@ import XCTest
         begin(); home(); give("Tell me a long story", agree: true); answer("word12"); type("Are you there?", the("order")); let b = app.buttons["round-send"]; wait(b); let x = b.frame.midX; app.buttons["round-stop"].firstMatch.tap(); XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 5)); sleep(1)
         XCTAssertEqual(b.frame.midX, x, accuracy: 6, "it went to another place"); b.tap(); answer("You said: Are you there?")
     }
+    /** Whoever has gone up with the finger to read stays there when the keyboard comes, and whoever is at the end stays at the end. */
+    func testWhoReadsFurtherUpStaysThere() {
+        begin(); home(); give("Tell me a long story", agree: true); answer("word250", 60); app.buttons["round-stop"].firstMatch.tap(); XCTAssert(app.buttons["round-stop"].waitForNonExistence(timeout: 5)); let order = app.staticTexts["mine"].firstMatch, more = app.buttons["answer-more"].firstMatch; func place(_ e: XCUIElement) -> Double { e.exists ? e.frame.midY : -1 }
+        app.scrollViews.firstMatch.swipeUp(); sleep(1); the("order").tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10); sleep(1); let end = app.staticTexts.matching(identifier: "answer").firstMatch.frame.maxY, line = the("order").frame.minY; print("SCREEN: at the end, with a keyboard: the answer ends at \(end), the field begins at \(line), “more” \(place(more))"); XCTAssertLessThan(end, line, "the end went behind the field")
+        for _ in 0..<8 where !(order.exists && order.isHittable && place(order) > 150) { app.scrollViews.firstMatch.swipeDown() }; sleep(1); XCTAssertFalse(app.keyboards.firstMatch.exists, "the finger did not put the keyboard away"); let was = place(order); XCTAssert(order.isHittable); the("order").tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10)); sleep(1); print("SCREEN: further up: the order stood at \(was), with a keyboard at \(place(order))"); XCTAssert(order.exists && order.isHittable, "the reader was pulled down"); XCTAssertEqual(place(order), was, accuracy: 60); see("5 Reading further up")
+    }
     /** Who leaves the page while the key is still tried must not be offered to save it as a password: from there it would go to the person's other devices. */
     func testTheKeyIsNoPassword() {
         begin(at: "slow/v1"); XCTAssert(app.buttons["Trying the key…"].waitForExistence(timeout: 3), "the key was not tried slowly"); home()
