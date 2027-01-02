@@ -65,6 +65,10 @@ struct GateTests {
         for now in [web(news), web(""), web(nil)] { for proof in ["Message", "Shop", "Order total", ""] { #expect(await !plain(written(press: false), proof, now), "\(proof)") } }
         var hers = web("", "Kim got it"); hers.hand = true; #expect(await plain(written(press: false), "Kim got it", hers)); #expect(await !plain(written(press: true), "Message", web(news))); #expect(await plain(written(press: true), "Kim got it", web(news, "Kim got it"))); #expect(await plain(written(press: true), "Message", web(""))); #expect(await plain(written(press: true), "Message", web(nil)))
     }
+    @Test func `a draft from before is not forgotten when the rules do not answer at the end`() async {
+        let a = Sending(store: false); await a.begins(order: "Write Kim that I come at six, but let me see it first"); await a.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); let one = await a.left(answer: "It is written and not sent yet.", done: true, last: chat)
+        let b = Sending(gate: late([0], dead: true), store: false); await b.begins(order: "what is the total?", was: one); let two = await b.left(answer: "24 euros", done: true, last: chat); let d = Sending(store: false); await d.begins(order: "what is the name of the shop?", was: two); guard case .held = await d.may(chat, label: "Send", sends: true) else { Issue.record("it was forgotten"); return }
+    }
     @Test func `sent is not said when nothing was pressed`() async {
         let s = Sending(); await s.begins(order: "Tell Kim that I come at six"); await s.wrote("hello there Kim, I come at six", label: "Message", many: true, beside: true, in: chat); let see = chat
         let one = await s.ends("The message is sent.", now: see) { see }; #expect(one.tell?.contains("Not the end yet") == true); let two = await s.ends("The message is sent.", now: see) { see }; #expect(two.tell == nil); #expect(!two.done); #expect(two.say.contains("not sent"))
