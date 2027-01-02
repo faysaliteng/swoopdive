@@ -66,7 +66,7 @@ public struct Reading: Sendable, Equatable {
     var plain: [String] { things.filter { $0.kind != "link" && $0.kind != "secret" && !$0.marks.contains("ad") && !$0.name.isEmpty }.prefix(200).map { Self.flat($0.name, 300) } }
     var about: String { things.first { $0.kind == "heading" && !$0.marks.contains("ad") }?.name ?? title }
     /** What the shared rules for sending see of it. The place is the address and never what the page calls itself. */
-    func sight(hand: Bool) -> Sight { Sight(app: host, at: host, title: host, fields: things.filter { $0.kind == "field" }.map { .init(label: $0.name.isEmpty ? $0.hint : $0.name, text: $0.value) }, buttons: things.filter { ["button", "file"].contains($0.kind) || $0.press }.map { $0.name.isEmpty ? $0.says : $0.name }.filter { !$0.isEmpty }, hand: hand) }
+    func sight(hand: Bool) -> Sight { Sight(app: host, at: host, title: host, fields: things.filter { $0.kind == "field" }.map { .init(label: $0.name.isEmpty ? $0.hint : $0.name, text: $0.value) }, buttons: things.filter { ["button", "file"].contains($0.kind) || $0.press }.map { $0.name.isEmpty ? $0.says : $0.name }.filter { !$0.isEmpty }, words: [title] + things.filter { !["field", "secret", "button", "file"].contains($0.kind) && !$0.name.isEmpty }.prefix(400).map { Self.flat($0.name, 300) }, hand: hand) }
     /** What one sees, without places: has something changed? */
     var sight: String { place + "|" + title + "|" + things.map { "\($0.kind) \($0.name) \($0.value) \($0.state) \($0.on) \($0.off) \($0.chosen) \($0.filled)" }.joined(separator: "\n") }
 }
