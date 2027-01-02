@@ -93,9 +93,10 @@ jobs:
         env: { WHAT: SwoopDiveUITests }
       - name: Every wait of the app's screen that it measured itself
         if: ${{ !cancelled() }}
+        continue-on-error: true # only for reading
         timeout-minutes: 5
         run: |
-          xcrun simctl spawn "$UDID" log show --style compact --last 100m --predicate 'subsystem == "com.swoopdive.app"' > beat.log 2>&1 || true
+          perl -e 'alarm shift; exec @ARGV' 200 xcrun simctl spawn "$UDID" log show --style compact --last 100m --predicate 'subsystem == "com.swoopdive.app"' > beat.log 2>&1 || true
           echo "The app was watched $(grep -c 'watched from here on' beat.log || true) times."; grep -F 'SCREEN' beat.log | grep -vF 'watched from here on' | cut -c1-900 | head -60 || true
           grep -F 'the app was busy' busy.log || echo "The app never kept the machine busy for 12 seconds."
       - name: Permissions again, for the tests where nobody can press
