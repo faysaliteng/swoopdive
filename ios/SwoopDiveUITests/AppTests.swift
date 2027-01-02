@@ -3,7 +3,7 @@ import XCTest
 /** The whole app, by finger and eye, with an AI that reads from a script. */
 @MainActor final class AppTests: XCTestCase {
     private var app: XCUIApplication!, server: Server!; nonisolated private let springboard = "com.apple.springboard"
-    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launchEnvironment["SWOOP_REPORT"] = "http://127.0.0.1:\(server.port)/report"; app.launch() }
+    override func setUp() async throws { continueAfterFailure = false; server = try Server(); app = XCUIApplication(); app.launchEnvironment["SWOOP_FRESH"] = "1"; app.launchEnvironment["SWOOP_BEAT"] = "1"; app.launchEnvironment["SWOOP_REPORT"] = "http://127.0.0.1:\(server.port)/report"; app.launch() }
     override func tearDown() async throws { server.stop(); app.terminate() }
 
     private func see(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }

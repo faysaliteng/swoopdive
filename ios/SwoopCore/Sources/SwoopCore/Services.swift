@@ -25,16 +25,16 @@ public enum Services {
         Service(id: "other", name: "Another service", maker: "", url: "", format: .openai, begins: [], privacy: "", wanted: []),
     ]
     public static func named(_ id: String) -> Service? { all.first { $0.id == id } }
-    /** Their makers allow no use of their name or no keys in an app without a yes, and we have asked for it. Until it is there they are offered in test builds only; then the name goes out of this line. */
+    /** Their makers allow no use of their name or no keys in an app without a yes, and we have asked for it. Until it is there they are offered in test builds only; then the name goes out of this line. Perplexity (2 January 2027) has nothing against its name in plain text, but its papers say that a key must not be in a mobile app, and whether that means a person's own key is not answered. */
     static let asked: Set<String> = ["deepseek", "perplexity"]
     /** `waiting`: also those whose yes is not there yet. */
     public static func offered(waiting: Bool) -> [Service] { all.filter { waiting || !asked.contains($0.id) } }
     /** It stands under the list. */
     public static let independent = "These services belong to their makers. None of them is connected with SwoopDive or has endorsed it."
 
-    /** What is asked before the first word goes to a service of somebody else (App Review 5.1.2), the same on every page. `who`: its maker, or the address. */
     /** Before an AI works in the browser for the first time. */
     public static func browsing(_ who: String) -> String { "May the AI of \(who) work in SwoopDive's browser for you? It then reads the pages that are open there and can get pictures of them, also where you are signed in. It opens pages, presses and writes. Before something is sent, accepted or deleted you are asked. Paying, passwords, cards and codes stay yours, and an AI can be misled by what a page says, so watch what it does. “Stop” ends it at once." }
+    /** What is asked before the first word goes to a service of somebody else (App Review 5.1.2), the same on every page. `who`: its maker, or the address. */
     public static func question(_ who: String, note: String = "") -> String {
         "To answer, SwoopDive sends \(who): what you say or type, this talk so far, what it remembers of you, your skills, and what an order needs. That can be calendar entries, reminders, names of contacts, pictures you choose, and the text and pictures of web pages. Words of other people can stand in all of these.\n\nNot sent: your voice, and the numbers and addresses from your contacts.\n\nIt goes straight to \(who), to your own account there and under its terms. Some services are meant for business use only.\(note.isEmpty ? "" : " " + note)\n\nAn AI can be wrong. You must be 18 or older. You can take this back in Settings, under AI."
     }

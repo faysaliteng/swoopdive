@@ -3,6 +3,11 @@ import SwoopCore
 
 @main struct SwoopDiveApp: App {
     @State private var model = Model.shared
+    init() {
+        #if DEBUG
+        Beat.start()
+        #endif
+    }
     var body: some Scene { WindowGroup { Group { if !model.settings.started { StartView() } else if !model.settings.asked { DoorsView() } else { TalkView() } }.environment(model).tint(Ink.sea).preferredColorScheme(.dark).onOpenURL { Front.shared.came($0) } } }
 }
 
