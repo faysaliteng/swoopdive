@@ -24,12 +24,12 @@ import WebKit
         if let t = browser.tab { try? await arrive(t) }
         _ = await run("return await new Promise(done => { const end = () => { look.disconnect(); done('') }; let t = setTimeout(end, 250); const look = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, 250) }); look.observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); setTimeout(end, 2500) })", [:], within: 3)
     }
-    /** What comes from a page is never part of the script, only of `ask`. While a question of the page is open no script answers, so nobody waits longer than this. */
+    /** What comes from a page is never part of the script, only of `ask`. A page that does not answer is not waited for longer than this; while a question of the page is open no script answers, and the person may take their time over it. */
     private func run(_ js: String, _ ask: JSONValue, within s: Double = 2) async -> String? {
         guard let v = browser.tab?.view, let a = try? JSONSerialization.jsonObject(with: Data(ask.text.utf8)) else { return nil }
         return await withCheckedContinuation { c in
             var open: CheckedContinuation<String?, Never>? = c; func end(_ t: String?) { open?.resume(returning: t); open = nil }
-            v.callAsyncJavaScript(js, arguments: ["ask": a], in: nil, in: Self.world) { r in end((try? r.get()) as? String) }; Task { try? await Task.sleep(for: .seconds(s)); end(nil) }
+            v.callAsyncJavaScript(js, arguments: ["ask": a], in: nil, in: Self.world) { r in end((try? r.get()) as? String) }; Task { [browser] in repeat { try? await Task.sleep(for: .seconds(s)) } while browser.question != nil && open != nil; end(nil) }
         }
     }
 
@@ -43,5 +43,6 @@ import WebKit
         return UIGraphicsImageRenderer(size: size, format: f).image { c in i.draw(in: CGRect(origin: .zero, size: size)); UIColor.black.setFill(); for b in black { c.fill(CGRect(x: b.l * one, y: b.t * one, width: (b.r - b.l) * one, height: (b.b - b.t) * one).insetBy(dx: -2, dy: -2)) } }
     }
 
+    func touches() async -> Int { browser.touches }
     func yours(_ why: String) async -> Bool { await browser.give(why) }
 }

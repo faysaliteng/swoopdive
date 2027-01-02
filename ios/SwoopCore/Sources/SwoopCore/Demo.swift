@@ -50,6 +50,8 @@ public struct Demo: Brain {
         Scene(order: "Run my shortcut Pay the demo") { s in told(try await s.step("shortcut_run", ["name": "Pay the demo"]), "The shortcut is done.") },
         Scene(order: "Open Maps") { s in told(try await s.step("open", ["what": "Maps"]), "Maps is open.") },
     ]
+    /** Is this one of its own orders? */
+    public static func knows(_ t: String) -> Bool { scene(t) != nil }
     /** For the buttons. */
     public static var orders: [String] { scenes.map(\.order) }
     /** Which of them is meant; spoken words need not be the same letter for letter, but nearly all of them must be there. */

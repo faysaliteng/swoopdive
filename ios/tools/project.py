@@ -8,6 +8,8 @@ def i(name):
 def q(v): return '(' + ', '.join(q(x) for x in v) + ')' if isinstance(v, list) else '{' + ' '.join(f'{k} = {q(x)};' for k, x in v.items()) + '}' if isinstance(v, dict) else v if str(v).replace('_', '').replace('.', '').isalnum() and v != '' else '"%s"' % str(v).replace('"', '\\"')
 out = []
 def o(key, **k): out.append("\t\t%s = %s;" % (i(key), q(k)))
+# The two scripts for web pages, which both phones share: they lie in the app as they are in phones/, and there is no second copy of them here.
+SHARED = ['page.js', 'act.js']
 TARGETS = {'SwoopDive': ('com.apple.product-type.application', 'app'), 'SwoopDiveTests': ('com.apple.product-type.bundle.unit-test', 'xctest'), 'SwoopDiveUITests': ('com.apple.product-type.bundle.ui-testing', 'xctest')}
 common = {'SDKROOT': 'iphoneos', 'IPHONEOS_DEPLOYMENT_TARGET': '26.0', 'SWIFT_VERSION': '6.0', 'TARGETED_DEVICE_FAMILY': '1', 'MARKETING_VERSION': '1.0.0', 'CURRENT_PROJECT_VERSION': '1', 'CLANG_ENABLE_MODULES': 'YES', 'ENABLE_USER_SCRIPT_SANDBOXING': 'YES', 'SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY': 'YES', 'GCC_TREAT_WARNINGS_AS_ERRORS': 'NO', 'STRING_CATALOG_GENERATE_SYMBOLS': 'NO', 'CODE_SIGN_STYLE': 'Automatic', 'ALWAYS_SEARCH_USER_PATHS': 'NO'}
 each = {
@@ -26,7 +28,9 @@ for t, (kind, ext) in TARGETS.items():
     o(f'{t}:product', isa='PBXFileReference', explicitFileType='wrapper.application' if ext == 'app' else 'wrapper.cfbundle', includeInIndex='0', path=f'{t}.{ext}', sourceTree='BUILT_PRODUCTS_DIR')
     o(f'{t}:folder', isa='PBXFileSystemSynchronizedRootGroup', path=t, sourceTree='<group>')
     o(f'{t}:sources', isa='PBXSourcesBuildPhase', buildActionMask='2147483647', files=[], runOnlyForDeploymentPostprocessing='0')
-    o(f'{t}:resources', isa='PBXResourcesBuildPhase', buildActionMask='2147483647', files=[], runOnlyForDeploymentPostprocessing='0')
+    shared = SHARED if ext == 'app' else []
+    for f in shared: o(f'phones:{f}', isa='PBXFileReference', lastKnownFileType='sourcecode.javascript', name=f, path=f'../phones/{f}', sourceTree='SOURCE_ROOT'); o(f'phones:{f}:in', isa='PBXBuildFile', fileRef=i(f'phones:{f}'))
+    o(f'{t}:resources', isa='PBXResourcesBuildPhase', buildActionMask='2147483647', files=[i(f'phones:{f}:in') for f in shared], runOnlyForDeploymentPostprocessing='0')
     core = t != 'SwoopDiveUITests'
     if core:
         o(f'{t}:dep', isa='XCSwiftPackageProductDependency', productName='SwoopCore'); o(f'{t}:link', isa='PBXBuildFile', productRef=i(f'{t}:dep'))
@@ -38,7 +42,8 @@ for t, (kind, ext) in TARGETS.items():
 o('package', isa='XCLocalSwiftPackageReference', relativePath='SwoopCore')
 o('config', isa='PBXFileReference', lastKnownFileType='text.plist.xml', path='Config/Info.plist', sourceTree='<group>')
 o('products', isa='PBXGroup', children=[i(f'{t}:product') for t in TARGETS], name='Products', sourceTree='<group>')
-o('main', isa='PBXGroup', children=[i(f'{t}:folder') for t in TARGETS] + [i('config'), i('products')], sourceTree='<group>')
+o('phones', isa='PBXGroup', children=[i(f'phones:{f}') for f in SHARED], name='phones', sourceTree='<group>')
+o('main', isa='PBXGroup', children=[i(f'{t}:folder') for t in TARGETS] + [i('config'), i('phones'), i('products')], sourceTree='<group>')
 o('root', isa='PBXProject', attributes={'BuildIndependentTargetsInParallel': '1', 'LastSwiftUpdateCheck': '2720', 'LastUpgradeCheck': '2720', 'ORGANIZATIONNAME': 'Akron Logic', 'TargetAttributes': {i('SwoopDiveTests'): {'TestTargetID': i('SwoopDive')}, i('SwoopDiveUITests'): {'TestTargetID': i('SwoopDive')}}}, buildConfigurationList=i('project:list'), developmentRegion='en', hasScannedForEncodings='0', knownRegions=['en', 'Base'], mainGroup=i('main'), minimizedProjectReferenceProxies='1', packageReferences=[i('package')], preferredProjectObjectVersion='77', productRefGroup=i('products'), projectDirPath='', projectRoot='', targets=[i(t) for t in TARGETS])
 P = os.path.join(ROOT, 'SwoopDive.xcodeproj'); os.makedirs(os.path.join(P, 'xcshareddata/xcschemes'), exist_ok=True)
 open(os.path.join(P, 'project.pbxproj'), 'w').write('// !$*UTF8*$!\n{\n\tarchiveVersion = 1;\n\tclasses = {};\n\tobjectVersion = 77;\n\tobjects = {\n' + '\n'.join(sorted(out)) + '\n\t};\n\trootObject = %s;\n}\n' % i('root'))

@@ -30,7 +30,7 @@ import Testing
     /** Exactly this name and only one: never the nearest. */
     @Test func calls() async throws {
         let (a, p) = try #require(await Self.give("Call Kim Berg")); #expect(await p.opened == ["tel:+436601"]); #expect(a.contains("asks you now") && a.contains("Kim Berg (mobile)") && !a.contains("660"), "\(a)"); #expect(await Self.give("Call ben")?.1.opened == ["tel:+15550101"])
-        for n in ["Call Kim", "Call Ana", "Call Zoe", "Call Max"] { #expect(await Self.give(n) == nil, "\(n): an AI takes it"); let (s, q) = try #require(await Self.give(n, alone: true)); #expect(await q.opened.isEmpty); #expect(s.contains("I call nobody"), "\(s)") }; #expect(try #require(await Self.give("Call Kim", alone: true)).0.contains("Kim Berg, Kimberly Stone"))
+        for n in ["Call Kim", "Call Ana", "Call Zoe", "Call Max", "Call Stone"] { #expect(await Self.give(n) == nil, "\(n): an AI takes it"); let (s, q) = try #require(await Self.give(n, alone: true)); #expect(await q.opened.isEmpty); #expect(s.contains("I call nobody"), "\(s)") }; #expect(try #require(await Self.give("Call Kim", alone: true)).0.contains("Kim Berg, Kimberly Stone"))
         #expect(await Self.give("Call +1 555 0199")?.1.opened == ["tel:+15550199"])
     }
     @Test func appsWaysAndSearches() async throws {

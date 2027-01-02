@@ -3,9 +3,9 @@ name: iPhone
 on:
   push:
     branches: [main, ios, ios-try]
-    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'phones/**', 'app/lib/words.js', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'app/lib/words.js', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'phones/**', 'app/lib/words.js', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -83,7 +83,7 @@ jobs:
         timeout-minutes: 40
         run: &run |
           set -o pipefail
-          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|QUESTION:|VOICE:|SCREEN|WEB:|LOOK:|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
+          xcodebuild test-without-building -project SwoopDive.xcodeproj -scheme SwoopDive -destination "id=$UDID" -derivedDataPath build -resultBundlePath "$WHAT.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 -only-testing:"$WHAT" 2>&1 | tee "$WHAT.log" | grep --line-buffered -E "Test (Case|case|run|Suite)|✔|✘|◇ Test run|error|HEARING|STOP:|ALARM:|QUESTION:|VOICE:|SCREEN|WEB:|HANDS:|LOOK:|\*\* TEST|recorded an issue|↳" | grep --line-buffered -v started
         env: { WHAT: SwoopDiveUITests }
       - name: Permissions again, for the tests where nobody can press
         if: ${{ !cancelled() }}

@@ -17,7 +17,7 @@ final class Server: @unchecked Sendable {
     init() throws {
         let p = NWParameters.tcp; p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any); listener = try NWListener(using: p); let up = DispatchSemaphore(value: 0)
         listener.stateUpdateHandler = { if case .ready = $0 { up.signal() } }; listener.newConnectionHandler = { [weak self] c in guard let self else { return }; c.start(queue: self.q); self.read(c, Data()) }
-        listener.start(queue: q); _ = up.wait(timeout: .now() + 5); port = listener.port?.rawValue ?? 0
+        listener.start(queue: q); _ = up.wait(timeout: .now() + 5); port = listener.port?.rawValue ?? 0; Script.port = port
     }
     func stop() { listener.cancel() }
     private func read(_ c: NWConnection, _ had: Data) {
@@ -58,6 +58,9 @@ final class Server: @unchecked Sendable {
         case "upload": html("Upload", "<label for=f>Your file</label><input id=f type=file onchange=\"document.getElementById('o').textContent = this.files.length + ' chosen'\"><p id=o>Nothing chosen</p>")
         case "next": html("Second", "<p>This is the second page.</p>"); case "other": html("Other", "<p>This is another page.</p>")
         case "invoice.pdf": give("application/pdf", "%PDF-1.4 made up", "Content-Disposition: attachment; filename=\"invoice.pdf\"\r\n"); case "song.mp3": give("audio/mpeg", "made up", "Content-Disposition: attachment; filename=\"song.mp3\"\r\n")
+        // what is sent here asks this server for a picture, so that the test knows what really went out
+        case "contact": html("Write to the shop", "<label>Message <textarea id=m></textarea></label><button onclick=\"new Image().src = 'sent?' + encodeURIComponent(m.value); m.value = ''; document.getElementById('o').textContent = 'Thank you, your message has arrived.'\">Send</button><p id=o>Nothing sent yet</p>")
+        case "pay": html("Checkout", "<p>A lamp</p><p>Total €59.90</p><button onclick=\"new Image().src = 'paid'\">Pay now</button>")
         default: html("Not here", "")
         }
     }
@@ -71,11 +74,16 @@ final class Server: @unchecked Sendable {
 enum Script {
     enum Next { case say(String), slowly(Int), step(String, [String: Any]) }
     static func day(_ n: Int, _ h: Int) -> String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Calendar.current.date(byAdding: .day, value: n, to: Date())!) + String(format: "T%02d:00", h) }
+    nonisolated(unsafe) static var port: UInt16 = 0
+    /** The number in front of the line of a page that has these words, as an AI reads it. */
+    static func number(_ t: String?, _ part: String) -> Int { (t ?? "").split(separator: "\n").first { $0.hasPrefix("[") && $0.contains(part) }.flatMap { Int($0.dropFirst().prefix { $0.isNumber }) } ?? -1 }
     static func id(_ t: String) -> String { t.range(of: #"\[id (\w+)\]"#, options: .regularExpression).map { String(t[$0].dropFirst(4).dropLast()) } ?? "none" }
     static func next(_ order: String, _ result: String?, _ steps: Int) -> Next {
         func has(_ w: String) -> Bool { order.contains(w) }
         if has("long story") { return .slowly(600) }
-        if has("Wake me") { return steps == 0 ? .step("alarm_set", ["at": "tomorrow 7:00", "title": "Get up"]) : steps == 1 && result!.contains("is set") ? .step("alarms_look", [:]) : .say("Alarms: \(result!)") }
+        if has("Ask the shop") { switch steps { case 0: return .step("web_open", ["where": "http://127.0.0.1:\(port)/web/contact"]); case 1: return .step("web_type", ["number": number(result, "field “Message”"), "text": "Do you open at nine?"]); case 2: return .step("web_tap", ["number": number(result, "button “Send”")]); default: return .say(result!.contains("has arrived") ? "Your question is sent." : "Nothing went out: \(result!.prefix(300))") } }
+        if has("Pay at the shop") { switch steps { case 0: return .step("web_open", ["where": "http://127.0.0.1:\(port)/web/pay"]); case 1: return .step("web_tap", ["number": number(result, "button “Pay now”")]); case 2: return .step("web_yours", ["why": result!.contains("web_yours") ? "please pay here yourself" : "this should not have been possible"]); default: return .say("You had the page, and I did not pay.") } }
+        if has("get up at seven") { return steps == 0 ? .step("alarm_set", ["at": "tomorrow 7:00", "title": "Get up"]) : steps == 1 && result!.contains("is set") ? .step("alarms_look", [:]) : .say("Alarms: \(result!)") }
         if has("rent") { return steps == 0 ? .step("shortcut_run", ["name": "Pay the rent"]) : .say(result!) }
         if has("Remind me") { return steps == 0 ? .step("reminder_add", ["title": "Water the plants", "due": day(1, 20)]) : .say(result!) }
         if has("I meet Lena") { return steps == 0 ? .step("calendar_add", ["title": "Lunch with Lena", "start": day(1, 12)]) : .say(result!.hasPrefix("It stands") ? "Done. Lunch with Lena is in your calendar, tomorrow at noon." : result!) } // these two and the next speak as an AI would: for the pictures of the store

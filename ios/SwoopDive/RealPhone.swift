@@ -36,7 +36,7 @@ actor RealPhone: Hands {
     func deleteHappening(_ id: String) async throws { guard let e = event(id) else { throw No("The entry is not there any more.") }; try store.remove(e, span: .thisEvent, commit: true) }
 
     // MARK: Reminders
-    private func read(_ r: EKReminder) -> Note { Note(id: id("R", r.calendarItemIdentifier), title: r.title ?? "", due: r.dueDateComponents.flatMap { Calendar.current.date(from: $0) }, notes: r.notes ?? "") }
+    private func read(_ r: EKReminder) -> Note { Note(id: id("R", r.calendarItemIdentifier), title: r.title ?? "", due: r.dueDateComponents.flatMap { Calendar.current.date(from: $0) }, notes: r.notes ?? "", allDay: r.dueDateComponents != nil && r.dueDateComponents?.hour == nil, days: r.recurrenceRules?.first { $0.frequency == .weekly }?.daysOfTheWeek?.map { ($0.dayOfTheWeek.rawValue + 5) % 7 + 1 } ?? []) } // Apple counts from Sunday, 1
     private func reminder(_ id: String) -> EKReminder? { short[id].flatMap { store.calendarItem(withIdentifier: $0) as? EKReminder } }
     func notes(done: Bool) async throws -> [Note] {
         try await lists(); let p = done ? store.predicateForCompletedReminders(withCompletionDateStarting: Date().addingTimeInterval(-30 * 86400), ending: nil, calendars: nil) : store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
@@ -45,7 +45,8 @@ actor RealPhone: Hands {
     }
     func add(_ n: Note) async throws -> Note {
         try await lists(); guard let c = store.defaultCalendarForNewReminders() else { throw No("There is no list for reminders.") }
-        let r = EKReminder(eventStore: store); r.calendar = c; r.title = n.title; if !n.notes.isEmpty { r.notes = n.notes }; if let d = n.due { r.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: d); r.addAlarm(EKAlarm(absoluteDate: d)) }
+        let r = EKReminder(eventStore: store); r.calendar = c; r.title = n.title; if !n.notes.isEmpty { r.notes = n.notes }; if let d = n.due { r.dueDateComponents = Calendar.current.dateComponents(n.allDay ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute], from: d); if !n.allDay { r.addAlarm(EKAlarm(absoluteDate: d)) } } // for a whole day the iPhone reminds at the hour that is set for that
+        if !n.days.isEmpty { r.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, daysOfTheWeek: n.days.compactMap { EKWeekday(rawValue: $0 % 7 + 1) }.map { EKRecurrenceDayOfWeek($0) }, daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil)) }
         try store.save(r, commit: true); return read(r)
     }
     func note(_ id: String) async throws -> Note? { try await lists(); return reminder(id).map(read) }
@@ -62,7 +63,12 @@ actor RealPhone: Hands {
         do { may = try await m.requestAuthorization() } catch { throw Self.noAlarm(error) }
         guard may == .authorized else { throw No("SwoopDive may not set alarms. The user can allow it in the iPhone's settings under SwoopDive.") }
         let title = LocalizedStringResource(stringLiteral: b.title.isEmpty ? "Alarm" : b.title); let alert: AlarmPresentation.Alert = if #available(iOS 26.1, *) { .init(title: title) } else { .init(title: title, stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill")) }
-        let key = UUID(); do { _ = try await m.schedule(id: key, configuration: AlarmManager.AlarmConfiguration<Plain>.alarm(schedule: .fixed(b.at), attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: Ink.sea))) } catch { throw Self.noAlarm(error) }; var b = b; b.id = key.uuidString; keep(kept().filter { $0.at > Date() } + [b]); b.id = id("A", b.id); return b
+        let key = UUID(); do { _ = try await m.schedule(id: key, configuration: AlarmManager.AlarmConfiguration<Plain>.alarm(schedule: Self.schedule(b), attributes: AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: Ink.sea))) } catch { throw Self.noAlarm(error) }; var b = b; b.id = key.uuidString; keep(kept().filter { $0.at > Date() || !($0.days ?? []).isEmpty } + [b]); b.id = id("A", b.id); return b
+    }
+    /** Once at this moment, or every week at this hour on these days. */
+    static func schedule(_ b: Bell) -> Alarm.Schedule {
+        let days = (b.days ?? []).compactMap { (1...7).contains($0) ? [Locale.Weekday.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday][$0 - 1] : nil }; guard !days.isEmpty else { return .fixed(b.at) }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: b.at); return .relative(.init(time: .init(hour: c.hour ?? 0, minute: c.minute ?? 0), repeats: .weekly(days)))
     }
     /** What the iPhone says about it is for programmers; people get one plain sentence, and what works instead. */
     static func noAlarm(_ e: any Error) -> No { if case AlarmManager.AlarmError.maximumLimitReached = e { return No("The iPhone holds no more alarms of SwoopDive. One of them has to go first.") }; return No("The iPhone did not let SwoopDive set an alarm. A reminder with a time works instead.") }

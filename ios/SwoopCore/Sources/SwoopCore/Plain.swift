@@ -4,6 +4,8 @@ import NaturalLanguage
 /** An order that needs no AI: an alarm, a timer, a reminder, a day of the calendar, a call, an app, a way, a search. What the words mean is decided by the file that both phones share (phones/orders.js); here the iPhone does it, and says the time in full, so that a wrong guess is heard. Nothing of it leaves the iPhone for an AI. */
 public struct Plain: Brain {
     public var small: Bool { false }; public var fixed: Bool { true }
+    /** For somebody who has no AI yet. */
+    public static let ideas = ["What is on my calendar today?", "Set a timer for ten minutes", "Remind me tomorrow at nine to water the plants", "Show me the way to Central Park"]
     enum Deed: Sendable { case step(String, JSONValue, String), day(String, String, String), say(String) }
     let deed: Deed, language: String
 

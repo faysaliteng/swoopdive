@@ -7,7 +7,7 @@ struct BrowserView: View {
     @Environment(Model.self) private var model
     @State private var browser = Browser.shared; @State private var text = ""; @State private var typed = ""; @FocusState private var typing: Bool
     var body: some View {
-        ZStack { Ground(); VStack(spacing: 0) { head; if let t = browser.tab, t.loading { ProgressView(value: t.done).tint(Ink.sea).accessibilityLabel("Loading") }; if let s = browser.said { HStack(alignment: .top) { Text(s).font(.subheadline).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-said"); Button { browser.said = nil } label: { Image(systemName: "xmark").foregroundStyle(Ink.soft).frame(width: 44, height: 30) }.accessibilityLabel("Close this line") }.padding(.leading, 16).padding(.vertical, 8).background(Ink.card) }; page; if browser.turn != nil || model.works { work }; foot } }
+        ZStack { Ground(); VStack(spacing: 0) { head; if let t = browser.tab, t.loading { ProgressView(value: t.done).tint(Ink.sea).accessibilityLabel("Loading") }; if let s = browser.said { HStack(alignment: .top) { Text(s).font(.subheadline).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-said"); Button { browser.said = nil } label: { Image(systemName: "xmark").foregroundStyle(Ink.soft).frame(width: 44, height: 30) }.accessibilityLabel("Close this line") }.padding(.leading, 16).padding(.vertical, 8).background(Ink.card) }; page; if browser.turn != nil || model.works { work } else if let a = browser.told { answer(a) }; foot } }
             .alert(browser.question?.title ?? "", isPresented: .init(get: { browser.question != nil }, set: { if !$0, browser.question != nil { browser.answer(nil) } }), presenting: browser.question) { q in
                 if q.field != nil { TextField("", text: $typed) }; Button(q.yes) { browser.answer(q.field == nil ? "" : typed) }; if let n = q.no { Button(n, role: .cancel) { browser.answer(nil) } }
             } message: { Text($0.text) }
@@ -18,11 +18,13 @@ struct BrowserView: View {
     private var work: some View {
         HStack(alignment: .center, spacing: 10) {
             if let w = browser.turn { Text("Your turn: \(w)").font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-turn"); Button("Go on") { browser.giveBack(true) }.buttonStyle(Go()).accessibilityIdentifier("web-go-on") }
-            else if case .asking(let q) = model.state { Text(q).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question"); Button("No") { model.answer(false) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Button("Yes") { model.answer(true) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") }
+            else if case .asking(let q) = model.state { ScrollView { Text(q).font(.subheadline.weight(.medium)).foregroundStyle(Ink.ask).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("question") }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true); Button("No") { model.answer(false) }.buttonStyle(Quiet()).accessibilityIdentifier("no"); Button("Yes") { model.answer(true) }.buttonStyle(Quiet()).accessibilityIdentifier("yes") }
             else { Text("I am working on this page.").font(.subheadline).foregroundStyle(Ink.soft).frame(maxWidth: .infinity, alignment: .leading) }
             Button { model.stop() } label: { Image(systemName: "stop.fill").foregroundStyle(Ink.onSea).frame(width: 44, height: 44).background(Ink.ask, in: .circle) }.accessibilityLabel("Stop").accessibilityIdentifier("web-halt")
         }.padding(12).background(Ink.card)
     }
+    /** The talk lies behind this page, so what was answered stands here as well. */
+    private func answer(_ a: String) -> some View { HStack(alignment: .top) { ScrollView { Text(a).font(.subheadline).foregroundStyle(Ink.ink).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("web-told") }.frame(maxHeight: 140).fixedSize(horizontal: false, vertical: true); Button { browser.told = nil } label: { Image(systemName: "xmark").foregroundStyle(Ink.soft).frame(width: 44, height: 44) }.accessibilityLabel("Close this answer") }.padding(.leading, 16).padding(.vertical, 6).background(Ink.card) }
     private var head: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {

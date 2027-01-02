@@ -101,7 +101,7 @@ struct Empty: View {
     private let ideas = ["What is on today?", "Remind me at eight this evening to water the plants", "Write a message that I am ten minutes late", "Remember that I drink my coffee black"]
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let m = model.missing { Text("I need an AI to think with").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); Text(m).font(.subheadline).foregroundStyle(Ink.soft); Button("Choose an AI", action: service).buttonStyle(Go()).accessibilityIdentifier("choose"); Button("Try the demo, without an AI") { model.change { $0.service = Demo.id } }.buttonStyle(Quiet()).accessibilityIdentifier("try-demo") }
+            if let m = model.missing { Text("I need an AI to think with").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); Text(m).font(.subheadline).foregroundStyle(Ink.soft); Button("Choose an AI", action: service).buttonStyle(Go()).accessibilityIdentifier("choose"); Text("Plain orders I do without one, and nothing leaves this iPhone for them:").font(.subheadline).foregroundStyle(Ink.soft); ForEach(Plain.ideas, id: \.self) { i in Button { say(i) } label: { Text(i).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12) }.buttonStyle(Quiet()) }; Button("Try the demo, without an AI") { model.change { $0.service = Demo.id } }.buttonStyle(Quiet()).accessibilityIdentifier("try-demo") }
             else { Text("What shall I do?").font(.title3.weight(.semibold)).foregroundStyle(Ink.ink); ForEach(model.demo ? Demo.orders : ideas, id: \.self) { i in Button { say(i) } label: { Text(i).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12) }.buttonStyle(Quiet()) } }
             Text(Limits.short).font(.footnote).foregroundStyle(Ink.soft)
         }.padding(.top, 24)
@@ -109,12 +109,14 @@ struct Empty: View {
 }
 
 enum Limits {
-    static let short = "On an iPhone no app may tap or type in other apps. I can open them, and messages and mails wait for you to press Send."
+    static let short = "On an iPhone no app may tap or type in other apps. I can open them, and I can work on websites in my own browser. Messages and mails wait for you to press Send."
     static let all = [
         "I cannot tap, type or read in other apps. Apple allows that to no app. I can open them and run your own shortcuts.",
+        "On websites I read, press and write only in my own browser, and by script, not with a finger. Some pages do not accept that; then I give the page to you.",
         "A message or mail is never sent by me alone: I write it, you press Send.",
         "A call begins after you confirm it once more.",
-        "I cannot pay for anything.",
+        "Before a website sends something, or I accept or delete something there, I show you what it is and wait for your yes.",
+        "I never press the button that pays, and I never fill in passwords, cards or codes. That part is yours.",
         "I hear you only while the microphone is on here. When SwoopDive is closed, say “Hey Siri, talk to SwoopDive”.",
         "Opening an app works for the apps I know by name. For others, make a shortcut that opens it.",
         "I am a program, not a person, and the AI behind me can be wrong. Look at what matters before you rely on it.",

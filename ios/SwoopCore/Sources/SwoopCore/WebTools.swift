@@ -199,7 +199,7 @@ public actor Surfer {
             case .goes:
                 if !yes, case .ask(let q, let kind) = mine { try await answer(q) { words in await self.gate.yes(words, to: kind.rawValue) } }; try Task.checkCancellation(); return (t, r)
             case .ask(let to, let text, _):
-                try await answer(Rules.goesOut(to: to, text: text, button: name, r)) { words in await s.agreed(words: words) }; yes = true
+                try await answer(Rules.goesOut(to: to, text: text, button: name, sends: mine == .sends && !Rules.deletes(name), r)) { words in await s.agreed(words: words) }; yes = true
                 let now = try await look(); guard let x = now.things.first(where: { $0.ref == t.ref && $0.kind == t.kind && $0.name == t.name }), !x.off, !x.marks.contains("covered"), !now.marks.contains("unsure"), now.url == r.url else { throw No("“\(label(t))” is no longer there as it was. It was not pressed. Look again with web_look.") }; t = x; r = now
             }
         }

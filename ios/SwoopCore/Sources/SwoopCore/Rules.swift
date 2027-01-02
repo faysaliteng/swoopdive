@@ -55,10 +55,12 @@ public enum Rules {
         if button, has("\(r.place) \(heads)", ACCOUNT), has(name, SAVES) { return .ask("Shall I change this in your account on \(site)? “\(called)”", .accept) }
         return .free
     }
+    /** "Delete post" sends nothing, though its name has both words. */
+    static func deletes(_ name: String) -> Bool { name.range(of: DELETES, options: [.regularExpression, .caseInsensitive]) != nil }
     /** The question before something goes out: to whom, what, and where, all of it. What a page says of itself stands in quotation marks. */
-    static func goesOut(to: String, text: String, button: String, _ r: Reading) -> String {
+    static func goesOut(to: String, text: String, button: String, sends: Bool = true, _ r: Reading) -> String {
         let b = button.isEmpty ? "the button without words" : "“\(Reading.flat(button, 80))”"; if text.isEmpty { return "Shall I press \(b) on \(r.host)?" }
-        return "\(to.isEmpty ? "For whom this is, the page does not say. It calls itself “\(Reading.flat(r.title, 80))”." : "To: “\(Reading.flat(to, 200))”")\nText: “\(text.replacingOccurrences(of: "“", with: "'").replacingOccurrences(of: "”", with: "'"))”\nShall I press \(b) on \(r.host) and send it?"
+        return "\(to.isEmpty ? "For whom this is, the page does not say. It calls itself “\(Reading.flat(r.title, 80))”." : "To: “\(Reading.flat(to, 200))”")\nText: “\(text.replacingOccurrences(of: "“", with: "'").replacingOccurrences(of: "”", with: "'"))”\nShall I press \(b) on \(r.host)\(sends ? " and send it?" : "? This text can go out with it.")"
     }
 
     /** Did the order name it, or everything? "Delete the dentist" names "Dentist, Dr. Moss". */

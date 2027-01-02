@@ -15,6 +15,10 @@ import WebKit
     private(set) var question: Question?
     /** One sentence about what was not done, or went wrong. */
     var said: String?
+    /** What SwoopDive has answered at the end of an order that it did here. */
+    var told: String?
+    /** How often a finger was on one of the pages. */
+    @ObservationIgnored fileprivate(set) var touches = 0
     @ObservationIgnored private var waiting: [(Question, CheckedContinuation<String?, Never>)] = []
     var tab: Tab? { tabs.indices.contains(at) ? tabs[at] : nil }
     static var tests: Bool {
@@ -60,7 +64,7 @@ import WebKit
 
     init(_ home: Browser, _ given: WKWebViewConfiguration? = nil) {
         let c = given ?? WKWebViewConfiguration(); if given == nil { c.mediaTypesRequiringUserActionForPlayback = .all; c.allowsInlineMediaPlayback = true; c.preferences.javaScriptCanOpenWindowsAutomatically = false; c.preferences.isFraudulentWebsiteWarningEnabled = true }
-        view = WKWebView(frame: .zero, configuration: c); self.home = home; super.init(); view.navigationDelegate = self; view.uiDelegate = self; view.allowsBackForwardNavigationGestures = true; view.accessibilityIdentifier = "web"
+        view = WKWebView(frame: .zero, configuration: c); self.home = home; super.init(); view.navigationDelegate = self; view.uiDelegate = self; view.allowsBackForwardNavigationGestures = true; view.accessibilityIdentifier = "web"; view.addGestureRecognizer(Finger { [weak home] in home?.touches += 1 })
         watch = [view.observe(\.title) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.url) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.isLoading) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.estimatedProgress) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.canGoBack) { [weak self] _, _ in Task { @MainActor in self?.see() } }, view.observe(\.canGoForward) { [weak self] _, _ in Task { @MainActor in self?.see() } }]
     }
     private func see() { let n = Look(title: view.title ?? "", address: view.url?.absoluteString ?? look.address, loading: view.isLoading, done: view.estimatedProgress, back: view.canGoBack, forward: view.canGoForward); if n != look { look = n } }
@@ -109,4 +113,12 @@ import WebKit
     }
     func downloadDidFinish(_ d: WKDownload) { guard let (_, f) = downloads.removeValue(forKey: ObjectIdentifier(d)) else { return }; Task { do { home?.said = try await Front.shared.save(f) ? "“\(f.lastPathComponent)” is saved." : "“\(f.lastPathComponent)” was not saved." } catch { home?.said = error.localizedDescription }; try? FileManager.default.removeItem(at: f.deletingLastPathComponent()) } }
     func download(_ d: WKDownload, didFailWithError e: any Error, resumeData: Data?) { guard let (_, f) = downloads.removeValue(forKey: ObjectIdentifier(d)) else { return }; try? FileManager.default.removeItem(at: f.deletingLastPathComponent()); home?.said = "“\(f.lastPathComponent)” could not be loaded." } // without an entry: the person said no, or it was refused
+}
+
+/** Notices a finger on the page and takes nothing away from it. What a script does is no finger. */
+private final class Finger: UIGestureRecognizer {
+    private let then: () -> Void
+    init(_ then: @escaping () -> Void) { self.then = then; super.init(target: nil, action: nil); cancelsTouchesInView = false; delaysTouchesBegan = false; delaysTouchesEnded = false }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { then(); state = .failed }
+    override func canPrevent(_ g: UIGestureRecognizer) -> Bool { false }; override func canBePrevented(by g: UIGestureRecognizer) -> Bool { false }
 }

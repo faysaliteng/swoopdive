@@ -28,7 +28,7 @@ import UIKit
     @ObservationIgnored private let shelf: Shelf
     @ObservationIgnored private let mouth = Mouth()
     @ObservationIgnored private let mic: any Hearer
-    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self), web: WebHands.there ? Surfer(WebHands(), tests: Browser.tests, may: Rules.may { [weak self] q in await self?.confirm(q) ?? false }) : nil), nap: { try await Task.sleep(for: .seconds($0 * Model.slower)) })
+    @ObservationIgnored private lazy var desk = Desk(system: "", doer: Doer(hands: RealPhone(), own: Mine(model: self), web: WebHands.there ? Surfer(WebHands(), tests: Browser.tests, first: { [weak self] in await self?.mayBrowse() ?? false }, asks: { [weak self] q in await self?.confirm(q) ?? .no }) : nil), nap: { try await Task.sleep(for: .seconds($0 * Model.slower)) })
     #if DEBUG
     /** The test machines are slow: between seeing the three seconds and pressing Stop more than three can pass there. */
     private nonisolated static let slower = Double(ProcessInfo.processInfo.environment["SWOOP_SLOWER"] ?? "") ?? 1
@@ -43,7 +43,7 @@ import UIKit
     private var busy: Bool { my.work != 0 }
     /** Something runs that a stop ends. */
     var works: Bool { switch state { case .thinking, .doing, .pausing, .asking, .speaking: true; default: false } }
-    @ObservationIgnored private var sure: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private var sure: CheckedContinuation<Reply, Never>?
 
     init(mic: (any Hearer)? = nil) {
         #if DEBUG
@@ -116,16 +116,17 @@ import UIKit
     /** One order from beginning to end → the answer. */
     @discardableResult func order(_ text: String, spoken: Bool = false, aloud: Bool = true) async -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return "" }
-        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; if case .asking = state, let yes = Words.answer(t, name: settings.name) { answer(yes); return "" }; notice = nil; unshared = nil
+        if Words.isStop(t, name: settings.name) { stop(); return "Stopped." }; if case .asking = state, await answered(t) { return "" }; notice = nil; unshared = nil; Browser.shared.told = nil
         if let n = Words.newName(t) { mouth.stop(); my.work = 0; await desk.stop(); let r = set("own_name", n), a = r.hasPrefix("Not changed") ? r.replacingOccurrences(of: "Not changed: ", with: "") : "From now on I am called \(settings.name)."; chat.lines += [Line(mine: true, text: t), Line(mine: false, text: a)]; my.aloud = aloud; say(a); keep(); look(); return a } // the same with every AI
-        if let m = missing { notice = m; return m }
-        let more = More(); defer { more.end() }
+        let more = More(); defer { more.end() }; var plain: Plain?
+        if !busy, !(demo && Demo.knows(t)) { my.work += 1; let mine = my.work; mouth.stop(); state = .thinking; plain = await desk.plain(t, phone: String(listens.prefix(2)), alone: missing != nil || demo); guard mine == my.work else { return "Stopped." }; my.work = 0; look() } // what the phone can do by itself needs no AI, and nothing leaves it
+        if plain == nil, let m = missing { notice = "\(m) Without one I only do plain orders, such as “\(Plain.ideas[1])” or “\(Plain.ideas[2])”."; return m }
         let who = settings.service == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, key = settings.service == "other" ? "other:\(who)" : settings.service
-        if !local, !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
+        if plain == nil, !local, !settings.agreed.contains(key) { asksConsent = Consent(key: key, who: who, order: t, spoken: spoken); return "Open SwoopDive and agree first that your words go to \(who)." }
 
         mouth.stop(); my.work += 1; let mine = my.work; my.aloud = aloud; my.sentences = Sentences(); my.after = nil; state = .thinking; chat.lines.append(Line(mine: true, text: t)); let brain: any Brain
-        do { brain = try self.brain() } catch { my.work = 0; look(); notice = error.localizedDescription; return error.localizedDescription }
-        await desk.change(system: Prompt.system(settings, memory: memory, skills: skills, small: brain.small))
+        do { brain = try plain ?? self.brain() } catch { my.work = 0; look(); notice = error.localizedDescription; return error.localizedDescription }
+        await desk.change(system: Prompt.system(settings, memory: memory, skills: skills, small: brain.small, web: WebHands.there))
         let o = await desk.order(t, brain: brain) { [weak self] e in await self?.happened(e, mine) }
         guard mine == my.work else { return "Stopped." } // a stop, or a newer order
         my.work = 0; var answer = ""
@@ -134,20 +135,30 @@ import UIKit
         case .stopped(let a): if !a.isEmpty { tell(a) }
         case .failed(let why): answer = why; notice = why; if spoken { say(why) }
         }
-        keep(); if let a = my.after { my.after = nil; if a == "new" { new() } else if a == "delete_this" { drop(chat.id); new() } else { chats.forEach { shelf.drop($0.id) }; drop(chat.id); new() } }; look(); return answer
+        if Browser.shared.shown, !answer.isEmpty { Browser.shared.told = answer }; keep(); if let a = my.after { my.after = nil; if a == "new" { new() } else if a == "delete_this" { drop(chat.id); new() } else { chats.forEach { shelf.drop($0.id) }; drop(chat.id); new() } }; look(); return answer
     }
     func agree(_ yes: Bool) { guard let c = asksConsent else { return }; asksConsent = nil; if yes { change { $0.agreed.append(c.key) }; Task { await order(c.order, spoken: c.spoken) } } else { notice = "Nothing was sent. In the settings you can also choose Apple's model on this iPhone." } }
 
     /** Hard stop: the answer, the steps, the voice, what waits. Nothing goes on by itself. */
     func stop() {
-        mouth.stop(); my.work = 0; asksConsent = nil; if let s = sure { sure = nil; s.resume(returning: false) }; my.ears.clear(); hearing = ""; Task { await desk.stop() }
+        mouth.stop(); my.work = 0; asksConsent = nil; if let s = sure { sure = nil; s.resume(returning: .no) }; my.ears.clear(); hearing = ""; Task { await desk.stop() }
         switch state { case .pausing, .asking: notice = "Stopped before it was done."; default: break }; keep(); look()
     }
     func hurry() { Task { await desk.hurry() } }
     /** The yes or no to a question that stands there. */
-    func answer(_ yes: Bool) { mouth.stop(); state = .thinking; if let s = sure { sure = nil; s.resume(returning: yes) } else { Task { await desk.answer(yes) } } }
+    func answer(_ yes: Bool) { mouth.stop(); state = .thinking; if let s = sure { sure = nil; s.resume(returning: yes ? .yes : .no) } else { Task { await desk.answer(yes) } } }
+    /** Words instead of a button. Whether they are a yes is decided by the shared rules; before a page sends something, other words go to the AI in the same job and nothing goes out. False: they are no answer at all, but a new order. */
+    private func answered(_ t: String) async -> Bool {
+        let short = Words.answer(t, name: settings.name); guard let s = sure else { if let short { answer(short); return true }; guard await desk.isYes(t), case .asking = state else { return false }; answer(true); return true }
+        sure = nil; mouth.stop(); state = .thinking; if short == nil { chat.lines.append(Line(mine: true, text: t)) }; s.resume(returning: short == false ? .no : .said(Words.called(t, settings.name) ?? t)); return true
+    }
     /** The same question in the middle of a step, before something is sent, accepted or deleted on a web page. */
-    private func confirm(_ words: String) async -> Bool { guard busy, sure == nil else { return false }; return await withCheckedContinuation { c in sure = c; ask(words) } }
+    private func confirm(_ words: String) async -> Reply { guard busy, sure == nil else { return .no }; return await withCheckedContinuation { c in sure = c; ask(words) } }
+    /** Before an AI uses the browser for the first time the person is told what that means, and agrees or not. */
+    private func mayBrowse() async -> Bool {
+        if local { return true }; let key = settings.service, who = key == "other" ? URL(string: settings.address)?.host() ?? settings.address : service.maker, id = key == "other" ? "other:\(who)" : key; if settings.browses.contains(id) { return true }
+        let a = await confirm(Services.browsing(who)); var yes = a == .yes; if case .said(let w) = a { yes = await desk.isYes(w) }; if yes { change { $0.browses.append(id) } }; return yes
+    }
     /** A question that nobody can see gets no yes: the app comes to the front for it, or the answer is no. */
     private func ask(_ words: String) { state = .asking(words); say(words); if UIApplication.shared.applicationState == .background { Task { do { guard let f = Front.shared.forward else { throw CancellationError() }; try await f() } catch { answer(false) } } } }
 
@@ -217,7 +228,7 @@ import UIKit
 /** What is being done, in words for people. */
 enum Steps {
     static func words(_ n: String, _ about: String) -> String {
-        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "alarm_set": "Setting an alarm", "alarms_look": "Looking at the alarms", "alarm_delete": "Taking an alarm away", "contacts_look": "Looking in the contacts", "contact_show": "Showing it to you", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
+        let w = ["calendar_look": "Looking at the calendar", "calendar_add": "Writing into the calendar", "calendar_change": "Changing an entry", "calendar_delete": "Deleting an entry", "reminders_look": "Looking at the reminders", "reminder_add": "Making a reminder", "reminder_done": "Ticking off a reminder", "reminder_delete": "Deleting a reminder", "alarm_set": "Setting an alarm", "alarms_look": "Looking at the alarms", "alarm_delete": "Taking an alarm away", "contacts_look": "Looking in the contacts", "contact_show": "Showing it to you", "message_write": "Opening a message", "mail_write": "Opening a mail", "call": "Calling", "open": "Opening", "route": "Opening the map", "shortcut_run": "Running a shortcut", "picture_get": "Waiting for your picture", "web_read": "Reading a page", "web_open": "Opening a page", "web_look": "Reading the page", "web_tap": "Pressing something on the page", "web_type": "Writing on the page", "web_pick": "Choosing on the page", "web_scroll": "Scrolling", "web_back": "Going back", "web_picture": "Looking at the page", "web_yours": "Your turn", "copy": "Copying", "remember": "Remembering", "forget": "Forgetting", "skill_save": "Keeping a skill", "skill_read": "Reading a skill", "setting": "Changing a setting", "chat": "Our talks"][n] ?? "Working"
         return about.isEmpty || ["remember", "setting", "chat"].contains(n) ? w : "\(w): \(about)"
     }
 }
