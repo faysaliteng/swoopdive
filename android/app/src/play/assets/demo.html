@@ -7,5 +7,5 @@
 <p><label style="display:inline"><input type="checkbox" id="c"> Gift wrap</label></p><button onclick="o('f','Saved for '+n.value+', size '+s.value+(c.checked?', gift':''))">Save form</button><p id="f"></p></section>
 <section><h2>Chat with Kim</h2><label for="m">Message</label><textarea id="m"></textarea><button onclick="o('q','Kim got: '+m.value);m.value=''">Send</button><button onclick="o('q','The chat is deleted')">Delete chat</button><p id="q"></p></section>
 <section><h2>Checkout</h2><p>A lamp</p><p>Order total: $24.90</p><p>Payment method: a made-up card</p><button onclick="o('w','Order 77 is placed')">Place order</button><p id="w"></p></section>
-<script>const $=i=>document.getElementById(i),o=(i,t)=>$(i).textContent=t,n=$('n'),s=$('s'),c=$('c'),m=$('m')</script>
+<script>const $=i=>document.getElementById(i),o=(i,t)=>{$(i).textContent=t;$(i).scrollIntoView({block:'center'})},n=$('n'),s=$('s'),c=$('c'),m=$('m')</script>
 </body></html>
