@@ -6,6 +6,8 @@ object Only {
     const val HOME = false
     /** Every payment waits for the person. */
     const val PAY = 0
+    /** The one switch for the services whose makers have not answered yet whether their name may stand in an app of a store. In the test build they are there, in the one for Google Play they are not. */
+    val WAITING = com.swoopdive.app.BuildConfig.DEBUG
     /** Nothing goes out before the person has said yes to this very text, and what costs money is pressed by them. */
     const val STORE = true
     val WORDS = emptyList<Pair<Pair<String, String>, String>>()

@@ -11,8 +11,8 @@ sealed interface Verdict {
     data class Theirs(val why: String, val says: String) : Verdict
     /** Not done, and the AI is told why. */
     data class No(val why: String) : Verdict
-    /** OWN: SwoopDive itself is to ask less than now. */
-    enum class Why { SEND, DELETE, PAY, ERASE, OWN }
+    /** AGREE: terms or cookies are accepted. CHANGE: an account or a password is made or changed. OWN: SwoopDive itself is to ask less than now. */
+    enum class Why { SEND, DELETE, PAY, ERASE, AGREE, CHANGE, OWN }
 }
 
 /** Whose window is in front. */
@@ -47,6 +47,7 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         if (given != null && target?.field != true) given.sending.shop(s, words, pays(s, target, said))?.let { return it }
         if (pays(s, target, said)) return Verdict.Ask(Verdict.Why.PAY, words, paySeconds(mode, given))
         if (given != null && target?.field != true) { val goes = sends(target, said); given.sending.may(s, if (target?.name == "" && !goes) "" else words, goes, words)?.let { return it } }
+        front.confirms(s, target, words)?.let { return it }
         if (target != null && ERASE.containsMatchIn(words)) return Verdict.Ask(Verdict.Why.ERASE, words)
         if (mode == Mode.ASK) {
             if (sends(target, said)) return Verdict.Ask(Verdict.Why.SEND, words)
@@ -63,6 +64,7 @@ class Rules(private val ownPackage: String, private val ownName: String = "Swoop
         val f = s.focus; val find = f != null && finds(f); val goes = entersSend(s)
         if (paying(s) && !find) { given?.sending?.shop(s, "Enter", true)?.let { return it }; return Verdict.Ask(Verdict.Why.PAY, "Enter", paySeconds(mode, given)) }
         if (given != null && !find && (f == null || !BODY.containsMatchIn("${f.name} ${f.viewId}"))) given.sending.may(s, "", goes)?.let { return it }
+        if (!find) front.confirms(s, null, "Enter")?.let { return it }
         return if (goes && mode == Mode.ASK) Verdict.Ask(Verdict.Why.SEND, "Enter") else Verdict.Go
     }
     /** Is this a field to search with, or for an address? */

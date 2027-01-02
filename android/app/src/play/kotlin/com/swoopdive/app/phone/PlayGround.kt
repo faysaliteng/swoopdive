@@ -1,6 +1,7 @@
 package com.swoopdive.app.phone
 
 import com.swoopdive.app.core.Control
+import com.swoopdive.app.core.Demo
 import com.swoopdive.app.core.Hands
 import com.swoopdive.app.core.Rules
 import com.swoopdive.app.web.Room
@@ -15,4 +16,5 @@ class PlayGround(private val r: Room) : Ground {
     override fun keyboard(hidden: Boolean) = r.keyboard(hidden)
     override fun panel(talk: BoxTalk): Panel = Bar(r.context, object : BoxTalk by talk { override fun writing(on: Boolean) = r.rests() }).also { r.bar = it }
     override fun pointer(): Dot = dot
+    override fun demo(order: String) = if (Prefs(context).demo) Demo.ai(order) else null
 }

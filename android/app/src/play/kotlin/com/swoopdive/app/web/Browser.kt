@@ -35,6 +35,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.swoopdive.app.MainActivity
 import com.swoopdive.app.R
+import com.swoopdive.app.core.Demo
 import com.swoopdive.app.core.WebScript
 import com.swoopdive.app.phone.Bar
 import com.swoopdive.app.phone.Desk
@@ -137,6 +138,8 @@ class Room(a: Activity) : Sheets {
     }
     private fun at(u: String?) { host = u?.takeIf { it != "about:blank" }?.let { Uri.parse(it).encodedAuthority?.substringAfterLast('@')?.lowercase() ?: "" }; if (host == null) return; if (!address.hasFocus()) address.setText(u!!.removePrefix("https://").removeSuffix("/")); web.visibility = View.VISIBLE; empty.visibility = View.GONE }
     fun open(a: Address) { val u = a.url ?: return; failed = null; goes = SystemClock.uptimeMillis(); web.loadUrl(u) }
+    /** The demo's own page, and what one can say to it. */
+    private fun demo() { open(Address.read(Demo.URL)); bar.note(context.getString(R.string.demo_hello)) }
     fun back(): Boolean { if (bar.writes) { bar.away(); return true }; if (!web.canGoBack()) return false; failed = null; web.goBack(); return true }
     private fun typed() {
         val a = Address.read(address.text.toString()); (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(address.windowToken, 0); address.clearFocus()
@@ -145,7 +148,9 @@ class Room(a: Activity) : Sheets {
 
     private val client: WebViewClient get() = object : WebViewClient() {
         // Called from a thread of the browser.
-        override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? { if (r.isForMainFrame) { goes = SystemClock.uptimeMillis(); failed = null }; return null }
+        override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? { if (r.isForMainFrame) { goes = SystemClock.uptimeMillis(); failed = null }; return if (r.url.host == Demo.HOST) page(r.url.path) else null }
+        /** The page of the demo comes out of the app. Nothing is fetched for it. */
+        private fun page(p: String?) = if (p == "/") WebResourceResponse("text/html", "utf-8", context.assets.open("demo.html")) else WebResourceResponse("text/plain", "utf-8", 404, "Not here", emptyMap(), "".byteInputStream())
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             if (!r.isForMainFrame) return r.url.scheme !in setOf("http", "https", "about", "data", "blob")
             val a = Address.read(r.url.toString()); if (a.url == null) { goes = 0; bar.note(context.getString(if (r.url.scheme == "https" || r.url.scheme == "http") R.string.not_this_address else R.string.no_apps, r.url.scheme)); return true }
@@ -180,7 +185,7 @@ class Room(a: Activity) : Sheets {
     private var left = false; private var seen = false
     /** The person looks at something else: then nothing goes on here unseen, and nothing is heard. */
     fun away() { seen = false; if (desk.working && !desk.paused) { left = true; desk.pause(true); Notice.show(context, true) }; desk.screen(false); web.onPause() }
-    fun here() { seen = true; web.onResume(); desk.screen(true); if (left) { left = false; if (desk.working) { Notice.show(context); desk.pause(false) } } }
+    fun here() { seen = true; web.onResume(); desk.screen(true); bar.anew(); val p = Prefs(context); if (p.demo && !p.ready && host == null) demo(); if (left) { left = false; if (desk.working) { Notice.show(context); desk.pause(false) } } }
     fun close() { main.removeCallbacks(again); hold.removeView(web); web.destroy() }
 
     override fun put(v: View) { v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }

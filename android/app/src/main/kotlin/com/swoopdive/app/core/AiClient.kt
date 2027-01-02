@@ -59,6 +59,9 @@ class AiClient(private val account: AiAccount, private val found: (Door) -> Unit
     }
     private fun nap(ms: Long) { val end = System.currentTimeMillis() + ms; while (!stopped && System.currentTimeMillis() < end) Thread.sleep(50) }
 
+    /** OpenAI is told with every question that it is not to keep the answer. */
+    internal fun body(d: Door, talk: Talk) = Services.at(d.base).let { s -> Formats.body(d.format, account.model, talk, bend, s?.effort == true).apply { if (s?.id == "openai") put("store", false) } }
+
     private fun once(d: Door, talk: Talk, onText: (String) -> Unit): String {
         val c = URL(d.path).openConnection() as HttpURLConnection; open = c
         val all = StringBuilder()
@@ -66,7 +69,7 @@ class AiClient(private val account: AiAccount, private val found: (Door) -> Unit
             c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 90000
             c.instanceFollowRedirects = false // the key goes to this address and to no other
             Formats.headers(d, account.key).forEach { (k, v) -> c.setRequestProperty(k, v) }
-            val bytes = Formats.body(d.format, account.model, talk, bend, Services.all.any { it.effort && it.url == d.base }).toString().toByteArray(); c.setFixedLengthStreamingMode(bytes.size)
+            val bytes = body(d, talk).toString().toByteArray(); c.setFixedLengthStreamingMode(bytes.size)
             c.outputStream.use { it.write(bytes) }
             val status = c.responseCode
             if (status !in 200..299) throw AiError(status, clean(told(c, status)))

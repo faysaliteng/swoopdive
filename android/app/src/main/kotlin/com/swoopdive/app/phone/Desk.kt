@@ -65,12 +65,13 @@ class Desk(private val g: Ground) : BoxTalk {
         if (working || order.isBlank()) return
         box.mode(prefs.mode); box.show(); aloud = spoken
         val plan = if (account == null) Quick.read(order) else null
-        if (account == null && !prefs.ready && plan == null) { ears(); answer(s.getString(R.string.first_set_up)); return settings() }
+        val show = if (account == null && !prefs.ready) g.demo(order) else null
+        if (account == null && !prefs.ready && plan == null && show == null) { ears(); answer(s.getString(R.string.first_set_up)); return settings() }
         mouth.hush(); hearing.close()
         val c = Control(prefs.mode) { x -> main.post { if (control != null) shown(x) } }
         val rules = Rules(s.packageName, s.getString(R.string.app_name), Only.ANSWERS.isNotEmpty() && prefs.answers, prefs.payAsk); val a = account ?: prefs.account()
         val real = if (account != null || prefs.ready) AiClient(a) { d -> if (account == null) prefs.door = d } else null
-        val ai = if (plan != null) QuickAi(plan.lines, Quick.says(plan, language(order)), real) else real!!
+        val ai = if (plan != null) QuickAi(plan.lines, Quick.says(plan, language(order)), real) else show ?: real!!
         val lines = ArrayList<String>(); lastLines = lines; val gate = if (plan == null) Ahead.take(s, gates).also { it.warm() } else gates(s)
         val inner = g.hands(rules, c); val hands = object : Hands by inner { override fun did(line: String, ms: Long) { steps++; synchronized(lines) { lines += line }; inner.did(line, ms) } }
         val about = listOf(store.memory.told(), store.skills.told(order)).filter { it.isNotEmpty() }.joinToString("\n\n")
@@ -213,7 +214,7 @@ class Desk(private val g: Ground) : BoxTalk {
         ears()
     }
     /** Its ground is there: the app was opened, or the service began after the phone was switched on or after an update. */
-    fun begin() { if (prefs.agreed && prefs.ready && prefs.boxOn) { box.show(); settle(); hidden = true; screen(true); Ahead.ready(s, gates) } }
+    fun begin() { if (prefs.can && prefs.boxOn) { box.show(); settle(); hidden = true; screen(true); Ahead.ready(s, gates) } }
 
     private fun heard(h: Heard) {
         watch?.heard(h); val c = control

@@ -29,6 +29,8 @@
     <string name="ask_pay">This may cost money. Shall I press “%1$s”?</string>
     <string name="ask_send">Shall I press “%1$s”? Then it is sent.</string>
     <string name="ask_delete">Shall I press “%1$s”? Then it is deleted.</string>
+    <string name="ask_agree">Shall I press “%1$s”? Then you accept what stands there.</string>
+    <string name="ask_change">Shall I press “%1$s”? Then your account or your password is changed.</string>
     <string name="ask_own">Shall I change this? %1$s</string>
     <string name="soon_delete">I press “%1$s” in %2$d seconds. It deletes something. Say no to keep me from it.</string>
     <string name="yes_now">Yes, now</string>

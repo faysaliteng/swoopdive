@@ -22,6 +22,8 @@ class Front(private val ownPackage: String, private val ownName: String, private
     private fun aboutMe(s: Screen): Boolean { val own = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(ownName) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE); return own.containsMatchIn(s.title) || s.things.any { own.containsMatchIn(it.words) } }
     /** SwoopDive's own switch in a list of the settings. */
     fun ownSwitch(s: Screen, t: Thing) = settings(s.pkg) && Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(ownName) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(t.words)
+    /** What else is to be confirmed right before it is done. In this version the order is the permission for it. */
+    fun confirms(s: Screen, t: Thing?, words: String): Verdict? = null
     /** Is this the system's question about installing, removing or allowing something? */
     fun installs(pkg: String) = QUESTIONS.containsMatchIn(pkg)
     private fun settings(pkg: String) = pkg.endsWith(".settings") || pkg.contains(".settings.") || pkg.contains("securitycenter") || pkg.contains("safetycenter")

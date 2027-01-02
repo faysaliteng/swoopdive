@@ -49,6 +49,9 @@ class Prefs(c: Context) {
     var agreed get() = p.getBoolean("agreed", false); set(v) = p.edit().putBoolean("agreed", v).apply()
     var askedMic get() = p.getBoolean("askedMic", false); set(v) = p.edit().putBoolean("askedMic", v).apply()
     var askedNotice get() = p.getBoolean("notice", false); set(v) = p.edit().putBoolean("notice", v).apply()
+    /** The person has read and confirmed what is to be known about this service before it gets anything. */
+    fun told(service: String) = p.getBoolean("told.$service", false)
+    fun tell(service: String) = p.edit().putBoolean("told.$service", true).apply()
     var service get() = p.getString("service", "") ?: ""; set(v) = p.edit().putString("service", v).apply()
     var url get() = p.getString("url", "") ?: ""; set(v) { if (v != url) p.edit().putString("url", v).remove("door").apply() }
     var model get() = p.getString("model", "") ?: ""; set(v) = p.edit().putString("model", v).apply()
@@ -80,6 +83,10 @@ class Prefs(c: Context) {
     var door: Door?
         get() = p.getString("door", null)?.split(' ', limit = 2)?.let { try { Door(Format.valueOf(it[0]), it[1]) } catch (_: Exception) { null } }
         set(v) = p.edit().apply { if (v == null) remove("door") else putString("door", "${v.format} ${v.base}") }.apply()
+    /** The person tries it without a key. It counts until an AI is set up. */
+    var demo get() = p.getBoolean("demo", false); set(v) = p.edit().putBoolean("demo", v).apply()
+    /** Something answers: an AI, or the demo. */
+    val can get() = ready || agreed && demo
     val ready get() = agreed && url.isNotEmpty() && model.isNotEmpty()
     fun account() = AiAccount(url, model, vault.get(), door)
 }

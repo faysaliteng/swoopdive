@@ -7,7 +7,7 @@ While a job runs, these go to the address that you have set up, always encrypted
 • pictures of that page, when words are not enough or the AI asks for one. You can turn pictures off. Password and card fields are blacked out in them;
 • what SwoopDive did, the date and time, and the language of the phone;
 • what was said earlier in the same session, what you told SwoopDive to remember, the names of your skills, and the steps of those that fit the job.
-What the service keeps, and for how long, stands in its own privacy policy.
+What the service keeps, and for how long, stands in its own privacy policy. In the demo no AI is asked, and none of this goes out.
 
 What goes to websites
 SwoopDive's browser is a browser: the websites it opens for you see what every website sees, and get what is typed into them for you. Their cookies stay in SwoopDive.

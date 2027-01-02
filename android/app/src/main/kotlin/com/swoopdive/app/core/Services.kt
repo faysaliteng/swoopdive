@@ -6,28 +6,33 @@ import java.net.URI
 enum class Format { OPENAI, ANTHROPIC }
 
 /** An AI service known by name. Every other address works too; its format is found by trying. */
-/** [key]: how its keys begin. [model]: the one to begin with, where the list of the service does not say which is meant for this. */
-data class Service(val id: String, val name: String, val url: String, val format: Format = Format.OPENAI, val key: Regex? = null, val model: String = "", val effort: Boolean = false)
+/** [key]: how its keys begin. [waits]: its maker has not said yet that its name may stand in an app of a store, see [Only.WAITING]. [model]: the one to begin with, where the list of the service does not say which is meant for this. */
+data class Service(val id: String, val name: String, val url: String, val format: Format = Format.OPENAI, val key: Regex? = null, val model: String = "", val effort: Boolean = false, val waits: Boolean = false)
 
 /** A place where an address may answer. */
 data class Door(val format: Format, val base: String) { val path get() = base + if (format == Format.OPENAI) "/chat/completions" else "/messages" }
 
 object Services {
-    val all = listOf(
+    private val known = listOf(
         Service("openai", "OpenAI", "https://api.openai.com/v1", key = Regex("^sk-(?:proj|svcacct|admin)-")),
         Service("anthropic", "Anthropic", "https://api.anthropic.com/v1", Format.ANTHROPIC, Regex("^sk-ant-"), "claude-sonnet-5-6"),
         Service("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", key = Regex("^(?:AIza|AQ\\.)")),
         Service("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", key = Regex("^sk-or-")),
-        Service("perplexity", "Perplexity", "https://api.perplexity.ai/orchestrator/v1", key = Regex("^pplx-"), effort = true),
-        Service("xai", "xAI", "https://api.x.ai/v1", key = Regex("^xai-")),
-        Service("deepseek", "DeepSeek", "https://api.deepseek.com/v1"),
-        Service("mistral", "Mistral", "https://api.mistral.ai/v1"),
-        Service("groq", "Groq", "https://api.groq.com/openai/v1", key = Regex("^gsk_")),
-        Service("qwen", "Alibaba (Qwen)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
-        Service("moonshot", "Moonshot (Kimi)", "https://api.moonshot.ai/v1"),
-        Service("zai", "Z.ai (GLM)", "https://api.z.ai/api/paas/v4", key = Regex("^[0-9a-f]{32}\\.\\w{16}$")),
-        Service("other", "Another service, or my own computer", ""),
+        Service("perplexity", "Perplexity", "https://api.perplexity.ai/orchestrator/v1", key = Regex("^pplx-"), effort = true, waits = true),
+        Service("xai", "Grok by SpaceXSI (formerly xAI)", "https://api.x.ai/v1", key = Regex("^xai-")),
+        Service("deepseek", "DeepSeek", "https://api.deepseek.com/v1", waits = true),
+        Service("mistral", "Mistral", "https://api.mistral.ai/v1", waits = true),
+        Service("groq", "Groq", "https://api.groq.com/openai/v1", key = Regex("^gsk_"), waits = true),
+        Service("qwen", "Alibaba (Qwen)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", waits = true),
+        Service("moonshot", "Moonshot (Kimi)", "https://api.moonshot.ai/v1", waits = true),
+        Service("zai", "Z.ai (GLM)", "https://api.z.ai/api/paas/v4", key = Regex("^[0-9a-f]{32}\\.\\w{16}$"), waits = true),
+        Service("other", if (Only.HOME) "Another service, or my own computer" else "Another service", ""),
     )
+    /** The services that are offered by name. Every other one is reached by its address. */
+    fun offered(waiting: Boolean) = known.filter { waiting || !it.waits }
+    val all = offered(Only.WAITING)
+    /** What is known of the service at this address, whether its name is shown or not. */
+    fun at(base: String): Service? = known.firstOrNull { it.url == base }
 
     /** Whose key is this? Only when its form says so for certain. */
     fun whose(key: String): Service? = key.trim().let { k -> all.firstOrNull { it.key?.containsMatchIn(k) == true } }
@@ -73,7 +78,7 @@ object Services {
         val a = listOf(Door(Format.ANTHROPIC, with1)); val o = if (v) listOf(Door(Format.OPENAI, b)) else if (path.isEmpty()) listOf(Door(Format.OPENAI, with1), Door(Format.OPENAI, b)) else listOf(Door(Format.OPENAI, b), Door(Format.OPENAI, with1))
         if (said.endsWith("/messages")) return a
         if (said.endsWith("/chat/completions")) return listOf(Door(Format.OPENAI, b))
-        all.firstOrNull { it.url == b }?.let { return listOf(Door(it.format, b)) }
+        at(b)?.let { return listOf(Door(it.format, b)) }
         return if (Regex("anthropic|claude", RegexOption.IGNORE_CASE).containsMatchIn(b) || key.trim().startsWith("sk-ant-")) a + o else o + a
     }
 }

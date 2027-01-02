@@ -6,6 +6,8 @@ object Only {
     const val HOME = true
     /** So many seconds the person has for a no before something is paid that they ordered. 0: every payment waits for their yes. */
     const val PAY = 3
+    /** Are the services offered by name whose makers have not answered yet whether their name may stand in an app of a store? */
+    const val WAITING = true
     /** The rules that only a store asks for. */
     const val STORE = false
     /** Sentences for settings that only this version has. */

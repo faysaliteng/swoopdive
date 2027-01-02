@@ -58,7 +58,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); if (code == 3) return waits?.let { waits = null; begin(it) } ?: Unit; desk?.settle(); if (code == 1 && asked) { asked = false; if (Voice.allowed(this)) return Way.goes(this) }; if (code == 2 && (r.isEmpty() || r[0] != 0)) if (!shouldShowRequestPermissionRationale(p.firstOrNull() ?: return)) info(); draw() }
     override fun onResume() { super.onResume(); Desk.onLive = { runOnUiThread { draw() } }; draw() }
     /** Who leaves the page finds the box on top of the next app, unless they have closed it. */
-    override fun onStop() { super.onStop(); val d = desk ?: return; if (prefs.named && prefs.ready && prefs.boxOn && !isChangingConfigurations) d.open() else d.settle() }
+    override fun onStop() { super.onStop(); val d = desk ?: return; if (prefs.named && prefs.can && prefs.boxOn && !isChangingConfigurations) d.open() else d.settle() }
     override fun onPause() { super.onPause(); Desk.onLive = null }
 
     private fun dp(v: Float) = Glass.dp(this, v)
@@ -86,8 +86,8 @@ class MainActivity : Activity() {
         if (!prefs.agreed) return first()
         val on = Way.on(this); val askMic = Voice.there(this) && !Voice.allowed(this) && !prefs.askedMic
         page.put(head())
-        if (!on || !prefs.ready || askMic) {
-            if (!on) Way.access(this, false) else if (!prefs.ready) { step(R.string.step_two); ai() } else { step(R.string.step_three); microphone() }; return foot()
+        if (!on || !prefs.can || askMic) {
+            if (!on) Way.access(this, false) else if (!prefs.can) { step(R.string.step_two); ai() } else { step(R.string.step_three); microphone() }; return foot()
         }
         step(if (desk?.working == true) R.string.works_now else R.string.ready)
         job(); voice(); manner(); memory(); skills(); sessions(); ai(); Way.access(this, true); notice(); foot()
@@ -145,6 +145,7 @@ class MainActivity : Activity() {
         val key = field(if (prefs.vault.has) R.string.key_kept else R.string.key_hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply { importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO; imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING; typeface = Typeface.DEFAULT }.draft(R.string.key)
         put(label(R.string.key, key), 12f); put(key, 4f)
         put(label(R.string.service, which), 12f); put(which, 4f)
+        if (Way.makers != 0) put(soft(Way.makers), 6f)
         if (known != null && known.url.isEmpty()) {
             put(label(R.string.address, address), 12f); put(address, 4f)
             val warn = text(getString(R.string.no_encryption), 13.5f, Glass.ASK); warn.visibility = if (Services.open(address.text.toString())) View.VISIBLE else View.GONE; put(warn, 6f)
@@ -152,9 +153,10 @@ class MainActivity : Activity() {
         }
         known?.let { Way.keyFrom(this@MainActivity, it.id) }?.let { put(it, 2f, false) }
         val model = field(R.string.model_hint, prefs.model, plain).draft(R.string.model)
-        if (known != null) { put(label(R.string.model, model), 10f); put(model, 4f); put(button(R.string.models, Glass.Look.QUIET, true) { if (keep(address, key, model)) list() }, 2f, false) }
-        put(button(if (trying) R.string.trying else R.string.save_and_try, Glass.Look.MAIN) { if (!trying && keep(address, key, model)) attempt() }, 12f)
+        if (known != null) { put(label(R.string.model, model), 10f); put(model, 4f); put(button(R.string.models, Glass.Look.QUIET, true) { Way.before(this@MainActivity, meant(key)?.id ?: "") { if (keep(address, key, model)) list() } }, 2f, false) }
+        put(button(if (trying) R.string.trying else R.string.save_and_try, Glass.Look.MAIN) { if (!trying) Way.before(this@MainActivity, meant(key)?.id ?: "") { if (keep(address, key, model)) attempt() } }, 12f)
         if (result.isNotEmpty()) put(text(result, 14.5f, if (resultGood) Glass.GOOD else Glass.BAD).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, 10f)
+        if (!prefs.ready) Way.demo(this@MainActivity)?.let { put(it, 16f) }
         if (prefs.vault.has) put(button(R.string.forget_key, Glass.Look.QUIET, true) { prefs.vault.put(""); says(R.string.forgotten, true) }, 6f, false)
     }
     private fun says(id: Int, good: Boolean) { result = getString(id); resultGood = good; draw() }
@@ -162,10 +164,10 @@ class MainActivity : Activity() {
         val s = Services.all[i]; if (s.id != prefs.service) { prefs.service = s.id; prefs.url = s.url; prefs.model = ""; prefs.vault.put(""); result = ""; drafts.clear() } // a key belongs to one service and never goes to another
         draw()
     }.show()
+    /** The service that the key goes to: one that says by its form whose it is goes to that service and to no other. */
+    private fun meant(key: EditText): Service? { val chosen = Services.all.firstOrNull { it.id == prefs.service }; return Services.whose(key.text.toString())?.takeIf { chosen == null || chosen.url.isNotEmpty() && it.id != chosen.id } ?: chosen }
     private fun keep(address: EditText, key: EditText, model: EditText): Boolean {
-        val typed = key.text.toString().trim(); val chosen = Services.all.firstOrNull { it.id == prefs.service }
-        // A key that says by its form whose it is goes to that service and to no other.
-        val s = Services.whose(typed)?.takeIf { chosen == null || chosen.url.isNotEmpty() && it.id != chosen.id } ?: chosen ?: run { says(if (typed.isEmpty()) R.string.need_key else R.string.need_service, false); return false }
+        val typed = key.text.toString().trim(); val s = meant(key) ?: run { says(if (typed.isEmpty()) R.string.need_key else R.string.need_service, false); return false }
         val url = s.url.ifEmpty { address.text.toString().trim() }
         val base = try { Services.base(url) } catch (e: Services.Wrong) { result = e.message ?: ""; resultGood = false; draw(); return false }
         if (typed.isEmpty() && prefs.url.isNotEmpty() && base != (try { Services.base(prefs.url) } catch (_: Services.Wrong) { "" })) prefs.vault.put("") // the old key was for the old address

@@ -25,6 +25,8 @@ object Way : Ways {
         if (!on && !idle) { put(soft(R.string.step_access_blocked), 12f); put(button(R.string.open_info, Glass.Look.PLAIN, true) { info() }, 8f, false) }
     }; Unit }
     override fun keyFrom(a: MainActivity, service: String) = KEY_PAGES[service]?.let { a.button(R.string.get_key, Glass.Look.QUIET, true) { a.web(it) } }
+    override val makers = 0
+    override fun before(a: MainActivity, service: String, then: () -> Unit) = then()
     override fun goes(a: Activity, order: String?) { if (order != null) HandsService.live?.desk?.start(order); a.moveTaskToBack(true) }
     override fun off() { HandsService.live?.let { it.desk.close(); it.disableSelf() } }
 }

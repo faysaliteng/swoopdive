@@ -40,6 +40,8 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
     protected open fun takes(e: MotionEvent) = false
     /** The person begins to write in the field, or is through with it. */
     protected abstract fun focus(yes: Boolean)
+    /** A sentence that always stands at the lower end, or 0. */
+    protected open val foot get() = 0
     /** Does the person write in the field now? */
     protected abstract val writes: Boolean
     protected val root = object : FrameLayout(c) {
@@ -64,6 +66,7 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
     private val toldFrame = object : ScrollView(c) { override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(dp(150f), View.MeasureSpec.AT_MOST)) }.apply { addView(told); isVerticalFadingEdgeEnabled = true }
     private val ask = text(15f, Glass.ASK)
     private val yes = button(R.string.yes, Glass.Look.MAIN) { talk.answer(true) }; private val no = button(R.string.no, Glass.Look.PLAIN) { talk.answer(false) }
+    private val line = text(11.5f, Glass.SOFT)
     private val go = button(R.string.go_on, Glass.Look.MAIN) { talk.goOn() }
     protected val field = EditText(c).apply {
         setHint(R.string.hint_order); setHintTextColor(Glass.SOFT); setTextColor(Glass.INK); textSize = 15f; background = Glass.field(c); setPadding(dp(12f), dp(9f), dp(12f), dp(9f)); maxLines = 4; imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -84,7 +87,7 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
         head = row(orb, wide(state), time, pause, stop, fold, gear, shut, gap = 6f)
         body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13f), dp(9f), dp(11f), dp(11f)); background = Glass.Pane(dp(20f).toFloat(), false) }
         fun add(v: View, top: Float) = body.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
-        add(head, 0f); add(now, 5f); add(next, 2f); add(toldFrame, 6f); add(ask, 7f); add(asks, 8f); add(go, 8f); add(says, 9f); add(modes, 8f)
+        add(head, 0f); add(now, 5f); add(next, 2f); add(toldFrame, 6f); add(ask, 7f); add(asks, 8f); add(go, 8f); add(says, 9f); add(modes, 8f); add(line, 7f)
         root.addView(body)
         told.setOnTouchListener { _, _ -> false }
     }
@@ -119,13 +122,14 @@ abstract class Box(protected val c: Context, private val talk: BoxTalk) : Panel 
         Glass.gone(ask, q == null); Glass.gone(asks, q == null); Glass.gone(go, over || phase != Phase.THEIRS)
         if (q != null) {
             ask.text = question(q) + if (q.detail.isEmpty()) "" else "\n" + q.detail
-            yes.setText(if (q.seconds > 0) R.string.yes_now else when (q.why) { Verdict.Why.PAY -> R.string.yes_pay; Verdict.Why.SEND -> R.string.yes_send; Verdict.Why.OWN -> R.string.yes; else -> R.string.yes_delete })
+            yes.setText(if (q.seconds > 0) R.string.yes_now else when (q.why) { Verdict.Why.PAY -> R.string.yes_pay; Verdict.Why.SEND -> R.string.yes_send; Verdict.Why.OWN -> R.string.yes; Verdict.Why.AGREE, Verdict.Why.CHANGE -> R.string.yes_pay; else -> R.string.yes_delete })
             Glass.gone(pause, q.seconds == 0) // who needs longer than these seconds to think presses Pause
         }
+        val f = foot; Glass.gone(line, f == 0); if (f != 0) line.setText(f)
         Glass.gone(says, small); Glass.gone(modes, small)
         fold.rotation = if (small) 180f else 0f
     }
 
     override fun question(q: Question): String = if (q.seconds > 0) c.getString(if (q.why == Verdict.Why.PAY) com.swoopdive.app.Way.soonPay else R.string.soon_delete, q.what, q.seconds)
-        else c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase; Verdict.Why.OWN -> R.string.ask_own }, q.what)
+        else c.getString(when (q.why) { Verdict.Why.PAY -> R.string.ask_pay; Verdict.Why.SEND -> R.string.ask_send; Verdict.Why.DELETE -> R.string.ask_delete; Verdict.Why.ERASE -> R.string.ask_erase; Verdict.Why.AGREE -> R.string.ask_agree; Verdict.Why.CHANGE -> R.string.ask_change; Verdict.Why.OWN -> R.string.ask_own }, q.what)
 }

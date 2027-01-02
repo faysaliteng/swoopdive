@@ -19,6 +19,8 @@ interface Ground {
     /** What the person sees of SwoopDive and speaks to. */
     fun panel(talk: BoxTalk): Panel
     fun pointer(): Dot
+    /** What answers in place of an AI as long as none is set up, where a version has a demo. */
+    fun demo(order: String): Ai? = null
 }
 
 /** What the person presses or writes in the panel. All of it on the main thread. */

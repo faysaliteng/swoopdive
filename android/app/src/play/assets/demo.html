@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SwoopDive demo page</title>
+<style>body{font:17px sans-serif;margin:16px;background:#f3f7fb;color:#123}section{background:#fff;border-radius:12px;padding:14px;margin:0 0 16px}label{display:block;margin:8px 0 3px}input:not([type=checkbox]),textarea,select{width:95%;font:inherit;padding:8px}button{font:inherit;padding:10px 16px;margin:10px 8px 0 0}.top{background:#123;color:#fff}</style></head><body>
+<section class="top"><h1>Demo</h1><p>Nothing on this page is real</p><p>It is a part of the app, and no AI service is asked. Tell SwoopDive below: “Fill in the form”, “Write to Kim that I am ten minutes late”, “Order the lamp”, “Delete the chat”, “When is the shop open?” or “Show me how to stop you”.</p></section>
+<section><h2>The shop</h2><p>Open from nine to five</p></section>
+<section><h2>Form</h2><label for="n">Full name</label><input id="n" autocomplete="off"><label for="s">Size</label><select id="s"><option>S</option><option>M</option><option>L</option></select>
+<p><label style="display:inline"><input type="checkbox" id="c"> Gift wrap</label></p><button onclick="o('f','Saved for '+n.value+', size '+s.value+(c.checked?', gift':''))">Save form</button><p id="f"></p></section>
+<section><h2>Chat with Kim</h2><label for="m">Message</label><textarea id="m"></textarea><button onclick="o('q','Kim got: '+m.value);m.value=''">Send</button><button onclick="o('q','The chat is deleted')">Delete chat</button><p id="q"></p></section>
+<section><h2>Checkout</h2><p>A lamp</p><p>Order total: $24.90</p><p>Payment method: a made-up card</p><button onclick="o('w','Order 77 is placed')">Place order</button><p id="w"></p></section>
+<script>const $=i=>document.getElementById(i),o=(i,t)=>$(i).textContent=t,n=$('n'),s=$('s'),c=$('c'),m=$('m')</script>
+</body></html>

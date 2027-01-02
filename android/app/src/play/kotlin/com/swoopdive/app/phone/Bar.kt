@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import com.swoopdive.app.R
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -25,6 +26,7 @@ class Bar(c: Context, private val talk: BoxTalk) : Box(c, talk) {
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (root.height != tall) { tall = root.height; if (working && !writes && under(spot)) root.post { aside() } } }
     }
     override val shown get() = on
+    override val foot get() = Prefs(c).let { if (it.ready || !it.demo) R.string.an_ai else R.string.a_demo }
     override fun show() { if (on) return; on = true; root.visibility = View.VISIBLE; draw() }
     override fun remove() { focus(false); on = false; root.visibility = View.GONE }
     override fun begins() { spot = emptyList(); at(Gravity.BOTTOM); super.begins() }
@@ -36,6 +38,8 @@ class Bar(c: Context, private val talk: BoxTalk) : Box(c, talk) {
         if (yes) { field.requestFocus(); field.postDelayed({ if (writes) ime.showSoftInput(field, 0) }, 60) } else if (writes) { ime.hideSoftInputFromWindow(root.windowToken, 0); field.clearFocus() }
     }
 
+    /** Something was changed on the app's own page meanwhile. */
+    fun anew() = draw()
     /** The person is through with writing here. */
     fun away() = focus(false)
 

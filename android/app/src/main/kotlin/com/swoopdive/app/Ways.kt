@@ -23,6 +23,12 @@ interface Ways {
     fun access(a: MainActivity, on: Boolean)
     /** The line under the list of services that says where a key comes from. */
     fun keyFrom(a: MainActivity, service: String): View?
+    /** A sentence under the service, whichever it is, or 0. */
+    val makers: Int
+    /** What the person has to know before this service gets anything; [then] is done at once, or after their yes. */
+    fun before(a: MainActivity, service: String, then: () -> Unit)
+    /** The way to the demo, as long as no AI is set up. */
+    fun demo(a: MainActivity): View? = null
     /** The page makes room for the place where the work is done; [order]: with this to do. */
     fun goes(a: Activity, order: String? = null)
     /** Where the person sees the work, for the notice. */

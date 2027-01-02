@@ -38,6 +38,10 @@ red() { adb exec-out screencap | python3 -c "
 import struct, sys
 b = sys.stdin.buffer.read(); w, h = struct.unpack_from('<II', b); p = b[len(b) - w * h * 4:]; print(sum(1 for i in range(0, len(p), 16) if p[i] > 130 and p[i + 1] < 110 and p[i + 2] < 110) * 4)"; }
 
+# stands <words> <what that proves>: a line that the person sees in the browser now
+stands() { order nodes > /dev/null; sleep 1; if adb logcat -d -s SwoopDiveNodes | tr -d '\r' | grep -F "$1" | tail -1 | grep -q 'seen=true'; then ok "$2"; else no "$2"; fi; }
+lasting() { stands "You talk to an AI. It can be wrong" "$1"; }
+
 adb wait-for-device; for i in 1 2 3 4 5 6; do adb install -r -t app/build/outputs/apk/play/debug/app-play-debug.apk > /dev/null && break; [ $i = 6 ] && exit 1; sleep 15; done
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), $(adb shell getprop ro.product.model | tr -d '\r')"
 adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put secure show_ime_with_hard_keyboard 1; adb logcat -G 16M; adb logcat -v threadtime > "$OUT/logcat.txt" & logs=$!
@@ -46,10 +50,25 @@ adb shell svc power stayon true; adb shell wm dismiss-keyguard; adb shell input 
 echo "Before the person's yes"; order agree new > /dev/null; adb shell am start -W -n "$PKG/com.swoopdive.app.MainActivity" > /dev/null; browser; sleep 3
 if front MainActivity; then ok "the browser does not open, the first page does"; else no "the browser does not open, the first page does"; adb shell dumpsys activity activities | grep -i resumed; fi; shot first
 echo "The app's own pages"; press "Go on"; sleep 1; if reads "Its own browser"; then ok "it says what it does before it may"; else no "it says what it does before it may"; fi; shot agreement
-press "I agree"; sleep 1; if reads "Now the AI that thinks for me"; then ok "only the yes leads on, to the key"; else no "only the yes leads on, to the key"; fi; shot key
+if reads "18 or older"; then ok "and who it is for, whose account it uses, and that it can be wrong"; else no "and who it is for, whose account it uses, and that it can be wrong"; fi
+press "I am 18 or older"; sleep 1; if reads "Now the AI that thinks for me"; then ok "only the yes leads on, to the key"; else no "only the yes leads on, to the key"; fi; shot key
+if reads "None of them is connected with SwoopDive"; then ok "the list of services says whose they are"; else no "the list of services says whose they are"; fi
+adb shell input swipe 500 700 500 1700 300; sleep 1; press "I know it by the key"; sleep 1; if reads "Google Gemini"; then ok "the services stand there by name"; else no "the services stand there by name"; fi; shot services; press "Google Gemini"; sleep 1
+press "Save and try"; sleep 1; if reads "Before you use Google Gemini"; then ok "Gemini gets nothing before its terms are confirmed"; else no "Gemini gets nothing before its terms are confirmed"; fi; shot gemini; press "Cancel"; sleep 1
+echo "The demo, without a key"; press "Try the demo"; for i in $(seq 40); do order open | grep -q ready && break; sleep 1; done; sleep 3; shot demo
+if front web.Browser; then ok "it opens the browser"; else no "it opens the browser"; fi; stands "This is the demo. No AI answers in it" "the bar says that it is one"
+say() { echo "$1"; mark; order say "$1" > /dev/null; }
+say "Fill in the form"; until_log 60 '^end: '; has "the form is filled in" '^end: done=true .*filled in and saved'
+say "Write to Kim that I am ten minutes late"; if until_log 60 '^box: ASKING .*SEND'; then ok "it asks before it sends"; shot demo-asks; order yes > /dev/null; until_log 30 '^end: '; has "with a yes it is sent" '^end: done=true .*is sent'; else no "it asks before it sends"; order stop > /dev/null; fi
+say "Order the lamp"; if until_log 60 '^box: THEIRS'; then ok "the payment is the person's"; finger "Place order"; sleep 1; order go > /dev/null; until_log 30 '^end: '; has "they pressed, and it goes on" '^end: done=true'; else no "the payment is the person's"; order stop > /dev/null; fi
+say "Show me how to stop you"; until_log 60 'I wait for twenty seconds'; sleep 1; order stop > /dev/null; until_log 5 '^end: '; has "Stop ends it" '^end: done=false stopped=true'
+say "Write me a poem about the sea"; until_log 30 '^end: '; has "for everything else it says what it is" '^end: .*no AI answers in it'
+if adb logcat -d -v raw -s "$TAG:I" | grep -q '^AI is told'; then no "no AI was asked in all this"; else ok "no AI was asked in all this"; fi
+order account > /dev/null
 adb shell input keyevent HOME; sleep 1; browser; for i in $(seq 40); do order open | grep -q ready && on=1 && break; sleep 1; done
 [ "${on:-}" ] || { echo "The browser does not open."; shot none; adb logcat -d -s AndroidRuntime:E | tail -40; kill $logs; exit 1; }
 sleep 1; shot empty
+lasting "the bar says that an AI answers, and that it can be wrong"
 
 job "No page yet" auto "do click Next // done | nothing"; has "the AI is told so" 'No page is open yet'
 page; has "a page opens and is read" '^AI is told: "Full name" text field'; shot page
@@ -68,6 +87,10 @@ begin "Ask first: sending" ask "do fill Message = Hello Kim / click Send // done
 if until_log 30 '^box: ASKING .*SEND'; then ok "it asks"; shot asks; sees Send; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; hasnt "and nothing is sent" '"Kim got'; else no "it asks"; order stop > /dev/null; fi
 begin "Auto: sending" auto "do fill Message = Hello again / click Send / scroll 30 / done Kim got: Hello again | sent"
 if until_log 30 '^box: ASKING .*SEND'; then ok "here every text is asked"; has "with its words" '^Hello again\]'; sleep 2; hasnt "and it waits for the answer" '^end: '; order yes > /dev/null; until_log 30 '^end: '; has "with a yes it is sent" '^end: done=true'; else no "here every text is asked"; order stop > /dev/null; fi
+begin "Terms and accounts" auto "do open $HERE/page/account.html / wait Create a password // on I accept the terms of use // stop left alone"
+if until_log 30 '^box: ASKING .*AGREE'; then ok "terms are not accepted unasked, also in Auto"; lasting "the line stays during a job"; order no > /dev/null; until_log 30 '^end: '; has "with a no the AI hears it" 'the person was asked and said no'; else no "terms are not accepted unasked, also in Auto"; order stop > /dev/null; fi
+begin "The last step of a password" auto "do click Save // done Saved, terms no | saved"
+if until_log 30 '^box: ASKING .*CHANGE'; then ok "it asks before a password is changed"; order yes > /dev/null; until_log 30 '^end: '; has "with a yes it is done" '^end: done=true'; else no "it asks before a password is changed"; order stop > /dev/null; fi; page
 begin "Deleting" ask "do click Delete chat // stop left alone"
 if until_log 30 '^box: ASKING .*DELETE'; then ok "it asks"; sleep 1; sees "Delete chat"; order no > /dev/null; until_log 30 '^end: '; hasnt "with a no it stays" '"The chat is deleted'; else no "it asks"; order stop > /dev/null; fi
 job "A draft" auto "do note it is only a draft / fill Message = Not yet / click Send // done Full name | left open"; has "it is not sent" 'that (it|this text) is not to go out yet'; hasnt "and Kim has nothing" '"Kim got: Not yet'; hasnt "nobody is asked" '^box: ASKING'

@@ -31,6 +31,18 @@ class ServicesTest {
         for ((k, id) in listOf("sk-ant-api03-x" to "anthropic", "sk-proj-abc" to "openai", "xai-abc" to "xai", "pplx-abc" to "perplexity", "gsk_abc" to "groq", "AIzaSyabc" to "gemini", "sk-or-v1-abc" to "openrouter")) assertEquals(k, id, Services.whose(" $k ")?.id)
         for (k in listOf("sk-0123456789abcdef", "", "hello", "my sk-ant- key")) assertNull(k, Services.whose(k))
     }
+    @Test fun `one switch hides the names of those who have not answered, and their keys then name nobody`() {
+        val waiting = setOf("perplexity", "deepseek", "mistral", "groq", "qwen", "moonshot", "zai"); val all = Services.offered(true); val few = Services.offered(false)
+        assertEquals(waiting, all.map { it.id }.toSet() - few.map { it.id }.toSet()); assertEquals(listOf("openai", "anthropic", "gemini", "openrouter", "xai", "other"), few.map { it.id }); assertEquals(Services.all, Services.offered(Only.WAITING))
+        for (w in listOf("DeepSeek", "Mistral", "Perplexity", "Groq", "Z.ai", "GLM", "Moonshot", "Kimi", "Alibaba", "Qwen")) assertFalse(w, few.any { it.name.contains(w, true) })
+        // Hidden or not: who types the address gets the same format and the same manner.
+        for (s in all.filter { it.id in waiting }) { assertEquals(s, Services.at(s.url)); assertEquals(listOf(Door(s.format, s.url)), Services.doors(s.url)) }
+    }
+    @Test fun `OpenAI is told to keep nothing, and nobody else hears a word they do not know`() {
+        val t = Talk("s").apply { user("x") }; fun b(d: Door) = AiClient(AiAccount(d.base, "m", "k")).body(d, t)
+        for (s in Services.offered(true).filter { it.url.isNotEmpty() }) { val b = b(Door(s.format, s.url)); if (s.id == "openai") assertFalse(b.getBoolean("store")) else assertFalse(s.id, b.has("store")) }
+        assertFalse(b(Door(Format.OPENAI, "https://ai.example.com/v1")).has("store")); assertEquals("none", b(Door(Format.OPENAI, "https://api.perplexity.ai/orchestrator/v1")).optString("reasoning_effort", "none"))
+    }
     @Test fun `a model to begin with`() {
         assertEquals("claude-sonnet-5-6", Services.begin(listOf("claude-haiku-4-5", "claude-opus-5-6", "claude-sonnet-5-6"), Services.all.first { it.id == "anthropic" })); assertEquals("deepseek-chat", Services.begin(listOf("deepseek-chat", "deepseek-reasoner")))
         assertEquals("gpt-5-mini", Services.begin(listOf("gpt-4o-mini", "gpt-5", "gpt-5-mini", "gpt-5-nano", "text-embedding-3-small", "whisper-1"))); assertEquals("llama3", Services.begin(listOf("llama3"))); assertEquals("", Services.begin(emptyList()))
